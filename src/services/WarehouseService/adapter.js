@@ -13,9 +13,11 @@ export function isDryIngredient(item = {}, entries = []) {
       e => e.ingredientId === item.id || e.id === item.ingredientEntryId
     )
     if (entry) {
+      if (entry.status && entry.status !== "ACTIVE") return false
       if (entry.handlingType === "DRY_STOCK") return true
       if (entry.handlingType === "DIRECT_USE") return false
     }
+    return false
   }
 
   // 2. Kiểm tra thuộc tính handlingType nếu đã có sẵn
@@ -118,7 +120,7 @@ export const buildWarehouseInventory = (
   // 1. Lọc chỉ lấy các lô hàng thuộc đồ lưu kho
   const dryLots = lots.filter(lot =>
     isDryIngredient(
-      { name: lot.ingredientName, category: lot.category, handlingType: lot.handlingType },
+      { id: lot.ingredientId, name: lot.ingredientName, category: lot.category, handlingType: lot.handlingType },
       entries
     )
   )
