@@ -1,112 +1,93 @@
-import React from "react"
-import { AlertTriangle, Lock, Unlock, KeyRound, Trash2, X } from "lucide-react"
+import React, { useEffect } from "react"
+import { Lock, Unlock, X } from "lucide-react"
 import styles from "./ConfirmDialog.module.scss"
 
 /**
- * ConfirmDialog - Modal xác nhận hành động nguy hiểm hoặc quan trọng
- * - Khóa / Mở khóa
- * - Đặt lại mật khẩu
- * - Xóa tài khoản
+ * ConfirmDialog - Modal xác nhận Khóa / Mở khóa tài khoản
  */
 function ConfirmDialog({
   isOpen,
   onClose,
   onConfirm,
-  type = "LOCK", // "LOCK" | "UNLOCK" | "RESET_PASSWORD" | "DELETE"
+  type = "LOCK",
   account,
 }) {
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") onClose()
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [isOpen, onClose])
+
   if (!isOpen || !account) return null
 
-  const config = {
-    LOCK: {
-      icon: <Lock size={22} />,
-      iconTheme: "warning",
-      title: "Tạm khóa tài khoản",
-      message: (
-        <>
-          Bạn có chắc chắn muốn tạm khóa tài khoản <strong>{account.fullName}</strong> (
-          <code>{account.code}</code>)? Tài khoản sẽ không thể đăng nhập vào hệ thống trường học
-          cho đến khi được mở lại.
-        </>
-      ),
-      confirmText: "Khóa tài khoản",
-      confirmTheme: "warning",
-    },
-    UNLOCK: {
-      icon: <Unlock size={22} />,
-      iconTheme: "success",
-      title: "Mở khóa tài khoản",
-      message: (
-        <>
-          Bạn có chắc chắn muốn mở khóa cho tài khoản <strong>{account.fullName}</strong> (
-          <code>{account.code}</code>)? Người dùng sẽ có thể đăng nhập bình thường.
-        </>
-      ),
-      confirmText: "Mở khóa ngay",
-      confirmTheme: "success",
-    },
-    RESET_PASSWORD: {
-      icon: <KeyRound size={22} />,
-      iconTheme: "primary",
-      title: "Đặt lại mật khẩu",
-      message: (
-        <>
-          Hệ thống sẽ đặt lại mật khẩu mặc định (<code>123456</code>) hoặc gửi liên kết đặt lại mật
-          khẩu đến email <strong>{account.email}</strong> của tài khoản{" "}
-          <strong>{account.fullName}</strong>.
-        </>
-      ),
-      confirmText: "Xác nhận đặt lại",
-      confirmTheme: "primary",
-    },
-    DELETE: {
-      icon: <Trash2 size={22} />,
-      iconTheme: "danger",
-      title: "Xác nhận xóa tài khoản",
-      message: (
-        <>
-          Bạn có chắc chắn muốn xóa tài khoản <strong>{account.fullName}</strong> (
-          <code>{account.code}</code>)? Hành động này không thể hoàn tác và mọi liên kết phân quyền
-          sẽ bị hủy.
-        </>
-      ),
-      confirmText: "Xóa vĩnh viễn",
-      confirmTheme: "danger",
-    },
-  }[type] || {}
+  const isUnlock = type === "UNLOCK"
+  const config = isUnlock
+    ? {
+        icon: <Unlock size={20} />,
+        iconClass: styles.iconSuccess,
+        title: "Mở khóa tài khoản",
+        message: (
+          <>
+            Mở khóa tài khoản cho <strong>{account.fullName}</strong>
+            {account.email ? ` (${account.email})` : ""}? Người dùng sẽ có thể đăng nhập lại vào hệ thống.
+          </>
+        ),
+        confirmText: "Mở khóa",
+        btnClass: styles.btnSuccess,
+      }
+    : {
+        icon: <Lock size={20} />,
+        iconClass: styles.iconWarning,
+        title: "Tạm khóa tài khoản",
+        message: (
+          <>
+            Tạm khóa tài khoản của <strong>{account.fullName}</strong>
+            {account.email ? ` (${account.email})` : ""}? Tài khoản sẽ không thể đăng nhập cho đến khi được mở lại.
+          </>
+        ),
+        confirmText: "Khóa tài khoản",
+        btnClass: styles.btnWarning,
+      }
 
   return (
-    <div className={styles.dialogOverlay} onClick={onClose} role="dialog" aria-modal="true">
+    <div
+      className={styles.dialogOverlay}
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="account-confirm-title"
+    >
       <div className={styles.dialogCard} onClick={(e) => e.stopPropagation()}>
         <div className={styles.dialogHeader}>
-          <div className={`${styles.iconWrap} ${styles[`icon_${config.iconTheme}`]}`}>
+          <div className={`${styles.iconWrap} ${config.iconClass}`} aria-hidden="true">
             {config.icon}
           </div>
           <div className={styles.titleWrap}>
-            <h3 className={styles.dialogTitle}>{config.title}</h3>
+            <h3 id="account-confirm-title" className={styles.dialogTitle}>
+              {config.title}
+            </h3>
             <p className={styles.dialogMessage}>{config.message}</p>
           </div>
           <button
             type="button"
             className={styles.closeBtn}
             onClick={onClose}
-            aria-label="Đóng"
+            aria-label="Đóng hộp thoại"
           >
             <X size={18} />
           </button>
         </div>
 
         <div className={styles.dialogFooter}>
-          <button
-            type="button"
-            className={styles.cancelBtn}
-            onClick={onClose}
-          >
-            Hủy bỏ
+          <button type="button" className={styles.cancelBtn} onClick={onClose}>
+            Hủy
           </button>
           <button
             type="button"
-            className={`${styles.confirmBtn} ${styles[`btn_${config.confirmTheme}`]}`}
+            className={`${styles.confirmBtn} ${config.btnClass}`}
             onClick={() => {
               onConfirm(account, type)
               onClose()

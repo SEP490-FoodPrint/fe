@@ -1,51 +1,37 @@
 .paginationContainer {
-  background-color: #ffffff;
-  border: 1px solid var(--border-default, #dce5e0);
-  border-radius: 10px;
-  padding: 12px 16px;
+  background-color: var(--bg-surface);
+  border-top: 1px solid var(--border-default);
+  padding: var(--space-3, 12px) var(--space-5, 20px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4, 16px);
   flex-wrap: wrap;
-  font-family: var(--font-sans, "Be Vietnam Pro", sans-serif);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  font-family: var(--font-sans);
 
   @media (max-width: 680px) {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
+    gap: var(--space-3, 12px);
+    padding: var(--space-3, 12px) var(--space-4, 16px);
   }
 }
 
 .rangeInfo {
-  font-size: 13px;
-  color: var(--text-muted, #6b7c74);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 
   strong {
-    color: var(--text-primary, #1d2b26);
-    font-weight: 600;
+    color: var(--text-primary);
+    font-weight: var(--font-semibold, 600);
   }
-}
-
-.defaultBadge {
-  background-color: var(--neutral-100, #f1f5f3);
-  color: var(--text-secondary, #52635c);
-  border: 1px solid var(--border-default, #dce5e0);
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 11.5px;
-  font-weight: 500;
 }
 
 .pageButtons {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1, 4px);
 
   @media (max-width: 680px) {
     justify-content: center;
@@ -54,39 +40,47 @@
 
 .navBtn,
 .pageNumberBtn {
-  height: 34px;
-  min-width: 34px;
-  padding: 0 8px;
-  display: flex;
+  height: var(--control-height-sm, 2rem);
+  min-width: var(--control-height-sm, 2rem);
+  padding: 0 var(--space-2, 8px);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border-default, #dce5e0);
-  background-color: #ffffff;
-  color: var(--text-secondary, #52635c);
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 500;
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: var(--radius-md, 0.5rem);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: var(--font-medium, 500);
+  font-variant-numeric: tabular-nums;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color var(--duration-fast, 150ms) ease,
+    border-color var(--duration-fast, 150ms) ease,
+    color var(--duration-fast, 150ms) ease;
 
   &:hover:not(:disabled) {
-    background-color: var(--color-primary-soft, #e8f5f1);
-    border-color: var(--color-primary, #0a8066);
-    color: var(--color-primary, #0a8066);
+    background-color: var(--color-primary-soft);
+    border-color: var(--color-primary);
+    color: var(--color-primary);
   }
 
   &:disabled {
-    opacity: 0.35;
+    opacity: 0.4;
     cursor: not-allowed;
-    background-color: #f8faf9;
+    background-color: var(--neutral-50);
   }
 }
 
 .pageActive {
-  background-color: var(--color-primary, #0a8066) !important;
-  color: #ffffff !important;
-  border-color: var(--color-primary, #0a8066) !important;
-  font-weight: 600;
-  box-shadow: 0 2px 4px rgba(10, 128, 102, 0.2);
+  background-color: var(--color-primary);
+  color: var(--text-on-primary);
+  border-color: var(--color-primary);
+  font-weight: var(--font-semibold, 600);
+
+  &:hover:not(:disabled) {
+    background-color: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
+    color: var(--text-on-primary);
+  }
 }

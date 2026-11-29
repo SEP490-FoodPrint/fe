@@ -1,179 +1,214 @@
 import React from "react"
-import {
-  Edit2,
-  Lock,
-  Unlock,
-  Phone,
-  Mail,
-  GraduationCap,
-  HeartPulse,
-  UtensilsCrossed,
-  BookOpen,
-  HeartHandshake,
-  Warehouse,
-  Users,
-} from "lucide-react"
-import {
-  getDepartmentConfig,
-  ACCOUNT_STATUSES,
-} from "../accountsData"
+import { Button, Skeleton } from "@mui/material"
+import { Edit2, Lock, Unlock, Users, RotateCcw, UserPlus } from "lucide-react"
+import { getDepartmentConfig } from "../accountsData"
 import styles from "./AccountTable.module.scss"
 
-const DEPT_ICONS = {
-  BGH: <GraduationCap size={13} />,
-  Y_TE: <HeartPulse size={13} />,
-  BEP: <UtensilsCrossed size={13} />,
-  GVCN: <BookOpen size={13} />,
-  PHU_HUYNH: <HeartHandshake size={13} />,
-  QUAN_LY_NGUYEN_LIEU: <Warehouse size={13} />,
+const SKELETON_ROWS = [0, 1, 2, 3, 4]
+
+const STATUS_META = {
+  ACTIVE: {
+    label: "Đang hoạt động",
+    toneClass: styles.toneSuccess,
+  },
+  LOCKED: {
+    label: "Tạm khóa",
+    toneClass: styles.toneDanger,
+  },
+  UNVERIFIED: {
+    label: "Chưa xác thực",
+    toneClass: styles.toneWarning,
+  },
+  INACTIVE: {
+    label: "Ngừng hoạt động",
+    toneClass: styles.toneMuted,
+  },
+  DEACTIVATED: {
+    label: "Đã vô hiệu hóa",
+    toneClass: styles.toneMuted,
+  },
 }
 
 /**
- * AccountTable - Bảng hiển thị danh sách tài khoản các ban
- * 5 cột chuẩn:
- * 1. Mã (Mã tài khoản)
- * 2. Họ tên (Tên, nhiệm vụ, email, sđt - KHÔNG có avatar tròn)
- * 3. Phòng ban (Badge màu chuẩn theo từng ban)
- * 4. Trạng thái (Chỉ 2 trạng thái: Đang hoạt động / Tạm khóa)
- * 5. Hành động (CHỈ 2 NÚT ICON: Icon Sửa & Icon Khóa/Mở khóa - KHÔNG có chữ)
+ * AccountTable - Bảng danh sách tài khoản các ban (chỉ giữ thông tin cốt lõi)
  */
 function AccountTable({
   accounts,
+  loading = false,
+  error = null,
+  hasActiveFilters = false,
+  onRetry,
+  onResetFilters,
+  onCreateAccount,
   onNavigateToEdit,
   onToggleStatus,
 }) {
+  if (loading && (!accounts || accounts.length === 0)) {
+    return (
+      <div
+        className={styles.skeletonStack}
+        role="status"
+        aria-live="polite"
+        aria-label="Đang tải danh sách tài khoản"
+      >
+        {SKELETON_ROWS.map((row) => (
+          <div key={row} className={styles.skeletonRow}>
+            <Skeleton variant="text" width="75%" height={20} />
+            <Skeleton variant="text" width="85%" height={20} />
+            <Skeleton variant="text" width="70%" height={20} />
+            <Skeleton variant="text" width="80%" height={20} />
+            <Skeleton variant="rounded" width={110} height={24} />
+            <Skeleton variant="rounded" width={76} height={30} />
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  if (error && (!accounts || accounts.length === 0)) {
+    return (
+      <div className={styles.stateBox} role="alert">
+        <h3 className={styles.stateTitle}>Không thể tải danh sách tài khoản</h3>
+        <p className={styles.stateDesc}>{error}</p>
+        {onRetry && (
+          <Button
+            type="button"
+            variant="outlined"
+            size="small"
+            startIcon={<RotateCcw size={15} />}
+            className={styles.stateBtn}
+            onClick={onRetry}
+          >
+            Thử lại
+          </Button>
+        )}
+      </div>
+    )
+  }
+
   if (!accounts || accounts.length === 0) {
     return (
-      <div className={styles.emptyContainer}>
-        <div className={styles.emptyIconBox}>
-          <Users size={32} />
+      <div className={styles.stateBox}>
+        <div className={styles.emptyIconBox} aria-hidden="true">
+          <Users size={24} />
         </div>
-        <h3 className={styles.emptyTitle}>Không tìm thấy tài khoản phù hợp</h3>
-        <p className={styles.emptyDesc}>
-          Vui lòng thử lại với từ khóa khác hoặc điều chỉnh lại bộ lọc phòng ban và trạng thái.
+        <h3 className={styles.stateTitle}>
+          {hasActiveFilters
+            ? "Không tìm thấy tài khoản phù hợp"
+            : "Chưa có tài khoản nào"}
+        </h3>
+        <p className={styles.stateDesc}>
+          {hasActiveFilters
+            ? "Thử thay đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc để xem toàn bộ danh sách."
+            : "Tạo tài khoản đầu tiên cho cán bộ các ban để bắt đầu quản lý."}
         </p>
+        {hasActiveFilters ? (
+          <Button
+            type="button"
+            variant="outlined"
+            size="small"
+            className={styles.stateBtn}
+            onClick={onResetFilters}
+          >
+            Xóa bộ lọc
+          </Button>
+        ) : (
+          onCreateAccount && (
+            <Button
+              type="button"
+              variant="contained"
+              size="small"
+              startIcon={<UserPlus size={16} />}
+              className={styles.statePrimaryBtn}
+              onClick={onCreateAccount}
+            >
+              Thêm tài khoản
+            </Button>
+          )
+        )}
       </div>
     )
   }
 
   return (
-    <div className={styles.tableWrapper}>
-      <div className={styles.tableContainer}>
-        <table className={styles.accountTable}>
-          <thead>
-            <tr>
-              <th className={styles.thCode}>Mã</th>
-              <th className={styles.thName}>Họ tên</th>
-              <th className={styles.thDept}>Phòng ban</th>
-              <th className={styles.thStatus}>Trạng thái</th>
-              <th className={styles.thActions}>Hành động</th>
-            </tr>
-          </thead>
-          <tbody>
-            {accounts.map((account) => {
-              const deptConfig = getDepartmentConfig(account.departmentId)
-              const statusConfig =
-                ACCOUNT_STATUSES[account.status] || ACCOUNT_STATUSES.ACTIVE
-              const isLocked = account.status === "LOCKED"
+    <div className={styles.tableContainer}>
+      <table className={styles.accountTable} aria-label="Danh sách tài khoản các ban">
+        <thead>
+          <tr>
+            <th scope="col" className={styles.thName}>Họ tên</th>
+            <th scope="col" className={styles.thEmail}>Email</th>
+            <th scope="col" className={styles.thPhone}>Số điện thoại</th>
+            <th scope="col" className={styles.thDept}>Ban</th>
+            <th scope="col" className={styles.thStatus}>Trạng thái</th>
+            <th scope="col" className={styles.thActions}>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {accounts.map((account) => {
+            const deptConfig = getDepartmentConfig(account.departmentId)
+            const statusMeta = STATUS_META[account.status] || STATUS_META.ACTIVE
+            const isLocked =
+              account.status === "LOCKED" || account.status === "INACTIVE"
 
-              return (
-                <tr key={account.id} className={styles.tableRow}>
-                  {/* Cột 1: Mã tài khoản */}
-                  <td className={styles.tdCode}>
-                    <span className={styles.codeBadge}>{account.code}</span>
-                  </td>
+            return (
+              <tr key={account.id} className={styles.tableRow}>
+                <td className={styles.tdName}>
+                  <span className={styles.userName}>{account.fullName || "—"}</span>
+                </td>
 
-                  {/* Cột 2: Họ tên (Đã bỏ avatar tròn, chỉ hiển thị họ tên, chức danh, email, sđt) */}
-                  <td className={styles.tdName}>
-                    <div className={styles.userInfo}>
-                      <div className={styles.userNameRow}>
-                        <span className={styles.userName}>{account.fullName}</span>
-                        {account.position && (
-                          <span className={styles.userPosition}>{account.position}</span>
-                        )}
-                      </div>
-                      <div className={styles.userContactRow}>
-                        <span className={styles.contactItem} title={account.email}>
-                          <Mail size={12} className={styles.contactIcon} />
-                          <span>{account.email}</span>
-                        </span>
-                        {account.phone && (
-                          <span className={styles.contactItem} title={account.phone}>
-                            <Phone size={12} className={styles.contactIcon} />
-                            <span>{account.phone}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </td>
+                <td className={styles.tdEmail} title={account.email || ""}>
+                  {account.email || "—"}
+                </td>
 
-                  {/* Cột 3: Phòng ban */}
-                  <td className={styles.tdDept}>
-                    <span
-                      className={styles.deptBadge}
-                      style={{
-                        backgroundColor: deptConfig.bgColor,
-                        color: deptConfig.color,
-                        borderColor: deptConfig.borderColor,
-                      }}
+                <td className={styles.tdPhone}>
+                  {account.phone || "—"}
+                </td>
+
+                <td className={styles.tdDept}>
+                  <span className={styles.deptText}>{deptConfig.label}</span>
+                </td>
+
+                <td className={styles.tdStatus}>
+                  <span className={`${styles.statusBadge} ${statusMeta.toneClass}`}>
+                    <span className={styles.statusDot} aria-hidden="true" />
+                    <span>{statusMeta.label}</span>
+                  </span>
+                </td>
+
+                <td className={styles.tdActions}>
+                  <div className={styles.actionButtonGroup}>
+                    <button
+                      type="button"
+                      className={styles.actionIconBtn}
+                      onClick={() => onNavigateToEdit(account)}
+                      title="Cập nhật tài khoản"
+                      aria-label={`Cập nhật tài khoản ${account.fullName}`}
                     >
-                      <span className={styles.deptIcon}>
-                        {DEPT_ICONS[account.departmentId] || <Users size={13} />}
-                      </span>
-                      <span>{deptConfig.label}</span>
-                    </span>
-                  </td>
+                      <Edit2 size={15} />
+                    </button>
 
-                  {/* Cột 4: Trạng thái (Chỉ 2 trạng thái: Đang hoạt động / Tạm khóa) */}
-                  <td className={styles.tdStatus}>
-                    <span
-                      className={styles.statusBadge}
-                      style={{
-                        backgroundColor: statusConfig.bgColor,
-                        color: statusConfig.color,
-                        borderColor: statusConfig.borderColor,
-                      }}
+                    <button
+                      type="button"
+                      className={`${styles.actionIconBtn} ${
+                        isLocked ? styles.actionUnlockBtn : styles.actionLockBtn
+                      }`}
+                      onClick={() => onToggleStatus(account)}
+                      title={isLocked ? "Mở khóa tài khoản" : "Tạm khóa tài khoản"}
+                      aria-label={
+                        isLocked
+                          ? `Mở khóa tài khoản ${account.fullName}`
+                          : `Tạm khóa tài khoản ${account.fullName}`
+                      }
                     >
-                      <span
-                        className={styles.statusDot}
-                        style={{ backgroundColor: statusConfig.color }}
-                      />
-                      <span>{statusConfig.label}</span>
-                    </span>
-                  </td>
-
-                  {/* Cột 5: Hành động (CHỈ 2 ICON NÚT: Sửa & Khóa/Mở khóa, KHÔNG có chữ) */}
-                  <td className={styles.tdActions}>
-                    <div className={styles.actionButtonGroup}>
-                      {/* Nút 1: Chỉ icon Cập nhật (Sửa) */}
-                      <button
-                        type="button"
-                        className={styles.actionIconBtn}
-                        onClick={() => onNavigateToEdit(account)}
-                        title="Cập nhật tài khoản"
-                        aria-label="Cập nhật tài khoản"
-                      >
-                        <Edit2 size={16} />
-                      </button>
-
-                      {/* Nút 2: Chỉ icon Khóa / Mở khóa (lock/unlock) */}
-                      <button
-                        type="button"
-                        className={`${styles.actionIconBtn} ${isLocked ? styles.actionIconUnlock : styles.actionIconLock}`}
-                        onClick={() => onToggleStatus(account)}
-                        title={isLocked ? "Mở khóa tài khoản" : "Tạm khóa tài khoản"}
-                        aria-label={isLocked ? "Mở khóa tài khoản" : "Tạm khóa tài khoản"}
-                      >
-                        {isLocked ? <Unlock size={16} /> : <Lock size={16} />}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+                      {isLocked ? <Unlock size={15} /> : <Lock size={15} />}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </div>
   )
 }
