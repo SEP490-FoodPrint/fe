@@ -1658,6 +1658,18 @@
   &:hover {
     background-color: #08735c;
   }
+
+  &:disabled {
+    background-color: var(--neutral-300);
+    color: var(--neutral-600);
+    cursor: not-allowed;
+  }
+}
+
+.detailLockNote {
+  flex: 1;
+  color: var(--color-warning);
+  font-size: var(--text-xs);
 }
 
 .errorAlert {
