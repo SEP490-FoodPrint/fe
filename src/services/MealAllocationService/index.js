@@ -28,10 +28,10 @@ const MealAllocationService = {
     });
     return response.data;
   },
-  async confirmDistribution(revision) {
+  async confirmDistribution(revision, mealType) {
     const response = await http.post(
       `${apiMealAllocations}/confirm-distribution`,
-      { revision },
+      { revision, mealType },
       { notifyOnError: false },
     );
     return response.data;
