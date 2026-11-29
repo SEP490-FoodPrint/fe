@@ -40,6 +40,8 @@ export default function CatalogFilterStrip({
           <MenuItem value="all">Tất cả phân loại</MenuItem>
           <MenuItem value="DIRECT_USE">Tươi sống (Dùng trong ngày)</MenuItem>
           <MenuItem value="DRY_STOCK">Kho khô (Lưu kho dài ngày)</MenuItem>
+          <MenuItem value="DRY_STOCK:DRY_GOODS">Kho khô – Đồ khô</MenuItem>
+          <MenuItem value="DRY_STOCK:SEASONING">Kho khô – Gia vị</MenuItem>
         </TextField>
 
         <TextField

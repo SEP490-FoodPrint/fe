@@ -10,6 +10,7 @@
     "test:kitchen-nutrition": "node --test tests/kitchen-nutrition-api.test.mjs tests/quantity-display.test.mjs",
     "test:sample-policy": "node --test tests/sample-policy.test.mjs",
     "test:supplier-ingredient-handling": "node --test tests/supplier-ingredient-handling.test.mjs",
+    "test:dry-stock-kind": "node --test tests/dry-stock-kind.test.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },

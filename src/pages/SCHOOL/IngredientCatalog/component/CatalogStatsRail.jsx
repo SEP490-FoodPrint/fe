@@ -22,6 +22,7 @@ export default function CatalogStatsRail({ stats, activeFilter, onFilterHandling
       id: "DRY_STOCK",
       label: "Kho khô (lưu kho)",
       count: stats.dryStock || 0,
+      subtext: `Gia vị ${stats.seasoning || 0} · Đồ khô ${stats.dryGoods || 0}`,
 
     },
     {
@@ -35,7 +36,10 @@ export default function CatalogStatsRail({ stats, activeFilter, onFilterHandling
   return (
     <Box className={styles.statsGrid}>
       {cards.map(card => {
-        const isActive = activeFilter === card.id
+        // Lọc Gia vị / Đồ khô vẫn thuộc thẻ "Kho khô"
+        const isActive =
+          activeFilter === card.id ||
+          (card.id === "DRY_STOCK" && activeFilter?.startsWith("DRY_STOCK:"))
         return (
           <Card
             key={card.id}
@@ -76,6 +80,8 @@ CatalogStatsRail.propTypes = {
     total: PropTypes.number,
     directUse: PropTypes.number,
     dryStock: PropTypes.number,
+    seasoning: PropTypes.number,
+    dryGoods: PropTypes.number,
     suppliersCount: PropTypes.number,
   }).isRequired,
   activeFilter: PropTypes.string,

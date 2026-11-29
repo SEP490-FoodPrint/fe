@@ -179,3 +179,11 @@
   padding-top: 16px;
   border-top: 1px solid #e2e8f0;
 }
+
+/* Tên + chip loại Gia vị / Đồ khô */
+.nameWithKind {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

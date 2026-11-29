@@ -49,6 +49,19 @@ export default function WarehouseFilterStrip({
         <TextField
           select
           size="small"
+          label="Loại lưu kho"
+          value={filters.dryStockKind || "all"}
+          onChange={e => onFilterChange("dryStockKind", e.target.value)}
+          className={styles.selectInput}
+        >
+          <MenuItem value="all">Tất cả loại</MenuItem>
+          <MenuItem value="DRY_GOODS">Đồ khô</MenuItem>
+          <MenuItem value="SEASONING">Gia vị</MenuItem>
+        </TextField>
+
+        <TextField
+          select
+          size="small"
           label="Nhóm hàng"
           value={filters.category}
           onChange={e => onFilterChange("category", e.target.value)}
@@ -100,6 +113,7 @@ WarehouseFilterStrip.propTypes = {
     search: PropTypes.string,
     status: PropTypes.string,
     category: PropTypes.string,
+    dryStockKind: PropTypes.string,
     supplierId: PropTypes.string,
   }).isRequired,
   categories: PropTypes.array,

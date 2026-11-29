@@ -8,6 +8,17 @@ export const HANDLING_TYPE_LABELS = {
   DRY_STOCK: "Lưu kho",
   DIRECT_USE: "Dùng ngay",
 };
-export const HANDLING_TYPE_OPTIONS = Object.entries(HANDLING_TYPE_LABELS).map(
-  ([value, label]) => ({ value, label }),
-);
+/** Loại con của đồ lưu kho (DryStockKind) */
+export const DRY_STOCK_KIND_LABELS = {
+  SEASONING: "Gia vị",
+  DRY_GOODS: "Đồ khô",
+};
+/**
+ * 3 lựa chọn loại nguyên liệu khi khai báo. `value` là giá trị gộp dùng trong state FE,
+ * tách thành handlingType + dryStockKind khi gửi API (src/lib/ingredientHandling.js).
+ */
+export const HANDLING_KIND_OPTIONS = [
+  { value: "DIRECT_USE", label: "Dùng ngay" },
+  { value: "DRY_STOCK:DRY_GOODS", label: "Lưu kho – Đồ khô" },
+  { value: "DRY_STOCK:SEASONING", label: "Lưu kho – Gia vị" },
+];

@@ -4,6 +4,7 @@ import { Alert, Button } from "@mui/material"
 import { Sparkles, Info } from "lucide-react"
 import styles from "./MenuSeasoningCard.module.scss"
 import MenuService from "src/services/MenuService"
+import { mealSeasoningOptions } from "src/lib/dishIngredientOptions"
 
 export default function MenuSeasoningCard({
   seasonings = [],
@@ -23,13 +24,8 @@ export default function MenuSeasoningCard({
     setCatalogError("")
     MenuService.getIngredientOptions("seasoning")
       .then((result) => {
-        if (active) {
-          // Lọc bỏ gạo nếu trong backend còn sót ở gia vị (vì gạo đã là món ăn chính)
-          const filtered = (result.data || []).filter(
-            (item) => !item.name?.toLowerCase().includes("gạo")
-          )
-          setCatalog(filtered)
-        }
+        // Chỉ đồ lưu kho loại Gia vị theo dữ liệu BE (handlingType + dryStockKind), không suy theo tên
+        if (active) setCatalog(mealSeasoningOptions(result.data || []))
       })
       .catch((error) => {
         if (active) {

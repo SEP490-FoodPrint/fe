@@ -40,6 +40,7 @@ import TrackingDetailView from "./component/TrackingDetailView"
 import StockAlertPanel, {
   roundUpQuantity,
 } from "src/components/StockAlertPanel"
+import { matchesDryStockKind } from "src/lib/ingredientHandling"
 import styles from "./index.module.scss"
 
 const PAGE_SIZE = 10
@@ -91,6 +92,7 @@ export default function WarehouseManage() {
     search: "",
     status: "all",
     category: "all",
+    dryStockKind: "all",
     supplierId: "all",
   })
 
@@ -248,7 +250,10 @@ export default function WarehouseManage() {
         matchStatus = ratio >= 0.5
       }
 
-      return matchSearch && matchCategory && matchStatus && matchSupplier
+      // Lọc theo loại Gia vị / Đồ khô
+      const matchKind = matchesDryStockKind(it, filters.dryStockKind)
+
+      return matchSearch && matchCategory && matchStatus && matchSupplier && matchKind
     })
   }, [inventory, filters])
 

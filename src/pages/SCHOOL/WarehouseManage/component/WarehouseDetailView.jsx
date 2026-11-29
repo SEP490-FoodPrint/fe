@@ -19,6 +19,7 @@ import {
   Plus,
   Boxes,
 } from "lucide-react"
+import DryStockKindChip from "src/components/DryStockKindChip"
 import styles from "./WarehouseDetailView.module.scss"
 import { daysUntilExpiry, expiryTone, formatLotDate } from "src/utils/lotExpiry"
 
@@ -90,7 +91,10 @@ export default function WarehouseDetailView({ item, onBack, onQuickOrder }) {
           <Box className={styles.infoRowGrid}>
             <Box className={styles.infoField}>
               <span className={styles.label}>Tên nguyên liệu:</span>
-              <span className={styles.valueBold}>{item.name}</span>
+              <span className={styles.nameWithKind}>
+                <span className={styles.valueBold}>{item.name}</span>
+                <DryStockKindChip kind={item.dryStockKind} />
+              </span>
             </Box>
             <Box className={styles.infoField}>
               <span className={styles.label}>Mã quản lý:</span>

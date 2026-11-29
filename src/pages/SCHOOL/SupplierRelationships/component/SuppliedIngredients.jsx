@@ -18,8 +18,14 @@ import {
 } from "@mui/material"
 import { Pencil } from "lucide-react"
 import { displayName } from "src/lib/displayName"
-import { HANDLING_TYPE_OPTIONS } from "src/constants/ui"
-import { handlingChanges, handlingText } from "src/lib/ingredientHandling"
+import { HANDLING_KIND_OPTIONS } from "src/constants/ui"
+import {
+  dryStockMissingKind,
+  handlingChanges,
+  handlingPayload,
+  handlingText,
+  toHandlingKind,
+} from "src/lib/ingredientHandling"
 import styles from "./SuppliedIngredients.module.scss"
 
 const dateText = (value) =>
@@ -27,7 +33,7 @@ const dateText = (value) =>
 const categoryText = (value) => (value === "Thịt" ? "Thịt tươi" : value || "—")
 
 // Bảng nguyên liệu thuộc hợp đồng đang hiệu lực của trường với NCC.
-// Chỉ đổi loại Lưu kho / Dùng ngay; muốn đổi phạm vi phải tạo hồ sơ hợp đồng mới.
+// Chỉ đổi loại Dùng ngay / Lưu kho – Đồ khô / Lưu kho – Gia vị; muốn đổi phạm vi phải tạo hồ sơ hợp đồng mới.
 function SuppliedIngredients({ items, canManage, onSave }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState({})
@@ -36,10 +42,12 @@ function SuppliedIngredients({ items, canManage, onSave }) {
   const [error, setError] = useState("")
 
   const changes = handlingChanges(items, draft)
+  // Đồ lưu kho cũ chưa có loại Gia vị / Đồ khô: bắt chọn trước khi lưu
+  const missingKind = editing ? dryStockMissingKind(items, draft) : []
 
   const startEdit = () => {
     setDraft(
-      Object.fromEntries(items.map((item) => [item.ingredientId, item.handlingType || ""])),
+      Object.fromEntries(items.map((item) => [item.ingredientId, toHandlingKind(item)])),
     )
     setError("")
     setEditing(true)
@@ -54,7 +62,7 @@ function SuppliedIngredients({ items, canManage, onSave }) {
     setError("")
     try {
       await onSave(
-        changes.map(({ ingredientId, to }) => ({ ingredientId, handlingType: to })),
+        handlingPayload(changes),
       )
       setConfirming(false)
       setEditing(false)
@@ -97,7 +105,7 @@ function SuppliedIngredients({ items, canManage, onSave }) {
             <Button
               size="small"
               variant="contained"
-              disabled={!changes.length || saving}
+              disabled={!changes.length || missingKind.length > 0 || saving}
               onClick={() => {
                 setError("")
                 setConfirming(true)
@@ -111,6 +119,12 @@ function SuppliedIngredients({ items, canManage, onSave }) {
       {error && !confirming && (
         <Alert severity="error" className={styles.alert}>
           {error}
+        </Alert>
+      )}
+      {missingKind.length > 0 && (
+        <Alert severity="warning" className={styles.alert}>
+          Còn {missingKind.length} nguyên liệu lưu kho chưa chọn Lưu kho – Đồ khô hoặc Lưu kho –
+          Gia vị. Chọn loại trước khi lưu.
         </Alert>
       )}
       {items.length ? (
@@ -138,6 +152,7 @@ function SuppliedIngredients({ items, canManage, onSave }) {
                         size="small"
                         fullWidth
                         value={draft[item.ingredientId] || ""}
+                        error={missingKind.includes(item.ingredientId)}
                         onChange={(event) =>
                           setDraft((previous) => ({
                             ...previous,
@@ -150,7 +165,7 @@ function SuppliedIngredients({ items, canManage, onSave }) {
                         }}
                         inputProps={{ "aria-label": `Loại của ${item.name}` }}
                       >
-                        {HANDLING_TYPE_OPTIONS.map((option) => (
+                        {HANDLING_KIND_OPTIONS.map((option) => (
                           <MenuItem key={option.value} value={option.value}>
                             {option.label}
                           </MenuItem>
@@ -167,7 +182,7 @@ function SuppliedIngredients({ items, canManage, onSave }) {
                               ? "success"
                               : "default"
                         }
-                        label={handlingText(item.handlingType)}
+                        label={handlingText(item)}
                       />
                     )}
                   </TableCell>

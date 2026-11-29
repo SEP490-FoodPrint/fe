@@ -86,6 +86,7 @@ export const adaptIngredientLot = (raw = {}) => {
     ingredientName: ingredient.name || "Nguyên liệu",
     category: category.categoryName || "Lương thực & Gia vị",
     handlingType: entry.handlingType || "DRY_STOCK",
+    dryStockKind: entry.dryStockKind || null,
     supplierId: supplier.id || ingredient.supplierId || null,
     supplierName: supplier.name || "Nhà cung cấp đối tác",
     supplierPhone: supplier.phone || "",
@@ -199,6 +200,8 @@ export const buildWarehouseInventory = (
     items.push({
       id: ing.id,
       ingredientEntryId: matchedEntry?.id || null,
+      // Gia vị / Đồ khô theo ingredient_entries của trường (GET /ingredient-entries)
+      dryStockKind: matchedEntry?.dryStockKind || null,
       code,
       name: ing.name,
       category: ing.category || "Lương thực & Gia vị",
@@ -235,8 +238,10 @@ export const buildWarehouseInventory = (
       const availableSupplierIds = Array.from(matchingSupIds)
 
       const safetyStock = getDefaultSafetyStock(lot.unit, lot.ingredientName)
+      const lotEntry = entries.find(e => e.ingredientId === lot.ingredientId)
       items.push({
         id: lot.ingredientId,
+        dryStockKind: lotEntry?.dryStockKind || lot.dryStockKind || null,
         code: `NLK-${lot.ingredientId.slice(0, 4).toUpperCase()}`,
         name: lot.ingredientName,
         category: lot.category || "Lương thực & Gia vị",

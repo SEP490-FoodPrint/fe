@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { Box, Typography } from "@mui/material"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import IngredientOrderService from "src/services/IngredientOrderService"
+import { matchesHandlingFilter } from "src/lib/ingredientHandling"
 
 import CatalogHeader from "./component/CatalogHeader"
 import CatalogStatsRail from "./component/CatalogStatsRail"
@@ -56,6 +57,8 @@ export default function IngredientCatalog() {
       total: catalog.length,
       directUse: catalog.filter(it => it.handlingType === "DIRECT_USE").length,
       dryStock: catalog.filter(it => it.handlingType === "DRY_STOCK").length,
+      seasoning: catalog.filter(it => matchesHandlingFilter(it, "DRY_STOCK:SEASONING")).length,
+      dryGoods: catalog.filter(it => matchesHandlingFilter(it, "DRY_STOCK:DRY_GOODS")).length,
       suppliersCount: suppliers.length,
     }
   }, [catalog, suppliers])
@@ -69,9 +72,7 @@ export default function IngredientCatalog() {
         it.category.toLowerCase().includes(filters.search.toLowerCase()) ||
         it.supplierName.toLowerCase().includes(filters.search.toLowerCase())
 
-      const matchHandling =
-        filters.handlingType === "all" ||
-        it.handlingType === filters.handlingType
+      const matchHandling = matchesHandlingFilter(it, filters.handlingType)
 
       const matchSupplier =
         filters.supplierId === "all" || it.supplierId === filters.supplierId
