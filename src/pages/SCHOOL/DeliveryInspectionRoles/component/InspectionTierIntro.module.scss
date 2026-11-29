@@ -1,69 +1,44 @@
-.introContainer {
-  margin-bottom: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.introCardsGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-4);
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
-}
-
-.introCard {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-
-  &:hover {
-    box-shadow: var(--shadow-sm);
-  }
-}
-
-.cardHeader {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.cardTitle {
-  font-size: var(--text-base);
-  font-weight: var(--font-semibold);
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.cardDesc {
+.help {
   font-size: var(--text-sm);
   color: var(--text-secondary);
-  line-height: var(--leading-relaxed);
-  margin: 0;
-}
 
-.badgePrimary {
-  background-color: var(--color-primary-soft);
-  color: var(--color-primary);
-  font-weight: var(--font-semibold);
-}
+  summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: fit-content;
+    min-height: var(--control-height-lg);
+    color: var(--color-primary-hover);
+    cursor: pointer;
+    list-style: none;
 
-.badgeInfo {
-  background-color: var(--color-info-bg);
-  color: var(--color-info);
-  font-weight: var(--font-semibold);
-}
+    &::-webkit-details-marker {
+      display: none;
+    }
 
-.badgeNeutral {
-  background-color: var(--bg-muted);
-  color: var(--text-muted);
-  font-weight: var(--font-medium);
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: var(--space-1);
+    }
+  }
+
+  &[open] summary svg {
+    transform: rotate(180deg);
+  }
+
+  dl {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0 0 var(--space-3) var(--space-6);
+  }
+
+  dt {
+    font-weight: var(--font-semibold);
+    color: var(--text-primary);
+  }
+
+  dd {
+    margin: 0;
+  }
 }
