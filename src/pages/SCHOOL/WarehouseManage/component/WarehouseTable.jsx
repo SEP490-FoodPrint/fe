@@ -14,6 +14,7 @@ import {
   Box,
 } from "@mui/material"
 import { Eye } from "lucide-react"
+import DryStockKindChip from "src/components/DryStockKindChip"
 import styles from "./WarehouseTable.module.scss"
 import { daysUntilExpiry, expiryTone, formatLotDate, nearestLotExpiry } from "src/utils/lotExpiry"
 
@@ -63,6 +64,7 @@ export default function WarehouseTable({ items = [], onViewDetail }) {
                       {it.name}
                     </Typography>
                     <Box className={styles.codeRow}>
+                      <DryStockKindChip kind={it.dryStockKind} className={styles.kindChip} />
                       <Chip label={it.category} size="small" className={styles.categoryChip} />
                     </Box>
                   </Box>

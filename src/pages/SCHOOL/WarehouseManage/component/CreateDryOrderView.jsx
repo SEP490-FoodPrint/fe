@@ -24,6 +24,8 @@ import {
   Package,
 } from "lucide-react"
 import notice from "src/components/Notice"
+import DryStockKindChip from "src/components/DryStockKindChip"
+import { matchesDryStockKind } from "src/lib/ingredientHandling"
 import styles from "./CreateDryOrderView.module.scss"
 
 // Helper format ngày theo chuẩn Việt Nam DD/MM/YYYY
@@ -83,6 +85,8 @@ export default function CreateDryOrderView({
   const [orderQtys, setOrderQtys] = useState({})
   const [itemSuppliers, setItemSuppliers] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  // Lọc danh sách theo loại Gia vị / Đồ khô; chỉ ẩn dòng, không bỏ chọn
+  const [kindFilter, setKindFilter] = useState("all")
 
   // Kiểm tra lỗi ngày giao
   const dateError = useMemo(() => validateDeliveryDate(deliveryDate), [deliveryDate])
@@ -258,11 +262,13 @@ export default function CreateDryOrderView({
   const sortedItems = useMemo(() => {
     const selected = [];
     const rest = [];
-    inventoryItems.forEach((item) =>
-      (Object.hasOwn(orderQtys, item.id) ? selected : rest).push(item),
-    );
+    inventoryItems
+      .filter((item) => matchesDryStockKind(item, kindFilter))
+      .forEach((item) =>
+        (Object.hasOwn(orderQtys, item.id) ? selected : rest).push(item),
+      );
     return [...selected, ...rest];
-  }, [inventoryItems, orderQtys]);
+  }, [inventoryItems, orderQtys, kindFilter]);
 
   const selectedCount = useMemo(() => {
     return Object.keys(orderQtys).length;
@@ -450,6 +456,18 @@ export default function CreateDryOrderView({
           <Typography variant="subtitle1" className={styles.sectionTitle}>
             2. Danh sách gạo &amp; gia vị cần nhập ({selectedCount} món đã chọn)
           </Typography>
+          <TextField
+            select
+            size="small"
+            label="Loại lưu kho"
+            value={kindFilter}
+            onChange={(e) => setKindFilter(e.target.value)}
+            className={styles.kindFilter}
+          >
+            <MenuItem value="all">Tất cả loại</MenuItem>
+            <MenuItem value="DRY_GOODS">Đồ khô</MenuItem>
+            <MenuItem value="SEASONING">Gia vị</MenuItem>
+          </TextField>
         </Box>
 
         <Box className={styles.tableWrap}>
@@ -483,6 +501,14 @@ export default function CreateDryOrderView({
                   <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
                     <Typography variant="body2" color="text.secondary">
                       Không có mặt hàng đồ lưu kho nào trong kho.
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              ) : sortedItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
+                    <Typography variant="body2" color="text.secondary">
+                      Không có mặt hàng thuộc loại đã chọn.
                     </Typography>
                   </TableCell>
                 </TableRow>
@@ -530,13 +556,19 @@ export default function CreateDryOrderView({
                         >
                           {item.name}
                         </Typography>
-                        {item.category && (
+                        {(item.category || item.dryStockKind) && (
                           <Box className={styles.tableItemMeta}>
-                            <Chip
-                              label={item.category}
-                              size="small"
-                              className={styles.catChip}
+                            <DryStockKindChip
+                              kind={item.dryStockKind}
+                              className={styles.kindChip}
                             />
+                            {item.category && (
+                              <Chip
+                                label={item.category}
+                                size="small"
+                                className={styles.catChip}
+                              />
+                            )}
                           </Box>
                         )}
                       </TableCell>

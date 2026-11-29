@@ -1,9 +1,14 @@
-import InlineError from "src/components/InlineError"
-import React, { useState, useMemo, useEffect } from "react"
+import React, { useState, useMemo } from "react"
+import { Tab, Tabs } from "@mui/material"
 import FilterMultiSelect from "./FilterMultiSelect"
 import styles from "./IngredientPickerModal.module.scss"
-import MenuService from "src/services/MenuService"
+import { DISH_PICKER_TABS, dishMainOptionsByTab } from "src/lib/dishIngredientOptions"
 
+const EMPTY_FILTERS = { categories: [], supplierIds: [], search: "" }
+
+// Modal chọn nguyên liệu chính của món (chỉ màn Danh mục món dùng).
+// Danh sách lấy từ BE (providedIngredients), chia 2 tab "Đồ cần nhập hàng ngày" / "Đồ có trong kho";
+// mỗi tab giữ bộ lọc riêng, nguyên liệu đã chọn do màn cha giữ nên không mất khi chuyển tab.
 export default function IngredientPickerModal({
   isOpen,
   onClose,
@@ -11,31 +16,31 @@ export default function IngredientPickerModal({
   onToggleIngredient,
   dishContextName = "",
   onlySafe = false,
-  providedIngredients,
+  providedIngredients = [],
 }) {
-  const [selectedCategories, setSelectedCategories] = useState([])
-  const [selectedSupplierIds, setSelectedSupplierIds] = useState([])
-  const [searchTerm, setSearchTerm] = useState("")
-  const [ALL_INGREDIENTS, setIngredients] = useState([])
-  const [catalogError, setCatalogError] = useState("")
-  const [loading, setLoading] = useState(false)
-  useEffect(() => {
-    if (!isOpen) return
-    if (providedIngredients) {
-      setIngredients(providedIngredients)
-      setCatalogError("")
-      setLoading(false)
-      return
-    }
-    let active = true
-    setLoading(true)
-    setCatalogError("")
-    MenuService.getIngredientOptions("main")
-      .then(result => { if (active) setIngredients(result.data) })
-      .catch(error => { if (active) { setIngredients([]); setCatalogError(error.message) } })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [isOpen, providedIngredients])
+  const [activeTab, setActiveTab] = useState(DISH_PICKER_TABS[0].id)
+  const [filtersByTab, setFiltersByTab] = useState({})
+  const tabOptions = useMemo(() => dishMainOptionsByTab(providedIngredients), [providedIngredients])
+  const ALL_INGREDIENTS = tabOptions[activeTab]
+  const tabFilters = filtersByTab[activeTab] || EMPTY_FILTERS
+  const selectedCategories = tabFilters.categories
+  const selectedSupplierIds = tabFilters.supplierIds
+  const searchTerm = tabFilters.search
+  const updateTabFilters = (patch) =>
+    setFiltersByTab((previous) => {
+      const current = previous[activeTab] || EMPTY_FILTERS
+      const next = typeof patch === "function" ? patch(current) : patch
+      return { ...previous, [activeTab]: { ...current, ...next } }
+    })
+  const setSelectedCategories = (value) =>
+    updateTabFilters((current) => ({
+      categories: typeof value === "function" ? value(current.categories) : value,
+    }))
+  const setSelectedSupplierIds = (value) =>
+    updateTabFilters((current) => ({
+      supplierIds: typeof value === "function" ? value(current.supplierIds) : value,
+    }))
+  const setSearchTerm = (search) => updateTabFilters({ search })
   const INGREDIENT_CATEGORIES = useMemo(() => [...new Set(ALL_INGREDIENTS.map(item => item.category).filter(Boolean))], [ALL_INGREDIENTS])
   const LINKED_SUPPLIERS = useMemo(() => {
     const suppliers = new Map()
@@ -94,19 +99,13 @@ export default function IngredientPickerModal({
   }, [selectedCategories, selectedSupplierIds, searchTerm, onlySafe, ALL_INGREDIENTS])
 
   // Reset bộ lọc
-  const handleResetFilters = () => {
-    setSelectedCategories([])
-    setSelectedSupplierIds([])
-    setSearchTerm("")
-  }
+  const handleResetFilters = () => updateTabFilters(EMPTY_FILTERS)
 
   if (!isOpen) return null
 
   return (
     <div className={styles.modalOverlay} onClick={onClose}>
       <div className={styles.modalContainer} onClick={(e) => e.stopPropagation()}>
-        {loading && <p role="status">Đang tải nguyên liệu từ nhà cung cấp liên kết…</p>}
-        <InlineError messages={catalogError} />
         {/* Header Modal */}
         <div className={styles.modalHeader}>
           <div className={styles.headerTitleWrap}>
@@ -127,6 +126,22 @@ export default function IngredientPickerModal({
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>
+
+        {/* 2 tab: đồ tươi nhập hàng ngày / đồ khô có trong kho (gia vị không làm nguyên liệu chính) */}
+        <Tabs
+          value={activeTab}
+          onChange={(_, value) => setActiveTab(value)}
+          className={styles.pickerTabs}
+          aria-label="Loại nguyên liệu chính"
+        >
+          {DISH_PICKER_TABS.map((tab) => (
+            <Tab
+              key={tab.id}
+              value={tab.id}
+              label={`${tab.label} (${tabOptions[tab.id].length})`}
+            />
+          ))}
+        </Tabs>
 
         {/* Bộ lọc: Phân loại, Nhà cung cấp, Tìm kiếm */}
         <div className={styles.secondaryFilterBar}>

@@ -51,9 +51,10 @@ import Service from "src/services/SupplierRelationshipService"
 import notice from "src/components/Notice"
 import RelationshipStatus from "./RelationshipStatus"
 import SuppliedIngredients from "./SuppliedIngredients"
-import { HANDLING_TYPE_LABELS, HANDLING_TYPE_OPTIONS } from "src/constants/ui"
+import { HANDLING_KIND_OPTIONS } from "src/constants/ui"
 import {
   contractItems,
+  handlingText,
   missingHandling as findMissingHandling,
   toHandlingMap,
 } from "src/lib/ingredientHandling"
@@ -124,7 +125,8 @@ const toForm = (contract) => ({
   ingredientIds: (contract?.items || [])
     .map((item) => item.ingredientId)
     .sort(),
-  // Loại Lưu kho / Dùng ngay theo từng nguyên liệu; bắt buộc, không có giá trị ngầm định
+  // Loại (Dùng ngay / Lưu kho – Đồ khô / Lưu kho – Gia vị) theo từng nguyên liệu, lưu dạng giá trị gộp;
+  // bắt buộc, không có giá trị ngầm định
   handling: toHandlingMap(contract?.items),
 })
 // So sánh chỉ theo các nguyên liệu đang chọn để giữ lựa chọn cũ khi bỏ chọn rồi chọn lại
@@ -327,7 +329,7 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
     if (datesInvalid) throw new Error("Vui lòng sửa lỗi ngày trước khi lưu.")
     if (missingHandling.length)
       throw new Error(
-        `Chọn loại Lưu kho hoặc Dùng ngay cho ${missingHandling.length} nguyên liệu trước khi lưu.`,
+        `Chọn loại (Dùng ngay, Lưu kho – Đồ khô hoặc Lưu kho – Gia vị) cho ${missingHandling.length} nguyên liệu trước khi lưu.`,
       )
     const response = await Service.saveDraft(
       {
@@ -807,8 +809,9 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                               </div>
                               <p className="supplier-help">
                                 Bếp chỉ đặt được những nguyên liệu được chọn ở đây. Mỗi nguyên liệu
-                                cần chọn loại: &ldquo;Lưu kho&rdquo; (đồ lưu kho dùng nhiều ngày) hoặc
-                                &ldquo;Dùng ngay&rdquo; (đồ tươi chế biến trong ngày).
+                                cần chọn loại: &ldquo;Dùng ngay&rdquo; (đồ tươi chế biến trong ngày),
+                                &ldquo;Lưu kho – Đồ khô&rdquo; (gạo, mì, sữa… dùng nhiều ngày) hoặc
+                                &ldquo;Lưu kho – Gia vị&rdquo; (muối, nước mắm… chỉ dùng làm gia vị).
                               </p>
                             </div>
                           </div>
@@ -860,8 +863,8 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
 
                           {canEdit && missingHandling.length > 0 && (
                             <Alert severity="warning" sx={{ mb: 2 }}>
-                              Còn {missingHandling.length} nguyên liệu chưa chọn loại Lưu kho /
-                              Dùng ngay.
+                              Còn {missingHandling.length} nguyên liệu chưa chọn loại Dùng ngay /
+                              Lưu kho – Đồ khô / Lưu kho – Gia vị.
                             </Alert>
                           )}
 
@@ -948,14 +951,14 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                                 SelectProps={{
                                                   displayEmpty: true,
                                                   renderValue: (value) =>
-                                                    HANDLING_TYPE_LABELS[value] || "Chọn loại",
+                                                    value ? handlingText(value) : "Chọn loại",
                                                 }}
                                                 inputProps={{
                                                   "aria-label": `Loại của ${item.name}`,
                                                 }}
                                                 className="supplier-ingredient-handling"
                                               >
-                                                {HANDLING_TYPE_OPTIONS.map((option) => (
+                                                {HANDLING_KIND_OPTIONS.map((option) => (
                                                   <MenuItem key={option.value} value={option.value}>
                                                     {option.label}
                                                   </MenuItem>

@@ -35,6 +35,7 @@ import GradeRecipeFields, {
   validRecipeLines,
 } from "./component/GradeRecipeFields"
 import MenuService from "src/services/MenuService"
+import { dishSeasoningOptions } from "src/lib/dishIngredientOptions"
 import styles from "./index.module.scss"
 
 /** Ngày đầu tiên được sửa món: sau ngày ăn cuối cùng còn khóa (YYYY-MM-DD). */
@@ -194,7 +195,7 @@ export default function DishCatalogPage() {
   )
   const CATALOG_SUPPLIERS = linkedSuppliers
   const WAREHOUSE_SEASONINGS_CATALOG = useMemo(
-    () => recipeOptions.filter(o => o.seasoningAllowed),
+    () => dishSeasoningOptions(recipeOptions),
     [recipeOptions],
   )
 

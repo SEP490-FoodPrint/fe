@@ -16,6 +16,7 @@ const SUPPLIED = [
     unit: "kg",
     category: "Ngũ cốc",
     handlingType: "DRY_STOCK",
+    dryStockKind: "DRY_GOODS",
     contracts: [
       { id: "c1", number: "HĐ-01", startsOn: "2026-01-01", endsOn: "2026-12-31" },
     ],
@@ -89,20 +90,23 @@ after(async () => {
 
 test("draft form cannot be saved while a selected ingredient has no handling type", () => {
   const handling = helpers.toHandlingMap([
-    { ingredientId: RICE, handlingType: "DRY_STOCK" },
+    { ingredientId: RICE, handlingType: "DRY_STOCK", dryStockKind: "DRY_GOODS" },
     { ingredientId: FISH, handlingType: null },
   ])
-  assert.deepEqual(handling, { [RICE]: "DRY_STOCK", [FISH]: "" })
+  assert.deepEqual(handling, { [RICE]: "DRY_STOCK:DRY_GOODS", [FISH]: "" })
   assert.deepEqual(helpers.missingHandling([RICE, FISH], handling), [FISH])
   assert.deepEqual(
     helpers.missingHandling([RICE, FISH], { ...handling, [FISH]: "DIRECT_USE" }),
     [],
   )
   assert.deepEqual(
-    helpers.contractItems([RICE, FISH], { [RICE]: "DRY_STOCK", [FISH]: "DIRECT_USE" }),
+    helpers.contractItems([RICE, FISH], {
+      [RICE]: "DRY_STOCK:DRY_GOODS",
+      [FISH]: "DIRECT_USE",
+    }),
     [
-      { ingredientId: RICE, handlingType: "DRY_STOCK" },
-      { ingredientId: FISH, handlingType: "DIRECT_USE" },
+      { ingredientId: RICE, handlingType: "DRY_STOCK", dryStockKind: "DRY_GOODS" },
+      { ingredientId: FISH, handlingType: "DIRECT_USE", dryStockKind: null },
     ],
   )
 })
@@ -113,11 +117,16 @@ test("only rows whose handling type changed are sent for confirmation", () => {
     [FISH]: "",
   })
   assert.deepEqual(changes, [
-    { ingredientId: RICE, name: "Gạo tẻ", from: "DRY_STOCK", to: "DIRECT_USE" },
+    {
+      ingredientId: RICE,
+      name: "Gạo tẻ",
+      from: { handlingType: "DRY_STOCK", dryStockKind: "DRY_GOODS" },
+      to: { handlingType: "DIRECT_USE", dryStockKind: null },
+    },
   ])
   assert.equal(
     `${helpers.handlingText(changes[0].from)} → ${helpers.handlingText(changes[0].to)}`,
-    "Lưu kho → Dùng ngay",
+    "Lưu kho – Đồ khô → Dùng ngay",
   )
   assert.equal(helpers.handlingText(null), "Chưa chọn")
 })
@@ -125,7 +134,7 @@ test("only rows whose handling type changed are sent for confirmation", () => {
 test("service saves the whole table in one PUT request", async () => {
   requests = []
   await Service.updateIngredientHandling(SUPPLIER_ID, [
-    { ingredientId: RICE, handlingType: "DIRECT_USE" },
+    { ingredientId: RICE, handlingType: "DIRECT_USE", dryStockKind: null },
   ])
   assert.equal(requests.length, 1)
   assert.equal(requests[0].method, "put")
@@ -134,7 +143,7 @@ test("service saves the whole table in one PUT request", async () => {
     `/supplier-partnerships/${SUPPLIER_ID}/ingredient-handling`,
   )
   assert.deepEqual(JSON.parse(requests[0].data), {
-    items: [{ ingredientId: RICE, handlingType: "DIRECT_USE" }],
+    items: [{ ingredientId: RICE, handlingType: "DIRECT_USE", dryStockKind: null }],
   })
 })
 
@@ -149,7 +158,7 @@ test("supplied ingredient table shows labels and hides edit without permission",
     )
   const viewer = render(false)
   assert.match(viewer, /Nguyên liệu cung cấp cho trường/)
-  assert.match(viewer, /Lưu kho/)
+  assert.match(viewer, /Lưu kho – Đồ khô/)
   assert.match(viewer, /Chưa chọn/)
   assert.match(viewer, /HĐ-01/)
   assert.doesNotMatch(viewer, /Chỉnh sửa/)

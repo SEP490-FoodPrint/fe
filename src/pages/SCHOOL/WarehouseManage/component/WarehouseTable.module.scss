@@ -171,3 +171,9 @@
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
+
+/* Chip loại Gia vị / Đồ khô cạnh tên (màu theo theme MUI) */
+.kindChip {
+  font-size: 0.7rem;
+  height: 20px;
+}

@@ -46,6 +46,19 @@
   color: var(--text-secondary, #4b5563);
 }
 
+.handlingCell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.kindChip {
+  font-weight: 600;
+  font-size: 0.72rem;
+  height: 22px;
+}
+
 .handlingChip {
   font-weight: 700;
   font-size: 0.72rem;

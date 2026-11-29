@@ -85,6 +85,15 @@ export function adaptCatalogItem(item, entries = []) {
 
   const handlingType = inferHandlingType(item, entries);
   const handling = HANDLING_TYPES[handlingType] || HANDLING_TYPES.DIRECT_USE;
+  // Loại con Gia vị / Đồ khô chỉ lấy từ ingredient_entries của trường, không suy theo tên
+  const entry = (entries || []).find(
+    (e) =>
+      e.ingredientId === item.id ||
+      e.id === item.id ||
+      e.id === item.ingredientEntryId
+  );
+  const dryStockKind =
+    handlingType === "DRY_STOCK" ? entry?.dryStockKind || null : null;
 
   return {
     id: item.id,
@@ -95,6 +104,7 @@ export function adaptCatalogItem(item, entries = []) {
         ? "Kho khô & Gia vị"
         : "Thực phẩm tươi sống"),
     handlingType: handlingType,
+    dryStockKind,
     handlingMeta: handling,
     defaultUnit:
       item.defaultUnit || (handlingType === "DRY_STOCK" ? "kg" : "kg"),

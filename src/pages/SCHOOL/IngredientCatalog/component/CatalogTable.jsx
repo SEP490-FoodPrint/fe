@@ -12,6 +12,7 @@ import {
   Typography,
 } from "@mui/material"
 import { HANDLING_TYPES } from "src/services/IngredientOrderService/adapter"
+import DryStockKindChip from "src/components/DryStockKindChip"
 import styles from "./CatalogTable.module.scss"
 
 export default function CatalogTable({ catalog = [] }) {
@@ -51,12 +52,15 @@ export default function CatalogTable({ catalog = [] }) {
                     </Typography>
                   </TableCell>
                   <TableCell>
-                    <Chip
-                      label={handling.label}
-                      size="small"
-                      className={styles.handlingChip}
-                      style={{ backgroundColor: handling.bg, color: handling.color }}
-                    />
+                    <span className={styles.handlingCell}>
+                      <Chip
+                        label={handling.label}
+                        size="small"
+                        className={styles.handlingChip}
+                        style={{ backgroundColor: handling.bg, color: handling.color }}
+                      />
+                      <DryStockKindChip kind={item.dryStockKind} className={styles.kindChip} />
+                    </span>
                   </TableCell>
                   <TableCell align="center">
                     <Typography variant="body2" className={styles.unitText}>
@@ -90,6 +94,7 @@ CatalogTable.propTypes = {
       name: PropTypes.string.isRequired,
       category: PropTypes.string,
       handlingType: PropTypes.string,
+      dryStockKind: PropTypes.string,
       defaultUnit: PropTypes.string,
       shelfLifeDays: PropTypes.number,
       unitPriceFormatted: PropTypes.string,

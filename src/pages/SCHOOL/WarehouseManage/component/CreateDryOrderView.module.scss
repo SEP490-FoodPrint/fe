@@ -282,3 +282,13 @@
     background-color: var(--color-primary-dark, #166527);
   }
 }
+
+/* Tên + chip loại Gia vị / Đồ khô */
+.kindChip {
+  font-size: 0.7rem;
+  height: 18px;
+}
+
+.kindFilter {
+  min-width: 180px;
+}
