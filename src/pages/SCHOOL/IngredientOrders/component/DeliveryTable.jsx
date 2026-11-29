@@ -46,6 +46,7 @@ export default function DeliveryTable({
   onAddBatch2,
   onConfirmSample,
   cookingMode = null,
+  sampleTopUpByDate = {},
 }) {
   // Render badge trạng thái 4 bên
   const renderApprovalMatrix = approvals => {
@@ -247,11 +248,17 @@ export default function DeliveryTable({
               const canAddBatch2 = isBatch1 && !hasBatch2ForDate && !isBatch1Failed
               // TASK-10 v8 (V10): Đợt 2 của trường nấu riêng cần kho xác nhận lượng bổ sung lưu mẫu.
               // UC 23: chỉ hiện khi còn chuyến chờ kho duyệt (đã khai báo lô / chờ kho duyệt).
-              const canConfirmSample =
+              const separateBatch2 =
                 item.batchType === "BATCH_2" &&
                 cookingMode === "SEPARATE_BY_LOT" &&
-                Boolean(item.awaitingWarehouse) &&
                 !["RECEIVED", "COMPLETED", "CANCELLED"].includes(item.status)
+              // BUG-2 3.Q: món không cần bổ sung lưu mẫu được hệ thống tự duyệt, kho không cần xác nhận.
+              const noSampleTopUp =
+                separateBatch2 &&
+                sampleTopUpByDate[String(item.deliveryDate || "").slice(0, 10)] ===
+                  "NOT_REQUIRED"
+              const canConfirmSample =
+                separateBatch2 && !noSampleTopUp && Boolean(item.awaitingWarehouse)
 
               return (
                 <TableRow
@@ -317,6 +324,18 @@ export default function DeliveryTable({
                         </Button>
                       )}
 
+                      {noSampleTopUp && (
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          disabled
+                          startIcon={<ClipboardCheck size={14} />}
+                          className={styles.addBatch2Btn}
+                        >
+                          Không cần bổ sung lưu mẫu
+                        </Button>
+                      )}
+
                       {canConfirmSample && (
                         <Button
                           variant="outlined"
@@ -346,4 +365,5 @@ DeliveryTable.propTypes = {
   onAddBatch2: PropTypes.func,
   onConfirmSample: PropTypes.func,
   cookingMode: PropTypes.string,
+  sampleTopUpByDate: PropTypes.objectOf(PropTypes.string),
 }

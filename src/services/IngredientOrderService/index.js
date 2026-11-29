@@ -223,12 +223,11 @@ const IngredientOrderService = {
    */
   async getMasterIngredientCatalog() {
     try {
-      // 1. Tải đồng thời: danh sách NCC liên kết, toàn bộ nguyên liệu, entries phân loại của trường và lô kho
-      const [supRes, apiItems, entries, lots] = await Promise.all([
+      // 1. Tải đồng thời: danh sách NCC liên kết, nguyên liệu đang dùng của trường và entries phân loại của trường
+      const [supRes, apiItems, entries] = await Promise.all([
         this.getSuppliers(),
         fetchAllPages(apiIngredients),
         fetchAllPages("/ingredient-entries"),
-        fetchAllPages("/ingredient-lots"),
       ]);
 
       const linkedSuppliers = supRes.items || [];
@@ -240,36 +239,18 @@ const IngredientOrderService = {
           .map((s) => (s.name || "").toLowerCase().trim())
           .filter(Boolean),
       );
+      const activeEntries = (entries || []).filter(
+        (entry) => !entry.status || entry.status === "ACTIVE",
+      );
+      const activeEntryIngredientIds = new Set(
+        activeEntries.map((entry) => entry.ingredientId).filter(Boolean),
+      );
 
-      // Bổ sung các mặt hàng có lô lưu kho nhưng chưa nằm trong danh mục (nếu có)
-      const existingIds = new Set((apiItems || []).map((it) => it.id));
-      const extraItems = [];
-      (lots || []).forEach((l) => {
-        const entry = l.DeliveryItem?.SupplyRequestItem?.IngredientEntry;
-        const ing = entry?.Ingredient || l.Ingredient;
-        const ingId = ing?.id || entry?.ingredientId || l.ingredientId;
-        const ingName = ing?.name || l.ingredientName;
-        const sup = ing?.Supplier || l.Supplier;
-        if (ingId && !existingIds.has(ingId)) {
-          existingIds.add(ingId);
-          extraItems.push({
-            id: ingId,
-            name: ingName,
-            supplierId: sup?.id || l.supplierId || "",
-            supplierName: sup?.name || l.supplierName || "Nhà cung cấp đối tác",
-            defaultUnit: l.unit || ing?.defaultUnit || "kg",
-            category: l.category || ing?.category || "Lương thực & Gia vị",
-            handlingType: entry?.handlingType || l.handlingType || "DRY_STOCK",
-          });
-        }
-      });
-
-      const allRawItems = (apiItems || []).concat(extraItems);
-
-      if (allRawItems.length > 0) {
-        let adaptedApi = allRawItems
-          .map((item) => adaptCatalogItem(item, entries))
-          .filter(Boolean);
+      if ((apiItems || []).length > 0) {
+        let adaptedApi = apiItems
+          .map((item) => adaptCatalogItem(item, activeEntries))
+          .filter(Boolean)
+          .filter((ing) => activeEntryIngredientIds.has(ing.id));
 
         // Lọc nghiêm ngặt: Chỉ giữ lại nguyên liệu từ NCC đã liên kết với trường
         if (linkedSupplierIds.size > 0) {

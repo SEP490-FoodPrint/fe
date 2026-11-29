@@ -20,6 +20,14 @@ const dishStatus = {
   CANCELLED: ["Đã hủy", "default"]
 }
 
+// Món còn chờ: nhãn theo giai đoạn đang chờ (BUG-2 mục 2).
+const waitingLabel = {
+  DECLARE: "Chờ NCC khai báo lô",
+  DELIVER: "Chờ NCC giao hàng",
+  RECEIVE: "Chờ kho nhận đủ hàng",
+  PLANNING: "Chờ lập mẻ",
+}
+
 const preparationStage = {
   LOTS_DECLARED: "Đã khai báo lô",
   PENDING_WAREHOUSE: "Chờ kho duyệt",
@@ -178,7 +186,7 @@ function CompensationPanel({ round }) {
   )
 }
 
-export default function RoundPlanDetails({ round, working, onAction }) {
+export default function RoundPlanDetails({ round, working, actionable = true, onAction }) {
   if (!round.id && round.batchNo === 2)
     return (
       <>
@@ -209,13 +217,22 @@ export default function RoundPlanDetails({ round, working, onAction }) {
     <>
       <Paper component="section" variant="outlined" className={styles.panel}>
         <h2>Kế hoạch theo món</h2>
+        {round.batchNo === 1 && (
+          <p className={styles.note}>
+            Đợt 1 được hệ thống tự lập mẻ và duyệt, kho không cần duyệt.
+          </p>
+        )}
         <ul className={styles.list}>
           {round.dishes.map((dish) => {
-            const [label, color] =
+            const [statusLabel, color] =
               dishStatus[dish.status] || dishStatus.WAITING_SUPPLIERS
-            const retry = ["PLAN_FAILED", "REPLAN_REQUIRED"].includes(
-              dish.status
-            )
+            const label =
+              dish.status === "WAITING_SUPPLIERS" && waitingLabel[dish.waitingStage]
+                ? waitingLabel[dish.waitingStage]
+                : statusLabel
+            const retry =
+              actionable &&
+              ["PLAN_FAILED", "REPLAN_REQUIRED"].includes(dish.status)
             return (
               <li key={dish.id} className={styles.row}>
                 <div>
@@ -231,7 +248,12 @@ export default function RoundPlanDetails({ round, working, onAction }) {
                 </div>
                 <div className={styles.actions}>
                   <Chip size="small" color={color} label={label} />
-                  {dish.status === "PENDING_WAREHOUSE" && dish.planVersion && (
+                  {dish.status === "APPROVED" && dish.topUpRequired === false && (
+                    <Button variant="outlined" disabled>
+                      Không cần bổ sung lưu mẫu
+                    </Button>
+                  )}
+                  {actionable && dish.status === "PENDING_WAREHOUSE" && dish.planVersion && (
                     <Button
                       variant="contained"
                       disabled={Boolean(working)}

@@ -26,6 +26,7 @@ export default function TraceabilityView({
   getChain,
   title = "Truy xuất nguồn gốc",
   lead = "Chọn một bữa ăn để xem hành trình từ nhà cung cấp tới từng khối, và kiểm tra dữ liệu từng bước còn nguyên vẹn trên blockchain.",
+  showRetryHint = false,
 }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const paramDate = searchParams.get("date")
@@ -123,7 +124,7 @@ export default function TraceabilityView({
                 verifyError={verifyError}
                 onVerify={verify}
               />
-              <TraceTimeline key={`${selectedId}-${checked}`} stops={chain.stops} checked={checked} />
+              <TraceTimeline key={`${selectedId}-${checked}`} stops={chain.stops} checked={checked} showRetryHint={showRetryHint} />
             </>
           )}
         </section>
@@ -139,4 +140,6 @@ TraceabilityView.propTypes = {
   getChain: PropTypes.func.isRequired,
   title: PropTypes.string,
   lead: PropTypes.string,
+  /** Staff view: point failed seals to the screen where they can be resent. */
+  showRetryHint: PropTypes.bool,
 }

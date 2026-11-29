@@ -202,19 +202,7 @@ export const MenuItemSchool = () => [
     icon: <AdminPanelSettingsOutlinedIcon />,
     roles: [ROLES.SCHOOL_ADMINISTRATION],
   },
-  {
-    key: ROUTER.SCHOOL_MENU_APPROVAL,
-    label: "Phê duyệt Thực đơn",
-    icon: <FactCheckOutlinedIcon />,
-    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-  },
-  // BGH: sắp theo luồng công việc — duyệt thực đơn → nhà cung cấp → cấu hình → lớp học
-  {
-    key: ROUTER.SCHOOL_SUPPLIERS,
-    label: "Nhà cung cấp",
-    icon: <LocalShippingOutlinedIcon />,
-    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-  },
+  // BGH: sau tổng quan là cấu hình → khối & lớp học → nhà cung cấp → phê duyệt thực đơn → ý kiến & phản ánh
   {
     key: "SCHOOL_CONFIGURATION",
     label: "Cấu hình",
@@ -271,7 +259,26 @@ export const MenuItemSchool = () => [
       },
     ],
   },
-  // === CÁC TÍNH NĂNG CHUYÊN BIỆT CHO NHÂN VIÊN DINH DƯỠNG (SCHOOL_NUTRITION_OFFICER) - 5 MỤC QUY CHUẨN ===
+  {
+    key: ROUTER.SCHOOL_SUPPLIERS,
+    label: "Nhà cung cấp",
+    icon: <LocalShippingOutlinedIcon />,
+    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+  },
+  {
+    key: ROUTER.SCHOOL_MENU_APPROVAL,
+    label: "Phê duyệt Thực đơn",
+    icon: <FactCheckOutlinedIcon />,
+    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+  },
+  {
+    key: ROUTER.SCHOOL_MEAL_FEEDBACK,
+    label: "Ý kiến & Phản ánh Bữa ăn",
+    icon: <ChatBubbleOutlineOutlinedIcon />,
+    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+  },
+
+  // === CÁC TÍNH NĂNG CHUYÊN BIỆT CHO NHÂN VIÊN DINH DƯỠNG (SCHOOL_NUTRITION_OFFICER) ===
   {
     key: ROUTER.SCHOOL_HEALTH_OVERVIEW,
     label: "Tổng quan",
@@ -279,16 +286,16 @@ export const MenuItemSchool = () => [
     roles: [ROLES.SCHOOL_NUTRITION_OFFICER],
   },
   {
-    key: ROUTER.SCHOOL_MENU_PLANNING,
-    label: "Thực đơn",
-    icon: <RestaurantMenuOutlinedIcon />,
-    roles: [ROLES.SCHOOL_NUTRITION_OFFICER],
-  },
-  {
     key: ROUTER.SCHOOL_DISH_CATALOG,
     label: "Danh sách món ăn",
     icon: <MenuBookOutlinedIcon />,
     roles: [ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.SCHOOL_ADMINISTRATION],
+  },
+  {
+    key: ROUTER.SCHOOL_MENU_PLANNING,
+    label: "Thực đơn",
+    icon: <RestaurantMenuOutlinedIcon />,
+    roles: [ROLES.SCHOOL_NUTRITION_OFFICER],
   },
   {
     key: ROUTER.SCHOOL_HEALTH_ALLERGY,
@@ -310,7 +317,7 @@ export const MenuItemSchool = () => [
     roles: [ROLES.PARENTS_COMMITTEE],
   },
 
-  // === CÁC TÍNH NĂNG CHUYÊN BIỆT CHO NHÂN VIÊN BẾP (SCHOOL_KITCHEN_STAFF) - 7 MỤC QUY CHUẨN ===
+  // === CÁC TÍNH NĂNG CHUYÊN BIỆT VÀ DÙNG CHUNG CHO NHÂN VIÊN BẾP (SCHOOL_KITCHEN_STAFF) ===
   {
     key: ROUTER.SCHOOL_KITCHEN_COOKING,
     label: "Trang chủ",
@@ -324,15 +331,15 @@ export const MenuItemSchool = () => [
     roles: [ROLES.SCHOOL_KITCHEN_STAFF],
   },
   {
-    key: ROUTER.SCHOOL_KITCHEN_BATCHES,
-    label: "Chế biến",
-    icon: <SoupKitchenOutlinedIcon />,
+    key: ROUTER.SCHOOL_INGREDIENT_INSPECT,
+    label: "Kiểm tra nguyên liệu",
+    icon: <FactCheckOutlinedIcon />,
     roles: [ROLES.SCHOOL_KITCHEN_STAFF],
   },
   {
-    key: ROUTER.SCHOOL_KITCHEN_MEAL_ALLOCATION,
-    label: "Phân bổ suất ăn",
-    icon: <RoomServiceOutlinedIcon />,
+    key: ROUTER.SCHOOL_KITCHEN_BATCHES,
+    label: "Chế biến",
+    icon: <SoupKitchenOutlinedIcon />,
     roles: [ROLES.SCHOOL_KITCHEN_STAFF],
   },
   {
@@ -348,9 +355,9 @@ export const MenuItemSchool = () => [
     roles: [ROLES.SCHOOL_KITCHEN_STAFF],
   },
   {
-    key: ROUTER.SCHOOL_INGREDIENT_INSPECT,
-    label: "Kiểm tra nguyên liệu",
-    icon: <FactCheckOutlinedIcon />,
+    key: ROUTER.SCHOOL_KITCHEN_MEAL_ALLOCATION,
+    label: "Phân bổ suất ăn",
+    icon: <RoomServiceOutlinedIcon />,
     roles: [ROLES.SCHOOL_KITCHEN_STAFF],
   },
 
@@ -358,7 +365,7 @@ export const MenuItemSchool = () => [
     key: ROUTER.SCHOOL_KITCHEN_TRACEABILITY,
     label: "Truy xuất nguồn gốc",
     icon: <AccountTreeOutlinedIcon />,
-    roles: [ROLES.SCHOOL_KITCHEN_STAFF, ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.SCHOOL_MANAGEMENT_BOARD],
+    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
   },
   {
     key: "SCHOOL_KITCHEN_CONFIGURATION",
@@ -381,23 +388,11 @@ export const MenuItemSchool = () => [
     roles: [ROLES.HOMEROOM_TEACHER],
   },
 
-  // === CÁC TÍNH NĂNG CHUYÊN BIỆT CHO BỘ PHẬN QUẢN LÝ KHO & NGUYÊN LIỆU (INGREDIENT_MANAGEMENT) - 7 MỤC QUY CHUẨN ===
+  // === CÁC TÍNH NĂNG CHUYÊN BIỆT CHO BỘ PHẬN QUẢN LÝ KHO & NGUYÊN LIỆU (INGREDIENT_MANAGEMENT) ===
   {
     key: ROUTER.SCHOOL_INGREDIENT_CATALOG,
     label: "Danh mục nguyên liệu",
     icon: <Inventory2OutlinedIcon />,
-    roles: [ROLES.INGREDIENT_MANAGEMENT],
-  },
-  {
-    key: ROUTER.SCHOOL_SUPPLY_ROUND_PLAN,
-    label: "Kế hoạch mẻ theo đợt giao",
-    icon: <FactCheckOutlinedIcon />,
-    roles: [ROLES.INGREDIENT_MANAGEMENT],
-  },
-  {
-    key: ROUTER.SCHOOL_WAREHOUSE,
-    label: "Đồ lưu kho",
-    icon: <WarehouseOutlinedIcon />,
     roles: [ROLES.INGREDIENT_MANAGEMENT],
   },
   {
@@ -407,8 +402,20 @@ export const MenuItemSchool = () => [
     roles: [ROLES.INGREDIENT_MANAGEMENT],
   },
   {
+    key: ROUTER.SCHOOL_WAREHOUSE,
+    label: "Đồ lưu kho",
+    icon: <WarehouseOutlinedIcon />,
+    roles: [ROLES.INGREDIENT_MANAGEMENT],
+  },
+  {
     key: ROUTER.SCHOOL_INGREDIENT_INSPECT,
     label: "Kiểm tra nguyên liệu",
+    icon: <FactCheckOutlinedIcon />,
+    roles: [ROLES.INGREDIENT_MANAGEMENT],
+  },
+  {
+    key: ROUTER.SCHOOL_SUPPLY_ROUND_PLAN,
+    label: "Kế hoạch mẻ theo đợt giao",
     icon: <FactCheckOutlinedIcon />,
     roles: [ROLES.INGREDIENT_MANAGEMENT],
   },
@@ -419,12 +426,6 @@ export const MenuItemSchool = () => [
     roles: [ROLES.INGREDIENT_MANAGEMENT],
   },
 
-  {
-    key: ROUTER.SCHOOL_MEAL_FEEDBACK,
-    label: "Ý kiến & Phản ánh Bữa ăn",
-    icon: <ChatBubbleOutlineOutlinedIcon />,
-    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-  },
   {
     key: ROUTER.SCHOOL_MEAL_COMPLAINTS,
     label: "Khiếu nại bữa ăn",

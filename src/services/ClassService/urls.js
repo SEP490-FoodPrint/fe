@@ -1,6 +1,7 @@
 export const apiGetClasses = "/classes"
 export const apiGetAcademicYears = "/classes/academic-years"
 export const apiGetEligibleTeachers = "/classes/eligible-teachers"
+export const apiMealPortionLock = "/classes/meal-portion-lock"
 export const apiHomeroomTeacher = classId => `/classes/${classId}/homeroom-teacher`
 export const apiCreateClass = "/classes"
 export const apiCopyClasses = "/classes/copy"

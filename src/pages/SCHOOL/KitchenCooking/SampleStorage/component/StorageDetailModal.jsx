@@ -3,6 +3,8 @@ import KitchenOutlinedIcon from "@mui/icons-material/KitchenOutlined";
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import SampleStorageService from "src/services/SampleStorageService";
+import notice from "src/components/Notice";
+import { storageEditBlock } from "../storageEditLock";
 import InlineError from "src/components/InlineError";
 import { formatSmallQuantity } from "src/utils/quantity";
 import styles from "./StorageDetailModal.module.scss";
@@ -175,9 +177,17 @@ export default function StorageDetailModal({ unitId, isOpen, onClose, onEdit }) 
               type="button"
               className={styles.primaryBtn}
               onClick={() => {
+                // Tủ còn mẫu chưa hủy: giữ popup và cảnh báo, không mở form sửa
+                const block = storageEditBlock(unit);
+                if (block) {
+                  notice({ msg: block, type: "warning" });
+                  return;
+                }
                 onClose();
                 onEdit(unit);
               }}
+              aria-disabled={Boolean(storageEditBlock(unit))}
+              title={storageEditBlock(unit) || undefined}
             >
               <EditOutlinedIcon fontSize="small" />
               Chỉnh sửa

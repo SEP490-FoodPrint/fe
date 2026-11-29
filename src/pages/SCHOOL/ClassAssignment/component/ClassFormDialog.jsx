@@ -19,7 +19,7 @@ const NAME_MAX_LENGTH = 120
 const errorMessage = (failure, fallback) => failure?.response?.data?.message || fallback
 
 // mode "create": tạo lớp mới; mode "edit": sửa tên và số suất đăng ký của lớp đã có
-function ClassFormDialog({ open, mode, item, academicYear, writableYears, grades, canEditGrade, gradeOnly, onClose, onDone }) {
+function ClassFormDialog({ open, mode, item, academicYear, writableYears, grades, canEditGrade, gradeOnly, portionLocked = false, onClose, onDone }) {
   const isEdit = mode === "edit"
   const [name, setName] = useState("")
   const [gradeId, setGradeId] = useState("")
@@ -186,12 +186,17 @@ function ClassFormDialog({ open, mode, item, academicYear, writableYears, grades
               setErrors(current => ({ ...current, portions: undefined }))
             }}
             error={Boolean(errors.portions)}
-            helperText={errors.portions || "Mức tối đa GVCN được khai báo mỗi bữa."}
-            disabled={submitting || gradeOnly}
+            helperText={
+              errors.portions ||
+              (portionLocked
+                ? "Đang trong quy trình suất ăn của trường, chưa đổi được số suất."
+                : "Mức tối đa GVCN được khai báo mỗi bữa.")
+            }
+            disabled={submitting || gradeOnly || portionLocked}
             inputProps={{ min: 0, step: 1, inputMode: "numeric" }}
           />
           {canEditGrade && (
-            <TextField select label="Khối học" value={gradeId} disabled={submitting}
+            <TextField select label="Khối học" value={gradeId} disabled={submitting || portionLocked}
               onChange={event => setGradeId(event.target.value)}>
               <MenuItem value="">Chưa gán khối</MenuItem>
               {grades.map(grade => <MenuItem key={grade.id} value={grade.id}>{grade.name}</MenuItem>)}
@@ -239,6 +244,7 @@ ClassFormDialog.propTypes = {
   grades: PropTypes.arrayOf(PropTypes.object).isRequired,
   canEditGrade: PropTypes.bool.isRequired,
   gradeOnly: PropTypes.bool.isRequired,
+  portionLocked: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onDone: PropTypes.func.isRequired,
 }

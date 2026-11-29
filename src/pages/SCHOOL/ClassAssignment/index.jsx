@@ -74,6 +74,7 @@ function ClassAssignment() {
   const [importOpen, setImportOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [refresh, setRefresh] = useState(0)
+  const [portionLock, setPortionLock] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -151,6 +152,23 @@ function ClassAssignment() {
       active = false
     }
   }, [academicYear, gradeId, refresh])
+
+  useEffect(() => {
+    if (!academicYear) return undefined
+    let active = true
+    setPortionLock(null)
+    ClassService.getMealPortionLock(academicYear)
+      .then(response => {
+        if (active) setPortionLock(response.data?.locked ? response.data : null)
+      })
+      .catch(() => {
+        // Tài khoản không có quyền quản lý lớp không cần biết trạng thái khóa; BE vẫn chặn khi ghi.
+        if (active) setPortionLock(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [academicYear, refresh])
 
   const writableYears = useMemo(
     () =>
@@ -293,6 +311,9 @@ function ClassAssignment() {
           2026-2027). Cần cấu hình năm học trước khi thêm lớp.
         </Alert>
       )}
+      {canManage && portionLock && (
+        <Alert severity="warning">{portionLock.message}</Alert>
+      )}
       {error ? (
         <Alert severity="error">{error}</Alert>
       ) : (
@@ -301,6 +322,7 @@ function ClassAssignment() {
           loading={loading}
           canManage={canManage}
           canEditGrade={gradesLoaded && !gradesError}
+          statusLocked={Boolean(portionLock)}
           filtered={Boolean(gradeId)}
           onAssign={item => setDialog({ mode: "assign", item })}
           onRemove={item => setDialog({ mode: "remove", item })}
@@ -325,6 +347,7 @@ function ClassAssignment() {
         grades={grades}
         canEditGrade={gradesLoaded && !gradesError}
         gradeOnly={Boolean(form?.item && !canManage)}
+        portionLocked={Boolean(portionLock)}
         onClose={() => setForm(null)}
         onDone={handleDone}
       />
@@ -346,6 +369,7 @@ function ClassAssignment() {
         open={importOpen}
         academicYear={academicYear}
         writableYears={writableYears}
+        portionLockMessage={portionLock?.message || ""}
         onClose={() => setImportOpen(false)}
         onDone={handleImported}
       />

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import PropTypes from "prop-types";
 import IngredientOrderService from "src/services/IngredientOrderService";
+import SupplyRoundService from "src/services/SupplyRoundService";
 import notice from "src/components/Notice";
 import {
   Box,
@@ -136,6 +137,28 @@ export default function DeliveryDetailView({
 
   const delivery = internalDelivery || propDelivery;
   const navigate = useNavigate();
+
+  // BUG-2 3.Q: Đợt 2 nấu riêng không có món cần bổ sung lưu mẫu thì kho không cần xác nhận.
+  const roundDate = delivery?.deliveryDate
+    ? String(delivery.deliveryDate).slice(0, 10)
+    : "";
+  const separateBatch2 =
+    delivery?.batchType === "BATCH_2" && cookingMode === "SEPARATE_BY_LOT";
+  const [sampleTopUp, setSampleTopUp] = useState(null);
+  useEffect(() => {
+    if (!separateBatch2 || !roundDate) return undefined;
+    let active = true;
+    SupplyRoundService.get({ date: roundDate, batchNo: "2" })
+      .then((result) => {
+        if (active) setSampleTopUp(result?.data?.sampleTopUp ?? null);
+      })
+      .catch(() => {
+        if (active) setSampleTopUp(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [separateBatch2, roundDate]);
 
   const [attendanceInput, setAttendanceInput] = useState(
     delivery?.actualAttendance || 820,
@@ -678,12 +701,13 @@ export default function DeliveryDetailView({
 
   const isBatch1 = delivery.batchType === "BATCH_1";
   const isBatch2 = delivery.batchType === "BATCH_2";
+  const openRound2 =
+    separateBatch2 &&
+    !["RECEIVED", "COMPLETED", "CANCELLED"].includes(delivery.status);
+  const noSampleTopUp = openRound2 && sampleTopUp === "NOT_REQUIRED";
   // UC 23: chỉ mời "Xác nhận lưu mẫu" khi trường nấu riêng và còn chuyến chờ kho duyệt.
   const canConfirmSample =
-    isBatch2 &&
-    cookingMode === "SEPARATE_BY_LOT" &&
-    Boolean(delivery.awaitingWarehouse) &&
-    !["RECEIVED", "COMPLETED", "CANCELLED"].includes(delivery.status);
+    openRound2 && !noSampleTopUp && Boolean(delivery.awaitingWarehouse);
   const isWaitingAttendance = delivery.status === "WAITING_ATTENDANCE";
   const approvals = delivery.approvals || {};
   const isCancelled =
@@ -776,6 +800,11 @@ export default function DeliveryDetailView({
           </Box>
         </Box>
         {/* TASK-10 v8: kế hoạch mẻ, phần cắt/bù lưu mẫu và bước kho xác nhận lượng bổ sung của đợt */}
+        {noSampleTopUp && (
+          <Button variant="outlined" startIcon={<Layers size={16} />} disabled>
+            Không cần bổ sung lưu mẫu
+          </Button>
+        )}
         {(isBatch1 || isBatch2) && delivery.deliveryDate && (
           <Button
             variant={canConfirmSample ? "contained" : "outlined"}
