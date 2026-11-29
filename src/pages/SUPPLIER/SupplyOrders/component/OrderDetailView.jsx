@@ -19,7 +19,7 @@ import {
 } from "src/services/SupplierOrderService"
 import OrderFulfillmentWorkflow from "./OrderFulfillmentWorkflow"
 import OrderStatusBadge from "./OrderStatusBadge"
-import { SampleDispatchStep, SampleTopUpStep } from "./SampleTopUpStep"
+import { SampleDispatchStep, SampleTopUpStep, topUpSkipped } from "./SampleTopUpStep"
 import styles from "./OrderDetailView.module.scss"
 
 const SUPPLY_ORDER_STEPS = [
@@ -265,7 +265,17 @@ function OrderDetailView({
       {!isCancelled && (
         <DeliveryStageStepper
           activeIndex={activeStageIndex}
-          steps={sampleFlow ? SAMPLE_ORDER_STEPS : SUPPLY_ORDER_STEPS}
+          steps={
+            sampleFlow
+              ? inSampleDispatch && topUpSkipped(sampleDelivery)
+                ? SAMPLE_ORDER_STEPS.map((step) =>
+                    step.key === "SAMPLE"
+                      ? { ...step, statusText: "Không cần bổ sung" }
+                      : step,
+                  )
+                : SAMPLE_ORDER_STEPS
+              : SUPPLY_ORDER_STEPS
+          }
           onStepSelect={(_step, index) => {
             if (!isAcceptedStage || pendingDispatchDelivery) return
             if (index === 1) {
