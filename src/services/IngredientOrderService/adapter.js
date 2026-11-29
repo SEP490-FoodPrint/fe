@@ -167,7 +167,7 @@ export function adaptDeliveryItem(item) {
 
   const batchLabel =
     batchType === "BATCH_1"
-      ? "Đợt 1 (50% Suất tối đa)"
+      ? "Đợt 1 (≈50% suất)"
       : batchType === "BATCH_2"
         ? "Đợt 2 (Cân đối sĩ số)"
         : batchType === "DRY_STOCK"

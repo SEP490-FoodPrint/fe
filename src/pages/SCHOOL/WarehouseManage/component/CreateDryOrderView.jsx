@@ -490,9 +490,12 @@ export default function CreateDryOrderView({
                 sortedItems.map((item) => {
                   const isSelected = Object.hasOwn(orderQtys, item.id);
                   const qty = orderQtys[item.id] ?? 0;
-                  const stockPct = Math.round(
-                    (item.currentStock / item.safetyStock) * 100,
-                  );
+                  // Cùng mốc với "Quản lý đồ lưu kho": < 30% đỏ, 30% - < 50% vàng, ≥ 50% xanh.
+                  const safety = Number(item.safetyStock) || 1;
+                  const current = Number(item.currentStock) || 0;
+                  const stockPct = Math.round((current / safety) * 100);
+                  const isCritical = stockPct < 30;
+                  const isWarning = stockPct >= 30 && stockPct < 50;
                   const lineTotal = (item.unitPrice || 0) * qty;
                   const matchedSup =
                     allSuppliers.find((s) =>
@@ -542,24 +545,24 @@ export default function CreateDryOrderView({
                         <Typography
                           variant="body2"
                           className={
-                            stockPct < 50
+                            isCritical
                               ? styles.lowStockAlert
-                              : stockPct < 100
+                              : isWarning
                                 ? styles.warningStock
                                 : styles.normalStock
                           }
                         >
                           {item.currentStock} / {item.safetyStock} {item.unit}
                         </Typography>
-                        {stockPct < 50 ? (
+                        {isCritical ? (
                           <Chip
-                            label="Dưới 50%"
+                            label="Dưới 30%"
                             size="small"
                             className={styles.miniAlertRed}
                           />
-                        ) : stockPct < 100 ? (
+                        ) : isWarning ? (
                           <Chip
-                            label="Trên 50%"
+                            label="Dưới 50%"
                             size="small"
                             className={styles.miniAlertYellow}
                           />
