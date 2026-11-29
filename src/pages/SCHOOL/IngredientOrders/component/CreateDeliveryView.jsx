@@ -72,7 +72,7 @@ import styles from "./CreateDeliveryView.module.scss";
  * Áp dụng mô hình giao 2 Đợt chuẩn nhằm hạn chế lãng phí và đảm bảo độ tươi ngon an toàn:
  *
  * 1. ĐỢT 1 (giao sớm, trong khung giờ nhận nguyên liệu của trường):
- *    - Nhập trước 50% số suất ăn kế hoạch theo Thực đơn tuần đã được Ban Dinh Dưỡng duyệt.
+ *    - Nhập trước ≈50% số suất (nửa sĩ số đăng ký mỗi khối, làm tròn xuống) theo Thực đơn tuần đã được Ban Dinh Dưỡng duyệt.
  *    - Bếp sơ chế, chuẩn bị nước dùng và các món chính nấu sớm.
  *
  * 2. ĐỢT 2 (giao bổ sung sau khi GVCN chốt điểm danh):
@@ -1525,7 +1525,7 @@ export default function CreateDeliveryView({
           {mode === "BATCH_1" && (
             <Box className={styles.setupStat}>
               <span className={styles.setupStatLabel}>
-                Đợt 1 · 50% suất kế hoạch, chia theo khối
+                Đợt 1 · ≈50% suất đăng ký, chia theo khối
               </span>
               <span className={styles.setupStatValue}>
                 {demandTotals ? demandTotals.batch1 : batch1Portions}
@@ -1595,7 +1595,7 @@ export default function CreateDeliveryView({
               </Typography>
               <Typography variant="body2" className={styles.completedDesc}>
                 Đơn hàng đã được chia 2 đợt đầy đủ: Đợt 1 (
-                {batch1ForDate?.plannedPortions} suất theo một nửa sĩ số đăng
+                {batch1ForDate?.plannedPortions} suất ≈ một nửa sĩ số đăng
                 ký) và Đợt 2 ({batch2ForDate?.plannedPortions} suất theo sĩ số
                 GVCN chốt).
               </Typography>
@@ -1651,7 +1651,7 @@ export default function CreateDeliveryView({
           ===================================================================== */}
       {mode === "BATCH_1" && (
         <>
-          {/* BẢNG 1: THỰC PHẨM TƯƠI SỐNG ĐỢT 1 (50% SUẤT) */}
+          {/* BẢNG 1: THỰC PHẨM TƯƠI SỐNG ĐỢT 1 (≈50% SUẤT) */}
           <Paper className={styles.freshCard} elevation={0}>
             <Box className={styles.freshHeader}>
               <Typography variant="subtitle1" className={styles.freshTitle}>
@@ -1660,7 +1660,7 @@ export default function CreateDeliveryView({
               <Typography variant="body2" className={styles.freshMeta}>
                 {isTableLoading
                   ? "Đang tải..."
-                  : `${itemsState.length} mặt hàng · ${demandTotals ? demandTotals.batch1 : batch1Portions} suất (50% theo khối)`}
+                  : `${itemsState.length} mặt hàng · ${demandTotals ? demandTotals.batch1 : batch1Portions} suất (≈50% theo khối)`}
               </Typography>
             </Box>
 

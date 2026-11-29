@@ -907,7 +907,7 @@ const IngredientOrderService = {
               so.note ||
               (isB2
                 ? "Thực phẩm tươi sống Đợt 2 (Cân đối sĩ số)"
-                : "Thực phẩm tươi sống Đợt 1 (50% Suất)"),
+                : "Thực phẩm tươi sống Đợt 1 (≈50% suất)"),
             deliveryItems,
             items: deliveryItems,
             subOrderIds: [so.id],
@@ -1220,7 +1220,7 @@ const IngredientOrderService = {
           batchType: batch,
           batchLabel:
             batch === "BATCH_1"
-              ? "Đợt 1 (50% Suất tối đa)"
+              ? "Đợt 1 (≈50% suất)"
               : "Đợt 2 (Cân đối sĩ số)",
           maxPortions: rep.maxPortions || 0,
           plannedPortions: rep.plannedPortions || 0,
@@ -1510,7 +1510,7 @@ const IngredientOrderService = {
   /**
    * 1. TẠO ĐƠN MUA HÀNG ĐỢT 1 (Giao sớm 05:30 sáng) - ĐẨY TRỰC TIẾP LÊN DATABASE
    * API: POST /supply-requests & POST /supply-requests/:id/send
-   * - 50% định lượng suất tối đa
+   * - ≈50% suất (nửa sĩ số đăng ký, làm tròn xuống; phần lẻ sang Đợt 2)
    * - 100% Thực phẩm tươi sống dùng trong ngày (DIRECT_USE)
    * - Gom theo đúng NCC thực tế trong DB, tự động gửi đơn sang cổng NCC
    */

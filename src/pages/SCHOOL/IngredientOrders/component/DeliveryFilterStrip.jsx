@@ -36,7 +36,7 @@ export default function DeliveryFilterStrip({
           className={styles.selectInput}
         >
           <MenuItem value="all">Tất cả đợt giao</MenuItem>
-          <MenuItem value="BATCH_1">Đợt 1 (50% Suất tối đa)</MenuItem>
+          <MenuItem value="BATCH_1">Đợt 1 (≈50% suất)</MenuItem>
           <MenuItem value="BATCH_2">Đợt 2 (Theo sĩ số GVCN)</MenuItem>
         </TextField>
 

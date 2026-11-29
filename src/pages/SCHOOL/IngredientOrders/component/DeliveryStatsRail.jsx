@@ -14,7 +14,7 @@ export default function DeliveryStatsRail({ stats, onFilterBatchType, activeBatc
     },
     {
       id: "BATCH_1",
-      label: "Đợt 1 (50% Suất tối đa)",
+      label: "Đợt 1 (≈50% suất)",
       count: stats.batch1Count || 0,
 
     },

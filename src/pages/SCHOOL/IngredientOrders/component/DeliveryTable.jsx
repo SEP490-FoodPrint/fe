@@ -276,7 +276,7 @@ export default function DeliveryTable({
                   <TableCell>
                     <Box className={styles.batchWrap}>
                       <Chip
-                        label={isBatch1 ? "Đợt 1 (50% Suất)" : "Đợt 2 (Sĩ số)"}
+                        label={isBatch1 ? "Đợt 1 (≈50% suất)" : "Đợt 2 (Sĩ số)"}
                         size="small"
                         className={isBatch1 ? styles.batch1Chip : styles.batch2Chip}
                       />

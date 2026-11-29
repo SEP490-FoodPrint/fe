@@ -733,7 +733,7 @@ export default function DeliveryDetailView({
               <Chip
                 label={
                   isBatch1
-                    ? "Đợt 1 (50% Suất tối đa)"
+                    ? "Đợt 1 (≈50% suất)"
                     : "Đợt 2 (Theo sĩ số GVCN)"
                 }
                 size="small"
@@ -855,7 +855,7 @@ export default function DeliveryDetailView({
 
               <Box className={styles.compareItem}>
                 <Typography variant="caption" className={styles.compareLabel}>
-                  Đợt 1 đã nhận lúc 5h30 sáng (50%):
+                  Đợt 1 đã nhận (≈50%):
                 </Typography>
                 <Typography variant="h6" className={styles.compareValuePrimary}>
                   {batch1Portions} suất
