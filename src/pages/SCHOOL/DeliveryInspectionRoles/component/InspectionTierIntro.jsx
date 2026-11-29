@@ -1,42 +1,24 @@
 import React from "react"
-import { Chip } from "@mui/material"
-import { TIER_CONFIG, TIER_KEYS } from "./inspectionTierConfig"
+import ExpandMoreOutlinedIcon from "@mui/icons-material/ExpandMoreOutlined"
+import { TIER_CONFIG } from "./inspectionTierConfig"
 import styles from "./InspectionTierIntro.module.scss"
 
 function InspectionTierIntro() {
-  const tiers = [
-    {
-      ...TIER_CONFIG[TIER_KEYS.PRIMARY],
-      badgeClass: styles.badgePrimary,
-    },
-    {
-      ...TIER_CONFIG[TIER_KEYS.REQUIRED],
-      badgeClass: styles.badgeInfo,
-    },
-    {
-      ...TIER_CONFIG[TIER_KEYS.OPTIONAL],
-      badgeClass: styles.badgeNeutral,
-    },
-  ]
-
   return (
-    <div className={styles.introContainer}>
-      <div className={styles.introCardsGrid}>
-        {tiers.map((tier) => (
-          <div key={tier.key} className={styles.introCard}>
-            <div className={styles.cardHeader}>
-              <Chip
-                label={`Nhóm ${tier.tierNumber}`}
-                size="small"
-                className={tier.badgeClass}
-              />
-              <h3 className={styles.cardTitle}>{tier.shortLabel}</h3>
-            </div>
-            <p className={styles.cardDesc}>{tier.description}</p>
+    <details className={styles.help}>
+      <summary>
+        <ExpandMoreOutlinedIcon fontSize="small" />
+        Ý nghĩa các nhóm duyệt
+      </summary>
+      <dl>
+        {Object.values(TIER_CONFIG).map(tier => (
+          <div key={tier.shortLabel}>
+            <dt>{tier.shortLabel}</dt>
+            <dd>{tier.description}</dd>
           </div>
         ))}
-      </div>
-    </div>
+      </dl>
+    </details>
   )
 }
 

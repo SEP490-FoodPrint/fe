@@ -2,7 +2,7 @@ import React from "react"
 import PropTypes from "prop-types"
 import { Eye } from "lucide-react"
 import DeliveryStatusBadge from "./DeliveryStatusBadge"
-import { approvalProgress, groupDeliveriesByRound, groupSummary } from "./deliveryGroups"
+import { approvalProgress, approvalProgressLabel, groupDeliveriesByRound, groupSummary } from "./deliveryGroups"
 import styles from "./DeliveryMobileCards.module.scss"
 import { deliveryTimeLines } from "src/utils/deliveryTime"
 
@@ -37,7 +37,7 @@ export default function DeliveryMobileCards({ deliveries, onSelectDelivery }) {
                   <div className={styles.infoRow}>
                     <span className={styles.label}>Bộ phận đã ký:</span>
                     <span className={styles.value}>
-                      {progress.rejected ? "Có bộ phận từ chối" : `${progress.approved}/${progress.total}`}
+                      {approvalProgressLabel(progress)}
                     </span>
                   </div>
                   {item.requestNo && (

@@ -1,51 +1,67 @@
 .deliveryInspectionRolesPage {
-  padding: var(--space-6);
-  max-width: 1200px;
+  max-width: 58rem;
   margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
+
+  .pageTitle {
+    margin: 0 0 var(--space-5);
+    color: var(--text-primary);
+    font-size: var(--text-3xl);
+    font-weight: var(--font-bold);
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .configurationPanel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+  }
+
+  .configurationHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-4) var(--space-6);
+    border-bottom: 1px solid var(--border-default);
+
+    h2 {
+      margin: 0;
+      font-size: var(--text-base);
+      font-weight: var(--font-semibold);
+    }
+
+    p {
+      margin: 0;
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+    }
+  }
+
+  .helpContainer {
+    margin-top: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+
+  .configurationStatus {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-6);
+  }
 
   @media (max-width: 600px) {
-    padding: var(--space-4);
+    padding: var(--space-5) var(--space-4);
+
+    .pageTitle {
+      font-size: var(--text-2xl);
+    }
+
+    .configurationHeader,
+    .configurationStatus {
+      padding-inline: var(--space-4);
+    }
   }
-}
-
-.pageHeader {
-  margin-bottom: var(--space-6);
-}
-
-.pageTitle {
-  font-size: var(--text-2xl);
-  font-weight: var(--font-bold);
-  color: var(--text-primary);
-  margin: 0 0 var(--space-2) 0;
-}
-
-.pageSubtitle {
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-  line-height: var(--leading-relaxed);
-  margin: 0;
-}
-
-.alertBanner {
-  margin-bottom: var(--space-6);
-  border-radius: var(--radius-md);
-}
-
-.loadingContainer {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 300px;
-}
-
-.errorContainer {
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
-  margin-top: var(--space-4);
 }

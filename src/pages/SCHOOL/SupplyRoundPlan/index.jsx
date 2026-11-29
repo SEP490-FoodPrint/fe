@@ -15,19 +15,43 @@ function todayInVietnam() {
 export default function SupplyRoundPlan() {
   // Mở đúng ngày/đợt từ danh sách phiếu nhập (?date=YYYY-MM-DD&batchNo=1|2).
   const [searchParams, setSearchParams] = useSearchParams()
+  const today = todayInVietnam()
   const initialDate = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get("date") || "")
     ? searchParams.get("date")
-    : todayInVietnam()
-  const initialBatch = searchParams.get("batchNo") === "2" ? "2" : "1"
+    : today
+  const batchParam = searchParams.get("batchNo")
+  const initialBatch = batchParam === "2" ? "2" : "1"
   const [date, setDate] = useState(initialDate)
   const [batchNo, setBatchNo] = useState(initialBatch)
+  // Mở từ sidebar (không có đợt trên URL): hôm nay, ưu tiên Đợt 2 nếu còn món kho phải xử lý.
+  const [ready, setReady] = useState(batchParam === "1" || batchParam === "2")
 
   useEffect(() => {
+    if (ready) return undefined
+    let active = true
+    SupplyRoundService.get({ date: initialDate, batchNo: "2" })
+      .then(result => {
+        const pending = (result?.data?.dishes || []).some(dish =>
+          ["PENDING_WAREHOUSE", "PLAN_FAILED", "REPLAN_REQUIRED"].includes(dish.status),
+        )
+        if (active && pending) setBatchNo("2")
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setReady(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [ready, initialDate])
+
+  useEffect(() => {
+    if (!ready) return
     const next = new URLSearchParams(searchParams)
     next.set("date", date)
     next.set("batchNo", batchNo)
     if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true })
-  }, [date, batchNo, searchParams, setSearchParams])
+  }, [ready, date, batchNo, searchParams, setSearchParams])
   const [round, setRound] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -41,7 +65,15 @@ export default function SupplyRoundPlan() {
       setError("")
       setRound(null)
       try {
-        const result = await SupplyRoundService.get({ date, batchNo })
+        // Đợt hôm nay: kho đồng bộ lại các bước tự động trước khi xem; tài khoản chỉ có quyền xem dùng GET.
+        const result =
+          date === todayInVietnam()
+            ? await SupplyRoundService.sync({ date, batchNo }).catch(failure =>
+                failure.response?.status === 403
+                  ? SupplyRoundService.get({ date, batchNo })
+                  : Promise.reject(failure),
+              )
+            : await SupplyRoundService.get({ date, batchNo })
         if (active) setRound(result.data)
       } catch (failure) {
         if (active) setError(failure.response?.data?.message || "Không thể tải kế hoạch đợt giao.")
@@ -49,9 +81,9 @@ export default function SupplyRoundPlan() {
         if (active) setLoading(false)
       }
     }
-    if (date) void load()
+    if (date && ready) void load()
     return () => { active = false }
-  }, [date, batchNo, reload])
+  }, [ready, date, batchNo, reload])
 
   async function changeDish(dish, action) {
     setWorking(dish.id)
@@ -83,7 +115,14 @@ export default function SupplyRoundPlan() {
       {!date && <Alert severity="info">Chọn ngày giao để xem kế hoạch.</Alert>}
       {date && loading && <Skeleton variant="rounded" height={160} />}
       {date && !loading && error && <Alert severity="error" action={<Button onClick={() => setReload(value => value + 1)}>Tải lại</Button>}>{error}</Alert>}
-      {date && !loading && current && <RoundPlanDetails round={current} working={working} onAction={changeDish} />}
+      {date && !loading && current && !current.actionable && (
+        <Alert severity="info">
+          {date < today ? "Đợt giao đã qua, chỉ xem." : "Chưa đến ngày giao, chỉ xem."}
+        </Alert>
+      )}
+      {date && !loading && current && (
+        <RoundPlanDetails round={current} working={working} actionable={Boolean(current.actionable)} onAction={changeDish} />
+      )}
     </section>
   )
 }

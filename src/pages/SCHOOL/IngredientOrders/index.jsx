@@ -68,6 +68,37 @@ export default function IngredientOrders() {
 
   // Dữ liệu Phiếu giao nhận & Thực đơn duyệt
   const [deliveries, setDeliveries] = useState([])
+  // Đợt 2 nấu riêng: theo ngày giao, đợt có món cần bổ sung lưu mẫu hay không (REQUIRED/NOT_REQUIRED/PENDING).
+  const [sampleTopUpByDate, setSampleTopUpByDate] = useState({})
+  useEffect(() => {
+    if (cookingMode !== "SEPARATE_BY_LOT") return undefined
+    const dates = [
+      ...new Set(
+        deliveries
+          .filter(
+            item =>
+              item.batchType === "BATCH_2" &&
+              item.deliveryDate &&
+              !["RECEIVED", "COMPLETED", "CANCELLED"].includes(item.status),
+          )
+          .map(item => String(item.deliveryDate).slice(0, 10)),
+      ),
+    ]
+    if (!dates.length) return undefined
+    let active = true
+    Promise.all(
+      dates.map(date =>
+        SupplyRoundService.get({ date, batchNo: "2" })
+          .then(result => [date, result?.data?.sampleTopUp ?? null])
+          .catch(() => [date, null]),
+      ),
+    ).then(entries => {
+      if (active) setSampleTopUpByDate(Object.fromEntries(entries))
+    })
+    return () => {
+      active = false
+    }
+  }, [deliveries, cookingMode])
   const [approvedMenus, setApprovedMenus] = useState([])
   const [loading, setLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
@@ -351,6 +382,7 @@ export default function IngredientOrders() {
                 onAddBatch2={handleAddBatch2}
                 onConfirmSample={handleConfirmSample}
                 cookingMode={cookingMode}
+                sampleTopUpByDate={sampleTopUpByDate}
               />
 
               {/* Phân trang */}

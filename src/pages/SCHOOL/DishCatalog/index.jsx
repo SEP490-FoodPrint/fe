@@ -37,6 +37,18 @@ import GradeRecipeFields, {
 import MenuService from "src/services/MenuService"
 import styles from "./index.module.scss"
 
+/** Ngày đầu tiên được sửa món: sau ngày ăn cuối cùng còn khóa (YYYY-MM-DD). */
+const dishUnlockDateLabel = lockedUntil => {
+  const date = new Date(`${lockedUntil}T00:00:00Z`)
+  if (Number.isNaN(date.getTime())) return ""
+  date.setUTCDate(date.getUTCDate() + 1)
+  return date.toLocaleDateString("vi-VN", { timeZone: "UTC" })
+}
+const dishLockMessage = dish =>
+  dish?.editLock?.locked
+    ? `Món đang dùng trong thực đơn đã gửi duyệt hoặc đã duyệt. Có thể sửa từ ngày ${dishUnlockDateLabel(dish.editLock.lockedUntil)}.`
+    : ""
+
 /* ─── Helpers ────────────────────────────────────── */
 const CAT_STYLE = {
   RICE_STARCH: styles.catRice,
@@ -1686,9 +1698,16 @@ export default function DishCatalogPage() {
 
                 {/* Footer chi tiết */}
                 <div className={styles.detailModalFooter}>
+                  {dishLockMessage(viewingDish) && (
+                    <span className={styles.detailLockNote} role="status">
+                      {dishLockMessage(viewingDish)}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className={styles.detailFooterEditBtn}
+                    disabled={Boolean(viewingDish?.editLock?.locked)}
+                    title={dishLockMessage(viewingDish) || undefined}
                     onClick={() => {
                       const target = viewingDish
                       setViewingDish(null)

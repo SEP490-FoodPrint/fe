@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react"
 import {
   Alert,
-  Box,
   Button,
   CircularProgress,
   Dialog,
@@ -10,7 +9,7 @@ import {
   DialogContentText,
   DialogTitle,
 } from "@mui/material"
-import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined"
+import { NO_DATA_TEXT } from "src/constants/ui"
 import notice from "src/components/Notice"
 import SchoolService from "src/services/SchoolService"
 import InspectionTierIntro from "./component/InspectionTierIntro"
@@ -18,7 +17,6 @@ import InspectionRoleTierTable from "./component/InspectionRoleTierTable"
 import InspectionTierActions from "./component/InspectionTierActions"
 import {
   TIER_KEYS,
-  ROLE_CODES,
   DEFAULT_TIER_CONFIG,
 } from "./component/inspectionTierConfig"
 import "./style.scss"
@@ -114,15 +112,13 @@ function DeliveryInspectionRoles() {
       r => r.tier === TIER_KEYS.PRIMARY,
     ).length
     if (primaryCount === 0) {
-      return "Phải chọn đúng một người duyệt chính (Nhóm 1)"
+      return "Chọn một vai trò duyệt chính để lưu cấu hình."
     }
     if (primaryCount > 1) {
-      return "Chỉ được phép chọn tối đa một người duyệt chính"
+      return "Chỉ được chọn một vai trò duyệt chính."
     }
     return ""
   }, [roles])
-
-  const isValid = !validationError
 
   // 6. Thực hiện lưu cấu hình
   const handleConfirmSave = async () => {
@@ -160,58 +156,50 @@ function DeliveryInspectionRoles() {
 
   return (
     <div className="deliveryInspectionRolesPage">
-      <div className="pageHeader">
-        <h1 className="pageTitle">Cấu hình Nhóm Duyệt Kiểm Nhận Nguyên Liệu</h1>
-        <p className="pageSubtitle">
-          Thiết lập vai trò duyệt chính và các bộ phận bắt buộc khi tiếp nhận
-          nguyên liệu tại trường học.
-        </p>
-      </div>
-
-      {!configured && !loading && !error && (
-        <Alert severity="info" className="alertBanner">
-          Trường hiện đang áp dụng cấu hình mặc định (Bếp trưởng duyệt chính,
-          Kho &amp; Dinh dưỡng bắt buộc). Bấm <strong>Lưu cấu hình</strong> để
-          xác nhận cấu hình riêng cho trường.
-        </Alert>
-      )}
+      <h1 className="pageTitle">Phân quyền duyệt nguyên liệu</h1>
 
       {loading ? (
-        <div className="loadingContainer">
-          <CircularProgress />
+        <div className="configurationStatus" role="status">
+          <CircularProgress size={24} aria-label="Đang tải cấu hình" />
         </div>
       ) : error ? (
-        <div className="errorContainer">
+        <div className="configurationStatus">
           <Alert severity="error">{error}</Alert>
-          <Button
-            variant="outlined"
-            startIcon={<RefreshOutlinedIcon />}
-            onClick={fetchConfig}
-          >
-            Thử lại
-          </Button>
+          <Button variant="outlined" onClick={fetchConfig}>Thử lại</Button>
+        </div>
+      ) : roles.length === 0 ? (
+        <div className="configurationStatus">
+          <p>{NO_DATA_TEXT}</p>
+          <Button variant="outlined" onClick={fetchConfig}>Thử lại</Button>
         </div>
       ) : (
         <>
-          <InspectionTierIntro />
+          <section className="configurationPanel" aria-labelledby="inspection-groups-title">
+            <header className="configurationHeader">
+              <h2 id="inspection-groups-title">Nhóm duyệt theo vai trò</h2>
+              {!configured && <p>Đang dùng cấu hình mặc định</p>}
+            </header>
 
-          <InspectionRoleTierTable
-            roles={roles}
-            onChangeTier={handleChangeRoleTier}
-          />
+            <InspectionRoleTierTable
+              roles={roles}
+              onChangeTier={handleChangeRoleTier}
+              saving={saving}
+            />
 
-          <InspectionTierActions
-            onReset={handleResetToDefault}
-            onSave={() => setConfirmOpen(true)}
-            isDirty={isDirty}
-            isValid={isValid}
-            saving={saving}
-            validationError={validationError}
-          />
+            <InspectionTierActions
+              onReset={handleResetToDefault}
+              onSave={() => setConfirmOpen(true)}
+              isDirty={isDirty}
+              saving={saving}
+              validationError={validationError}
+            />
+          </section>
+          <div className="helpContainer">
+            <InspectionTierIntro />
+          </div>
         </>
       )}
 
-      {/* Confirm Save Dialog */}
       <Dialog
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
@@ -219,24 +207,21 @@ function DeliveryInspectionRoles() {
         aria-describedby="confirm-save-dialog-description"
       >
         <DialogTitle id="confirm-save-dialog-title">
-          Xác nhận lưu cấu hình duyệt kiểm nhận
+          Lưu cấu hình duyệt?
         </DialogTitle>
         <DialogContent>
           <DialogContentText id="confirm-save-dialog-description">
-            Cấu hình mới chỉ áp dụng cho các xe xác nhận đến sau thời điểm lưu.
-            Các đợt đang kiểm tra sẽ giữ nguyên cấu hình snapshot cũ. Bạn có
-            chắc chắn muốn lưu thay đổi này?
+            Cấu hình mới áp dụng cho các đợt giao có xe đến sau khi lưu.
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ padding: "var(--space-3) var(--space-4)" }}>
-          <Button onClick={() => setConfirmOpen(false)} color="inherit">
+          <Button onClick={() => setConfirmOpen(false)} color="inherit" autoFocus>
             Hủy
           </Button>
           <Button
             onClick={handleConfirmSave}
             variant="contained"
             color="primary"
-            autoFocus
           >
             Đồng ý lưu
           </Button>

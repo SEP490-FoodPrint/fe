@@ -20,11 +20,22 @@ export function approvalProgress(item) {
     };
   }
   const approvals = item?.deliveryApprovals || [];
+  const required = Array.isArray(item?.requiredRoles)
+    ? item.requiredRoles.filter((role) => role.tier !== "OPTIONAL")
+    : null;
   return {
     approved: approvals.filter((approval) => approval.decision === "APPROVE").length,
-    total: item?.requiredRoles?.length || 4,
+    // Không đoán số bộ phận khi API không trả cấu hình duyệt.
+    total: required ? required.length : null,
     rejected: approvals.some((approval) => approval.decision === "REJECT"),
   };
+}
+
+/** Nhãn tiến độ ký duyệt; thiếu dữ liệu cấu hình thì hiện "—". */
+export function approvalProgressLabel(progress, suffix = "") {
+  if (progress.rejected) return "Có bộ phận từ chối";
+  if (progress.total === null) return "—";
+  return `${progress.approved}/${progress.total}${suffix}`;
 }
 
 export function groupDeliveriesByRound(items = []) {

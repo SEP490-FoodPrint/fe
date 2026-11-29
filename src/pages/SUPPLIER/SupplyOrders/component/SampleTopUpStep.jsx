@@ -50,8 +50,6 @@ export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) 
     groups.length > 0 &&
     groups.every((group) => group.approved !== false)
   const allChecked = lots.every((lot) => checked[lot.ingredientLotId])
-  const nothingToAdd =
-    stage === "TOP_UP_PENDING" && groups.every((group) => !group.lots.length)
 
   return (
     <section className={workflow.workflowCard} aria-labelledby="sample-step-heading">
@@ -76,11 +74,6 @@ export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) 
             Hệ thống lập mẻ khi các nhà cung cấp của món đã khai báo lô. Nguyên liệu nào đã
             lập mẻ sẽ hiện ngay lượng cần chuẩn bị thêm để bạn chuẩn bị trước; nút xác nhận mở
             khi kho trường đã duyệt mọi món dùng nguyên liệu của đơn.
-          </div>
-        )}
-        {nothingToAdd && (
-          <div className={styles.doneBox} role="status">
-            Đơn này không cần bổ sung lưu mẫu. Bấm xác nhận để chuyển sang bước vận chuyển.
           </div>
         )}
         <ul className={styles.ingredientList}>
@@ -185,6 +178,15 @@ SampleTopUpStep.propTypes = {
 }
 
 /** Bước 4: nhập giờ dự kiến đến và biển số xe cho chuyến đã khai báo lô. */
+/** Chuyến sang bước vận chuyển mà không có lượng lấy thêm nào: bước 3 được bỏ qua. */
+export function topUpSkipped(delivery) {
+  const items = Array.isArray(delivery?.items) ? delivery.items : []
+  return (
+    delivery?.preparationStage === "READY_TO_DISPATCH" &&
+    !items.some((item) => Number(item.sampleTopUpQuantity) > 0)
+  )
+}
+
 export function SampleDispatchStep({ delivery, busy, error, onDispatch }) {
   const [expectedArrivalLocal, setExpectedArrivalLocal] = useState("")
   const [vehiclePlate, setVehiclePlate] = useState("")
@@ -207,7 +209,9 @@ export function SampleDispatchStep({ delivery, busy, error, onDispatch }) {
       <div className={workflow.cardBody}>
         {delivery?.deliveryNo && (
           <div className={styles.doneBox} role="status">
-            {`Chuyến ${delivery.deliveryNo} đã khai báo lô và chuẩn bị đủ phần lưu mẫu.`}
+            {topUpSkipped(delivery)
+              ? `Chuyến ${delivery.deliveryNo} không cần bổ sung lưu mẫu. Nhập thông tin vận chuyển để giao.`
+              : `Chuyến ${delivery.deliveryNo} đã khai báo lô và chuẩn bị đủ phần lưu mẫu.`}
           </div>
         )}
         <div className={workflow.logisticsGrid}>

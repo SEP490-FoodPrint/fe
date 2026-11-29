@@ -1,4 +1,5 @@
 import { isVietnamWeekend, WEEKEND_LOCK_MESSAGE } from "src/utils/weekend";
+import { NO_DATA_TEXT } from "src/constants/ui";
 import { formatAllocationDecimal as fmt, sumAllocationPortions as sumPortions, compareAllocationPortions as compare } from "src/utils/allocationDecimal";
 import React, { useState } from "react";
 import {
@@ -30,11 +31,10 @@ function AllocationRow({ title, summary, icon, badge, expanded, onChange, childr
   );
 }
 
-// `meal` cố định theo khung giờ bữa của trường (cùng quy tắc với Chế biến), không cho chọn tay.
-export default function AllocationDetails({ data, dirty, saving, onDiscard, onConfirm, meal, locked = isVietnamWeekend() }) {
+export default function AllocationDetails({ data, dirty, saving, onDiscard, onConfirm, meal, onMealChange, locked = isVietnamWeekend() }) {
   const [groupBy, setGroupBy] = useState("batch");
   const [expandedBatches, setExpandedBatches] = useState(() => new Set());
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmMeal, setConfirmMeal] = useState(null);
   const [selectedClassDetail, setSelectedClassDetail] = useState(null);
 
   const { distribution, grades } = data || {};
@@ -71,10 +71,11 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
     (!demand.demandFinalized || compare(demand.allocatedPortions || 0, demand.requiredPortions) < 0);
   // Cảnh báo chỉ tính các bữa đang xem, không cộng dồn lớp của bữa khác.
   const incomplete = visibleDemands.filter(isIncomplete);
-  const incompleteOtherMeals = (distribution?.demands || []).filter(
-    (demand) => !visibleMeals.includes(demand.mealType) && isIncomplete(demand),
-  );
-  const delivered = distribution?.status === "DISTRIBUTED";
+  const mealDistribution = data?.mealDistribution?.find((entry) => entry.mealType === meal);
+  const delivered = mealDistribution?.status === "DISTRIBUTED";
+  const ready = mealDistribution?.status === "READY";
+  const canConfirm = ready && !saving && !dirty && !locked;
+  const mealLabel = mealLabels[meal]?.toLowerCase() ?? NO_DATA_TEXT;
   const allVisibleBatchKeys = grades && Array.isArray(grades) && grades.length > 0
     ? grades.flatMap((g) =>
         (g.dishes || [])
@@ -160,7 +161,23 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
   return (
     <div className={styles.details}>
       <div className={styles.toolbar}>
-        {meal && <strong className={styles.mealLabel}>{mealLabels[meal]}</strong>}
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={meal}
+          aria-label="Bữa ăn"
+          disabled={saving}
+          onChange={(_, value) => {
+            if (value) {
+              setConfirmMeal(null);
+              onMealChange(value);
+            }
+          }}
+        >
+          {mealTypes.map((type) => (
+            <ToggleButton key={type} value={type}>{mealLabels[type]}</ToggleButton>
+          ))}
+        </ToggleButtonGroup>
 
         <div className={styles.viewSwitch}>
           <ToggleButtonGroup
@@ -412,11 +429,6 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
           Còn {incomplete.length} lớp chưa chốt hoặc chưa được phân bổ đủ suất ăn{meal ? ` trong ${mealLabels[meal].toLowerCase()}` : ""}.
         </Alert>
       )}
-      {incomplete.length === 0 && incompleteOtherMeals.length > 0 && !delivered && (
-        <Alert severity="info">
-          Bữa đang xem đã đủ. Còn {incompleteOtherMeals.length} lớp ở bữa còn lại chưa chốt hoặc chưa đủ suất nên chưa xác nhận giao cả ngày được.
-        </Alert>
-      )}
 
       {dirty && (
         <Alert
@@ -436,37 +448,40 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
           <CheckCircle2 size={16} />
           <span>
             {delivered
-              ? "Suất ăn hôm nay đã được xác nhận bàn giao."
-              : distribution?.canConfirmDistribution
-              ? "Đã sẵn sàng xác nhận giao suất ăn trong ngày."
-              : "Hoàn tất phân bổ đủ suất trước khi xác nhận giao."}
+              ? `Suất ăn ${mealLabel} đã được xác nhận bàn giao.`
+              : ready
+              ? `Đã sẵn sàng xác nhận giao ${mealLabel}.`
+              : mealDistribution?.blockedByLunch
+              ? mealDistribution.message || NO_DATA_TEXT
+              : "Hoàn tất phân bổ đủ suất của bữa này trước khi xác nhận giao."}
           </span>
         </div>
 
         <Button
           variant="contained"
-          disabled={!distribution?.canConfirmDistribution || saving || dirty || locked}
+          disabled={!canConfirm}
           title={locked ? WEEKEND_LOCK_MESSAGE : undefined}
-          onClick={() => setConfirmOpen(true)}
+          onClick={() => setConfirmMeal(meal)}
         >
-          {delivered ? "Đã giao suất ăn" : "Xác nhận giao cả ngày"}
+          {`${delivered ? "Đã giao" : "Xác nhận giao"} ${mealLabel}`}
         </Button>
       </div>
 
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Xác nhận giao suất ăn</DialogTitle>
+      <Dialog open={Boolean(confirmMeal && confirmMeal === meal)} onClose={() => setConfirmMeal(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Xác nhận giao {mealLabel}</DialogTitle>
         <DialogContent>
           <p>
-            Bạn có chắc chắn muốn xác nhận bàn giao toàn bộ suất ăn trong ngày {data?.date || "hôm nay"}?
+            Xác nhận bàn giao toàn bộ suất ăn của {mealLabel}?
           </p>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirmOpen(false)}>Hủy</Button>
+          <Button onClick={() => setConfirmMeal(null)}>Hủy</Button>
           <Button
             variant="contained"
+            disabled={!canConfirm}
             onClick={() => {
-              setConfirmOpen(false);
-              onConfirm?.();
+              setConfirmMeal(null);
+              onConfirm(confirmMeal);
             }}
           >
             Đồng ý

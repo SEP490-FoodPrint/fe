@@ -22,7 +22,7 @@ import styles from "./ClassTable.module.scss"
 
 const formatDate = value => (value ? new Date(value).toLocaleDateString("vi-VN") : "")
 
-function ClassTable({ classes, loading, canManage, canEditGrade, filtered, onAssign, onRemove, onEdit, onToggleStatus }) {
+function ClassTable({ classes, loading, canManage, canEditGrade, statusLocked = false, filtered, onAssign, onRemove, onEdit, onToggleStatus }) {
   const [menu, setMenu] = useState(null)
 
   if (loading) return <Skeleton variant="rounded" height={320} />
@@ -148,14 +148,14 @@ function ClassTable({ classes, loading, canManage, canEditGrade, filtered, onAss
           <ListItemText>Sửa thông tin lớp</ListItemText>
         </MenuItem>
         {menu?.item?.status === "ACTIVE" ? (
-          <MenuItem onClick={() => runMenuAction(onToggleStatus)} className={styles.dangerItem}>
+          <MenuItem onClick={() => runMenuAction(onToggleStatus)} className={styles.dangerItem} disabled={statusLocked}>
             <ListItemIcon className={styles.dangerItem}>
               <PauseCircle size={16} />
             </ListItemIcon>
             <ListItemText>Ngừng hoạt động</ListItemText>
           </MenuItem>
         ) : (
-          <MenuItem onClick={() => runMenuAction(onToggleStatus)}>
+          <MenuItem onClick={() => runMenuAction(onToggleStatus)} disabled={statusLocked}>
             <ListItemIcon>
               <PlayCircle size={16} />
             </ListItemIcon>
@@ -172,6 +172,7 @@ ClassTable.propTypes = {
   loading: PropTypes.bool.isRequired,
   canManage: PropTypes.bool.isRequired,
   canEditGrade: PropTypes.bool.isRequired,
+  statusLocked: PropTypes.bool,
   filtered: PropTypes.bool.isRequired,
   onAssign: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,

@@ -247,10 +247,12 @@ export default function KitchenMealAllocation() {
   const [data, setData] = useState(null)
   const [meal, setMeal] = useState(() => mealByTime(null).toUpperCase())
   const [mealTimes, setMealTimes] = useState(null)
-  // Bữa theo khung giờ của trường, dùng cố định cho tab Thông tin phân bổ.
+  // Mặc định xem bữa theo khung giờ của trường.
   const [scheduledMeal, setScheduledMeal] = useState(() =>
     mealByTime(null).toUpperCase(),
   )
+  const [selectedDetailsMeal, setSelectedDetailsMeal] = useState(null)
+  const detailsMeal = selectedDetailsMeal ?? scheduledMeal
   const { confirm, element: confirmElement } = useConfirmAction()
   const [draft, setDraft] = useState({})
   const [openBatchKeys, setOpenBatchKeys] = useState([])
@@ -623,10 +625,20 @@ export default function KitchenMealAllocation() {
     }
   }
 
-  async function confirmDistribution() {
-    if (saving || dirty || !data?.distribution?.canConfirmDistribution) return
+  async function confirmDistribution(mealType) {
+    const distribution = data?.mealDistribution?.find(
+      entry => entry.mealType === mealType,
+    )
     if (
-      data.hasUnappliedDrafts &&
+      mealType !== detailsMeal ||
+      loading ||
+      saving ||
+      dirty ||
+      distribution?.status !== "READY"
+    )
+      return
+    if (
+      distribution.hasUnappliedDrafts &&
       !window.confirm(
         "Xác nhận giao theo bản phân bổ đã áp dụng? Các bản nháp chưa áp dụng sẽ không được dùng.",
       )
@@ -634,8 +646,19 @@ export default function KitchenMealAllocation() {
       return
     setSaving(true)
     try {
-      setData(await MealAllocationService.confirmDistribution(data.revision))
-      notice({ msg: "Đã xác nhận giao suất ăn trong ngày.", isSuccess: true })
+      const result = await MealAllocationService.confirmDistribution(
+        data.revision,
+        mealType,
+      )
+      setData(result)
+      setLoadVersion(v => v + 1)
+      notice({
+        msg:
+          mealType === "LUNCH"
+            ? "Đã xác nhận giao bữa trưa."
+            : "Đã xác nhận giao bữa xế.",
+        isSuccess: true,
+      })
     } catch (error) {
       if (error.response?.status === 409) setLoadVersion(v => v + 1)
       notice({ msg: error.message, isSuccess: false })
@@ -1002,7 +1025,8 @@ export default function KitchenMealAllocation() {
           <AllocationDetails
             data={data}
             dirty={dirty}
-            meal={scheduledMeal}
+            meal={detailsMeal}
+            onMealChange={setSelectedDetailsMeal}
             saving={saving}
             onDiscard={() => setDraft({})}
             onConfirm={confirmDistribution}
