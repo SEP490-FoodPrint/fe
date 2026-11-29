@@ -8,6 +8,7 @@ export default function Traceability() {
     <TraceabilityView
       listMeals={BlockchainProofService.listGradeMeals}
       getChain={BlockchainProofService.getGradeChain}
+      showRetryHint
     />
   )
 }
