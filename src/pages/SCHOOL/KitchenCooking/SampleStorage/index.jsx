@@ -11,6 +11,8 @@ import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 
 import SampleStorageService from "src/services/SampleStorageService";
+import { storageEditBlock } from "./storageEditLock";
+import notice from "src/components/Notice";
 import CreateStorageModal from "./component/CreateStorageModal";
 import EditStorageModal from "./component/EditStorageModal";
 import StorageDetailModal from "./component/StorageDetailModal";
@@ -76,6 +78,11 @@ export default function SampleStorage() {
   };
 
   const handleOpenEdit = (unit) => {
+    const block = storageEditBlock(unit);
+    if (block) {
+      notice({ msg: block, type: "warning" });
+      return;
+    }
     setSelectedUnit(unit);
     setIsEditOpen(true);
   };
