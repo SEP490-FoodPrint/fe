@@ -365,7 +365,7 @@ export const MenuItemSchool = () => [
     key: ROUTER.SCHOOL_KITCHEN_TRACEABILITY,
     label: "Truy xuất nguồn gốc",
     icon: <AccountTreeOutlinedIcon />,
-    roles: [ROLES.SCHOOL_KITCHEN_STAFF, ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.SCHOOL_MANAGEMENT_BOARD],
+    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
   },
   {
     key: "SCHOOL_KITCHEN_CONFIGURATION",

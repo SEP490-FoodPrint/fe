@@ -399,9 +399,9 @@ const routes = [
             ],
           },
 
-          // Truy xuất nguồn gốc bữa ăn: những vai trò có quyền traceability.view ở BE
+          // Truy xuất nguồn gốc bữa ăn: chỉ Ban giám hiệu
           {
-            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_KITCHEN_STAFF, ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.SCHOOL_MANAGEMENT_BOARD]} />,
+            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_MANAGEMENT_BOARD]} />,
             children: [
               { path: ROUTER.SCHOOL_KITCHEN_TRACEABILITY, element: <LazyWrapper><Traceability /></LazyWrapper> },
             ],
