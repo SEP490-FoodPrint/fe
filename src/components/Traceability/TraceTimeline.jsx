@@ -9,7 +9,7 @@ import styles from "./TraceTimeline.module.scss"
 const ICONS = Object.fromEntries(PHASES.map(phase => [phase.key, phase.icon]))
 
 /** Vertical journey, newest step last; a changed or missing step stands out in place. */
-export default function TraceTimeline({ stops, checked }) {
+export default function TraceTimeline({ stops, checked, showRetryHint = false }) {
   const [open, setOpen] = useState(() => new Set(stops.filter(stop => stop.state === "BROKEN").map(stop => stop.key)))
   const toggle = key => setOpen(current => {
     const next = new Set(current)
@@ -66,7 +66,7 @@ export default function TraceTimeline({ stops, checked }) {
                     Chi tiết niêm phong
                     <ChevronDown size={16} className={isOpen ? styles.chevronOpen : ""} aria-hidden />
                   </button>
-                  {isOpen && <TraceStopProofs proofs={stop.proofs} />}
+                  {isOpen && <TraceStopProofs proofs={stop.proofs} showRetryHint={showRetryHint} />}
                 </>
               )}
             </div>
@@ -80,4 +80,5 @@ export default function TraceTimeline({ stops, checked }) {
 TraceTimeline.propTypes = {
   stops: PropTypes.arrayOf(PropTypes.object).isRequired,
   checked: PropTypes.bool,
+  showRetryHint: PropTypes.bool,
 }

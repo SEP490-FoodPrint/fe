@@ -18,8 +18,15 @@ const LINK_STATES = {
   NOT_LINKED: { tone: "neutral", label: "chưa liên kết" },
 }
 
+/** Where school staff can resend a failed seal; kinds without a school-side retry get no hint. */
+const RETRY_HINTS = {
+  deliveries: "Có thể gửi lại trong chi tiết phiếu ở trang Kiểm nhận nguyên liệu.",
+  "cooking-batches": "Có thể gửi lại trong chi tiết mẻ nấu.",
+  "retained-samples": "Có thể gửi lại trong chi tiết mẻ nấu, mục mẫu lưu.",
+}
+
 /** The proofs behind one stop: what was sealed, when, and what the last check found. */
-export default function TraceStopProofs({ proofs }) {
+export default function TraceStopProofs({ proofs, showRetryHint = false }) {
   return (
     <ul className={styles.list}>
       {proofs.map(proof => {
@@ -57,8 +64,8 @@ export default function TraceStopProofs({ proofs }) {
               </ul>
             )}
 
-            {proof.lastError && proof.transactionStatus === "FAILED" && (
-              <p className={`${styles.result} ${styles.warning}`}>{proof.lastError}</p>
+            {showRetryHint && proof.transactionStatus === "FAILED" && RETRY_HINTS[proof.kind] && (
+              <p className={`${styles.result} ${styles.warning}`}>{RETRY_HINTS[proof.kind]}</p>
             )}
 
             {proof.explorerUrl && (
@@ -75,4 +82,6 @@ export default function TraceStopProofs({ proofs }) {
 
 TraceStopProofs.propTypes = {
   proofs: PropTypes.arrayOf(PropTypes.object).isRequired,
+  /** Staff only: say where a failed seal can be resent. */
+  showRetryHint: PropTypes.bool,
 }
