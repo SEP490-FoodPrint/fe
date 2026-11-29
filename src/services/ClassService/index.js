@@ -8,6 +8,7 @@ import {
   apiGetEligibleTeachers,
   apiHomeroomTeacher,
   apiImportClasses,
+  apiMealPortionLock,
   apiUpdateClass,
 } from "./urls"
 
@@ -28,6 +29,10 @@ const changeClassStatus = (classId, status) =>
 const copyClasses = (fromAcademicYear, toAcademicYear) =>
   http.post(apiCopyClasses, { fromAcademicYear, toAcademicYear }, silent)
 
+// Năm học đang có ngày chạy quy trình suất ăn thì khóa số suất, khối và trạng thái lớp.
+const getMealPortionLock = academicYear =>
+  http.get(apiMealPortionLock, { params: { academicYear }, ...silent })
+
 // rows: các dòng đã đọc từ file Excel; dryRun = true chỉ kiểm tra, không lưu.
 const importClasses = (academicYear, rows, dryRun) =>
   http.post(apiImportClasses, { academicYear, dryRun, rows }, silent)
@@ -43,6 +48,7 @@ const ClassService = {
   changeClassStatus,
   copyClasses,
   importClasses,
+  getMealPortionLock,
 }
 
 export default ClassService

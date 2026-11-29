@@ -35,7 +35,7 @@ const STATUS = {
 }
 
 // Nhập lớp từ Excel: đọc file → backend kiểm tra (dryRun) → xem trước từng dòng → lưu tất cả hoặc không.
-function ImportClassesDialog({ open, academicYear, writableYears, onClose, onDone }) {
+function ImportClassesDialog({ open, academicYear, writableYears, portionLockMessage = "", onClose, onDone }) {
   const [year, setYear] = useState("")
   const [file, setFile] = useState(null)
   const [rows, setRows] = useState(null)
@@ -190,6 +190,11 @@ function ImportClassesDialog({ open, academicYear, writableYears, onClose, onDon
         />
 
         {(busy === "read" || busy === "preview") && <LinearProgress />}
+        {portionLockMessage && year === academicYear && (
+          <Alert severity="warning">
+            {portionLockMessage} File có lớp mới với số suất lớn hơn 0 cho niên khóa {academicYear} sẽ bị từ chối.
+          </Alert>
+        )}
         {error && <Alert severity="error">{error}</Alert>}
 
         {summary && (
@@ -273,6 +278,7 @@ ImportClassesDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   academicYear: PropTypes.string.isRequired,
   writableYears: PropTypes.arrayOf(PropTypes.string).isRequired,
+  portionLockMessage: PropTypes.string,
   onClose: PropTypes.func.isRequired,
   onDone: PropTypes.func.isRequired,
 }
