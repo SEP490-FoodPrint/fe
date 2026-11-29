@@ -2,7 +2,7 @@ import React from "react"
 import PropTypes from "prop-types"
 import { Eye } from "lucide-react"
 import DeliveryStatusBadge from "./DeliveryStatusBadge"
-import { approvalProgress, groupDeliveriesByRound, groupSummary } from "./deliveryGroups"
+import { approvalProgress, approvalProgressLabel, groupDeliveriesByRound, groupSummary } from "./deliveryGroups"
 import styles from "./DeliveryTableView.module.scss"
 import { deliveryTimeLines } from "src/utils/deliveryTime"
 
@@ -55,7 +55,7 @@ export default function DeliveryTableView({ deliveries, onSelectDelivery }) {
                   </td>
                   <td>
                     <span className={progress.rejected ? styles.progressRejected : progress.approved === progress.total ? styles.progressDone : styles.progress}>
-                      {progress.rejected ? "Có bộ phận từ chối" : `${progress.approved}/${progress.total} bộ phận`}
+                      {approvalProgressLabel(progress, " bộ phận")}
                     </span>
                   </td>
                   <td className={styles.tdStatus}>
