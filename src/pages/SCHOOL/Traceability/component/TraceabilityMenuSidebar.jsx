@@ -1,6 +1,7 @@
 import React from "react";
 import PropTypes from "prop-types";
 import { CircularProgress } from "@mui/material";
+import DateField from "src/components/DateField";
 import {
   CalendarDays,
   ChevronRight,
@@ -120,17 +121,16 @@ export default function TraceabilityMenuSidebar({
       {/* Bộ lọc ngày/tháng/năm & khối */}
       <div className={styles.filterGroup}>
         <div className={styles.fieldBox}>
-          <label className={styles.fieldLabel} htmlFor="bgh-trace-date">
+          <span className={styles.fieldLabel} id="bgh-trace-date-label">
             <CalendarDays size={13} />
             <span>Ngày / tháng / năm</span>
-          </label>
-          <input
-            id="bgh-trace-date"
-            type="date"
-            className={styles.dateInput}
+          </span>
+          {/* Hiển thị dd/mm/yyyy cố định, không theo ngôn ngữ của trình duyệt */}
+          <DateField
+            className={styles.dateField}
             value={date}
-            onChange={(e) => {
-              if (e.target.value) onDateChange(e.target.value);
+            onChange={(value) => {
+              if (value) onDateChange(value);
             }}
           />
         </div>
