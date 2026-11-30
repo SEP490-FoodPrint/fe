@@ -1,6 +1,6 @@
 import React from "react";
 import PropTypes from "prop-types";
-import { Calendar, CalendarDays, Layers, QrCode, Utensils } from "lucide-react";
+import { Calendar, CalendarDays, Layers, Utensils } from "lucide-react";
 import { FormControl, InputAdornment, MenuItem, Select, Typography } from "@mui/material";
 import styles from "./MealDetailFilterBar.module.scss";
 
@@ -12,7 +12,6 @@ function compactWeekRange(rangeStr) {
 
 function MealDetailFilterBar({
   menuTitle,
-  totalDishes,
   availableWeeks,
   selectedWeekStartDate,
   onSelectWeek,
@@ -22,7 +21,6 @@ function MealDetailFilterBar({
   gradeBlocks,
   selectedBlockId,
   onSelectBlock,
-  onOpenTraceModal,
 }) {
   const hasBlocks = Array.isArray(gradeBlocks) && gradeBlocks.length > 0;
 
@@ -30,29 +28,20 @@ function MealDetailFilterBar({
     <section className={styles.filterSection} aria-label="Tiêu đề thực đơn và bộ lọc">
       <div className={styles.sectionInner}>
         {/* Tiêu đề thực đơn nằm phía trên thanh bộ lọc */}
-        <div className={styles.titleRow}>
-          <div className={styles.titleWithIcon}>
-            <span className={styles.utensilsBadge} aria-hidden="true">
-              <Utensils size={19} />
-            </span>
-            <Typography variant="h2" className={styles.menuTitle}>
-              {menuTitle || "Thực đơn bữa ăn học đường"}
-            </Typography>
-          </div>
-
-          {totalDishes > 0 && (
-            <div className={styles.summaryPill}>
-              <span className={styles.summaryDot} aria-hidden="true" />
-              <span>{totalDishes} món trong ngày</span>
-            </div>
-          )}
+        <div className={styles.titleWithIcon}>
+          <span className={styles.utensilsBadge} aria-hidden="true">
+            <Utensils size={19} />
+          </span>
+          <Typography variant="h2" className={styles.menuTitle}>
+            {menuTitle || "Thực đơn bữa ăn học đường"}
+          </Typography>
         </div>
 
         <div className={styles.filterContainer}>
           {/* Khối bộ lọc tích hợp Tuần · Ngày · Khối trên cùng 1 hàng */}
           <div className={styles.titleBarGroup}>
             {/* Chọn Tuần */}
-            <FormControl className={`${styles.segmentControl} ${styles.weekControl}`}>
+            <FormControl className={styles.segmentControl}>
               <Select
                 id="week-select"
                 value={selectedWeekStartDate || ""}
@@ -109,7 +98,7 @@ function MealDetailFilterBar({
             <span className={styles.segmentDivider} aria-hidden="true" />
 
             {/* Chọn Ngày */}
-            <FormControl className={`${styles.segmentControl} ${styles.dayControl}`}>
+            <FormControl className={styles.segmentControl}>
               <Select
                 id="day-select"
                 value={selectedDate || ""}
@@ -169,7 +158,7 @@ function MealDetailFilterBar({
             <span className={styles.segmentDivider} aria-hidden="true" />
 
             {/* Chọn Khối */}
-            <FormControl className={`${styles.segmentControl} ${styles.blockControl}`}>
+            <FormControl className={styles.segmentControl}>
               <Select
                 id="block-select"
                 value={hasBlocks ? selectedBlockId || "" : ""}
@@ -217,18 +206,6 @@ function MealDetailFilterBar({
               </Select>
             </FormControl>
           </div>
-
-          {onOpenTraceModal && (
-            <button
-              type="button"
-              className={styles.traceBtn}
-              onClick={onOpenTraceModal}
-              title="Truy xuất nguồn gốc bữa ăn của khối"
-            >
-              <QrCode size={18} />
-              <span>Truy xuất theo khối</span>
-            </button>
-          )}
         </div>
       </div>
     </section>
@@ -237,7 +214,6 @@ function MealDetailFilterBar({
 
 MealDetailFilterBar.propTypes = {
   menuTitle: PropTypes.string,
-  totalDishes: PropTypes.number,
   availableWeeks: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.string,
@@ -269,19 +245,16 @@ MealDetailFilterBar.propTypes = {
   ),
   selectedBlockId: PropTypes.string,
   onSelectBlock: PropTypes.func.isRequired,
-  onOpenTraceModal: PropTypes.func,
 };
 
 MealDetailFilterBar.defaultProps = {
   menuTitle: "Thực đơn bữa ăn học đường",
-  totalDishes: 0,
   availableWeeks: [],
   selectedWeekStartDate: "",
   daysInWeek: [],
   selectedDate: "",
   gradeBlocks: [],
   selectedBlockId: "",
-  onOpenTraceModal: null,
 };
 
 export default MealDetailFilterBar;

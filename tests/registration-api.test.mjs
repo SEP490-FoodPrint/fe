@@ -202,6 +202,18 @@ test("reject requires a reason and posts it with the review version", async () =
   assert.equal(result.data.rejection_reason, "Thiếu tệp")
 })
 
+test("review sends the trimmed school code only on approval", async () => {
+  const version = "a".repeat(64)
+  respond = config => success({ ...row, status: config.url.endsWith("/approve") ? "APPROVED" : "REJECTED" })
+  const payload = { expected_review_version: version, school_code: " ab " }
+
+  await RegistrationService.reviewRequest(id, { ...payload, status: "APPROVED" })
+  assert.deepEqual(JSON.parse(requests[0].data), { expectedReviewVersion: version, schoolCode: "ab" })
+
+  await RegistrationService.reviewRequest(id, { ...payload, status: "REJECTED", rejection_reason: "Thiếu tệp" })
+  assert.deepEqual(JSON.parse(requests[1].data), { expectedReviewVersion: version, rejectionReason: "Thiếu tệp" })
+})
+
 test("review requires a real version and surfaces stale conflicts", async () => {
   await assert.rejects(RegistrationService.reviewRequest(id, { status: "APPROVED" }), /phiên bản hồ sơ/)
   assert.equal(requests.length, 0)

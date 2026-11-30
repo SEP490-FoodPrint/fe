@@ -14,14 +14,6 @@
   gap: 16px;
 }
 
-.titleRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
 .titleWithIcon {
   display: flex;
   align-items: center;
@@ -56,47 +48,14 @@
   }
 }
 
-.summaryPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
-  border-radius: 9999px;
-  background-color: #ffffff;
-  border: 1px solid #d5e9df;
-  box-shadow: 0 2px 8px rgba(11, 51, 83, 0.04);
-  font-size: 13px;
-  font-weight: 700;
-  color: #0b3353;
-}
-
-.summaryDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  background-color: #10b981;
-}
-
 .filterContainer {
   width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-
-  @media (max-width: 1023px) {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
 }
 
 /* Khối bộ lọc liền mạch chứa Tuần · Ngày · Khối trên cùng 1 hàng */
 .titleBarGroup {
   display: flex;
   align-items: center;
-  flex: 1 1 auto;
-  min-width: 0;
   background-color: #ffffff;
   border: 1.5px solid #cfe6da;
   border-radius: 16px;
@@ -113,22 +72,12 @@
 
 .segmentControl {
   min-width: 0;
+  flex: 1 1 0;
 
   @media (max-width: 820px) {
     width: 100%;
+    flex: none;
   }
-}
-
-.weekControl {
-  flex: 1.35 1 0;
-}
-
-.dayControl {
-  flex: 1.05 1 0;
-}
-
-.blockControl {
-  flex: 0.9 1 0;
 }
 
 .segmentDivider {
@@ -227,42 +176,6 @@
   font-size: 15px;
   font-weight: 600;
   color: var(--text-muted);
-}
-
-.traceBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 56px;
-  padding: 0 22px;
-  border-radius: 16px;
-  border: none;
-  flex-shrink: 0;
-  background: linear-gradient(135deg, #0a8066 0%, #059669 100%);
-  color: #ffffff;
-  font-family: var(--font-sans);
-  font-size: 14.5px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: 0 8px 20px -6px rgba(10, 128, 102, 0.42);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
-
-  &:hover {
-    filter: brightness(1.06);
-    transform: translateY(-1px);
-    box-shadow: 0 12px 24px -6px rgba(10, 128, 102, 0.5);
-  }
-
-  &:active {
-    transform: translateY(0);
-  }
-
-  @media (max-width: 1023px) {
-    height: 48px;
-    width: 100%;
-  }
 }
 
 .dropdownPaper {

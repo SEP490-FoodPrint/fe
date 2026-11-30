@@ -15,6 +15,7 @@ import {
   IconButton,
   Typography,
 } from "@mui/material";
+import logo from "src/assets/images/logo.png";
 import styles from "./DishIngredientsModal.module.scss";
 
 function IngredientsTable({ ingredients, variant = "standard" }) {
@@ -76,7 +77,7 @@ IngredientsTable.propTypes = {
   variant: PropTypes.oneOf(["standard", "alternative"]),
 };
 
-function DishIngredientsModal({ open, onClose, dish }) {
+function DishIngredientsModal({ open, onClose, dish, onTrace, traceLabel }) {
   if (!dish) return null;
 
   const isAlternative = Boolean(dish.allergyGroup);
@@ -124,14 +125,27 @@ function DishIngredientsModal({ open, onClose, dish }) {
           </div>
         </div>
 
-        <IconButton
-          aria-label="Đóng popup"
-          onClick={onClose}
-          className={styles.closeBtn}
-          size="small"
-        >
-          <X size={18} />
-        </IconButton>
+        <div className={styles.headerActions}>
+          <button
+            type="button"
+            className={styles.dishTraceAction}
+            disabled={!onTrace}
+            onClick={onTrace}
+            title={traceLabel}
+            aria-label={traceLabel}
+          >
+            <img src={logo} alt="" className={styles.traceLogo} width={18} height={18} />
+            <span className={styles.traceText}>Truy xuất</span>
+          </button>
+          <IconButton
+            aria-label="Đóng popup"
+            onClick={onClose}
+            className={styles.closeBtn}
+            size="small"
+          >
+            <X size={18} />
+          </IconButton>
+        </div>
       </DialogTitle>
 
       <DialogContent className={styles.dialogContent}>
@@ -211,6 +225,8 @@ function DishIngredientsModal({ open, onClose, dish }) {
 DishIngredientsModal.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
+  onTrace: PropTypes.func,
+  traceLabel: PropTypes.string.isRequired,
   dish: PropTypes.shape({
     id: PropTypes.string,
     name: PropTypes.string,

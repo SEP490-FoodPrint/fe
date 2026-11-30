@@ -98,7 +98,6 @@ function MealDetail() {
 
   // Quản lý Popup Modal xem chi tiết nguyên liệu món ăn
   const [modalDish, setModalDish] = useState(null);
-  const [modalOpen, setModalOpen] = useState(false);
 
   // Danh mục khối gốc của trường: tải riêng, không phụ thuộc thực đơn
   useEffect(() => {
@@ -306,20 +305,19 @@ function MealDetail() {
   const lunchDishes = useMemo(() => (Array.isArray(dailyMenu?.lunch?.dishes) ? dailyMenu.lunch.dishes : []).map(normalizePublicDish), [dailyMenu]);
   const snackDishes = useMemo(() => (Array.isArray(dailyMenu?.snack?.dishes) ? dailyMenu.snack.dishes : []).map(normalizePublicDish), [dailyMenu]);
 
-  const handleOpenDishModal = (dish) => {
+  const handleOpenDishModal = (dish, mealType, traceDish) => {
     if (!dish) return;
-    setModalDish(dish);
-    setModalOpen(true);
+    setModalDish({ dish, mealType, traceDish });
   };
 
   const handleCloseDishModal = () => {
-    setModalOpen(false);
     setModalDish(null);
   };
 
   // Truy xuất chung theo khối đang xem; dishId chọn sẵn món được bấm theo đúng bữa.
   const canTrace = Boolean(selectedBlockId && activeCode);
-  const handleTraceDish = (dish, mealType = "LUNCH") => {
+  const canTraceModalDish = canTrace && Boolean(modalDish);
+  const handleTraceDish = (dish, mealType) => {
     if (!canTrace) return;
     navigate(
       gradeTracePath({
@@ -335,7 +333,6 @@ function MealDetail() {
   const hasMenuContent = Boolean(
     lunchDishes.length > 0 || snackDishes.length > 0,
   );
-  const totalDishes = lunchDishes.length + snackDishes.length;
   const selectedWeekObj = useMemo(
     () =>
       availableWeeks.find((w) => w.weekStartDate === weekStartDateIso) || null,
@@ -371,7 +368,6 @@ function MealDetail() {
             {/* 1. Tiêu đề thực đơn + Thanh bộ lọc cỡ lớn: Tuần, Ngày, Khối */}
             <MealDetailFilterBar
               menuTitle={menuTitle}
-              totalDishes={totalDishes}
               availableWeeks={availableWeeks}
               selectedWeekStartDate={weekStartDateIso}
               onSelectWeek={handleSelectWeek}
@@ -381,9 +377,6 @@ function MealDetail() {
               gradeBlocks={gradeBlocks}
               selectedBlockId={selectedBlockId}
               onSelectBlock={handleSelectBlock}
-              onOpenTraceModal={
-                canTrace && hasMenuContent ? () => handleTraceDish(null, "LUNCH") : null
-              }
             />
 
             {/* 2. Thực đơn bữa ăn học đường: hiển thị đồng thời Bữa trưa và Bữa xế */}
@@ -441,7 +434,6 @@ function MealDetail() {
                       lunchDishes={lunchDishes}
                       snackDishes={snackDishes}
                       onOpenDishModal={handleOpenDishModal}
-                      onTraceDish={canTrace ? handleTraceDish : null}
                     />
                   </div>
                 )}
@@ -453,9 +445,19 @@ function MealDetail() {
 
       {/* Chi tiết nguyên liệu của món đang chọn */}
       <DishIngredientsModal
-        open={modalOpen}
+        open={Boolean(modalDish)}
         onClose={handleCloseDishModal}
-        dish={modalDish}
+        dish={modalDish?.dish}
+        onTrace={
+          canTraceModalDish
+            ? () => handleTraceDish(modalDish.traceDish, modalDish.mealType)
+            : null
+        }
+        traceLabel={
+          canTraceModalDish
+            ? `Truy xuất nguồn gốc món ${modalDish.traceDish.name}`
+            : "Chọn khối để truy xuất nguồn gốc món"
+        }
       />
     </div>
   );
