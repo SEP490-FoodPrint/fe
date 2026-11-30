@@ -1,7 +1,7 @@
 import { formatSmallQuantity } from "src/utils/quantity"
 import React from "react"
 import PropTypes from "prop-types"
-import { Eye, X, Edit3, ArrowUpRight } from "lucide-react"
+import { Eye, X, ArrowUpRight } from "lucide-react"
 import { get24hRetainedStatus, formatSampleDateTime } from "../retainedStatusHelper"
 import styles from "./KitchenSamplesTable.module.scss"
 
@@ -9,7 +9,6 @@ export default function KitchenSamplesTable({
   samples = [],
   onViewDetail,
   onOpenDisposeModal,
-  onOpenUpdateModal,
   onNavigateBatch,
 }) {
   return (
@@ -170,19 +169,6 @@ export default function KitchenSamplesTable({
                         <Eye size={16} />
                       </button>
 
-                      {/* Nút Cập nhật nếu mẫu đang lưu */}
-                      {row.status === "STORED" && (
-                        <button
-                          type="button"
-                          className={styles.actionIconBtn}
-                          onClick={() => onOpenUpdateModal(row)}
-                          title="Cập nhật thông tin mẫu lưu"
-                          aria-label="Cập nhật"
-                        >
-                          <Edit3 size={15} />
-                        </button>
-                      )}
-
                       {/* Nút Tiêu hủy nếu mẫu đang lưu */}
                       {row.status === "STORED" && (
                         <button
@@ -216,6 +202,5 @@ KitchenSamplesTable.propTypes = {
   samples: PropTypes.arrayOf(PropTypes.object).isRequired,
   onViewDetail: PropTypes.func.isRequired,
   onOpenDisposeModal: PropTypes.func.isRequired,
-  onOpenUpdateModal: PropTypes.func.isRequired,
   onNavigateBatch: PropTypes.func.isRequired,
 }

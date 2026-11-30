@@ -5,6 +5,7 @@ import FoodPrintLoading from "src/components/FoodPrintLoading";
 import ROUTER from "src/router/ROUTER";
 import notice from "src/components/Notice";
 import KitchenService from "src/services/KitchenService";
+import { isSealedError } from "src/services/BlockchainProofService/seal";
 import { getWeeksOfAcademicYear, getISOWeekNumber } from "src/services/MenuService/adapter";
 import { get24hRetainedStatus } from "./retainedStatusHelper";
 import KitchenSamplesHeader from "./component/KitchenSamplesHeader";
@@ -16,7 +17,6 @@ import KitchenSamplesMobileCards from "./component/KitchenSamplesMobileCards";
 import KitchenSamplesEmptyState from "./component/KitchenSamplesEmptyState";
 import CreateSampleModal from "./component/CreateSampleModal";
 import SampleDetailModal from "./component/SampleDetailModal";
-import UpdateSampleModal from "./component/UpdateSampleModal";
 import DisposeSampleModal from "./component/DisposeSampleModal";
 import BatchDisposeConfirmModal from "./component/BatchDisposeConfirmModal";
 import styles from "./index.module.scss";
@@ -46,7 +46,6 @@ export default function KitchenSamples() {
   // 3. Modal / Popup States
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [detailSample, setDetailSample] = useState(null);
-  const [updateSample, setUpdateSample] = useState(null);
   const [disposeSample, setDisposeSample] = useState(null);
   const [isBatchDisposeOpen, setIsBatchDisposeOpen] = useState(false);
   const [batchDisposeTargetSamples, setBatchDisposeTargetSamples] = useState(null);
@@ -612,6 +611,13 @@ export default function KitchenSamples() {
         isSuccess: true,
       });
     } catch (err) {
+      if (isSealedError(err)) {
+        // Món đã có mẫu lưu (đã niêm phong) từ trước: tải lại danh sách.
+        setIsCreateOpen(false);
+        notice({ msg: err.message, type: "warning" });
+        await fetchSamples();
+        return;
+      }
       notice({
         msg: err.message || "Không thể tạo mẫu lưu.",
         isSuccess: false,
@@ -621,17 +627,7 @@ export default function KitchenSamples() {
     }
   };
 
-  // 8. Xử lý Cập nhật mẫu lưu (SCREEN 04A)
-  const handleUpdateSampleSubmit = (updatedData) => {
-    setSamples((prev) =>
-      prev.map((s) => (s.id === updatedData.id ? { ...s, ...updatedData } : s)),
-    );
-    if (detailSample?.id === updatedData.id) {
-      setDetailSample((prev) => ({ ...prev, ...updatedData }));
-    }
-    setUpdateSample(null);
-    notice({ msg: "Đã cập nhật mẫu lưu", isSuccess: true });
-  };
+  // 8. Mẫu đã lưu là đã niêm phong (be/specs/sealed-record-lock): không có bước sửa, chỉ tiêu hủy.
 
   // 9. Xử lý Tiêu hủy mẫu lưu (SCREEN 04B)
   const handleDisposeSampleConfirm = async ({ disposedAt, disposalNote }) => {
@@ -653,6 +649,12 @@ export default function KitchenSamples() {
         msg: err.message || "Không thể tiêu hủy mẫu.",
         isSuccess: false,
       });
+      // Mẫu đã tiêu hủy ở nơi khác: tải lại để thấy trạng thái đã chốt.
+      if (err.response?.status === 409) {
+        setDisposeSample(null);
+        setDetailSample(null);
+        await fetchSamples();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -862,7 +864,6 @@ export default function KitchenSamples() {
                   samples={daySamples}
                   onViewDetail={setDetailSample}
                   onOpenDisposeModal={setDisposeSample}
-                  onOpenUpdateModal={setUpdateSample}
                   onNavigateBatch={handleNavigateBatch}
                 />
               </div>
@@ -872,7 +873,6 @@ export default function KitchenSamples() {
                   samples={daySamples}
                   onViewDetail={setDetailSample}
                   onOpenDisposeModal={setDisposeSample}
-                  onOpenUpdateModal={setUpdateSample}
                   onNavigateBatch={handleNavigateBatch}
                 />
               </div>
@@ -972,18 +972,8 @@ export default function KitchenSamples() {
         open={Boolean(detailSample)}
         sample={detailSample}
         onClose={() => setDetailSample(null)}
-        onOpenUpdateModal={setUpdateSample}
         onOpenDisposeModal={setDisposeSample}
         onNavigateBatch={handleNavigateBatch}
-      />
-
-      {/* SCREEN 04A: Modal Cập nhật mẫu lưu */}
-      <UpdateSampleModal
-        open={Boolean(updateSample)}
-        sample={updateSample}
-        onClose={() => setUpdateSample(null)}
-        onSubmit={handleUpdateSampleSubmit}
-        submitting={submitting}
       />
 
       {/* SCREEN 04B: Modal Xác nhận tiêu hủy mẫu lưu */}

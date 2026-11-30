@@ -72,8 +72,6 @@
   dd { margin: var(--space-1) 0 0; font-size: var(--text-sm); font-weight: var(--font-medium); color: var(--text-primary); }
 }
 
-.subtle { color: var(--text-muted); font-weight: var(--font-normal); }
-
 .notice {
   display: flex;
   align-items: center;
@@ -86,47 +84,6 @@
   font-size: var(--text-sm);
   span { flex: 1; }
 }
-
-.result {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--tone-border);
-  border-left-width: 4px;
-  border-radius: var(--radius-md);
-  background: var(--tone-bg);
-}
-
-.resultHead {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  color: var(--tone-fg);
-  > svg { flex: none; margin-top: 2px; }
-  strong { font-size: var(--text-sm); font-weight: var(--font-semibold); }
-  p { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--text-secondary); }
-}
-
-.files {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  li {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    color: var(--text-muted);
-  }
-  li + li { border-top: 1px solid var(--border-default); }
-}
-
-.fileName { flex: 1; min-width: 0; color: var(--text-primary); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
 .pill {
   flex: none;

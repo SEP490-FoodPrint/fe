@@ -409,6 +409,8 @@ export function adaptBatchDetail(batch) {
     completedAtFull: formatDateTime(batch.completedAt),
     ingredients,
     retainedFoodSamples: samples,
+    // Khóa sửa sau niêm phong (mẻ đã hoàn thành); null với backend chưa trả cờ.
+    seal: batch.seal ?? null,
     rawBatchLots: batch.cookingBatchLots || [],
     rawMealSeasonings: batch.mealSeasonings || [],
     // UC 22-1: cách lấy mẫu của mẻ theo đợt giao và phần thừa Đợt 1 của cùng bữa – món.

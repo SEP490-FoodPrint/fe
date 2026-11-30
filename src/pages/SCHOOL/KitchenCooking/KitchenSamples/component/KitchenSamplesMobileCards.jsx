@@ -1,7 +1,7 @@
 import { formatSmallQuantity } from "src/utils/quantity"
 import React from "react"
 import PropTypes from "prop-types"
-import { Eye, X, Edit3, ArrowUpRight, Clock, Check, AlertCircle } from "lucide-react"
+import { Eye, X, ArrowUpRight, Clock, Check, AlertCircle } from "lucide-react"
 import { get24hRetainedStatus, formatSampleDateTime } from "../retainedStatusHelper"
 import styles from "./KitchenSamplesMobileCards.module.scss"
 
@@ -9,7 +9,6 @@ export default function KitchenSamplesMobileCards({
   samples = [],
   onViewDetail,
   onOpenDisposeModal,
-  onOpenUpdateModal,
   onNavigateBatch,
 }) {
   return (
@@ -145,18 +144,6 @@ export default function KitchenSamplesMobileCards({
               {row.status === "STORED" && (
                 <button
                   type="button"
-                  className={styles.actionUpdateBtn}
-                  onClick={() => onOpenUpdateModal(row)}
-                  title="Cập nhật mẫu lưu"
-                >
-                  <Edit3 size={15} />
-                  <span>Sửa</span>
-                </button>
-              )}
-
-              {row.status === "STORED" && (
-                <button
-                  type="button"
                   className={`${styles.actionDisposeBtn} ${info24h.isReadyToDispose ? styles.actionDisposeBtnAlert : ""
                     }`}
                   onClick={() => onOpenDisposeModal(row)}
@@ -178,6 +165,5 @@ KitchenSamplesMobileCards.propTypes = {
   samples: PropTypes.arrayOf(PropTypes.object).isRequired,
   onViewDetail: PropTypes.func.isRequired,
   onOpenDisposeModal: PropTypes.func.isRequired,
-  onOpenUpdateModal: PropTypes.func.isRequired,
   onNavigateBatch: PropTypes.func.isRequired,
 }

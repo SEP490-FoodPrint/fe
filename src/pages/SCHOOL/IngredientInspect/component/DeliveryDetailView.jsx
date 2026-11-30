@@ -20,6 +20,8 @@ import {
 import InlineError from "src/components/InlineError"
 import { StoreContext } from "src/contexts"
 import BlockchainProofCard from "src/components/BlockchainProof/BlockchainProofCard"
+import SealBadge from "src/components/SealBadge"
+import { isSealed } from "src/services/BlockchainProofService/seal"
 import DeliveryStatusBadge from "./DeliveryStatusBadge"
 import LotQRTraceModal from "./LotQRTraceModal"
 import { LOT_STATUS_CONFIG } from "src/services/DeliveryInspectionService"
@@ -135,6 +137,11 @@ export default function DeliveryDetailView({
     (a) => a.decision === "REJECT"
   )
   const isRejected = delivery.status === "REJECTED" || Boolean(rejectApproval)
+  // Biên bản kiểm nhận đã chốt (Đạt hoặc Từ chối) là đã niêm phong, không đánh giá thêm được.
+  const inspectionSealed = isSealed(
+    delivery.inspectionSeal,
+    delivery.status === "RECEIVED" || delivery.status === "REJECTED",
+  )
 
   // Kiểm tra điều kiện thực hiện kiểm thực:
   // Xe chưa đến trường (CREATED hoặc IN_TRANSIT) -> Chưa thể kiểm thực
@@ -170,6 +177,7 @@ export default function DeliveryDetailView({
             <DeliveryStatusBadge status={delivery.status} />
             {delivery.vehiclePlate && <span className={styles.vehiclePlate} title="Biển số xe giao">{delivery.vehiclePlate}</span>}
             {delivery.requestNo && <span className={styles.requestNo}>Đơn {delivery.requestNo}</span>}
+            <SealBadge seal={delivery.inspectionSeal} fallback={inspectionSealed} />
           </div>
         </div>
 
@@ -239,7 +247,7 @@ export default function DeliveryDetailView({
               <ShieldCheck size={15} />
               <span>Chờ xe đến trường</span>
             </button>
-          ) : (
+          ) : inspectionSealed ? null : (
             <button
               type="button"
               className={styles.approvalPrimaryBtn}
@@ -247,11 +255,7 @@ export default function DeliveryDetailView({
               disabled={!delivery.canInspect}
               title={delivery.canInspect
                 ? "Đánh giá cảm quan và ra quyết định duyệt hoặc từ chối"
-                : delivery.status === "RECEIVED"
-                  ? "Đợt giao đã tiếp nhận, không thể đánh giá lại"
-                  : delivery.status === "REJECTED"
-                    ? "Đợt giao đã bị từ chối, không thể đánh giá tiếp"
-                    : "Bạn chưa thể đánh giá đợt giao này"}
+                : "Bạn chưa thể đánh giá đợt giao này"}
             >
               <ShieldCheck size={16} />
               <span>Đánh giá kiểm thực</span>
@@ -353,12 +357,11 @@ export default function DeliveryDetailView({
       </section>
 
       {/* Biên bản đã chốt (nhận hoặc từ chối) được niêm phong trên blockchain */}
-      {(delivery.status === "RECEIVED" || delivery.status === "REJECTED") && permissions.includes("traceability.view") && (
+      {inspectionSealed && permissions.includes("traceability.view") && (
         <BlockchainProofCard
           kind="deliveries"
           recordId={delivery.id}
           title="Niêm phong biên bản kiểm nhận"
-          canVerify={permissions.includes("traceability.verify")}
           canAnchor={permissions.includes("traceability.verify")}
           refreshKey={delivery.status}
         />

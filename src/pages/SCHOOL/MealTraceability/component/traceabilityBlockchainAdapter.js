@@ -65,48 +65,10 @@ const TX_STATUS_LABELS = {
   FAILED: "Ghi lên blockchain thất bại",
 };
 
-const VERIFY_LABELS = {
-  VERIFIED: "Đã kiểm tra (Hợp lệ)",
-  MISMATCH: "Dữ liệu không khớp",
-  FAILED: "Kiểm tra thất bại",
-  NOT_VERIFIED: "Chưa kiểm tra",
-};
-
-/**
- * Kết luận toàn vẹn của cả chuỗi.
- * - UNCHECKED: chưa bấm kiểm tra (verify=false), trừ khi có liên kết hash sai.
- * - VERIFIED: có bằng chứng, tất cả đã CONFIRMED và VERIFIED, mọi liên kết khớp.
- * - MISMATCH: có bằng chứng hoặc liên kết hash không khớp.
- * - INCOMPLETE: kiểm tra xong nhưng còn bằng chứng chưa ghi / lỗi kết nối.
- */
-export function chainVerdict(chain, checked) {
-  const nodes = Array.isArray(chain?.nodes) ? chain.nodes : [];
-  const brokenLink = nodes.some((n) =>
-    (n.links || []).some((l) => l.status === "MISMATCH"),
-  );
-  if (brokenLink || nodes.some((n) => n.verificationStatus === "MISMATCH"))
-    return "MISMATCH";
-  if (!checked) return "UNCHECKED";
-  if (
-    chain?.intact &&
-    nodes.length > 0 &&
-    nodes.every(
-      (n) =>
-        n.transactionStatus === "CONFIRMED" &&
-        n.verificationStatus === "VERIFIED",
-    )
-  )
-    return "VERIFIED";
-  return "INCOMPLETE";
-}
-
 function toRecord(node, label) {
   return {
     id: node.id,
     label,
-    verifyStatus: node.verificationStatus,
-    verifyLabel: VERIFY_LABELS[node.verificationStatus] || "Chưa kiểm tra",
-    verificationResult: node.verificationResult,
     blockchainStatus:
       TX_STATUS_LABELS[node.transactionStatus] || node.transactionStatus,
     recordedTime: formatStepTime(node.recordedAt || node.createdAt),
@@ -116,9 +78,6 @@ function toRecord(node, label) {
     shortTxHash: formatShortHash(node.transactionHash || ""),
     blockNumber: node.blockNumber,
     explorerUrl: node.explorerUrl,
-    brokenLinks: (node.links || [])
-      .filter((l) => l.status === "MISMATCH")
-      .map((l) => l.field),
   };
 }
 

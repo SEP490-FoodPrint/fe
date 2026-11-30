@@ -8,11 +8,11 @@ import {
   Clock,
   AlertTriangle,
   CheckCircle2,
-  Edit3,
   Trash2,
   ArrowUpRight,
   ZoomIn,
 } from "lucide-react"
+import SealBadge from "src/components/SealBadge"
 import { get24hRetainedStatus, formatSampleDateTime } from "../retainedStatusHelper"
 import styles from "./SampleDetailModal.module.scss"
 
@@ -20,7 +20,6 @@ export default function SampleDetailModal({
   open = false,
   sample = null,
   onClose,
-  onOpenUpdateModal,
   onOpenDisposeModal,
   onNavigateBatch,
 }) {
@@ -74,6 +73,11 @@ export default function SampleDetailModal({
                 <span>Đang lưu mẫu</span>
               </span>
             )}
+            {/* Mẫu đã lưu là đã niêm phong: không sửa, chỉ còn bước tiêu hủy. */}
+            <SealBadge
+              seal={sample.seal}
+              fallback={sample.status === "STORED" || sample.status === "DISPOSED"}
+            />
           </div>
 
           <button
@@ -267,18 +271,6 @@ export default function SampleDetailModal({
             <div className={styles.footerRightActions}>
               <button
                 type="button"
-                className={styles.editBtn}
-                onClick={() => {
-                  onClose()
-                  onOpenUpdateModal(sample)
-                }}
-              >
-                <Edit3 size={14} />
-                <span>Cập nhật</span>
-              </button>
-
-              <button
-                type="button"
                 className={`${styles.disposeBtn} ${
                   info24h.isReadyToDispose ? styles.disposeBtnAlert : ""
                 }`}
@@ -399,7 +391,6 @@ SampleDetailModal.propTypes = {
   open: PropTypes.bool.isRequired,
   sample: PropTypes.object,
   onClose: PropTypes.func.isRequired,
-  onOpenUpdateModal: PropTypes.func.isRequired,
   onOpenDisposeModal: PropTypes.func.isRequired,
   onNavigateBatch: PropTypes.func.isRequired,
 }

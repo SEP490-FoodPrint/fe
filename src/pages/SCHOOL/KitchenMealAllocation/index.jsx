@@ -23,6 +23,7 @@ import { mealByTime } from "src/utils/mealWindow"
 import KitchenService from "src/services/KitchenService"
 import useConfirmAction from "../KitchenCooking/CreateBatch/component/useConfirmAction"
 import MealAllocationService from "src/services/MealAllocationService"
+import { isSealed, isSealedError } from "src/services/BlockchainProofService/seal"
 import { previewBatchAllocation } from "src/utils/mealAllocation"
 import BatchAllocationPanel from "./component/BatchAllocationPanel"
 import SelectClassesDialog from "./component/SelectClassesDialog"
@@ -376,9 +377,18 @@ export default function KitchenMealAllocation() {
     : !plan &&
       !data?.supportsMaterialAllocation &&
       data?.materialEditing !== false
+  // Bữa đã xác nhận giao là đã niêm phong: không phân bổ lại được nữa.
+  const mealDistribution = data?.mealDistribution?.find(
+    entry => entry.mealType === meal,
+  )
+  const mealSealed = isSealed(
+    mealDistribution?.seal,
+    mealDistribution?.status === "DISTRIBUTED",
+  )
   const ready =
     data?.status === "READY" &&
     data?.mealType === meal &&
+    !mealSealed &&
     !loading &&
     !loadError
   const rows = materialMode ? allocationRows(baseView, draft) : []
@@ -571,6 +581,11 @@ export default function KitchenMealAllocation() {
     } catch (error) {
       if (error.response?.data?.error?.code === "ALLOCATION_STALE")
         setConflict(true)
+      // Bữa đã được giao ở máy khác: bỏ bản nháp và tải lại phần đã chốt.
+      if (isSealedError(error)) {
+        setDraft({})
+        setLoadVersion(version => version + 1)
+      }
       notice({
         msg: error.response?.data?.message ?? error.message,
         isSuccess: false,

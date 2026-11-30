@@ -319,21 +319,6 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                               <span className={styles.detailTitle}>
                                 {r.label}
                               </span>
-                              {r.verifyStatus &&
-                                r.verifyStatus !== "NOT_VERIFIED" && (
-                                  <span
-                                    className={`${styles.badgeCheckStatus} ${
-                                      r.verifyStatus === "VERIFIED"
-                                        ? styles.verified
-                                        : r.verifyStatus === "MISMATCH" ||
-                                            r.verifyStatus === "FAILED"
-                                          ? styles.mismatch
-                                          : ""
-                                    }`}
-                                  >
-                                    {r.verifyLabel}
-                                  </span>
-                                )}
                             </div>
                             <div className={styles.detailList}>
                               <div className={styles.detailRow}>
@@ -369,12 +354,6 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                                   {r.blockNumber ? `#${r.blockNumber}` : "—"}
                                 </span>
                               </div>
-                              {r.brokenLinks.length > 0 && (
-                                <p className={styles.errorNote}>
-                                  Liên kết hash không khớp:{" "}
-                                  {r.brokenLinks.join(", ")}
-                                </p>
-                              )}
                             </div>
                           </div>
                         ))}

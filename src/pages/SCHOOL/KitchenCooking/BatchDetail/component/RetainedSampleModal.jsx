@@ -63,9 +63,8 @@ export default function RetainedSampleModal({
       const pendingDish = batchData.dishes.find(
         (d) => !sampledDishIds.has(d.dishId),
       );
-      setSelectedDishId(
-        pendingDish ? pendingDish.dishId : batchData.dishes[0].dishId,
-      );
+      // Món đã lưu mẫu là đã niêm phong: không chọn sẵn để ghi đè.
+      setSelectedDishId(pendingDish ? pendingDish.dishId : "");
     }
   }, [isOpen, batchData.dishes, sampledDishIds]);
 
@@ -108,6 +107,10 @@ export default function RetainedSampleModal({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!photo) { setErrorMsg("Cần chụp hoặc tải ảnh mẫu lưu trước khi xác nhận."); return; }
+    if (selectedDishId && sampledDishIds.has(selectedDishId)) {
+      setErrorMsg("Món này đã lưu mẫu và đã niêm phong, không thể sửa.");
+      return;
+    }
     if (batchData.dishes && batchData.dishes.length > 1 && !selectedDishId) {
       setErrorMsg("Vui lòng chọn món ăn cần lưu mẫu.");
       return;
@@ -248,12 +251,17 @@ export default function RetainedSampleModal({
                     onChange={(e) => setSelectedDishId(e.target.value)}
                     disabled={loading}
                   >
+                    {!selectedDishId && (
+                      <option value="" disabled>
+                        Tất cả món đã lưu mẫu
+                      </option>
+                    )}
                     {batchData.dishes.map((dish) => {
                       const isSampled = sampledDishIds.has(dish.dishId);
                       return (
-                        <option key={dish.dishId} value={dish.dishId}>
+                        <option key={dish.dishId} value={dish.dishId} disabled={isSampled}>
                           {dish.name}{" "}
-                          {isSampled ? "✓ (Đã lưu mẫu)" : "• (Chưa lưu)"}
+                          {isSampled ? "✓ (Đã lưu mẫu, đã niêm phong)" : "• (Chưa lưu)"}
                         </option>
                       );
                     })}

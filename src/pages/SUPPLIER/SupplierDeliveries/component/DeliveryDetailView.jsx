@@ -11,6 +11,9 @@ import {
   ReplayOutlined,
 } from "@mui/icons-material"
 import ROUTER from "src/router/ROUTER"
+import notice from "src/components/Notice"
+import SealBadge from "src/components/SealBadge"
+import { isSealed, isSealedError } from "src/services/BlockchainProofService/seal"
 import SupplierDeliveryService, {
   DELIVERY_SOURCE_TYPE,
   DELIVERY_STATUS,
@@ -185,9 +188,14 @@ function DeliveryDetailView({
   const items = Array.isArray(delivery.items) ? delivery.items : []
   const isTraceable = delivery.traceabilityVersion === 1
   const isRejected = delivery.status === DELIVERY_STATUS.REJECTED
-  const canManageShipping =
+  // Đã xác nhận xuất hàng là đã niêm phong khai báo: không sửa giờ đến, biển số nữa.
+  const declarationSealed = isSealed(
+    delivery.declarationSeal,
+    ![DELIVERY_STATUS.CREATED, DELIVERY_STATUS.PREPARING, DELIVERY_STATUS.CANCELLED].includes(delivery.status),
+  )
+  const canManageShipping = !declarationSealed && (
     delivery.nextAction === "ENTER_SHIPPING" ||
-    (delivery.status === DELIVERY_STATUS.PREPARING && !delivery.nextAction)
+    (delivery.status === DELIVERY_STATUS.PREPARING && !delivery.nextAction))
   const canEnterShipping = canManageShipping &&
     (!delivery.preparationStage || delivery.preparationStage === "READY_TO_DISPATCH")
   const topUpLots = delivery.topUpLots ?? []
@@ -222,6 +230,12 @@ function DeliveryDetailView({
       })
       onDispatched?.(updated)
     } catch (err) {
+      if (isSealedError(err)) {
+        // Đơn đã được xác nhận xuất hàng ở nơi khác: tải lại để thấy khai báo đã chốt.
+        notice({ msg: err.message, type: "warning" })
+        onRetry?.()
+        return
+      }
       const parsed = extractApiError(
         err,
         "Không thể cập nhật thông tin vận chuyển. Vui lòng thử lại.",
@@ -269,6 +283,7 @@ function DeliveryDetailView({
             {delivery.deliveryNo && (
               <span className={styles.codeChip}>{delivery.deliveryNo}</span>
             )}
+            <SealBadge seal={delivery.declarationSeal} fallback={declarationSealed} />
           </div>
         </div>
 
