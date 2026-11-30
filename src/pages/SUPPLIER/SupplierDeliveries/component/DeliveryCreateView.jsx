@@ -29,6 +29,7 @@ import SupplierDeliveryService, {
   validateDeliveryDraft,
   validateDeliveryIngredientsStep,
   validateDeliveryLogisticsStep,
+  arrivalTimeError,
   WORKFLOW_STAGE_STATUS,
 } from "src/services/SupplierDeliveryService"
 import DeliveryStageStepper from "./DeliveryStageStepper"
@@ -945,7 +946,7 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                       setExpectedArrivalLocal(event.target.value)
                       setErrors(prev => ({
                         ...prev,
-                        expectedArrivalAt: undefined,
+                        expectedArrivalAt: arrivalTimeError(event.target.value),
                       }))
                     }}
                     className={`${styles.textInput} ${

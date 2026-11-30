@@ -9,6 +9,9 @@ export const apiGetProofVersions = (kind, recordId) => `${kindPath(kind)}/${enco
 export const apiVerifyProofVersion = (kind, versionId) => `${kindPath(kind)}/versions/${encodeURIComponent(versionId)}/verify`
 export const apiAnchorProofVersion = (kind, versionId) => `${kindPath(kind)}/versions/${encodeURIComponent(versionId)}/anchor`
 
+/** Reverse trace: a transaction hash (or on-chain record id) back to the sealed step. */
+export const apiLookupProof = "/blockchain-proofs/lookup"
+
 export const apiGetGradeMeals = "/blockchain-proofs/chains/grade-meals"
 /** `gradeId` null means the classes of a school not yet in a grade. */
 export const apiGetGradeChain = gradeId => `${apiGetGradeMeals}/${encodeURIComponent(gradeId || "none")}`

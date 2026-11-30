@@ -2,6 +2,7 @@ import InlineError from "src/components/InlineError"
 import { formatSmallQuantity } from "src/utils/quantity"
 import React, { useState } from "react"
 import PhotoPicker from "src/components/PhotoPicker"
+import { inspectionPhotoError, inspectionPhotoRequired } from "./inspectionPhoto"
 import PropTypes from "prop-types"
 import {
   X,
@@ -34,6 +35,7 @@ export default function DeliveryApprovalModal({
   const roleName = delivery.requiredRoles?.find(role => role.code === delivery.currentRole)?.name || "Bộ phận kiểm tra"
   const currentTier = delivery.currentTier || (delivery.requiredRoles?.find(role => role.code === delivery.currentRole)?.tier) || "REQUIRED"
   const isOptional = currentTier === "OPTIONAL"
+  const photoRequired = inspectionPhotoRequired(currentTier, decision)
 
   // Format date helper
   const formatDate = (isoString) => {
@@ -48,7 +50,8 @@ export default function DeliveryApprovalModal({
 
   const handlePreSubmit = (e) => {
     e.preventDefault()
-    if (!photo) { setErrorMsg("Cần chụp hoặc tải ảnh kiểm tra nguyên liệu trước khi xác nhận."); return }
+    const photoError = inspectionPhotoError(currentTier, decision, photo)
+    if (photoError) { setErrorMsg(photoError); return }
 
     // Bắt buộc nhập lý do nếu từ chối
     if (decision === "REJECT" && !reason.trim()) {
@@ -62,7 +65,8 @@ export default function DeliveryApprovalModal({
 
   const handleFinalConfirm = async () => {
     if (saving) return
-    if (!photo) { setIsConfirming(false); setErrorMsg("Cần chụp hoặc tải ảnh kiểm tra nguyên liệu trước khi xác nhận."); return }
+    const photoError = inspectionPhotoError(currentTier, decision, photo)
+    if (photoError) { setIsConfirming(false); setErrorMsg(photoError); return }
     setSaving(true)
     setErrorMsg("")
     try { await onSubmitApproval(decision, reason.trim(), photo) }
@@ -201,7 +205,7 @@ export default function DeliveryApprovalModal({
             />
           </div>
 
-          <PhotoPicker value={photo} onChange={setPhoto} disabled={saving} />
+          <PhotoPicker value={photo} onChange={setPhoto} disabled={saving} required={photoRequired} />
           {/* Footer Actions */}
           <div className={styles.modalFooter}>
             <button

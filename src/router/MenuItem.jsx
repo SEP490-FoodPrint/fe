@@ -28,6 +28,7 @@ import ScaleOutlinedIcon from "@mui/icons-material/ScaleOutlined"
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined"
 import GroupOutlinedIcon from "@mui/icons-material/GroupOutlined"
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined"
+import ManageSearchOutlinedIcon from "@mui/icons-material/ManageSearchOutlined"
 import GavelOutlinedIcon from "@mui/icons-material/GavelOutlined"
 import PolicyOutlinedIcon from "@mui/icons-material/PolicyOutlined"
 import FeedbackOutlinedIcon from "@mui/icons-material/FeedbackOutlined"
@@ -386,6 +387,12 @@ export const MenuItemSchool = () => [
     roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
   },
   {
+    key: ROUTER.SCHOOL_REVERSE_TRACE,
+    label: "Truy xuất ngược",
+    icon: <ManageSearchOutlinedIcon />,
+    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+  },
+  {
     key: "SCHOOL_KITCHEN_CONFIGURATION",
     label: "Cấu hình",
     icon: <TuneOutlinedIcon />,
@@ -433,7 +440,7 @@ export const MenuItemSchool = () => [
   },
   {
     key: ROUTER.SCHOOL_SUPPLY_ROUND_PLAN,
-    label: "Kế hoạch mẻ theo đợt giao",
+    label: "Bổ sung nguyên liệu lưu mẫu",
     icon: <FactCheckOutlinedIcon />,
     roles: [ROLES.INGREDIENT_MANAGEMENT],
   },

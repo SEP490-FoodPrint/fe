@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import PhotoPicker from "src/components/PhotoPicker";
 import PropTypes from "prop-types";
 import { minimumSampleQuantity, sampleQuantityError } from "src/utils/sampleRules";
@@ -38,6 +38,10 @@ export default function RetainedSampleModal({
   const [storagePosition, setStoragePosition] = useState("");
   const [storageUnits, setStorageUnits] = useState([]);
   const [errorMsg, setErrorMsg] = useState("");
+  const errorRef = useRef(null);
+  useEffect(() => {
+    if (errorMsg) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [errorMsg]);
   const [photo, setPhoto] = useState(null);
 
   const sampledDishIds = useMemo(() => {
@@ -192,12 +196,6 @@ export default function RetainedSampleModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className={styles.form}>
-          {errorMsg && (
-            <div className={styles.alertError}>
-              <AlertCircle size={16} />
-              <span>{errorMsg}</span>
-            </div>
-          )}
 
           {/* Phần A: Tóm tắt thông tin lô chế biến (Không có Lô cha) */}
           <div className={styles.section}>
@@ -378,6 +376,12 @@ export default function RetainedSampleModal({
           )}
 
           <PhotoPicker value={photo} onChange={setPhoto} disabled={loading} />
+          {errorMsg && (
+            <div ref={errorRef} className={styles.alertError} role="alert">
+              <AlertCircle size={16} />
+              <span>{errorMsg}</span>
+            </div>
+          )}
           {/* Footer Actions */}
           <div className={styles.footer}>
             <button

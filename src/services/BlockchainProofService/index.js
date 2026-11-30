@@ -1,6 +1,7 @@
 import http from "../01_axios"
 import { proofVersion } from "./adapter"
 import { gradeMeal, mealChain, parseMealKey } from "./chainAdapter"
+import { LOOKUP_NOT_FOUND_MESSAGE, lookupResult, normalizeHash } from "./lookupAdapter"
 import {
   apiAnchorProofVersion,
   apiGetGradeChain,
@@ -8,6 +9,7 @@ import {
   apiGetPublicGradeChain,
   apiGetPublicGradeMeals,
   apiGetProofVersions,
+  apiLookupProof,
   apiVerifyProofVersion,
 } from "./urls"
 
@@ -50,6 +52,19 @@ const anchor = async (kind, versionId) => {
     return proofVersion(response.data)
   } catch (error) {
     throw wrap(error)
+  }
+}
+
+/** The sealed step behind a transaction hash, compared with the chain. A 404 keeps its status. */
+const lookup = async (hash, { signal } = {}) => {
+  try {
+    const response = checkResponse(await http.get(apiLookupProof, { ...options(signal), params: { hash: normalizeHash(hash) } }))
+    return lookupResult(response.data)
+  } catch (error) {
+    const wrapped = wrap(error)
+    // Only the backend's own "unknown hash" answer means not found; another 404 is an outdated server.
+    wrapped.notFound = error?.response?.status === 404 && error?.response?.data?.message === LOOKUP_NOT_FOUND_MESSAGE
+    throw wrapped
   }
 }
 
@@ -118,4 +133,5 @@ export default {
   getGradeChain,
   listPublicGradeMeals,
   getPublicGradeChain,
+  lookup,
 }

@@ -24,7 +24,7 @@ const STATUS_CLASS = {
  * Dải tiến độ chế biến hôm nay của mọi khối, theo từng bữa, kèm cảnh báo theo giờ ăn.
  * Bấm chip để chuyển bảng sang đúng khối và bữa.
  */
-export default function KitchenProgressStrip({ progress, mealTimes, selectedMeal, onlyCurrent = false, activeMenuId, onPick, now: fixedNow }) {
+export default function KitchenProgressStrip({ progress, mealTimes, selectedMeal, onlyCurrent = false, alertsOnly = false, activeMenuId, onPick, now: fixedNow }) {
   const [tick, setTick] = useState(() => Date.now());
   useEffect(() => {
     if (fixedNow !== undefined) return undefined;
@@ -35,6 +35,8 @@ export default function KitchenProgressStrip({ progress, mealTimes, selectedMeal
   const menus = progress?.menus || [];
   if (!menus.some((menu) => menu.meals?.length)) return null;
   const alerts = kitchenProgressAlerts(progress, mealTimes, now);
+  // Chỉ hiện cảnh báo theo giờ ăn; không còn các ô chọn khối.
+  if (alertsOnly && !alerts.length) return null;
 
   return (
     <section className={styles.strip} aria-label="Tiến độ chế biến các khối hôm nay">
@@ -48,7 +50,7 @@ export default function KitchenProgressStrip({ progress, mealTimes, selectedMeal
           ))}
         </ul>
       )}
-      {MEALS.map((meal) => {
+      {!alertsOnly && MEALS.map((meal) => {
         const entries = menus.flatMap((menu) => {
           const found = menu.meals?.find((item) => item.mealType === meal.type);
           return found ? [{ menu, meal: found }] : [];
@@ -97,6 +99,7 @@ KitchenProgressStrip.propTypes = {
   mealTimes: PropTypes.object,
   selectedMeal: PropTypes.string,
   onlyCurrent: PropTypes.bool,
+  alertsOnly: PropTypes.bool,
   activeMenuId: PropTypes.string,
   onPick: PropTypes.func,
   now: PropTypes.number,

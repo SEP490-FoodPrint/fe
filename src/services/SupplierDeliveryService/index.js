@@ -542,6 +542,17 @@ export function validateDeliveryLogisticsStep({
   }
 }
 
+/** Lỗi của ô "dự kiến đến" ngay khi chọn (giờ đã qua, không hợp lệ); ô trống chưa báo. */
+export function arrivalTimeError(value, { allowFutureDate = false, now = new Date() } = {}) {
+  if (!String(value ?? "").trim()) return undefined
+  return validateDeliveryLogisticsStep({
+    expectedArrivalLocal: value,
+    vehiclePlate: "-",
+    allowFutureDate,
+    now,
+  }).errors.expectedArrivalAt
+}
+
 export function validateDeliveryDraft({
   sourceType,
   supplyRequestId,

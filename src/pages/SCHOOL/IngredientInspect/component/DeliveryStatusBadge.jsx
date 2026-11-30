@@ -5,7 +5,7 @@ import styles from "./DeliveryStatusBadge.module.scss"
 
 export default function DeliveryStatusBadge({ status }) {
   const config = DELIVERY_STATUS_CONFIG[status] || {
-    label: status || "Không rõ",
+    label: "Không rõ trạng thái",
     bg: "#f1f5f9",
     color: "#64748b",
     border: "#e2e8f0",

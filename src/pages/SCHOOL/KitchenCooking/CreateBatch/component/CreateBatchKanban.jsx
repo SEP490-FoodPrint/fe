@@ -1,7 +1,6 @@
 import { batchSampleProgress } from "src/services/KitchenService/adapter";
 import React, { useMemo } from "react";
 import PropTypes from "prop-types";
-import MenuScopeSelect from "src/components/MenuScopeSelect";
 import {
   Calendar,
   Clock,
@@ -59,12 +58,6 @@ export default function CreateBatchKanban({
   mealTimes = null,
   onSelectMeal,
   mealLocked = false,
-  gradeMenus = [],
-  grades = [],
-  gradeValue = "",
-  gradeMenuId = "",
-  onGradeChange,
-  gradeDisabled = false,
   emptyState = null,
   onOpenDetail,
   onOpenPlanModal,
@@ -76,7 +69,7 @@ export default function CreateBatchKanban({
   actionLoadingId = null,
   locked = isVietnamWeekend(),
   dayProgress = null,
-  onPickProgress,
+  unapprovedGrades = [],
 }) {
   const today = new Date();
   const dayNames = [
@@ -270,7 +263,6 @@ export default function CreateBatchKanban({
             <ChevronDown size={14} className={styles.selectArrow} aria-hidden="true" />
           </div>
           )}
-          <MenuScopeSelect menus={gradeMenus} grades={grades} gradeValue={gradeValue} value={gradeMenuId} onChange={onGradeChange} disabled={gradeDisabled} />
         </div>
       </div>
 
@@ -283,10 +275,18 @@ export default function CreateBatchKanban({
           progress={dayProgress}
           mealTimes={mealTimes}
           selectedMeal={selectedMeal}
-          onlyCurrent={mealLocked}
-          activeMenuId={gradeMenuId}
-          onPick={onPickProgress}
+          alertsOnly
         />
+      )}
+
+      {!locked && unapprovedGrades.length > 0 && (
+        <ul className={styles.unapprovedNotice} role="status">
+          {unapprovedGrades.map((label) => (
+            <li key={label}>
+              <strong>{label}:</strong> chưa có thực đơn được duyệt cho hôm nay, chưa có món để chế biến.
+            </li>
+          ))}
+        </ul>
       )}
 
       {emptyState ? emptyState : <>
@@ -492,12 +492,6 @@ CreateBatchKanban.propTypes = {
   mealTimes: PropTypes.shape({ lunch: PropTypes.string, afternoon: PropTypes.string }),
   onSelectMeal: PropTypes.func,
   mealLocked: PropTypes.bool,
-  gradeMenus: PropTypes.arrayOf(PropTypes.object),
-  grades: PropTypes.arrayOf(PropTypes.object),
-  gradeValue: PropTypes.string,
-  gradeMenuId: PropTypes.string,
-  onGradeChange: PropTypes.func,
-  gradeDisabled: PropTypes.bool,
   emptyState: PropTypes.node,
   onOpenDetail: PropTypes.func,
   onOpenPlanModal: PropTypes.func,
@@ -509,5 +503,5 @@ CreateBatchKanban.propTypes = {
   actionLoadingId: PropTypes.string,
   locked: PropTypes.bool,
   dayProgress: PropTypes.object,
-  onPickProgress: PropTypes.func,
+  unapprovedGrades: PropTypes.arrayOf(PropTypes.string),
 };

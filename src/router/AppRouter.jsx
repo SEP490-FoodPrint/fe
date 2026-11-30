@@ -76,6 +76,7 @@ const KitchenBatchDetail = lazy(() => import("src/pages/SCHOOL/KitchenCooking/Ba
 const KitchenSamples = lazy(() => import("src/pages/SCHOOL/KitchenCooking/KitchenSamples"))
 const SampleStorage = lazy(() => import("src/pages/SCHOOL/KitchenCooking/SampleStorage"))
 const Traceability = lazy(() => import("src/pages/SCHOOL/Traceability"))
+const ReverseTrace = lazy(() => import("src/pages/SCHOOL/ReverseTrace"))
 const DailyMealConfirm = lazy(() => import("src/pages/SCHOOL/DailyMealConfirm"))
 const IngredientInspect = lazy(() => import("src/pages/SCHOOL/IngredientInspect"))
 const WarehouseManage = lazy(() => import("src/pages/SCHOOL/WarehouseManage"))
@@ -397,6 +398,7 @@ const routes = [
             element: <RoleRoute allowedRoles={[ROLES.SCHOOL_MANAGEMENT_BOARD]} />,
             children: [
               { path: ROUTER.SCHOOL_KITCHEN_TRACEABILITY, element: <LazyWrapper><Traceability /></LazyWrapper> },
+              { path: ROUTER.SCHOOL_REVERSE_TRACE, element: <LazyWrapper><ReverseTrace /></LazyWrapper> },
             ],
           },
 

@@ -216,6 +216,7 @@ export default function IngredientInspect() {
     if (!deliveryForApproval) return
     const version = selectionRevision.current
     let result
+    let sealedMessage = ""
     try {
       result = await decideDeliveryInspection(
         deliveryForApproval.id,
@@ -224,10 +225,19 @@ export default function IngredientInspect() {
         photo,
       )
     } catch (failure) {
-      if (!isSealedError(failure)) throw failure
+      if (!failure?.response) {
+        // Không nhận được phản hồi (mạng chậm/timeout) nhưng máy chủ có thể đã lưu xong.
+        const saved = await getDeliveryInspection(deliveryForApproval.id).catch(() => null)
+        const own = saved?.deliveryApprovals?.find(item => item.roleCode === saved.currentRole)
+        if (!own || own.decision !== decision) throw failure
+        result = saved
+      } else if (!isSealedError(failure)) throw failure
+      else sealedMessage = failure.message
+    }
+    if (!result) {
       // Biên bản đã được chốt ở máy khác: đóng form và tải lại để thấy kết quả đã niêm phong.
       setDeliveryForApproval(null)
-      notice({ msg: failure.message, type: "warning" })
+      notice({ msg: sealedMessage, type: "warning" })
       setRevision(value => value + 1)
       try {
         const refreshed = await getDeliveryInspection(deliveryForApproval.id)

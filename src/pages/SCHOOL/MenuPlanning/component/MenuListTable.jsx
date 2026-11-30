@@ -1,3 +1,4 @@
+import { isMenuEditable } from "../menuEditable"
 import React from "react"
 import styles from "./MenuListTable.module.scss"
 
@@ -67,7 +68,7 @@ export default function MenuListTable({
         </thead>
         <tbody>
           {menus.map((menu) => {
-            const canEdit = menu.status === "DRAFT" || menu.status === "REVISION_REQUESTED"
+            const canEdit = isMenuEditable(menu.status)
 
             return (
               <tr key={menu.id} className={styles.tableRow}>

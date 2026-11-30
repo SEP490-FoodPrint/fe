@@ -799,10 +799,10 @@ function deferred() {
   return { promise, resolve }
 }
 
-test("pending day edit reads a fresh week and saves/resubmits once with database recipe identities", async () => {
+test("returned day edit reads a fresh week and saves/resubmits once with database recipe identities", async () => {
   const week = snapshot()
-  week.status = "PENDING_APPROVAL"
-  week.menuDays[0].approvalStatus = "PENDING_APPROVAL"
+  week.status = "REVISION_REQUIRED"
+  week.menuDays[0].approvalStatus = "REVISION_REQUIRED"
   respond = config => config.method === "get" ? week : { id: week.id, status: "PENDING_APPROVAL" }
   await menus.saveMenuDay(week.id, {
     dateISO: "2026-11-02", LUNCH: [{ dishId: id(30), ingredientStandards: [{ ingredientId: id(99), quantityPerPortion: "999", unit: "kg" }] }],
@@ -818,6 +818,16 @@ test("pending day edit reads a fresh week and saves/resubmits once with database
   assert.equal(sent.days[0].meals[0].useDishRecipes, true)
   assert.equal(sent.days[1].note, "Tuesday note")
   assert.equal(sent.days[1].meals[0].dishes[0].ingredients[0].quantityPerPortion, "90.375")
+})
+
+test("week waiting for approval rejects both save paths without writing", async () => {
+  const week = snapshot()
+  week.status = "PENDING_APPROVAL"
+  week.menuDays[0].approvalStatus = "PENDING_APPROVAL"
+  respond = () => week
+  for (const submit of [false, true])
+    await assert.rejects(() => menus.saveMenuDay(week.id, { dateISO: "2026-11-02", LUNCH: [], AFTERNOON: [] }, { submit }), /chờ BGH duyệt/)
+  assert.equal(requests.every(config => config.method === "get"), true)
 })
 
 test("approved day rejects both save paths even when its parent week is still a draft", async () => {
@@ -861,18 +871,15 @@ test("cooking board shows full meal demand and keeps a partially sampled batch a
   assert.doesNotMatch(html, /T?t c? 1 l? ch? bi?n ?? n?u xong/)
 })
 
-test("cooking board keeps meal and grade filters available for empty grades", async () => {
+test("cooking board shows every grade at once without a grade filter", async () => {
   const React = await import("react")
   const { renderToStaticMarkup } = await import("react-dom/server")
   const { default: Board } = await server.ssrLoadModule("/src/pages/SCHOOL/KitchenCooking/CreateBatch/component/CreateBatchKanban.jsx")
   const html = renderToStaticMarkup(React.createElement(Board, {
-    grades: [{ id: "g1", name: "Grade 1" }, { id: "g2", name: "Grade 2" }],
-    gradeMenus: [{ id: "menu1", gradeIds: ["g1"] }], gradeValue: "g2", gradeMenuId: "",
-    onGradeChange: () => {}, emptyState: React.createElement("p", null, "No menu for grade"),
+    emptyState: React.createElement("p", null, "No menu for grade"),
   }))
   assert.match(html, /aria-label="Chọn bữa ăn"/)
-  assert.match(html, /aria-label="Lọc theo khối lớp"/)
-  assert.match(html, /value="g2" selected=""/)
+  assert.doesNotMatch(html, /aria-label="Lọc theo khối lớp"/)
   assert.match(html, /No menu for grade/)
 })
 

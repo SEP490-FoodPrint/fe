@@ -104,7 +104,7 @@ export default function SupplyRoundPlan() {
   const current = round?.date === date && String(round.batchNo) === batchNo ? round : null
   return (
     <section className="supply-round-plan">
-      <h1>Kế hoạch mẻ theo đợt giao</h1>
+      <h1>Bổ sung nguyên liệu lưu mẫu</h1>
       <div className="supply-round-plan__filters">
         <TextField type="date" label="Ngày giao" size="small" value={date} disabled={Boolean(working)} onChange={event => setDate(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
         <TextField select label="Đợt giao" size="small" value={batchNo} disabled={Boolean(working)} onChange={event => setBatchNo(event.target.value)}>

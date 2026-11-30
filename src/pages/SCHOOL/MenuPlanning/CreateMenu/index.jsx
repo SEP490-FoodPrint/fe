@@ -1,6 +1,7 @@
 import InlineError from "src/components/InlineError"
 import { Alert } from "@mui/material"
 import { isPastMenuDay } from "src/utils/menuDays"
+import { MENU_PENDING_LOCK_MESSAGE } from "../menuEditable"
 import React, { useEffect, useState, useMemo, useCallback, useRef } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
 import {
@@ -95,6 +96,9 @@ export default function CreateMenu() {
   // 2. Thông tin thực đơn tuần
   // BE (week-schedule): quá hạn chót Chủ nhật và BGH chưa yêu cầu sửa thì khóa cả tuần.
   const deadlineLocked = academicWeek?.editLocked === true
+  // Tuần đang chờ BGH duyệt: chỉ xem, sửa sau khi BGH trả về.
+  const weekPending = academicWeek?.weeklyMenuStatus === "PENDING_APPROVAL"
+  const weekReadOnly = deadlineLocked || weekPending || academicWeek?.weeklyMenuStatus === "APPROVED"
   // Tuần đã được BGH duyệt: không báo "quá hạn" mà báo thực đơn đã tạo thành công
   // Đã chọn khối: theo thực đơn của khối đó. Chưa chọn khối: tuần có thực đơn và mọi thực đơn của tuần đều đã duyệt.
   const weekMenus = Array.isArray(academicWeek?.availableMenus) ? academicWeek.availableMenus : []
@@ -366,7 +370,7 @@ export default function CreateMenu() {
   const handleOpenDayModal = useCallback((dayData, mealType = "LUNCH", tab = "DISHES") => {
     if (!selectedGrades.length) { showToast("Chọn khối áp dụng trước khi chọn món.", "warning"); return }
     const stored = weeklyMeals[dayData.dateISO]
-    if (loadingSchedule || scheduleError || saving || dayData.isHoliday || isPastMenuDay(dayData.dateISO) || academicWeek?.editLocked === true || academicWeek?.weeklyMenuStatus === "APPROVED" || stored?.canEdit === false || stored?.approvalStatus === "APPROVED") return
+    if (loadingSchedule || scheduleError || saving || dayData.isHoliday || isPastMenuDay(dayData.dateISO) || weekReadOnly || stored?.canEdit === false || stored?.approvalStatus === "APPROVED") return
     setDayModalState({
       isOpen: true,
       dayData,
@@ -393,12 +397,8 @@ export default function CreateMenu() {
       substitutesByMeal,
     }) => {
       const stored = weeklyMeals[dateISO]
+      if (weekPending) throw new Error(MENU_PENDING_LOCK_MESSAGE)
       if (stored?.canEdit === false || stored?.approvalStatus === "APPROVED" || academicWeek?.weeklyMenuStatus === "APPROVED") throw new Error("Thực đơn đã duyệt chỉ được xem.")
-      if (selectedGrades.length === 1 && academicWeek?.weeklyMenuId && academicWeek.weeklyMenuStatus === "PENDING_APPROVAL") {
-        await MenuService.saveMenuDay(academicWeek.weeklyMenuId, { dateISO, LUNCH, AFTERNOON, seasonings, seasoningsByMeal, useDishRecipes, portionGroupsByMeal, substituteDish, substitutesByMeal }, { submit: true })
-        navigate(ROUTER.SCHOOL_MENU_PLANNING)
-        return
-      }
       setHasUnsavedChanges(true)
       setWeeklyMeals((prev) => ({
         ...prev,
@@ -708,12 +708,6 @@ export default function CreateMenu() {
     setSaving(true)
     let draftSaved = false
     try {
-      if (!academicWeek?.isSchoolWide && selectedGrades.length === 1 && academicWeek?.weeklyMenuId && academicWeek.weeklyMenuStatus === "PENDING_APPROVAL") {
-        await http.post(`/v1/menus/${academicWeek.weeklyMenuId}/revise-and-submit`, payload, { notifyOnError: false })
-        MenuService.invalidateMenuCache()
-        navigate(returnTo || ROUTER.SCHOOL_MENU_PLANNING)
-        return
-      }
       const createRes = await MenuService.saveGradeBatch(payload, { submit: true })
       draftSaved = true
       setHasUnsavedChanges(false)
@@ -846,7 +840,7 @@ export default function CreateMenu() {
                 type="button"
                 className={styles.copyPrevWeekBtn}
                 onClick={handleTriggerCopyPreviousWeek}
-                disabled={isCopying || loadingSchedule || saving || Boolean(scheduleError) || deadlineLocked || academicWeek?.weeklyMenuStatus === "APPROVED"}
+                disabled={isCopying || loadingSchedule || saving || Boolean(scheduleError) || weekReadOnly}
                 title="Sao chép toàn bộ món ăn và gia vị từ thực đơn của tuần liền trước sang tuần này"
               >
                 {isCopying ? (
@@ -987,12 +981,15 @@ export default function CreateMenu() {
             schoolDays={schoolDays}
             weeklyMeals={weeklyMeals}
             onOpenDayModal={handleOpenDayModal}
-            readOnly={loadingSchedule || saving || Boolean(scheduleError) || deadlineLocked || academicWeek?.weeklyMenuStatus === "APPROVED"}
+            readOnly={loadingSchedule || saving || Boolean(scheduleError) || weekReadOnly}
           />
         </div>
       </div>
 
       <InlineError messages={[scheduleError, gradeError, deadlineLockReason]} />
+      {weekPending && !loadingSchedule && !scheduleError && (
+        <Alert severity="info" sx={{ mt: 2 }}>{MENU_PENDING_LOCK_MESSAGE}</Alert>
+      )}
       {weekApproved && !loadingSchedule && !scheduleError && (
         <Alert severity="success" sx={{ mt: 2 }}>
           Thực đơn tuần {(weekInfo?.schoolDays?.[0]?.dateVN || "").slice(0, 10)}–{(weekInfo?.schoolDays?.at(-1)?.dateVN || "").slice(0, 10)} đã được tạo và Ban Giám hiệu duyệt thành công.
@@ -1008,8 +1005,8 @@ export default function CreateMenu() {
         submitTitle={missingDaysMessage}
         isLoading={loadingSchedule || Boolean(scheduleError)}
         isSubmitting={saving}
-        readOnly={deadlineLocked || academicWeek?.weeklyMenuStatus === "APPROVED"}
-        submitText={academicWeek?.weeklyMenuStatus === "PENDING_APPROVAL" ? "Lưu và gửi BGH duyệt lại" : "Gửi BGH duyệt"}
+        readOnly={weekReadOnly}
+        submitText="Gửi BGH duyệt"
       />
 
       {/* 3. POPUP MODAL TO RỘNG (50/50: NỬA TRÁI PREVIEW, NỬA PHẢI CHỌN MÓN & NHẬP GIA VỊ KHO) */}
@@ -1027,7 +1024,7 @@ export default function CreateMenu() {
         initialMealType={dayModalState.mealType}
         initialTab={dayModalState.tab}
         onSaveDay={handleSaveDayFromModal}
-        submitText={academicWeek?.weeklyMenuStatus === "PENDING_APPROVAL" ? "Lưu và gửi BGH duyệt lại" : "Cập nhật"}
+        submitText="Cập nhật"
       />
 
       {/* Modal xác nhận gửi BGH duyệt */}

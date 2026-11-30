@@ -7,6 +7,7 @@
     "dev": "vite",
     "test:registration": "node --test tests/registration-api.test.mjs",
     "test:blockchain-proof": "node --test tests/blockchain-proof.test.mjs",
+    "test:reverse-trace": "node --test tests/reverse-trace.test.mjs",
     "test:kitchen-nutrition": "node --test tests/kitchen-nutrition-api.test.mjs tests/quantity-display.test.mjs",
     "test:sample-policy": "node --test tests/sample-policy.test.mjs",
     "test:supplier-ingredient-handling": "node --test tests/supplier-ingredient-handling.test.mjs",
