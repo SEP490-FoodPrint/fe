@@ -169,6 +169,10 @@ export default function CreateBatchKanban({
       return;
     }
     if (from === "dishes") {
+      if (item.waitReason) {
+        onNotify?.(item.waitReason);
+        return;
+      }
       if (submittingId) return;
       (onStartCooking || onOpenPlanModal)?.(item);
     } else if (from === "cooking") {
@@ -333,7 +337,7 @@ export default function CreateBatchKanban({
                       key={dish.id}
                       className={`${styles.dishCard} ${styles.draggable} ${drag?.from === "dishes" && drag.item.id === dish.id ? styles.dragSource : ""}`}
                       onPointerDown={(event) => startPointer(event, dish, "dishes", { title: dish.name, mealType: dish.mealType })}
-                      title="Kéo sang cột Đang nấu để bắt đầu nấu"
+                      title={dish.waitReason || "Kéo sang cột Đang nấu để bắt đầu nấu"}
                     >
                       <div className={styles.cardTop}>
                         <h3 className={styles.dishCardTitle}>{dish.name}</h3>
@@ -350,7 +354,8 @@ export default function CreateBatchKanban({
                           type="button"
                           className={styles.primaryBtn}
                           onClick={() => (onStartCooking || onOpenPlanModal)?.(dish)}
-                          disabled={Boolean(submittingId) || locked}
+                          disabled={Boolean(submittingId) || locked || Boolean(dish.waitReason)}
+                          title={dish.waitReason || undefined}
                           aria-label={`Nấu ${dish.name}`}
                         >
                           <CookingPot size={14} aria-hidden="true" />

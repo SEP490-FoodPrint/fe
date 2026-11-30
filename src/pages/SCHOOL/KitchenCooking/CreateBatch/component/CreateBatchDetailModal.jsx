@@ -331,7 +331,7 @@ export default function CreateBatchDetailModal({
           Đóng
         </button>
         {!isCreated && onConfirmCreate ? (
-          <button type="button" className={styles.primaryBtn} onClick={() => onConfirmCreate(current)} disabled={submitting || locked} title={locked ? WEEKEND_LOCK_MESSAGE : undefined}>
+          <button type="button" className={styles.primaryBtn} onClick={() => onConfirmCreate(current)} disabled={submitting || locked || Boolean(current?.waitReason)} title={locked ? WEEKEND_LOCK_MESSAGE : current?.waitReason || undefined}>
             <CookingPot size={16} />
             <span>{submitting ? "Đang xử lý..." : "Nấu"}</span>
           </button>
