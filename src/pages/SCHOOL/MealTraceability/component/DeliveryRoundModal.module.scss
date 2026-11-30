@@ -1,0 +1,439 @@
+.dialogPaper {
+  border-radius: 18px !important;
+  border: 1px solid #e2ebe6 !important;
+  box-shadow: 0 22px 54px -12px rgba(15, 23, 42, 0.2) !important;
+  background-color: #f8faf9 !important;
+  overflow: hidden !important;
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px !important;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e6eee9;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.headerIconBox {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background-color: #e9f6ef;
+  color: #0a8066;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.modalTitle {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 18.5px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.015em;
+}
+
+.modalSubtitle {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.closeBtn {
+  color: #94a3b8 !important;
+
+  &:hover {
+    color: #0f172a !important;
+    background-color: #f1f5f9 !important;
+  }
+}
+
+.dialogContent {
+  padding: 20px 24px 24px !important;
+  background-color: #f8faf9;
+}
+
+.emptyBox {
+  background-color: #ffffff;
+  border: 1px dashed #d5e2db;
+  border-radius: 14px;
+  padding: 36px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.emptyIcon {
+  color: #0a8066;
+  opacity: 0.7;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.emptyDesc {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.entriesList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.deliveryCard {
+  background-color: #ffffff;
+  border: 1px solid #e3ece7;
+  border-radius: 16px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.supplierHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.supplierText {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.supplierName {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.015em;
+}
+
+.supplierMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.addrSpan {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.certInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #08604d;
+  font-weight: 600;
+}
+
+.orderTypeChip {
+  font-size: 12px;
+  font-weight: 600;
+  color: #08604d;
+  background-color: #ecf8f1;
+  padding: 4px 11px;
+  border-radius: 9999px;
+}
+
+.factsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid #eef4f0;
+  border-bottom: 1px solid #eef4f0;
+}
+
+.factCell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.factLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.factValStrong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.factVal {
+  font-size: 13px;
+  color: #0f172a;
+  line-height: 1.4;
+}
+
+.timeStack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.arrivedLine {
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.35;
+}
+
+.factMuted {
+  font-size: 12.5px;
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tone_ok {
+  background-color: #e8f6ee;
+  color: #065f46;
+}
+
+.tone_wait {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.tone_bad {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.lotsSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lotsHeader {
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.noLots {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+  font-style: italic;
+}
+
+.lotsGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lotCard {
+  background-color: #f9fbfa;
+  border: 1px solid #e6eee9;
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: grid;
+  grid-template-columns: minmax(190px, 1.2fr) minmax(175px, 1fr) minmax(200px, 1.3fr);
+  align-items: center;
+  gap: 8px 16px;
+
+  @media (max-width: 720px) {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
+.lotTopRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lotName {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.lotCode {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #08604d;
+  background-color: #eaf6ef;
+  padding: 2px 7px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.lotDates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.sourceLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.sourceName {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sourceAddr {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #5b7285;
+}
+
+.sourcePinIcon {
+  color: #0a8066;
+  flex-shrink: 0;
+}
+
+.proofStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #eef4f0;
+  font-size: 12.5px;
+}
+
+.proofStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #08604d;
+}
+
+.proofTime {
+  font-weight: 500;
+  color: #64748b;
+}
+
+.proofHashGroup {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.proofHashLabel {
+  color: #64748b;
+}
+
+.blockText {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+/* Shared Fingerprint Link + Copy Button */
+.fingerprintWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hashExplorerLink {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0a8066;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  word-break: break-all;
+
+  &:hover {
+    color: #065f46;
+  }
+}
+
+.hashPlain {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  color: #1d2b26;
+  word-break: break-all;
+}
+
+.hashMuted {
+  color: #64748b;
+}
+
+.copyBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    color: #0a8066;
+    background-color: #eaf6ef;
+  }
+
+  &.copied {
+    color: #065f46;
+    background-color: #e6f6ee;
+  }
+}

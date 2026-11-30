@@ -1,10 +1,10 @@
 .heroCard {
-  background: var(--bg-surface);
-  border-radius: var(--radius-2xl, 16px);
-  border: 1px solid var(--border-default);
-  padding: var(--space-6, 24px);
   position: relative;
   overflow: hidden;
+  padding: 20px 24px;
+  border-radius: var(--radius-2xl, 16px);
+  border: 1px solid var(--border-default, #dce5e0);
+  background: var(--bg-surface, #ffffff);
   box-shadow: var(--shadow-sm);
 }
 
@@ -13,177 +13,88 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 6px;
+  height: 5px;
   background: linear-gradient(
     90deg,
-    var(--color-primary) 0%,
-    var(--green-400) 50%,
-    var(--green-200) 100%
+    var(--color-primary, #0a8066) 0%,
+    var(--green-400, #34d399) 55%,
+    var(--green-200, #a7f3d0) 100%
   );
 }
 
-.heroContent {
+.heroBody {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6, 24px);
+  gap: 12px;
+}
 
-  @media (min-width: 992px) {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+.schoolLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text-secondary, #52635c);
+}
+
+.schoolName {
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-secondary, #52635c);
+}
+
+.schoolCode {
+  padding: 1px 8px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: var(--font-semibold, 600);
+  color: var(--color-primary, #0a8066);
+  background: var(--color-primary-soft, #e8f5f1);
+}
+
+.dishTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-primary, #10241c);
+
+  @media (min-width: 768px) {
+    font-size: 26px;
   }
 }
 
-.leftContext {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3, 12px);
-}
-
-.badgeGroup {
+.metaRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2, 8px);
-}
-
-.pillPrimary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
-  border-radius: 9999px;
-  font-size: var(--text-xs, 12px);
-  font-weight: var(--font-semibold, 600);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  border: 1px solid rgba(var(--color-primary-rgb), 0.2);
-}
-
-.pillNeutral {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 10px;
-  border-radius: 9999px;
-  font-size: var(--text-xs, 12px);
-  font-weight: var(--font-medium, 500);
-  background: var(--bg-muted);
-  color: var(--text-secondary);
-}
-
-.pillSuccess {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
-  border-radius: 9999px;
-  font-size: var(--text-xs, 12px);
-  font-weight: var(--font-semibold, 600);
-  background: var(--color-success-bg);
-  color: var(--color-success);
-  border: 1px solid var(--color-success-border);
-}
-
-.schoolTitle {
-  font-size: var(--text-2xl, 24px);
-  font-weight: var(--font-bold, 700);
-  color: var(--text-primary);
-  margin: 0;
-  display: flex;
-  align-items: center;
   gap: 8px;
+  padding-top: 2px;
 }
 
-.schoolAddress {
-  font-size: var(--text-xs, 12px);
-  color: var(--text-secondary);
-  margin: 0;
-  display: flex;
+.metaChipPrimary,
+.metaChip {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: var(--font-semibold, 600);
 }
 
-.metricsGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-3, 12px);
-  padding-top: var(--space-2, 8px);
-
-  @media (min-width: 600px) {
-    grid-template-columns: repeat(3, 1fr);
-  }
+.metaChipPrimary {
+  background: var(--color-primary-soft, #e8f5f1);
+  color: var(--color-primary, #0a8066);
+  border: 1px solid rgba(10, 128, 102, 0.2);
 }
 
-.metricCard {
-  padding: var(--space-3, 12px);
-  border-radius: var(--radius-lg, 12px);
-  background: var(--bg-muted);
-  border: 1px solid var(--border-default);
+.metaChip {
+  background: var(--bg-muted, #f3f7f5);
+  color: var(--text-primary, #1d2b26);
+  border: 1px solid var(--border-default, #e2ebe6);
 }
 
-.metricLabel {
-  font-size: 11px;
-  font-weight: var(--font-medium, 500);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.metricValue {
-  font-size: var(--text-base, 16px);
-  font-weight: var(--font-bold, 700);
-  color: var(--text-primary);
-  margin-top: 4px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.metricHighlight {
-  color: var(--color-primary);
-}
-
-.rightBrandBox {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3, 12px);
-  padding: var(--space-4, 16px);
-  border-radius: var(--radius-xl, 14px);
-  background: var(--color-primary-soft);
-  border: 1px solid rgba(var(--color-primary-rgb), 0.2);
-  min-width: 200px;
-  text-align: center;
-}
-
-.brandLogo {
-  width: 72px;
-  height: 72px;
-  object-fit: contain;
-  padding: 8px;
-  border-radius: 50%;
-  background: var(--bg-surface);
-  border: 1px solid rgba(var(--color-primary-rgb), 0.25);
-  box-shadow: var(--shadow-sm);
-}
-
-.metricSub {
-  font-size: 12px;
-  font-weight: var(--font-medium, 500);
-  color: var(--text-muted);
-}
-
-.qrLabel {
-  font-size: var(--text-xs, 12px);
-  font-weight: var(--font-bold, 700);
-  color: var(--color-primary);
-  margin: 0;
-}
-
-.qrSub {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin: 0;
+.mealIcon {
+  color: var(--color-warning, #d97706);
 }

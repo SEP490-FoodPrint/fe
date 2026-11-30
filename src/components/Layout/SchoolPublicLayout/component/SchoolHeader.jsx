@@ -1,12 +1,11 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Link, useLocation } from "react-router-dom";
-import {  ChevronDown, House, LogIn, School, Sun } from "lucide-react";
+import { House, LogIn, Sun } from "lucide-react";
 import { StoreContext } from "src/contexts";
 import PublicAccountMenu from "src/components/Common/PublicAccountMenu";
 import { NO_DATA_TEXT } from "src/constants/ui";
 import ROUTER from "src/router/ROUTER";
-import SchoolService from "src/services/SchoolService";
 import styles from "./SchoolHeader.module.scss";
 
 function SchoolHeader({ school }) {
@@ -15,7 +14,7 @@ function SchoolHeader({ school }) {
   const location = useLocation();
 
   const isDailyMenuPage = location.pathname.includes("/daily-menu");
-  const isTracePage = location.pathname.endsWith("/traceability");
+  const isTracePage = location.pathname.endsWith("/meal-traceability");
   const schoolCode = school?.code || "";
 
   const [logoFailed, setLogoFailed] = useState(false);
@@ -24,49 +23,38 @@ function SchoolHeader({ school }) {
     setLogoFailed(false);
   }, [school?.logoUrl]);
 
-  const [schools, setSchools] = useState([]);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
+  const activeTab = isDailyMenuPage ? "daily" : !isTracePage ? "home" : null;
+  const navBarRef = useRef(null);
+  const homeLinkRef = useRef(null);
+  const dailyLinkRef = useRef(null);
+  const [indicator, setIndicator] = useState({ left: 0, width: 0, visible: false });
 
-  // Nạp danh sách trường học từ API /schools/public
-  useEffect(() => {
-    let isMounted = true;
-    const fetchSchools = async () => {
-      try {
-        const res = await SchoolService.getPublicSchools();
-        if (isMounted) {
-          const schoolList = Array.isArray(res?.data)
-            ? res.data
-            : Array.isArray(res?.data?.items)
-              ? res.data.items
-              : [];
-          setSchools(schoolList);
-        }
-      } catch (err) {
-        console.error("Lỗi khi tải danh sách trường ở school header:", err);
+  useLayoutEffect(() => {
+    const updateIndicator = () => {
+      if (!navBarRef.current) return;
+      const activeEl =
+        activeTab === "home"
+          ? homeLinkRef.current
+          : activeTab === "daily"
+            ? dailyLinkRef.current
+            : null;
+      if (!activeEl) {
+        setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+        return;
       }
+      setIndicator({
+        left: activeEl.offsetLeft,
+        width: activeEl.offsetWidth,
+        visible: true,
+      });
     };
-    fetchSchools();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
+    updateIndicator();
+    window.addEventListener("resize", updateIndicator);
+    return () => window.removeEventListener("resize", updateIndicator);
+  }, [activeTab, schoolCode, location.pathname]);
 
-  const homeHref =
-    isDailyMenuPage || isTracePage ? `/school/${schoolCode}` : "#";
-  const traceHref = `/school/${schoolCode}/traceability`;
+  const homeHref = `/school/${schoolCode}`;
   const dailyHref = `/school/${schoolCode}/daily-menu`;
 
   return (
@@ -105,75 +93,42 @@ function SchoolHeader({ school }) {
         </div>
 
         {/* Center: Navigation Links */}
-        <nav className={styles.navBar} aria-label="School Navigation">
-          <a
-            href={homeHref}
-            className={`${styles.navItem} ${!isDailyMenuPage && !isTracePage ? styles.isActive : ""}`}
+        <nav ref={navBarRef} className={styles.navBar} aria-label="School Navigation">
+          <Link
+            ref={homeLinkRef}
+            to={homeHref}
+            onClick={() => {
+              if (!isDailyMenuPage && !isTracePage) {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+            className={`${styles.navItem} ${activeTab === "home" ? styles.isActive : ""}`}
           >
             Trang chủ
-          </a>
+          </Link>
           <Link
+            ref={dailyLinkRef}
             to={dailyHref}
-            className={`${styles.navItem} ${isDailyMenuPage ? styles.isActive : ""}`}
+            className={`${styles.navItem} ${activeTab === "daily" ? styles.isActive : ""}`}
           >
             Thực đơn
           </Link>
+          <Link to={ROUTER.SCHOOL_LIST} className={styles.navItem}>
+            Danh sách trường
+          </Link>
+          <span
+            aria-hidden="true"
+            className={styles.activeIndicator}
+            style={{
+              width: `${indicator.width}px`,
+              transform: `translateX(${indicator.left}px)`,
+              opacity: indicator.visible ? 1 : 0,
+            }}
+          />
         </nav>
 
-        {/* Right: School Switcher & Auth */}
+        {/* Right: Auth */}
         <div className={styles.rightGroup}>
-          <div className={styles.dropdownContainer} ref={dropdownRef}>
-            <button
-              type="button"
-              className={`${styles.dropdownBtn} ${isDropdownOpen ? styles.isOpen : ""}`}
-              onClick={() => setIsDropdownOpen((prev) => !prev)}
-            >
-              <School size={16} className={styles.schoolIcon} />
-              <span className={styles.dropdownBtnText}>Chọn trường</span>
-              <ChevronDown size={14} className={styles.chevronIcon} />
-            </button>
-
-            {isDropdownOpen && (
-              <div className={styles.dropdownPanel}>
-                <div className={styles.dropdownHeader}>
-                  <span>Danh sách trường liên kết</span>
-                </div>
-                <div className={styles.dropdownList}>
-                  {schools.map((item) => {
-                    const targetTo = isDailyMenuPage
-                      ? `/school/${item.code}/daily-menu${location.search}`
-                      : isTracePage
-                        ? `/school/${item.code}/traceability`
-                        : `/school/${item.code}`;
-
-                    return (
-                      <Link
-                        key={item.id}
-                        to={targetTo}
-                        className={`${styles.schoolOption} ${item.code === schoolCode ? styles.selectedOption : ""}`}
-                        onClick={() => setIsDropdownOpen(false)}
-                      >
-                        <span className={styles.optionCode}>
-                          {item.shortName ||
-                            item.short_name ||
-                            item.code?.slice(0, 2) ||
-                            "TH"}
-                        </span>
-                        <div className={styles.optionDetails}>
-                          <span className={styles.optionName}>{item.name}</span>
-                          <span className={styles.optionDistrict}>
-                            {item.district
-                              ? `${item.district}, ${item.city || NO_DATA_TEXT}`
-                              : item.address || NO_DATA_TEXT}
-                          </span>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
 
           {/* User Auth Info */}
           {isLoginContext ? (

@@ -4,7 +4,10 @@ import styles from "./TraceabilityFoodSafety.module.scss";
 import TraceabilityEvidencePhoto, {
   PhotoThumb,
 } from "./TraceabilityEvidencePhoto";
-import { formatStepTime } from "./traceabilityBlockchainAdapter";
+import {
+  formatStepTime,
+  inspectionRoleLabel,
+} from "./traceabilityBlockchainAdapter";
 
 const SAMPLE_STATUS = { STORED: "Đang lưu", DISPOSED: "Đã tiêu huỷ" };
 const DECISION = { APPROVE: "Đạt", REJECT: "Không đạt" };
@@ -124,12 +127,11 @@ export default function TraceabilityFoodSafety({ dish }) {
 
                 <PhotoThumb
                   photoUrl={sample.photoUrl}
-                  label="Ảnh niêm phong hũ mẫu"
+                  label={batchCode || "—"}
                   onOpen={() =>
                     setZoomPhoto({
                       title: `Ảnh niêm phong mẫu: ${dish.dishName} · ${batchCode}`,
                       photoUrl: sample.photoUrl,
-                      photoHash: sample.photoHash,
                     })
                   }
                 />
@@ -204,23 +206,25 @@ export default function TraceabilityFoodSafety({ dish }) {
                       >
                         <div className={styles.sampleTop}>
                           <span className={styles.batchBadge}>
-                            {a.roleName}
+                            {inspectionRoleLabel(a)}
                           </span>
                           <span className={styles.statusStored}>
                             {DECISION[a.decision] || a.decision}
                           </span>
                         </div>
-                        <PhotoThumb
-                          photoUrl={a.photoUrl}
-                          label="Ảnh minh chứng"
-                          onOpen={() =>
-                            setZoomPhoto({
-                              title: `Minh chứng kiểm nhận: ${a.roleName}`,
-                              photoUrl: a.photoUrl,
-                              photoHash: a.photoHash,
-                            })
-                          }
-                        />
+                        {a.photoUrl && (
+                          <PhotoThumb
+                            photoUrl={a.photoUrl}
+                            label="Ảnh minh chứng"
+                            onOpen={() =>
+                              setZoomPhoto({
+                                title: `Minh chứng kiểm nhận: ${inspectionRoleLabel(a)}`,
+                                photoUrl: a.photoUrl,
+                                photoHash: a.photoHash,
+                              })
+                            }
+                          />
+                        )}
                         <p className={styles.sampleMeta}>
                           {formatStepTime(a.decidedAt)}
                           {a.reason ? ` · ${a.reason}` : ""}

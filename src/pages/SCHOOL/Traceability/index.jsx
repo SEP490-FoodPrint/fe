@@ -1,14 +1,496 @@
-import React from "react"
-import BlockchainProofService from "src/services/BlockchainProofService"
-import TraceabilityView from "src/components/Traceability/TraceabilityView"
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { useSearchParams } from "react-router-dom";
+import { AlertCircle, Check, UtensilsCrossed } from "lucide-react";
+import { StoreContext } from "src/contexts";
+import STORAGE, { getStorage } from "src/lib/storage";
+import FoodPrintLoading from "src/components/FoodPrintLoading";
+import SchoolService from "src/services/SchoolService";
+import SchoolGradeService from "src/services/SchoolGradeService";
+import TraceabilityService from "src/services/TraceabilityService";
+import {
+  getPublicMealData,
+  isPublicMealError,
+  pickDefaultGradeId,
+} from "src/utils/publicMeal";
+import { vietnamTodayISO } from "src/utils/menuDays";
+import TraceabilityHero from "src/pages/SCHOOL/MealTraceability/component/TraceabilityHero";
+import TraceabilityBlockchainCard from "src/pages/SCHOOL/MealTraceability/component/TraceabilityBlockchainCard";
+import { buildBlockchainSteps } from "src/pages/SCHOOL/MealTraceability/component/traceabilityBlockchainAdapter";
+import TraceabilityMenuSidebar, {
+  formatDMY,
+} from "./component/TraceabilityMenuSidebar";
+import styles from "./index.module.scss";
 
-/** Staff view: any grade meal of the school, with checks saved for later review. */
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+// Cache trong phiên làm việc để chuyển món / đổi ngày / quay lại tab không phải gọi lại API trùng
+const schoolCodeCache = new Map();
+const gradesCache = new Map();
+const dailyMenuCache = new Map();
+const traceDataCache = new Map();
+const traceInFlightCache = new Map();
+
+function fetchGradeTraceCached({ schoolCode, gradeId, date, mealType }) {
+  const key = `${schoolCode}:${gradeId}:${date}:${mealType}`;
+  if (traceDataCache.has(key)) {
+    return Promise.resolve(traceDataCache.get(key));
+  }
+  if (traceInFlightCache.has(key)) {
+    return traceInFlightCache.get(key);
+  }
+  const req = TraceabilityService.getGradeMealTraceability({
+    schoolCode,
+    gradeId,
+    date,
+    mealType,
+  })
+    .then((data) => {
+      if (data) traceDataCache.set(key, data);
+      return data;
+    })
+    .finally(() => {
+      traceInFlightCache.delete(key);
+    });
+  traceInFlightCache.set(key, req);
+  return req;
+}
+
+function firstDishOfMenu(menu) {
+  const lunch = Array.isArray(menu?.lunch?.dishes) ? menu.lunch.dishes : [];
+  if (lunch.length > 0) return { mealType: "LUNCH", dishId: lunch[0].id };
+  const snack = Array.isArray(menu?.snack?.dishes) ? menu.snack.dishes : [];
+  if (snack.length > 0) return { mealType: "AFTERNOON", dishId: snack[0].id };
+  return { mealType: "", dishId: "" };
+}
+
+function menuHasDish(menu, mealType, dishId) {
+  if (!menu || !mealType || !dishId) return false;
+  const dishes =
+    mealType === "AFTERNOON" ? menu?.snack?.dishes : menu?.lunch?.dishes;
+  return Array.isArray(dishes) && dishes.some((d) => d.id === dishId);
+}
+
+/**
+ * Màn truy xuất nguồn gốc dành cho Ban Giám Hiệu:
+ * - Cột trái: Thực đơn hôm nay / theo ngày với bộ lọc ngày/tháng/năm & khối
+ * - Cột phải: Hành trình truy xuất nguồn gốc 5 chặng của món ăn đang chọn
+ */
 export default function Traceability() {
+  const { userStore } = useContext(StoreContext) || {};
+  const storedUser = getStorage(STORAGE.USER_INFO);
+  const schoolId =
+    userStore?.user?.schoolId ||
+    userStore?.user?.orgId ||
+    storedUser?.schoolId ||
+    storedUser?.orgId ||
+    "";
+
+  const todayIso = useMemo(() => vietnamTodayISO(), []);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paramDate = searchParams.get("date");
+  const date = DATE_PATTERN.test(paramDate || "") ? paramDate : todayIso;
+  const paramGradeId = searchParams.get("gradeId") || "";
+  const paramMealType = searchParams.get("mealType") || "";
+  const paramDishId = searchParams.get("dishId") || "";
+
+  const [schoolCode, setSchoolCode] = useState(
+    () => schoolCodeCache.get(schoolId) || "",
+  );
+  const [schoolError, setSchoolError] = useState("");
+  const [grades, setGrades] = useState([]);
+  const [selectedGradeId, setSelectedGradeId] = useState(paramGradeId);
+
+  const [dailyMenu, setDailyMenu] = useState(null);
+  const [loadingMenu, setLoadingMenu] = useState(true);
+  const [menuError, setMenuError] = useState(false);
+
+  const [selection, setSelection] = useState({
+    mealType: paramMealType,
+    dishId: paramDishId,
+  });
+  const selectedMealType = selection.mealType;
+  const selectedDishId = selection.dishId;
+
+  const [loadingTrace, setLoadingTrace] = useState(false);
+  const [traceData, setTraceData] = useState(null);
+  const [traceError, setTraceError] = useState(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [toastMsg, setToastMsg] = useState("");
+
+  const showToast = useCallback((msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(""), 3000);
+  }, []);
+
+  const syncUrlParams = useCallback(
+    (next) => {
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev);
+          Object.entries(next).forEach(([key, val]) => {
+            if (val) params.set(key, val);
+            else params.delete(key);
+          });
+          return params;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
+  // 1. Tải song song mã trường & danh sách khối ngay khi mở trang (có cache)
+  useEffect(() => {
+    let active = true;
+    if (!schoolId) {
+      setSchoolCode("");
+      setSchoolError("Không xác định được thông tin trường của tài khoản.");
+      setLoadingMenu(false);
+      return undefined;
+    }
+
+    setSchoolError("");
+    const cachedCode = schoolCodeCache.get(schoolId);
+    const cachedGrades = gradesCache.get(schoolId);
+
+    if (cachedCode && cachedGrades) {
+      setSchoolCode(cachedCode);
+      setGrades(cachedGrades);
+      setSelectedGradeId((prev) =>
+        prev && cachedGrades.some((g) => g.id === prev)
+          ? prev
+          : pickDefaultGradeId(cachedGrades),
+      );
+      return undefined;
+    }
+
+    const codePromise = cachedCode
+      ? Promise.resolve(cachedCode)
+      : SchoolService.getSchoolDetailById(schoolId).then((res) => {
+          const payload = res?.data?.data || res?.data || res;
+          return payload?.code || "";
+        });
+
+    const gradesPromise = cachedGrades
+      ? Promise.resolve(cachedGrades)
+      : SchoolGradeService.list(undefined, {
+          skipAuthRedirect: true,
+          notifyOnError: false,
+        }).then((res) => {
+          const raw = res?.data?.data || res?.data || [];
+          return Array.isArray(raw) ? raw : [];
+        });
+
+    Promise.allSettled([codePromise, gradesPromise]).then(
+      ([codeRes, gradesRes]) => {
+        if (!active) return;
+        const code = codeRes.status === "fulfilled" ? codeRes.value : "";
+        const gradeList =
+          gradesRes.status === "fulfilled" ? gradesRes.value : [];
+
+        if (!code) {
+          setSchoolError("Không tải được mã trường.");
+          setLoadingMenu(false);
+        } else {
+          schoolCodeCache.set(schoolId, code);
+          setSchoolCode(code);
+        }
+
+        if (gradeList.length > 0) {
+          gradesCache.set(schoolId, gradeList);
+          setGrades(gradeList);
+          setSelectedGradeId((prev) =>
+            prev && gradeList.some((g) => g.id === prev)
+              ? prev
+              : pickDefaultGradeId(gradeList),
+          );
+        } else if (code) {
+          // Fallback lấy danh sách khối công khai nếu API nội bộ trống
+          SchoolService.getSchoolGrades(code, date).then((res) => {
+            if (!active) return;
+            const raw = res?.data?.data || res?.data || [];
+            const fallbackList = Array.isArray(raw) ? raw : [];
+            if (fallbackList.length > 0) {
+              gradesCache.set(schoolId, fallbackList);
+            }
+            setGrades(fallbackList);
+            setSelectedGradeId((prev) =>
+              prev && fallbackList.some((g) => g.id === prev)
+                ? prev
+                : pickDefaultGradeId(fallbackList),
+            );
+          });
+        }
+      },
+    );
+
+    return () => {
+      active = false;
+    };
+  }, [schoolId, date]);
+
+  // 2. Tải thực đơn trong ngày + prefetch song song truy xuất bữa trưa nếu chưa chọn món
+  useEffect(() => {
+    if (!schoolCode || !selectedGradeId) return undefined;
+    let active = true;
+    const menuKey = `${schoolCode}:${date}:${selectedGradeId}`;
+    const cachedMenuEntry = dailyMenuCache.get(menuKey);
+
+    if (cachedMenuEntry) {
+      setMenuError(cachedMenuEntry.error);
+      setDailyMenu(cachedMenuEntry.menu);
+      setLoadingMenu(false);
+      setSelection((prev) =>
+        menuHasDish(cachedMenuEntry.menu, prev.mealType, prev.dishId)
+          ? prev
+          : firstDishOfMenu(cachedMenuEntry.menu),
+      );
+      return undefined;
+    }
+
+    setLoadingMenu(true);
+    setMenuError(false);
+
+    // Prefetch song song bữa trưa để giảm 1 vòng chờ mạng khi mở ngày mới (dùng chung in-flight cache)
+    fetchGradeTraceCached({
+      schoolCode,
+      gradeId: selectedGradeId,
+      date,
+      mealType: "LUNCH",
+    }).catch(() => {});
+
+    SchoolService.getDailyMealMenu(schoolCode, date, selectedGradeId)
+      .then((res) => {
+        if (!active) return;
+        const err = isPublicMealError(res);
+        const menu = getPublicMealData(res);
+        if (!err) {
+          dailyMenuCache.set(menuKey, { menu, error: false });
+        }
+        setMenuError(err);
+        setDailyMenu(menu);
+
+        setSelection((prev) =>
+          menuHasDish(menu, prev.mealType, prev.dishId)
+            ? prev
+            : firstDishOfMenu(menu),
+        );
+      })
+      .catch(() => {
+        if (!active) return;
+        setMenuError(true);
+        setDailyMenu(null);
+        setSelection({ mealType: "", dishId: "" });
+      })
+      .finally(() => {
+        if (active) setLoadingMenu(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [schoolCode, date, selectedGradeId]);
+
+  // 3. Tải dữ liệu truy xuất 5 chặng cho (khối, ngày, bữa) đang chọn (dùng cache + in-flight dedup)
+  useEffect(() => {
+    if (!schoolCode || !selectedGradeId || !date || !selectedMealType) {
+      setTraceData(null);
+      setTraceError(null);
+      setLoadingTrace(false);
+      return undefined;
+    }
+
+    const traceKey = `${schoolCode}:${selectedGradeId}:${date}:${selectedMealType}`;
+    const cached = traceDataCache.get(traceKey);
+    if (cached) {
+      if (!cached.isNotFound) {
+        setTraceData(cached);
+        setTraceError(null);
+      } else {
+        setTraceData(null);
+        setTraceError({
+          title: "Chưa có thông tin truy xuất",
+          message:
+            cached.message ||
+            "Khối chưa có dữ liệu phục vụ bữa ăn cho món và ngày đã chọn.",
+        });
+      }
+      setLoadingTrace(false);
+      return undefined;
+    }
+
+    let active = true;
+    setLoadingTrace(true);
+    setTraceError(null);
+
+    fetchGradeTraceCached({
+      schoolCode,
+      gradeId: selectedGradeId,
+      date,
+      mealType: selectedMealType,
+    })
+      .then((data) => {
+        if (!active) return;
+        if (data && !data.isNotFound) {
+          setTraceData(data);
+        } else {
+          setTraceData(null);
+          setTraceError({
+            title: "Chưa có thông tin truy xuất",
+            message:
+              data?.message ||
+              "Khối chưa có dữ liệu phục vụ bữa ăn cho món và ngày đã chọn.",
+          });
+        }
+      })
+      .catch((err) => {
+        if (!active || err?.name === "CanceledError") return;
+        setTraceData(null);
+        setTraceError({
+          title: "Không thể tải dữ liệu truy xuất",
+          message:
+            err.response?.data?.message ||
+            err.message ||
+            "Không kết nối được máy chủ truy xuất nguồn gốc.",
+        });
+      })
+      .finally(() => {
+        if (active) setLoadingTrace(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [schoolCode, selectedGradeId, date, selectedMealType]);
+
+  const handleDateChange = (nextDate) => {
+    setSelection({ mealType: "", dishId: "" });
+    syncUrlParams({ date: nextDate, mealType: "", dishId: "" });
+  };
+
+  const handleGradeChange = (nextGradeId) => {
+    setSelectedGradeId(nextGradeId);
+    setSelection({ mealType: "", dishId: "" });
+    syncUrlParams({ gradeId: nextGradeId, mealType: "", dishId: "" });
+  };
+
+  const handleSelectDish = (mealType, dishId) => {
+    setSelection({ mealType, dishId });
+    syncUrlParams({
+      date,
+      gradeId: selectedGradeId,
+      mealType,
+      dishId,
+    });
+  };
+
+  const dishes = useMemo(
+    () => (Array.isArray(traceData?.dishes) ? traceData.dishes : []),
+    [traceData],
+  );
+
+  const activeDish = useMemo(
+    () => dishes.find((d) => d.dishId === selectedDishId) || dishes[0] || null,
+    [dishes, selectedDishId],
+  );
+
+  const blockchainSteps = useMemo(
+    () => buildBlockchainSteps(traceData, activeDish),
+    [traceData, activeDish],
+  );
+
+  const hasSelectedDish = Boolean(selectedMealType && selectedDishId);
+  const isInitialLoading = !schoolError && (loadingMenu || loadingTrace);
+
   return (
-    <TraceabilityView
-      listMeals={BlockchainProofService.listGradeMeals}
-      getChain={BlockchainProofService.getGradeChain}
-      showRetryHint
-    />
-  )
+    <div className={styles.page}>
+      {toastMsg && (
+        <div className={styles.toastNotice}>
+          <Check size={18} color="var(--green-300)" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+
+      <div
+        className={`${styles.layout} ${
+          sidebarCollapsed ? styles.layoutCollapsed : ""
+        }`}
+      >
+        <TraceabilityMenuSidebar
+          date={date}
+          todayDate={todayIso}
+          onDateChange={handleDateChange}
+          grades={grades}
+          selectedGradeId={selectedGradeId}
+          onGradeChange={handleGradeChange}
+          dailyMenu={dailyMenu}
+          loadingMenu={loadingMenu}
+          menuError={menuError}
+          selectedMealType={selectedMealType}
+          selectedDishId={selectedDishId}
+          onSelectDish={handleSelectDish}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+        />
+
+        <section className={styles.mainTrace} aria-live="polite">
+          {schoolError && (
+            <div className={styles.stateCard}>
+              <AlertCircle size={36} className={styles.warnIcon} />
+              <h3>Không thể tải thông tin trường</h3>
+              <p>{schoolError}</p>
+            </div>
+          )}
+
+          {isInitialLoading && (
+            <div className={styles.stateCard}>
+              <FoodPrintLoading />
+              <p>Đang tải thực đơn và thông tin truy xuất nguồn gốc...</p>
+            </div>
+          )}
+
+          {!schoolError && !isInitialLoading && !hasSelectedDish && (
+            <div className={styles.stateCard}>
+              <UtensilsCrossed size={36} className={styles.mutedIcon} />
+              <h3>Chưa có món ăn để truy xuất</h3>
+              <p>
+                Ngày {formatDMY(date)} chưa có thực đơn cho khối đã chọn. Hãy
+                chọn ngày/tháng/năm hoặc khối khác ở cột Thực đơn bên trái.
+              </p>
+            </div>
+          )}
+
+          {!schoolError &&
+            !isInitialLoading &&
+            hasSelectedDish &&
+            (traceError || !traceData) && (
+              <div className={styles.stateCard}>
+                <AlertCircle size={36} className={styles.warnIcon} />
+                <h3>{traceError?.title || "Chưa có thông tin truy xuất"}</h3>
+                <p>
+                  {traceError?.message ||
+                    "Khối chưa có bữa ăn được phân bổ vào ngày và bữa đã chọn."}
+                </p>
+              </div>
+            )}
+
+          {!schoolError && !isInitialLoading && traceData && (
+            <div className={styles.traceStack}>
+              <TraceabilityHero data={traceData} activeDish={activeDish} />
+              <TraceabilityBlockchainCard
+                steps={blockchainSteps}
+                onNotify={showToast}
+              />
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
 }

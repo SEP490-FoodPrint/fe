@@ -50,11 +50,6 @@ export default function TraceabilityEvidencePhoto({ photo, onClose }) {
               src={photo.photoUrl}
               alt={photo.title}
             />
-            {photo.photoHash && (
-              <code className={styles.photoHash} title={photo.photoHash}>
-                SHA-256 ảnh: {photo.photoHash.slice(0, 24)}...
-              </code>
-            )}
           </DialogContent>
         </>
       )}

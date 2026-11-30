@@ -1,20 +1,18 @@
 import React from "react";
 import PropTypes from "prop-types";
-import {
-  Calendar,
-  CalendarDays,
-  Layers,
-} from "lucide-react";
-import {
-  FormControl,
-  Select,
-  MenuItem,
-  InputAdornment,
-  Typography,
-} from "@mui/material";
+import { Calendar, CalendarDays, Layers, QrCode, Utensils } from "lucide-react";
+import { FormControl, InputAdornment, MenuItem, Select, Typography } from "@mui/material";
 import styles from "./MealDetailFilterBar.module.scss";
 
+function compactWeekRange(rangeStr) {
+  if (!rangeStr) return "";
+  // Rút gọn "23/11/2026 - 27/11/2026" -> "23/11 - 27/11/2026" cho gọn trên 1 hàng tiêu đề
+  return String(rangeStr).replace(/(\d{2}\/\d{2})\/\d{4}\s*-\s*(\d{2}\/\d{2}\/\d{4})/, "$1 - $2");
+}
+
 function MealDetailFilterBar({
+  menuTitle,
+  totalDishes,
   availableWeeks,
   selectedWeekStartDate,
   onSelectWeek,
@@ -24,37 +22,63 @@ function MealDetailFilterBar({
   gradeBlocks,
   selectedBlockId,
   onSelectBlock,
+  onOpenTraceModal,
 }) {
-  // Page quản lý lựa chọn. Thanh lọc chỉ gửi giá trị từ từng dropdown qua callback.
   const hasBlocks = Array.isArray(gradeBlocks) && gradeBlocks.length > 0;
 
   return (
-    <section className={styles.filterSection}>
-      <div className={styles.filterContainer}>
-        {/* Nhãn thanh công cụ */}
-        <div className={styles.filterTitleArea}>
-          <Typography variant="subtitle2" className={styles.filterLabel}>
-            Bộ lọc thực đơn học đường:
-          </Typography>
+    <section className={styles.filterSection} aria-label="Tiêu đề thực đơn và bộ lọc">
+      <div className={styles.sectionInner}>
+        {/* Tiêu đề thực đơn nằm phía trên thanh bộ lọc */}
+        <div className={styles.titleRow}>
+          <div className={styles.titleWithIcon}>
+            <span className={styles.utensilsBadge} aria-hidden="true">
+              <Utensils size={19} />
+            </span>
+            <Typography variant="h2" className={styles.menuTitle}>
+              {menuTitle || "Thực đơn bữa ăn học đường"}
+            </Typography>
+          </div>
+
+          {totalDishes > 0 && (
+            <div className={styles.summaryPill}>
+              <span className={styles.summaryDot} aria-hidden="true" />
+              <span>{totalDishes} món trong ngày</span>
+            </div>
+          )}
         </div>
 
-        {/* Cụm 3 Dropdowns: Tuần học, Ngày trong tuần, Khối */}
-        <div className={styles.dropdownsGroup}>
-          {/* Dropdown 1: Chọn Tuần */}
-          <div className={styles.filterItem}>
-            <span className={styles.itemLabel}>Tuần học</span>
-            <FormControl size="small" className={styles.formControl}>
+        <div className={styles.filterContainer}>
+          {/* Khối bộ lọc tích hợp Tuần · Ngày · Khối trên cùng 1 hàng */}
+          <div className={styles.titleBarGroup}>
+            {/* Chọn Tuần */}
+            <FormControl className={`${styles.segmentControl} ${styles.weekControl}`}>
               <Select
                 id="week-select"
                 value={selectedWeekStartDate || ""}
                 onChange={(e) => onSelectWeek && onSelectWeek(e.target.value)}
                 displayEmpty
                 className={styles.muiSelect}
+                aria-label="Chọn tuần"
                 startAdornment={
                   <InputAdornment position="start" className={styles.adornment}>
-                    <Calendar size={16} />
+                    <Calendar size={19} />
                   </InputAdornment>
                 }
+                renderValue={(val) => {
+                  const found = availableWeeks.find((w) => w.weekStartDate === val);
+                  if (!found) {
+                    return <span className={styles.placeholderText}>Chọn tuần</span>;
+                  }
+                  const shortTitle = (found.title || `Tuần ${found.weekNumber}`).replace(/^Thực đơn\s+/i, "");
+                  const shortRange = compactWeekRange(found.weekRange);
+                  return (
+                    <span className={styles.selectedValueWrap}>
+                      <span className={styles.primaryValue}>{shortTitle}</span>
+                      {shortRange && <span className={styles.secondaryValue}>({shortRange})</span>}
+                    </span>
+                  );
+                }}
                 MenuProps={{
                   PaperProps: { className: styles.dropdownPaper },
                 }}
@@ -73,29 +97,44 @@ function MealDetailFilterBar({
                       <span className={styles.weekTitle}>
                         {w.title || `Tuần ${w.weekNumber}`}
                       </span>
-                      <span className={styles.weekRange}>({w.weekRange})</span>
+                      {w.weekRange && (
+                        <span className={styles.weekRange}>({w.weekRange})</span>
+                      )}
                     </MenuItem>
                   ))
                 )}
               </Select>
             </FormControl>
-          </div>
 
-          {/* Dropdown 2: Chọn Ngày trong tuần */}
-          <div className={styles.filterItem}>
-            <span className={styles.itemLabel}>Ngày trong tuần</span>
-            <FormControl size="small" className={styles.formControl}>
+            <span className={styles.segmentDivider} aria-hidden="true" />
+
+            {/* Chọn Ngày */}
+            <FormControl className={`${styles.segmentControl} ${styles.dayControl}`}>
               <Select
                 id="day-select"
                 value={selectedDate || ""}
                 onChange={(e) => onSelectDate && onSelectDate(e.target.value)}
                 displayEmpty
                 className={styles.muiSelect}
+                aria-label="Chọn ngày trong tuần"
                 startAdornment={
                   <InputAdornment position="start" className={styles.adornment}>
-                    <CalendarDays size={16} />
+                    <CalendarDays size={19} />
                   </InputAdornment>
                 }
+                renderValue={(val) => {
+                  const found = daysInWeek.find((d) => d.date === val);
+                  if (!found) {
+                    return <span className={styles.placeholderText}>Chọn ngày</span>;
+                  }
+                  return (
+                    <span className={styles.selectedValueWrap}>
+                      <span className={styles.primaryValue}>
+                        {found.dayOfWeek}, {found.dayOfMonth}
+                      </span>
+                    </span>
+                  );
+                }}
                 MenuProps={{
                   PaperProps: { className: styles.dropdownPaper },
                 }}
@@ -126,12 +165,11 @@ function MealDetailFilterBar({
                 )}
               </Select>
             </FormControl>
-          </div>
 
-          {/* Chọn khối từ danh sách do page cung cấp */}
-          <div className={styles.filterItem}>
-            <span className={styles.itemLabel}>Khối</span>
-            <FormControl size="small" className={styles.formControl}>
+            <span className={styles.segmentDivider} aria-hidden="true" />
+
+            {/* Chọn Khối */}
+            <FormControl className={`${styles.segmentControl} ${styles.blockControl}`}>
               <Select
                 id="block-select"
                 value={hasBlocks ? selectedBlockId || "" : ""}
@@ -139,11 +177,25 @@ function MealDetailFilterBar({
                 displayEmpty
                 disabled={!hasBlocks}
                 className={styles.muiSelect}
+                aria-label="Chọn khối"
                 startAdornment={
                   <InputAdornment position="start" className={styles.adornment}>
-                    <Layers size={16} />
+                    <Layers size={19} />
                   </InputAdornment>
                 }
+                renderValue={(val) => {
+                  if (!hasBlocks) {
+                    return <span className={styles.placeholderText}>Chưa có khối</span>;
+                  }
+                  const found = gradeBlocks.find((b) => b.id === val);
+                  return (
+                    <span className={styles.selectedValueWrap}>
+                      <span className={styles.primaryValue}>
+                        {found?.name || "Chọn khối"}
+                      </span>
+                    </span>
+                  );
+                }}
                 MenuProps={{
                   PaperProps: { className: styles.dropdownPaper },
                 }}
@@ -165,6 +217,18 @@ function MealDetailFilterBar({
               </Select>
             </FormControl>
           </div>
+
+          {onOpenTraceModal && (
+            <button
+              type="button"
+              className={styles.traceBtn}
+              onClick={onOpenTraceModal}
+              title="Truy xuất nguồn gốc bữa ăn của khối"
+            >
+              <QrCode size={18} />
+              <span>Truy xuất theo khối</span>
+            </button>
+          )}
         </div>
       </div>
     </section>
@@ -172,6 +236,8 @@ function MealDetailFilterBar({
 }
 
 MealDetailFilterBar.propTypes = {
+  menuTitle: PropTypes.string,
+  totalDishes: PropTypes.number,
   availableWeeks: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.string,
@@ -199,20 +265,23 @@ MealDetailFilterBar.propTypes = {
       id: PropTypes.string.isRequired,
       name: PropTypes.string.isRequired,
       description: PropTypes.string,
-      isDefault: PropTypes.bool,
     }),
   ),
   selectedBlockId: PropTypes.string,
   onSelectBlock: PropTypes.func.isRequired,
+  onOpenTraceModal: PropTypes.func,
 };
 
 MealDetailFilterBar.defaultProps = {
+  menuTitle: "Thực đơn bữa ăn học đường",
+  totalDishes: 0,
   availableWeeks: [],
   selectedWeekStartDate: "",
   daysInWeek: [],
   selectedDate: "",
   gradeBlocks: [],
-  selectedBlockId: "BLOCK_1_3",
+  selectedBlockId: "",
+  onOpenTraceModal: null,
 };
 
 export default MealDetailFilterBar;
