@@ -38,6 +38,10 @@ const STATUS_META = {
     label: "Đang giao hàng",
     tone: "info",
   },
+  ARRIVED: {
+    label: "Đã đến trường",
+    tone: "success",
+  },
   [SUPPLY_ORDER_STATUS.COMPLETED]: {
     label: "Hoàn thành",
     tone: "success",
@@ -46,6 +50,17 @@ const STATUS_META = {
     label: "Đã hủy",
     tone: "muted",
   },
+}
+
+/** Chuyến giao của đơn đã tới trường (đang chờ hoặc đang kiểm nhận). */
+const ARRIVED_DELIVERY_STAGES = new Set(["ARRIVED", "PENDING_APPROVAL"])
+
+/** Trạng thái hiển thị: đơn đang giao mà xe đã tới trường thì hiện "Đã đến trường". */
+export function orderDisplayStatus(order) {
+  return order?.status === SUPPLY_ORDER_STATUS.IN_PROGRESS &&
+    ARRIVED_DELIVERY_STAGES.has(order?.orderProgress?.stage)
+    ? "ARRIVED"
+    : order?.status
 }
 
 export function getOrderStatusMeta(status) {

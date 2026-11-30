@@ -286,16 +286,6 @@ export default function CreateDeliveryView({
   );
   const [submitting, setSubmitting] = useState(false);
 
-  // Danh mục nguyên liệu chuẩn tải từ API thật cho modal thêm món ngoài
-  const [catalogOptions, setCatalogOptions] = useState([]);
-  useEffect(() => {
-    IngredientOrderService.getMasterIngredientCatalog().then((res) => {
-      if (Array.isArray(res?.items) && res.items.length > 0) {
-        setCatalogOptions(res.items);
-      }
-    });
-  }, []);
-
   // Đồng bộ ngày khi initialDate thay đổi (ví dụ bấm Thêm Đợt 2 từ bảng)
   useEffect(() => {
     if (initialDate) {

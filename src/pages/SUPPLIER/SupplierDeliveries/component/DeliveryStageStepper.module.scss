@@ -127,23 +127,6 @@
   font-weight: 500;
 }
 
-.stepStatus {
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 16px;
-  color: #6b7772;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.stepDone .stepStatus,
-.stepActive .stepStatus {
-  color: var(--color-primary, #0a8066);
-  font-weight: 600;
-}
-
 @media (max-width: 900px) {
   .stepList {
     grid-template-columns: 1fr;

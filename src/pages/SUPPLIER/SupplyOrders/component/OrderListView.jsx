@@ -7,6 +7,7 @@ import ROUTER from "src/router/ROUTER"
 import {
   formatDateTimeVi,
   formatDateVi,
+  orderDisplayStatus,
   SUPPLY_ORDER_STATUS,
 } from "src/services/SupplierOrderService"
 import OrderStatusBadge from "./OrderStatusBadge"
@@ -145,7 +146,7 @@ function OrderListView({
                   </td>
 
                   <td className={styles.colStatus}>
-                    <OrderStatusBadge status={order.status} showDot={isPending} />
+                    <OrderStatusBadge status={orderDisplayStatus(order)} showDot={isPending} />
                   </td>
                 </tr>
               )
@@ -166,7 +167,7 @@ function OrderListView({
                   <span className={styles.mobileCodeChip} title={order.requestNo}>
                     {order.requestNo}
                   </span>
-                  <OrderStatusBadge status={order.status} showDot={isPending} />
+                  <OrderStatusBadge status={orderDisplayStatus(order)} showDot={isPending} />
                 </div>
                 <span className={styles.mobileSchoolName}>{order.schoolName}</span>
                 <div className={styles.mobileMetaRow}>

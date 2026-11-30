@@ -433,7 +433,7 @@ export const MenuItemSchool = () => [
   },
   {
     key: ROUTER.SCHOOL_SUPPLY_ROUND_PLAN,
-    label: "Kế hoạch mẻ theo đợt giao",
+    label: "Bổ sung nguyên liệu lưu mẫu",
     icon: <FactCheckOutlinedIcon />,
     roles: [ROLES.INGREDIENT_MANAGEMENT],
   },

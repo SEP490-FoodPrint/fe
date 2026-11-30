@@ -921,7 +921,8 @@ export function menuWeekMeals(snapshot) {
       approvalStatus: day.approvalStatus,
       weeklyStatus: snapshot.status,
       canEdit: snapshot.status !== "APPROVED" && day.canEdit !== false &&
-        ["DRAFT", "PENDING_APPROVAL", "REVISION_REQUIRED"].includes(day.approvalStatus),
+        ["DRAFT", "REVISION_REQUIRED"].includes(day.approvalStatus) &&
+        snapshot.status !== "PENDING_APPROVAL",
       meals,
       seasoningsByMeal,
       portionGroupsByMeal,
@@ -936,8 +937,11 @@ export function mergeMenuMealWrite(snapshot, edited, selectedId) {
   if (!snapshot?.id || !Array.isArray(snapshot.menuDays)) {
     throw new Error("Không tải được đầy đủ thực đơn tuần; chưa lưu thay đổi.");
   }
-  if (!["DRAFT", "PENDING_APPROVAL", "REVISION_REQUIRED"].includes(snapshot.status)) {
-    throw new Error("Thực đơn đã gửi duyệt hoặc đã duyệt, không thể sửa.");
+  if (snapshot.status === "PENDING_APPROVAL") {
+    throw new Error("Thực đơn đang chờ BGH duyệt, chưa sửa được.");
+  }
+  if (!["DRAFT", "REVISION_REQUIRED"].includes(snapshot.status)) {
+    throw new Error("Thực đơn đã duyệt, không thể sửa.");
   }
   const incomingDay = edited.days[0];
   const selectedDayId = selectedId?.split("_")[1];

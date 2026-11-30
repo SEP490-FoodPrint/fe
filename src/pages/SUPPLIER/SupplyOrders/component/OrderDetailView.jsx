@@ -15,6 +15,7 @@ import {
   formatDateTimeVi,
   formatDateVi,
   formatQuantityVi,
+  orderDisplayStatus,
   SUPPLY_ORDER_STATUS,
 } from "src/services/SupplierOrderService"
 import OrderFulfillmentWorkflow from "./OrderFulfillmentWorkflow"
@@ -202,7 +203,7 @@ function OrderDetailView({
           : 1
         : 3
 
-  const displayBadgeStatus = isPreparingStage ? "PREPARING" : order.status
+  const displayBadgeStatus = isPreparingStage ? "PREPARING" : orderDisplayStatus(order)
 
   const matchedDelivery =
     createdDelivery && createdDelivery.supplyRequestId === order.id

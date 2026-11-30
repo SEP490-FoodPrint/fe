@@ -9,6 +9,46 @@ import {
 import { adaptCatalogItem, adaptDeliveryItem } from "./adapter";
 import { batchTypeOf, BATCH_TYPE } from "../../utils/supplyBatch";
 
+export const CATALOG_LOAD_ERROR =
+  "Không tải được danh mục nguyên liệu (mạng chậm hoặc máy chủ bận). Vui lòng thử lại.";
+
+/**
+ * Như fetchAllPages nhưng mỗi trang thử lại 1 lần; vẫn lỗi thì báo lỗi thay vì trả danh sách thiếu,
+ * để không ra kết quả "không có nguyên liệu" khi thật ra chỉ là request chậm/lỗi.
+ */
+const fetchAllPagesStrict = async (url, params = {}) => {
+  const getPage = (page) =>
+    http.get(url, {
+      params: { ...params, page, limit: 100 },
+      notifyOnError: false,
+      skipAuthRedirect: true,
+    });
+  let page = 1;
+  let allItems = [];
+  while (page <= 20) {
+    let res;
+    try {
+      res = await getPage(page);
+    } catch {
+      try {
+        res = await getPage(page);
+      } catch {
+        throw new Error(CATALOG_LOAD_ERROR);
+      }
+    }
+    const data = res?.data || res;
+    const items = Array.isArray(data?.items)
+      ? data.items
+      : Array.isArray(data)
+        ? data
+        : [];
+    allItems = allItems.concat(items);
+    if (!data?.pagination?.hasNext || items.length < 100) break;
+    page++;
+  }
+  return allItems;
+};
+
 /**
  * Tải toàn bộ các trang dữ liệu từ API có phân trang (tuân thủ giới hạn limit <= 100 của Backend)
  */
@@ -222,15 +262,20 @@ const IngredientOrderService = {
    * CHỈ LẤY NGUYÊN LIỆU TỪ CÁC NHÀ CUNG CẤP ĐANG LIÊN KẾT (ACTIVE) VỚI TRƯỜNG
    */
   async getMasterIngredientCatalog() {
-    try {
-      // 1. Tải đồng thời: danh sách NCC liên kết, nguyên liệu đang dùng của trường và entries phân loại của trường
-      const [supRes, apiItems, entries] = await Promise.all([
-        this.getSuppliers(),
-        fetchAllPages(apiIngredients),
-        fetchAllPages("/ingredient-entries"),
+    {
+      // 1. Tải đồng thời: NCC liên kết, nguyên liệu và entries của trường. Lỗi thì báo (CATALOG_LOAD_ERROR).
+      const [partnerships, apiItems, entries] = await Promise.all([
+        fetchAllPagesStrict("/supplier-partnerships", { status: "ACTIVE" }),
+        fetchAllPagesStrict(apiIngredients),
+        fetchAllPagesStrict("/ingredient-entries"),
       ]);
 
-      const linkedSuppliers = supRes.items || [];
+      const linkedSuppliers = partnerships
+        .map((p) => ({
+          id: p.Supplier?.id || p.supplier?.id || p.supplierId,
+          name: p.Supplier?.name || p.supplier?.name || p.supplierName,
+        }))
+        .filter((s) => s.id);
       const linkedSupplierIds = new Set(
         linkedSuppliers.map((s) => s.id).filter(Boolean),
       );
@@ -268,8 +313,6 @@ const IngredientOrderService = {
 
         return { items: adaptedApi, total: adaptedApi.length, isMock: false };
       }
-    } catch (err) {
-      console.warn("Lỗi tải danh mục nguyên liệu từ Backend:", err);
     }
 
     return {
@@ -1516,9 +1559,9 @@ const IngredientOrderService = {
 
     // Tải danh mục ingredient-entries, active partnerships và danh mục ingredients từ DB (đầy đủ các trang)
     const [entries, partnerships, allIngredients] = await Promise.all([
-      fetchAllPages("/ingredient-entries"),
-      fetchAllPages("/supplier-partnerships", { status: "ACTIVE" }),
-      fetchAllPages("/ingredients"),
+      fetchAllPagesStrict("/ingredient-entries"),
+      fetchAllPagesStrict("/supplier-partnerships", { status: "ACTIVE" }),
+      fetchAllPagesStrict("/ingredients"),
     ]);
 
     // Xây dựng danh bạ các IngredientEntry HỢP LỆ THẬT SỰ của trường trong DB
@@ -1703,9 +1746,9 @@ const IngredientOrderService = {
 
     // Tải danh mục ingredient-entries, active partnerships và danh mục ingredients từ DB (đầy đủ các trang)
     const [entries, partnerships, allIngredients] = await Promise.all([
-      fetchAllPages("/ingredient-entries"),
-      fetchAllPages("/supplier-partnerships", { status: "ACTIVE" }),
-      fetchAllPages("/ingredients"),
+      fetchAllPagesStrict("/ingredient-entries"),
+      fetchAllPagesStrict("/supplier-partnerships", { status: "ACTIVE" }),
+      fetchAllPagesStrict("/ingredients"),
     ]);
 
     // Xây dựng danh bạ các IngredientEntry HỢP LỆ THẬT SỰ của trường trong DB

@@ -806,3 +806,16 @@ test("Dry-stock expected arrival takes a date and time (Vietnam time) not before
   assert.ok(check("09:30").errors.expectedArrivalAt)
   assert.match(check("").errors.expectedArrivalAt, /ngày và giờ/)
 })
+
+test("ô dự kiến đến báo lỗi ngay khi chọn giờ đã qua", () => {
+  const { arrivalTimeError } = DeliveryServiceModule
+  // 09:00 giờ Việt Nam ngày 07/12/2026
+  const now = new Date("2026-12-07T02:00:00Z")
+  assert.equal(arrivalTimeError("08:30", { now }), "Giờ dự kiến đến phải sau thời điểm hiện tại.")
+  assert.equal(arrivalTimeError("09:00", { now }), "Giờ dự kiến đến phải sau thời điểm hiện tại.")
+  assert.equal(arrivalTimeError("09:01", { now }), undefined)
+  const dry = { allowFutureDate: true, now }
+  assert.equal(arrivalTimeError("2026-12-06T10:00", dry), "Ngày giờ dự kiến đến phải sau thời điểm hiện tại.")
+  assert.equal(arrivalTimeError("2026-12-08T07:00", dry), undefined)
+  assert.equal(arrivalTimeError("", { now }), undefined)
+})

@@ -203,3 +203,9 @@
   color: #475569;
   border: 1px solid #e2e8f0;
 }
+
+.btnPrimary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}

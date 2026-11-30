@@ -1,7 +1,8 @@
 import InlineError from "src/components/InlineError"
 import React, { useState, useMemo, useEffect } from "react"
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
-import { CheckCircle2, AlertTriangle, Info, Plus, Pencil } from "lucide-react"
+import { CheckCircle2, AlertTriangle, Info, Plus, Pencil, Clock } from "lucide-react"
+import { MENU_PENDING_LOCK_MESSAGE } from "./menuEditable"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import styles from "./index.module.scss"
 import ROUTER from "src/router/ROUTER"
@@ -587,13 +588,7 @@ export default function MenuPlanning() {
                   title: "Tiếp tục soạn bản nháp thực đơn tuần",
                   mode: "complete",
                 }
-              : priorityGroup?.status === "PENDING_APPROVAL"
-                ? {
-                    label: "Sửa thực đơn",
-                    title: "Thực đơn đang chờ BGH duyệt, vẫn sửa được",
-                    mode: "edit",
-                  }
-                : null
+              : null
           const weekStart = selectedWeekObj?.weekStartDate
           const firstMenu = priorityGroup?.menus?.[0]
           const target = editAction
@@ -603,6 +598,18 @@ export default function MenuPlanning() {
                 gradeIds: firstMenu?.isSchoolWide ? [] : firstMenu?.gradeIds || [],
               }
             : { mode: "create" }
+          if (priorityGroup?.status === "PENDING_APPROVAL")
+            return (
+              <button
+                type="button"
+                className={styles.createBtn}
+                disabled
+                title={MENU_PENDING_LOCK_MESSAGE}
+              >
+                <Clock size={15} />
+                <span>Chờ BGH duyệt</span>
+              </button>
+            )
           return editAction ? (
             <button
               type="button"

@@ -25,6 +25,7 @@ import SupplierDeliveryService, {
   buildTodayArrivalIso,
   getMinArrivalTime,
   validateDeliveryLogisticsStep,
+  arrivalTimeError,
 } from "src/services/SupplierDeliveryService"
 import DeliveryQrLabelsModal from "./DeliveryQrLabelsModal"
 import DeliveryStatusBadge from "./DeliveryStatusBadge"
@@ -518,7 +519,7 @@ function DeliveryDetailView({
                     setExpectedArrivalLocal(event.target.value)
                     setDispatchErrors(prev => ({
                       ...prev,
-                      expectedArrivalAt: undefined,
+                      expectedArrivalAt: arrivalTimeError(event.target.value),
                     }))
                   }}
                   className={`${styles.dispatchInput} ${

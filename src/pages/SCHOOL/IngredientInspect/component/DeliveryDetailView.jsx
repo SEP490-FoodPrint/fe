@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   XCircle,
   Truck,
+  Lock,
 } from "lucide-react"
 import InlineError from "src/components/InlineError"
 import { StoreContext } from "src/contexts"
@@ -184,23 +185,18 @@ export default function DeliveryDetailView({
         {/* Action Buttons: Đánh giá kiểm thực (Khi đã đánh giá sẽ khóa vĩnh viễn không cho sửa) */}
         <div className={styles.headerActions}>
           {healthApproval ? (
-            healthApproval.decision === "APPROVE" ? (
-              <div
-                className={styles.inspectedApprovedBadge}
-                title={`Đã duyệt đạt chuẩn lúc ${formatDateTime(healthApproval.decidedAt)} (Biên bản kiểm thực không thể sửa đổi)`}
-              >
-                <CheckCircle2 size={15} />
-                <span>Bộ phận của bạn đã đồng ý</span>
-              </div>
-            ) : (
-              <div
-                className={styles.inspectedRejectedBadge}
-                title={`Đã từ chối tiếp nhận lúc ${formatDateTime(healthApproval.decidedAt)} (Biên bản kiểm thực không thể sửa đổi)`}
-              >
-                <XCircle size={15} />
-                <span>Bộ phận của bạn đã từ chối</span>
-              </div>
-            )
+            // Quyết định của bộ phận mình: cùng kiểu pill với bảng kết quả, giờ hiện ngay, khóa vì đã chốt.
+            <div
+              className={`${styles.resultPill} ${styles.decidedPill} ${healthApproval.decision === "APPROVE" ? styles.resultApprove : styles.resultReject}`}
+              title={`Bộ phận của bạn đã ${healthApproval.decision === "APPROVE" ? "đồng ý" : "từ chối"} lúc ${formatDateTime(healthApproval.decidedAt)}. Biên bản kiểm thực không thể sửa đổi.`}
+            >
+              {healthApproval.decision === "APPROVE" ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+              <span>{healthApproval.decision === "APPROVE" ? "Đã đồng ý" : "Đã từ chối"}</span>
+              {healthApproval.decidedAt && (
+                <span className={styles.decidedTime}>· {formatDateTime(healthApproval.decidedAt)}</span>
+              )}
+              <Lock size={12} className={styles.decidedLock} aria-label="Đã chốt" />
+            </div>
           ) : isCancelled ? (
             <button
               type="button"

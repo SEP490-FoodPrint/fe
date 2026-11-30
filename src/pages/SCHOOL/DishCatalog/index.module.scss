@@ -1239,6 +1239,13 @@
     outline: none;
     border-color: #0a8066;
   }
+
+  &:disabled {
+    opacity: 0.6;
+    color: #6b7a74;
+    background-color: #eef2f0;
+    cursor: not-allowed;
+  }
 }
 
 /* ─── Khu vực chọn gia vị từ kho ────────────────── */

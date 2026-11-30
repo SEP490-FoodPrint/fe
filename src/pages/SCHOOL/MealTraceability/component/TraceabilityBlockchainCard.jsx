@@ -109,9 +109,9 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
             <button
               key={step.id}
               type="button"
-              className={styles.stepItem}
+              className={`${styles.stepItem} ${step.done ? "" : styles.stepPending}`}
               onClick={() => scrollToStep(step.id)}
-              title={`Đi tới chặng ${step.shortLabel}`}
+              title={`Đi tới chặng ${step.shortLabel}${step.done ? "" : " (chưa có)"}`}
             >
               <div className={styles.stepIconCircle}>
                 <IconComp size={20} />
@@ -127,6 +127,8 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
           const IconComp = STEP_ICONS[step.iconType] || Truck;
           const isExpanded = Boolean(expandedMap[step.id]);
           const isLast = idx === steps.length - 1;
+          // Đường nối chỉ xanh khi cả chặng này và chặng sau đều đã có dữ liệu.
+          const lineDone = step.done && Boolean(steps[idx + 1]?.done);
           const records = Array.isArray(step.records) ? step.records : [];
           const sealed = records.some(
             (r) => r.blockchainStatus === "Đã ghi lên blockchain",
@@ -151,15 +153,19 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
               ref={(el) => {
                 stepRowRefs.current[step.id] = el;
               }}
-              className={styles.timelineRow}
+              className={`${styles.timelineRow} ${step.done ? "" : styles.timelineRowPending}`}
             >
-              <div className={styles.timelineTime}>{step.timeStr || "—"}</div>
+              <div className={styles.timelineTime}>{step.timeStr || step.emptyTimeText || "Chưa có thời gian"}</div>
 
               <div className={styles.timelineNode}>
                 <div className={styles.nodeIconCircle}>
                   <IconComp size={16} />
                 </div>
-                {!isLast && <div className={styles.nodeLine} />}
+                {!isLast && (
+                  <div
+                    className={`${styles.nodeLine} ${lineDone ? "" : styles.nodeLinePending}`}
+                  />
+                )}
               </div>
 
               <div
@@ -334,7 +340,7 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                                   Thời điểm ghi
                                 </span>
                                 <span className={styles.detailVal}>
-                                  {r.recordedTime || "—"}
+                                  {r.recordedTime || "Chưa ghi nhận"}
                                 </span>
                               </div>
                               <div className={styles.detailRow}>
@@ -351,7 +357,7 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                               <div className={styles.detailRow}>
                                 <span className={styles.detailLabel}>Khối</span>
                                 <span className={styles.detailVal}>
-                                  {r.blockNumber ? `#${r.blockNumber}` : "—"}
+                                  {r.blockNumber ? `#${r.blockNumber}` : "Chưa có"}
                                 </span>
                               </div>
                             </div>
