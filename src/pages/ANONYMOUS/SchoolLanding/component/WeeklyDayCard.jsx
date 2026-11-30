@@ -1,15 +1,18 @@
-import React from "react";
-import { dayTintStyle } from "src/utils/dayTint";
+import React, { useId } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
-import { ArrowRight, Coffee, Utensils } from "lucide-react";
+import { Coffee, Utensils } from "lucide-react";
 import { NO_DATA_TEXT } from "src/constants/ui";
 import styles from "./WeeklyDayCard.module.scss";
 // Dùng chung giao diện thẻ ngày với màn Danh sách thực đơn của nhân viên dinh dưỡng
 import nv from "src/pages/SCHOOL/MenuPlanning/component/MenuListWeeklyVerticalView.module.scss";
 
 function WeeklyDayCard({ day, schoolCode, activeGroupId }) {
+  const uid = useId().replace(/:/g, "");
   if (!day) return null;
+
+  const waveGradId = `day-wave-${uid}`;
+  const swooshGradId = `day-swoosh-${uid}`;
 
   const dayOfWeek = day.dayOfWeek || NO_DATA_TEXT;
   const date = day.date || "";
@@ -47,7 +50,7 @@ function WeeklyDayCard({ day, schoolCode, activeGroupId }) {
 
   const detailTarget = schoolCode
     ? `/school/${schoolCode}/daily-menu${queryString ? `?${queryString}` : ""}`
-    : "#thuc-don-ngay";
+    : "#thuc-don-tuan";
 
   const renderDishes = (dishes, isLunch) => (
     <div className={isLunch ? nv.dishesListLunch : nv.dishesListAfternoon}>
@@ -68,10 +71,57 @@ function WeeklyDayCard({ day, schoolCode, activeGroupId }) {
   );
 
   return (
-    <div className={`${styles.card} ${isToday ? styles.todayCard : ""}`} style={dayTintStyle(day.dateIso)}>
-      {/* Header ngày */}
-      <div className={nv.dayHeader}>
-        <div className={nv.dayTitleRow}>
+    <Link
+      to={detailTarget}
+      className={`${styles.card} ${isToday ? styles.todayCard : ""}`}
+      aria-label={`Xem chi tiết suất ăn ${dayOfWeek} ${date}`}
+    >
+      {/* Header ngày có họa tiết sóng mềm & nhánh lá giống mẫu */}
+      <div className={`${nv.dayHeader} ${styles.dayHeaderDecorated}`}>
+        <svg
+          className={styles.dayHeaderArt}
+          viewBox="0 0 240 68"
+          fill="none"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id={waveGradId} x1="25%" y1="100%" x2="100%" y2="10%">
+              <stop offset="0%" stopColor="#bce5c7" stopOpacity="0.16" />
+              <stop offset="55%" stopColor="#b5e2c1" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#ccecd4" stopOpacity="0.55" />
+            </linearGradient>
+            <linearGradient id={swooshGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#7bc98d" stopOpacity="0.12" />
+              <stop offset="50%" stopColor="#7bc98d" stopOpacity="0.72" />
+              <stop offset="100%" stopColor="#7bc98d" stopOpacity="0.08" />
+            </linearGradient>
+          </defs>
+          {/* Nét uốn cong mảnh bên trái dưới ngày */}
+          <path
+            d="M10 61.5C32 57.5 62 57.5 84 61.5C62 59.4 32 59.4 10 61.5Z"
+            fill={`url(#${swooshGradId})`}
+          />
+          {/* Sóng cong mềm phía dưới-phải */}
+          <path
+            d="M96 68C128 63 144 48 170 48C194 48 214 34 240 16V68H96Z"
+            fill={`url(#${waveGradId})`}
+          />
+          {/* Nhánh lá 3 lá mọc lên từ sóng */}
+          <g transform="translate(186 27)">
+            <path
+              d="M9 28C9 21 9.5 16 10.5 11"
+              stroke="#9cd7a8"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+            />
+            <path d="M10.5 12C9 6.5 12.5 1.5 17 1C18 6.5 14.8 11 10.5 12Z" fill="#9cd7a8" />
+            <path d="M9.5 17C4.5 16.5 0.5 12.5 0.5 8.5C5 8.5 8.8 12.2 9.5 17Z" fill="#a7dcaf" />
+            <path d="M10.5 19.5C13.8 16.5 18 16 20.5 17.8C18.5 21 14 21.5 10.5 19.5Z" fill="#a7dcaf" />
+          </g>
+        </svg>
+
+        <div className={`${nv.dayTitleRow} ${styles.dayHeaderContent}`}>
           <div className={nv.dayTitleLeft}>
             <span className={nv.dayLabel}>{dayOfWeek}</span>
           </div>
@@ -87,7 +137,7 @@ function WeeklyDayCard({ day, schoolCode, activeGroupId }) {
             {statusLabel}
           </span>
         </div>
-        <div className={nv.dayDateRow}>
+        <div className={`${nv.dayDateRow} ${styles.dayHeaderContent}`}>
           <span className={nv.dayDateText}>{date}</span>
         </div>
       </div>
@@ -125,15 +175,7 @@ function WeeklyDayCard({ day, schoolCode, activeGroupId }) {
           )}
         </div>
       </div>
-
-      {/* Link xem chi tiết */}
-      <div className={styles.bottomSection}>
-        <Link to={detailTarget} className={isToday ? styles.todayActionLink : styles.viewDetailLink}>
-          <span>{isToday ? "Đang phục vụ hôm nay" : "Xem chi tiết suất ăn"}</span>
-          <ArrowRight size={14} />
-        </Link>
-      </div>
-    </div>
+    </Link>
   );
 }
 

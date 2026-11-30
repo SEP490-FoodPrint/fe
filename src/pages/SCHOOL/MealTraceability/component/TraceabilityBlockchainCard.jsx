@@ -1,19 +1,20 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
+  ArrowUp,
   Truck,
   ClipboardCheck,
   CookingPot,
   FlaskConical,
   UtensilsCrossed,
-  HelpCircle,
-  ShieldCheck,
-  ShieldAlert,
   ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  Loader2,
+  ChevronRight,
+  Package,
 } from "lucide-react";
+import DeliveryRoundModal, { FingerprintValue } from "./DeliveryRoundModal";
+import TraceabilityEvidencePhoto, {
+  PhotoThumb,
+} from "./TraceabilityEvidencePhoto";
 import styles from "./TraceabilityBlockchainCard.module.scss";
 
 const STEP_ICONS = {
@@ -24,101 +25,99 @@ const STEP_ICONS = {
   distribution: UtensilsCrossed,
 };
 
-const BANNER = {
-  UNCHECKED: {
-    title: "Chưa kiểm tra toàn vẹn",
-    text: "Bấm “Kiểm tra toàn vẹn” để đối chiếu dữ liệu hiện tại của từng chặng với blockchain.",
-  },
-  VERIFIED: {
-    title: "Dữ liệu đã xác thực toàn vẹn",
-    text: "Mọi bằng chứng của bữa ăn đã ghi lên blockchain và khớp với dữ liệu hiện tại.",
-  },
-  MISMATCH: {
-    title: "Phát hiện dữ liệu không khớp",
-    text: "Có chặng có dữ liệu hoặc liên kết hash khác với bằng chứng đã ghi. Xem chi tiết từng chặng.",
-  },
-  INCOMPLETE: {
-    title: "Chưa đủ bằng chứng để xác thực",
-    text: "Có chặng chưa ghi lên blockchain hoặc chưa đối soát được. Xem chi tiết từng chặng.",
-  },
-};
+export default function TraceabilityBlockchainCard({ steps, onNotify }) {
+  const [expandedMap, setExpandedMap] = useState({});
+  const [selectedRound, setSelectedRound] = useState(null);
+  const [zoomPhoto, setZoomPhoto] = useState(null);
+  const [highlightedStepId, setHighlightedStepId] = useState(null);
+  const [showBackToStepper, setShowBackToStepper] = useState(false);
 
-export default function TraceabilityBlockchainCard({
-  steps,
-  verdict,
-  errorMessage,
-  onVerify,
-  isVerifying,
-}) {
-  const [expandedMap, setExpandedMap] = useState({ "step-1": true });
+  const stepperRef = useRef(null);
+  const stepRowRefs = useRef({});
+  const highlightTimerRef = useRef(null);
+
+  useEffect(() => {
+    const findScrollParent = (el) => {
+      let node = el?.parentElement;
+      while (
+        node &&
+        node !== document.body &&
+        node !== document.documentElement
+      ) {
+        const overflowY = window.getComputedStyle(node).overflowY;
+        if (/(auto|scroll)/.test(overflowY)) return node;
+        node = node.parentElement;
+      }
+      return null;
+    };
+
+    const checkStepperVisibility = () => {
+      const el = stepperRef.current;
+      if (!el) return;
+      const scrollParent = findScrollParent(el);
+      const scrollTop = Math.max(
+        window.scrollY || window.pageYOffset || 0,
+        scrollParent ? scrollParent.scrollTop : 0,
+      );
+      const rect = el.getBoundingClientRect();
+      // Hiện nút mũi tên ngay khi người dùng bắt đầu lướt xuống
+      setShowBackToStepper(scrollTop > 40 || rect.top < 110);
+    };
+
+    checkStepperVisibility();
+    window.addEventListener("scroll", checkStepperVisibility, {
+      passive: true,
+      capture: true,
+    });
+    window.addEventListener("resize", checkStepperVisibility);
+    return () => {
+      window.removeEventListener("scroll", checkStepperVisibility, {
+        capture: true,
+      });
+      window.removeEventListener("resize", checkStepperVisibility);
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    };
+  }, [steps]);
 
   if (!Array.isArray(steps) || steps.length === 0) return null;
 
   const toggleExpand = (stepId) =>
     setExpandedMap((prev) => ({ ...prev, [stepId]: !prev[stepId] }));
 
-  const banner = BANNER[verdict] || BANNER.UNCHECKED;
-  const bannerClass =
-    verdict === "VERIFIED"
-      ? styles.verified
-      : verdict === "MISMATCH"
-        ? styles.mismatch
-        : verdict === "INCOMPLETE"
-          ? styles.incomplete
-          : "";
+  const scrollToStep = (stepId) => {
+    const target = stepRowRefs.current[stepId];
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightedStepId(stepId);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => {
+      setHighlightedStepId(null);
+    }, 1500);
+  };
+
+  const scrollToStepper = () => {
+    stepperRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   return (
     <div className={styles.blockchainContainer}>
-      <div className={`${styles.verifyBanner} ${bannerClass}`}>
-        <div className={styles.verifyLeft}>
-          <div className={styles.helpIconWrap}>
-            {verdict === "VERIFIED" ? (
-              <ShieldCheck size={26} />
-            ) : verdict === "MISMATCH" ? (
-              <ShieldAlert size={26} />
-            ) : (
-              <HelpCircle size={26} />
-            )}
-          </div>
-          <div>
-            <h3 className={styles.bannerTitle}>{banner.title}</h3>
-            <p className={styles.bannerSubtitle}>{banner.text}</p>
-            {errorMessage && (
-              <p className={styles.errorNote}>{errorMessage}</p>
-            )}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className={styles.btnVerify}
-          onClick={onVerify}
-          disabled={!onVerify || isVerifying}
-        >
-          {isVerifying ? (
-            <>
-              <Loader2 size={16} className="animate-spin" />
-              <span>Đang đối soát...</span>
-            </>
-          ) : verdict === "UNCHECKED" ? (
-            <span>Kiểm tra toàn vẹn</span>
-          ) : (
-            <span>Kiểm tra lại</span>
-          )}
-        </button>
-      </div>
-
-      <div className={styles.stepperWrapper}>
+      <div ref={stepperRef} className={styles.stepperWrapper}>
         <div className={styles.stepperConnector} />
         {steps.map((step) => {
           const IconComp = STEP_ICONS[step.iconType] || Truck;
           return (
-            <div key={step.id} className={styles.stepItem}>
+            <button
+              key={step.id}
+              type="button"
+              className={styles.stepItem}
+              onClick={() => scrollToStep(step.id)}
+              title={`Đi tới chặng ${step.shortLabel}`}
+            >
               <div className={styles.stepIconCircle}>
                 <IconComp size={20} />
               </div>
               <span className={styles.stepTitle}>{step.shortLabel}</span>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -132,9 +131,28 @@ export default function TraceabilityBlockchainCard({
           const sealed = records.some(
             (r) => r.blockchainStatus === "Đã ghi lên blockchain",
           );
+          const deliveryRounds = Array.isArray(step.deliveryRounds)
+            ? step.deliveryRounds
+            : [];
+          const supplierVehicles = Array.isArray(step.supplierVehicles)
+            ? step.supplierVehicles
+            : [];
+          const supplierNames = Array.isArray(step.supplierNames)
+            ? step.supplierNames
+            : [];
+          const stepPhotos = Array.isArray(step.photos) ? step.photos : [];
+          // Chặng 1 (Nhà cung cấp xuất hàng) xem chi tiết qua 2 đợt nhập, bỏ nút Chi tiết niêm phong.
+          const hideSealingDetail =
+            step.id === "step-1" || deliveryRounds.length > 0;
 
           return (
-            <div key={step.id} className={styles.timelineRow}>
+            <div
+              key={step.id}
+              ref={(el) => {
+                stepRowRefs.current[step.id] = el;
+              }}
+              className={styles.timelineRow}
+            >
               <div className={styles.timelineTime}>{step.timeStr || "—"}</div>
 
               <div className={styles.timelineNode}>
@@ -144,7 +162,11 @@ export default function TraceabilityBlockchainCard({
                 {!isLast && <div className={styles.nodeLine} />}
               </div>
 
-              <div className={styles.timelineCard}>
+              <div
+                className={`${styles.timelineCard} ${
+                  highlightedStepId === step.id ? styles.timelineCardHighlight : ""
+                }`}
+              >
                 <div className={styles.cardHeaderRow}>
                   <h4 className={styles.cardTitle}>{step.title}</h4>
                   <span
@@ -158,123 +180,206 @@ export default function TraceabilityBlockchainCard({
                   </span>
                 </div>
 
-                <div className={styles.cardSubtitleRow}>
-                  <span className={styles.cardSubtitle}>{step.subtitle}</span>
-                  {(step.badges || []).map((b) => (
-                    <span key={b} className={styles.infoPill}>
-                      {b}
-                    </span>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  className={styles.btnExpand}
-                  onClick={() => toggleExpand(step.id)}
-                >
-                  <span>Chi tiết niêm phong</span>
-                  {isExpanded ? (
-                    <ChevronUp size={16} />
-                  ) : (
-                    <ChevronDown size={16} />
-                  )}
-                </button>
-
-                {isExpanded && (
-                  <div className={styles.detailBox}>
-                    <div className={styles.detailHeader}>
-                      <span className={styles.detailTitle}>
-                        {step.innerTitle}
-                      </span>
-                    </div>
-
-                    {records.length === 0 && (
-                      <p className={styles.emptyRecord}>
-                        Chưa có bằng chứng blockchain cho chặng này.
-                      </p>
-                    )}
-
-                    {records.map((r) => (
-                      <div key={r.id} className={styles.recordBlock}>
-                        <div className={styles.detailHeader}>
-                          <span className={styles.detailTitle}>{r.label}</span>
-                          <span
-                            className={`${styles.badgeCheckStatus} ${
-                              r.verifyStatus === "VERIFIED"
-                                ? styles.verified
-                                : r.verifyStatus === "MISMATCH" ||
-                                    r.verifyStatus === "FAILED"
-                                  ? styles.mismatch
-                                  : ""
-                            }`}
-                          >
-                            {r.verifyLabel}
-                          </span>
-                        </div>
-                        <div className={styles.detailList}>
-                          <div className={styles.detailRow}>
-                            <span className={styles.detailLabel}>
-                              Trạng thái
+                {supplierVehicles.length > 0 ? (
+                  <div className={styles.supplierVehiclesList}>
+                    {supplierVehicles.map((sv) => (
+                      <div key={sv.id} className={styles.supplierVehicleRow}>
+                        <span className={styles.cardSubtitle}>{sv.name}</span>
+                        {sv.plates.length > 0 && (
+                          <>
+                            <span className={styles.rowDot} aria-hidden="true">
+                              ·
                             </span>
-                            <span className={styles.detailVal}>
-                              {r.blockchainStatus}
+                            <span className={styles.infoPill}>
+                              Xe: {sv.plates.join(", ")}
                             </span>
-                          </div>
-                          <div className={styles.detailRow}>
-                            <span className={styles.detailLabel}>
-                              Thời điểm ghi
-                            </span>
-                            <span className={styles.detailVal}>
-                              {r.recordedTime || "—"}
-                            </span>
-                          </div>
-                          <div className={styles.detailRow}>
-                            <span className={styles.detailLabel}>
-                              Dấu vân tay
-                            </span>
-                            <span
-                              className={`${styles.detailVal} ${styles.mono}`}
-                              title={r.dataHash}
-                            >
-                              {r.shortHash}
-                            </span>
-                          </div>
-                          <div className={styles.detailRow}>
-                            <span className={styles.detailLabel}>Khối</span>
-                            <span className={styles.detailVal}>
-                              {r.blockNumber ? `#${r.blockNumber}` : "—"}
-                            </span>
-                          </div>
-                          {r.verificationResult && (
-                            <div className={styles.detailRow}>
-                              <span className={styles.detailLabel}>
-                                Kết quả
-                              </span>
-                              <span className={styles.detailVal}>
-                                {r.verificationResult}
-                              </span>
-                            </div>
-                          )}
-                          {r.brokenLinks.length > 0 && (
-                            <p className={styles.errorNote}>
-                              Liên kết hash không khớp:{" "}
-                              {r.brokenLinks.join(", ")}
-                            </p>
-                          )}
-                          {r.explorerUrl && (
-                            <a
-                              className={styles.linkExplorer}
-                              href={r.explorerUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              Xem giao dịch trên Explorer{" "}
-                              <ExternalLink size={13} />
-                            </a>
-                          )}
-                        </div>
+                          </>
+                        )}
                       </div>
                     ))}
+                  </div>
+                ) : supplierNames.length > 0 ? (
+                  <div className={styles.supplierVehiclesList}>
+                    {supplierNames.map((name) => (
+                      <span key={name} className={styles.cardSubtitle}>
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={styles.cardSubtitleRow}>
+                    <span className={styles.cardSubtitle}>{step.subtitle}</span>
+                    {(step.badges || []).map((b) => (
+                      <span key={b} className={styles.infoPill}>
+                        {b}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Chặng 1 (NCC xuất hàng): 2 đợt nhập hàng bấm để mở popup chi tiết */}
+                {deliveryRounds.length > 0 && (
+                  <div className={styles.roundsGrid}>
+                    {deliveryRounds.map((round) => {
+                      const items = round.items || [];
+                      return (
+                        <button
+                          key={round.roundNumber}
+                          type="button"
+                          className={`${styles.roundCardBtn} ${
+                            items.length === 0 ? styles.roundCardEmpty : ""
+                          }`}
+                          onClick={() => setSelectedRound(round)}
+                        >
+                          <div className={styles.roundCardTop}>
+                            <span className={styles.roundBadge}>
+                              <Package size={15} />
+                              <span>{round.title}</span>
+                            </span>
+                            <span className={styles.roundActionHint}>
+                              <span>Xem chi tiết</span>
+                              <ChevronRight size={15} />
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Ảnh minh chứng cho Kiểm nhận và Lưu mẫu khi có ảnh */}
+                {stepPhotos.length > 0 && (
+                  <div className={styles.stepPhotosGrid}>
+                    {stepPhotos.map((photo) => (
+                      <div key={photo.id} className={styles.stepPhotoCard}>
+                        <PhotoThumb
+                          photoUrl={photo.photoUrl}
+                          label={photo.label}
+                          onOpen={() =>
+                            setZoomPhoto({
+                              title: photo.title,
+                              photoUrl: photo.photoUrl,
+                              photoHash: photo.photoHash,
+                            })
+                          }
+                        />
+                        {photo.caption && (
+                          <span className={styles.stepPhotoCaption}>
+                            {photo.caption}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {!hideSealingDetail && (
+                  <button
+                    type="button"
+                    className={styles.btnExpand}
+                    onClick={() => toggleExpand(step.id)}
+                    aria-expanded={isExpanded}
+                  >
+                    <span>Chi tiết niêm phong</span>
+                    <ChevronDown
+                      size={16}
+                      className={`${styles.expandChevron} ${
+                        isExpanded ? styles.expandChevronOpen : ""
+                      }`}
+                    />
+                  </button>
+                )}
+
+                {!hideSealingDetail && (
+                  <div
+                    className={`${styles.detailCollapse} ${
+                      isExpanded ? styles.detailCollapseOpen : ""
+                    }`}
+                    aria-hidden={!isExpanded}
+                  >
+                    <div className={styles.detailCollapseInner}>
+                      <div className={styles.detailBox}>
+                        {step.innerTitle && (
+                          <div className={styles.detailHeader}>
+                            <span className={styles.detailTitle}>
+                              {step.innerTitle}
+                            </span>
+                          </div>
+                        )}
+
+                        {records.length === 0 && (
+                          <p className={styles.emptyRecord}>
+                            Chưa có bằng chứng blockchain cho chặng này.
+                          </p>
+                        )}
+
+                        {records.map((r) => (
+                          <div key={r.id} className={styles.recordBlock}>
+                            <div className={styles.detailHeader}>
+                              <span className={styles.detailTitle}>
+                                {r.label}
+                              </span>
+                              {r.verifyStatus &&
+                                r.verifyStatus !== "NOT_VERIFIED" && (
+                                  <span
+                                    className={`${styles.badgeCheckStatus} ${
+                                      r.verifyStatus === "VERIFIED"
+                                        ? styles.verified
+                                        : r.verifyStatus === "MISMATCH" ||
+                                            r.verifyStatus === "FAILED"
+                                          ? styles.mismatch
+                                          : ""
+                                    }`}
+                                  >
+                                    {r.verifyLabel}
+                                  </span>
+                                )}
+                            </div>
+                            <div className={styles.detailList}>
+                              <div className={styles.detailRow}>
+                                <span className={styles.detailLabel}>
+                                  Trạng thái
+                                </span>
+                                <span className={styles.detailVal}>
+                                  {r.blockchainStatus}
+                                </span>
+                              </div>
+                              <div className={styles.detailRow}>
+                                <span className={styles.detailLabel}>
+                                  Thời điểm ghi
+                                </span>
+                                <span className={styles.detailVal}>
+                                  {r.recordedTime || "—"}
+                                </span>
+                              </div>
+                              <div className={styles.detailRow}>
+                                <span className={styles.detailLabel}>
+                                  Mã hash
+                                </span>
+                                <FingerprintValue
+                                  dataHash={r.txHash}
+                                  shortHash={r.shortTxHash}
+                                  explorerUrl={r.explorerUrl}
+                                  onNotify={onNotify}
+                                />
+                              </div>
+                              <div className={styles.detailRow}>
+                                <span className={styles.detailLabel}>Khối</span>
+                                <span className={styles.detailVal}>
+                                  {r.blockNumber ? `#${r.blockNumber}` : "—"}
+                                </span>
+                              </div>
+                              {r.brokenLinks.length > 0 && (
+                                <p className={styles.errorNote}>
+                                  Liên kết hash không khớp:{" "}
+                                  {r.brokenLinks.join(", ")}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -282,22 +387,40 @@ export default function TraceabilityBlockchainCard({
           );
         })}
       </div>
+
+      <DeliveryRoundModal
+        open={Boolean(selectedRound)}
+        round={selectedRound}
+        onClose={() => setSelectedRound(null)}
+        onNotify={onNotify}
+      />
+
+      <TraceabilityEvidencePhoto
+        photo={zoomPhoto}
+        onClose={() => setZoomPhoto(null)}
+      />
+
+      {showBackToStepper && (
+        <button
+          type="button"
+          className={styles.floatingUpBtn}
+          onClick={scrollToStepper}
+          title="Lên thanh quy trình"
+          aria-label="Cuộn lên thanh quy trình"
+        >
+          <ArrowUp size={20} />
+        </button>
+      )}
     </div>
   );
 }
 
 TraceabilityBlockchainCard.propTypes = {
   steps: PropTypes.array,
-  verdict: PropTypes.oneOf(["UNCHECKED", "VERIFIED", "MISMATCH", "INCOMPLETE"]),
-  errorMessage: PropTypes.string,
-  onVerify: PropTypes.func,
-  isVerifying: PropTypes.bool,
+  onNotify: PropTypes.func,
 };
 
 TraceabilityBlockchainCard.defaultProps = {
   steps: [],
-  verdict: "UNCHECKED",
-  errorMessage: null,
-  onVerify: null,
-  isVerifying: false,
+  onNotify: null,
 };

@@ -19,12 +19,11 @@ import {
   pickDefaultGradeId,
 } from "src/utils/publicMeal";
 
-import MealDetailHeader from "./component/MealDetailHeader";
 import MealDetailFilterBar from "./component/MealDetailFilterBar";
 import MealDishesTable from "./component/MealDishesTable";
 import DishIngredientsModal from "./component/DishIngredientsModal";
 import { gradeTracePath } from "src/services/TraceabilityService";
-import { formatWeekRange, getWeekLabel } from "src/utils/weeklyMenu";
+import { formatWeekRange } from "src/utils/weeklyMenu";
 import { vietnamTodayISO } from "src/utils/menuDays";
 
 import "./style.scss";
@@ -33,12 +32,11 @@ function MealDetail() {
   const { schoolCode } = useParams();
   const outletContext = useOutletContext() || {};
   const school = outletContext.school || null;
-  const activeCode = (
+  const activeCode =
     outletContext.schoolCode ||
-    schoolCode ||
     school?.code ||
-    ""
-  ).toUpperCase();
+    schoolCode ||
+    "";
 
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -97,8 +95,6 @@ function MealDetail() {
   );
 
   const selectedBlockName = selectedBlockObj?.name || "";
-
-  const [currentMealType, setCurrentMealType] = useState("LUNCH");
 
   // Quản lý Popup Modal xem chi tiết nguyên liệu món ăn
   const [modalDish, setModalDish] = useState(null);
@@ -268,16 +264,6 @@ function MealDetail() {
     return [];
   }, [weeklyMenu, weekStartDateIso]);
 
-  // Tiêu đề tuần đang chọn (VD: "Tuần 1" hoặc "Tuần 42")
-  const currentWeekTitle = useMemo(() => {
-    const found = availableWeeks.find(
-      (w) => w.weekStartDate === weekStartDateIso,
-    );
-    if (found) return getWeekLabel(found);
-    if (weeklyMenu?.weekNumber) return `Tuần ${weeklyMenu.weekNumber}`;
-    return weekRangeLabel(weekStartDateIso, weeklyMenu?.weekRange);
-  }, [availableWeeks, weekStartDateIso, weeklyMenu]);
-
   // Danh sách các ngày trong tuần đang chọn (Thứ 2 - Thứ 6)
   const daysInWeek = useMemo(() => {
     const dayNames = [
@@ -331,28 +317,43 @@ function MealDetail() {
     setModalDish(null);
   };
 
-  // Truy xuất chung theo khối đang xem; dishId chọn sẵn món được bấm.
+  // Truy xuất chung theo khối đang xem; dishId chọn sẵn món được bấm theo đúng bữa.
   const canTrace = Boolean(selectedBlockId && activeCode);
-  const handleTraceDish = (dish) => {
+  const handleTraceDish = (dish, mealType = "LUNCH") => {
     if (!canTrace) return;
     navigate(
       gradeTracePath({
         schoolCode: activeCode,
         gradeId: selectedBlockId,
         date: activeDateIso,
-        mealType: currentMealType,
+        mealType,
         dishId: dish?.id,
       }),
     );
   };
 
-  const handleSelectMealType = (type) => {
-    setCurrentMealType(type);
-  };
-
   const hasMenuContent = Boolean(
     lunchDishes.length > 0 || snackDishes.length > 0,
   );
+  const totalDishes = lunchDishes.length + snackDishes.length;
+  const selectedWeekObj = useMemo(
+    () =>
+      availableWeeks.find((w) => w.weekStartDate === weekStartDateIso) || null,
+    [availableWeeks, weekStartDateIso],
+  );
+  const rawWeekTitle =
+    dailyMenu?.menuTitle ||
+    weeklyMenu?.title ||
+    selectedWeekObj?.title ||
+    "";
+  const activeWeekNumber =
+    weeklyMenu?.weekNumber ?? selectedWeekObj?.weekNumber ?? null;
+  const menuTitle =
+    rawWeekTitle && !/^Thực đơn\s+Tuần\s+\d+$/i.test(rawWeekTitle)
+      ? rawWeekTitle
+      : activeWeekNumber
+        ? `Thực đơn dinh dưỡng tuần ${activeWeekNumber}`
+        : rawWeekTitle || "Thực đơn bữa ăn học đường";
 
   return (
     <div className="mealDetailPage">
@@ -367,19 +368,10 @@ function MealDetail() {
           </div>
         ) : (
           <>
-            {/* Tiêu đề lấy ngày và tuần đang xem */}
-            <MealDetailHeader
-              weekTitle={currentWeekTitle}
-              dayOfWeek={dayOfWeekName}
-              formattedDate={formattedActiveDate}
-              gradeName={selectedBlockName}
-              onOpenTraceModal={
-                canTrace && hasMenuContent ? () => handleTraceDish(null) : null
-              }
-            />
-
-            {/* 2. Thanh bộ lọc 3 Dropdowns: Tuần học, Ngày trong tuần, Khối */}
+            {/* 1. Tiêu đề thực đơn + Thanh bộ lọc cỡ lớn: Tuần, Ngày, Khối */}
             <MealDetailFilterBar
+              menuTitle={menuTitle}
+              totalDishes={totalDishes}
               availableWeeks={availableWeeks}
               selectedWeekStartDate={weekStartDateIso}
               onSelectWeek={handleSelectWeek}
@@ -389,9 +381,12 @@ function MealDetail() {
               gradeBlocks={gradeBlocks}
               selectedBlockId={selectedBlockId}
               onSelectBlock={handleSelectBlock}
+              onOpenTraceModal={
+                canTrace && hasMenuContent ? () => handleTraceDish(null, "LUNCH") : null
+              }
             />
 
-            {/* 3. Bảng Thực Đơn Học Đường Tích Hợp (Món chính + Món thay thế dị ứng) */}
+            {/* 2. Thực đơn bữa ăn học đường: hiển thị đồng thời Bữa trưa và Bữa xế */}
             <section className="mealDishesSection">
               <div className="contentContainer">
                 {!hasMenuContent ? (
@@ -445,8 +440,6 @@ function MealDetail() {
                     <MealDishesTable
                       lunchDishes={lunchDishes}
                       snackDishes={snackDishes}
-                      currentMealType={currentMealType}
-                      onSelectMealType={handleSelectMealType}
                       onOpenDishModal={handleOpenDishModal}
                       onTraceDish={canTrace ? handleTraceDish : null}
                     />

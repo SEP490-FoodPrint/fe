@@ -6,22 +6,15 @@ import FoodPrintLoading from "src/components/FoodPrintLoading"
 import TraceabilityService from "src/services/TraceabilityService"
 
 import TraceabilityHero from "./component/TraceabilityHero"
-import TraceabilityMenuDishes from "./component/TraceabilityMenuDishes"
-import TraceabilityTimeline from "./component/TraceabilityTimeline"
-import TraceabilityIngredientsFlow from "./component/TraceabilityIngredientsFlow"
-import TraceabilityFoodSafety from "./component/TraceabilityFoodSafety"
 import TraceabilityBlockchainCard from "./component/TraceabilityBlockchainCard"
-import {
-  buildBlockchainSteps,
-  chainVerdict,
-} from "./component/traceabilityBlockchainAdapter"
+import { buildBlockchainSteps } from "./component/traceabilityBlockchainAdapter"
 
 /**
  * Truy xuất chung một bữa của cả khối (mọi lớp trong khối). `dishId` trên URL
  * chọn sẵn món được bấm từ Chi tiết thực đơn; đổi món sẽ cập nhật URL.
  */
 export default function MealTraceability() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const { schoolCode } = useParams()
   const navigate = useNavigate()
 
@@ -34,9 +27,6 @@ export default function MealTraceability() {
   const [traceData, setTraceData] = useState(null)
   const [error, setError] = useState(null)
   const [toastMsg, setToastMsg] = useState("")
-  const [isVerifying, setIsVerifying] = useState(false)
-  // true khi blockchainProof hiện tại là kết quả của lần gọi verify=true
-  const [isChecked, setIsChecked] = useState(false)
 
   const showToast = msg => {
     setToastMsg(msg)
@@ -59,7 +49,6 @@ export default function MealTraceability() {
     const fetchTraceability = async () => {
       setLoading(true)
       setError(null)
-      setIsChecked(false)
       if (!queryParams.gradeId || !queryParams.date || !queryParams.mealType) {
         setError({
           title: "Thiếu thông tin tra cứu",
@@ -120,57 +109,10 @@ export default function MealTraceability() {
     [dishes, dishIdParam],
   )
 
-  const handleSelectDish = id => {
-    setSearchParams(
-      prev => {
-        const next = new URLSearchParams(prev)
-        next.set("dishId", id)
-        return next
-      },
-      { replace: true },
-    )
-  }
-
   const blockchainSteps = useMemo(
     () => buildBlockchainSteps(traceData, activeDish),
     [traceData, activeDish],
   )
-
-  const verdict = useMemo(
-    () =>
-      traceData?.blockchainProof
-        ? chainVerdict(traceData.blockchainProof, isChecked)
-        : isChecked
-          ? "INCOMPLETE"
-          : "UNCHECKED",
-    [traceData, isChecked],
-  )
-
-  // Đối soát on-chain qua chính API truy xuất (verify=true). Không bao giờ
-  // tự đánh dấu "đã xác thực" khi API lỗi hoặc không trả về chuỗi bằng chứng.
-  const handleVerifyBlockchain = async () => {
-    if (isVerifying) return
-    setIsVerifying(true)
-    try {
-      const data =
-        await TraceabilityService.verifyGradeMealTraceability(queryParams)
-      if (!data || data.isNotFound) {
-        showToast("Chưa có dữ liệu bữa ăn để kiểm tra.")
-        return
-      }
-      setTraceData(data)
-      setIsChecked(true)
-      showToast(
-        data.blockchainProof
-          ? "Đã kiểm tra xong dữ liệu truy xuất"
-          : "Chưa kiểm tra được dữ liệu. Vui lòng thử lại.",
-      )
-    } catch {
-      showToast("Chưa kiểm tra được dữ liệu. Vui lòng thử lại.")
-    } finally {
-      setIsVerifying(false)
-    }
-  }
 
   const handleShare = () => {
     if (navigator.clipboard) {
@@ -259,39 +201,13 @@ export default function MealTraceability() {
           </button>
         </div>
 
-        {/* 1. Giới thiệu chung: trường, khối, ngày, bữa */}
-        <TraceabilityHero data={traceData} />
+        {/* 1. Giới thiệu chung: trường, khối, ngày, bữa, món đang xem */}
+        <TraceabilityHero data={traceData} activeDish={activeDish} />
 
-        {/* 2. Món trong bữa: chọn sẵn món được bấm, đổi món để truy xuất tiếp */}
-        {dishes.length > 0 && (
-          <TraceabilityMenuDishes
-            dishes={dishes}
-            activeDishId={activeDish?.dishId}
-            onSelectDish={handleSelectDish}
-          />
-        )}
-
-        {/* 3. Quy trình phục vụ: tiếp nhận → chuẩn bị → lưu mẫu → giao */}
-        <TraceabilityTimeline meal={traceData.meal} dish={activeDish} />
-
-        {/* 4. Nguồn gốc nguyên liệu: nhà cung cấp, đơn giao, blockchain */}
-        {activeDish && (
-          <TraceabilityIngredientsFlow
-            dish={activeDish}
-            proofNodes={traceData.blockchainProof?.nodes}
-          />
-        )}
-
-        {/* 5. An toàn thực phẩm: mẫu lưu */}
-        {activeDish && <TraceabilityFoodSafety dish={activeDish} />}
-
-        {/* 6. Xác thực blockchain 5 chặng */}
+        {/* 2. Hành trình blockchain 5 chặng (gộp NCC xuất hàng 2 đợt & nguồn gốc nguyên liệu) */}
         <TraceabilityBlockchainCard
           steps={blockchainSteps}
-          verdict={verdict}
-          errorMessage={traceData.blockchainProofError || null}
-          isVerifying={isVerifying}
-          onVerify={handleVerifyBlockchain}
+          onNotify={showToast}
         />
       </div>
     </div>

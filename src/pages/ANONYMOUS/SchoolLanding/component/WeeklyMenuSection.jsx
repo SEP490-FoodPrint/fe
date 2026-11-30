@@ -6,6 +6,7 @@ import {
   ChevronRight,
   FileText,
   Layers,
+  Utensils,
 } from "lucide-react";
 import { FormControl, Select, MenuItem, InputAdornment } from "@mui/material";
 import { NO_DATA_TEXT } from "src/constants/ui";
@@ -113,11 +114,16 @@ function WeeklyMenuSection({
     <section id="thuc-don-tuan" className={styles.section}>
       <div className={styles.container}>
         {/* Section Header */}
-        <div className={styles.header}>
-          <h2 className={styles.title}>Thực đơn bán trú theo tuần</h2>
-          <p className={styles.subtitle}>
-            Tra cứu thực đơn đầy đủ từ Thứ 2 đến Thứ 6 được nhà trường công khai
-          </p>
+        <div className={styles.headerRow}>
+          <div className={styles.titleBadge} aria-hidden="true">
+            <Utensils size={20} />
+          </div>
+          <div className={styles.header}>
+            <h2 className={styles.title}>Thực đơn bán trú theo tuần</h2>
+            <p className={styles.subtitle}>
+              Tra cứu thực đơn đầy đủ từ Thứ 2 đến Thứ 6 được nhà trường công khai
+            </p>
+          </div>
         </div>
 
         {/* Toolbar */}

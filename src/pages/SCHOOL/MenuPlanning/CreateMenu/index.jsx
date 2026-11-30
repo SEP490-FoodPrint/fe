@@ -22,6 +22,12 @@ import http from "src/services/01_axios"
 import MenuService from "src/services/MenuService"
 import { loadGradeAuthoringWeek } from "src/services/MenuService/gradeAuthoring"
 import {
+  formatMenuDateVN,
+  parseMenuAuthoringTarget,
+  resolveInitialAuthoringGrades,
+} from "src/services/MenuService/authoringTarget"
+import useMenuRevisionReview from "src/services/MenuService/useMenuRevisionReview"
+import {
   parseDateVNToISO,
   formatDateVN,
   getSchoolWeekScheduleFromDate,
@@ -36,22 +42,30 @@ import ConfirmSubmitModal from "../component/ConfirmSubmitModal"
 import CreateMenuWeeklyGrid from "./CreateMenuWeeklyGrid"
 import CreateMenuDayModal from "./CreateMenuDayModal"
 import MenuAllergyReport from "../component/MenuAllergyReport"
+import MenuRevisionNotice from "../component/MenuRevisionNotice"
 
 export default function CreateMenu() {
   const [allergyReport, setAllergyReport] = useState(null)
   const navigate = useNavigate()
   const location = useLocation()
-  const initialDate = location.state?.initialDate
-  const initialMealType = location.state?.initialMealType
+  const authoringTarget = useMemo(
+    () => parseMenuAuthoringTarget(location),
+    [location.search, location.state],
+  )
+  const {
+    initialDate,
+    initialMealType,
+    initialMode,
+    initialMenuId,
+    initialGradeIds,
+    returnTo,
+  } = authoringTarget
 
-  // Hàm lấy ngày hôm nay theo định dạng DD/MM/YYYY (bỏ qua T7, CN)
-  const getTodayFormatted = () => {
-    if (initialDate) {
-      if (initialDate.includes("-")) {
-        const parts = initialDate.split("-")
-        if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`
-      }
-      return initialDate
+  // Hàm lấy ngày mặc định theo định dạng DD/MM/YYYY (bỏ qua T7, CN)
+  const getInitialDateFormatted = useCallback((targetDateISO) => {
+    if (targetDateISO) {
+      const formatted = formatMenuDateVN(targetDateISO)
+      if (formatted) return formatted
     }
     const now = new Date()
     now.setHours(0, 0, 0, 0)
@@ -63,10 +77,12 @@ export default function CreateMenu() {
     const m = String(now.getMonth() + 1).padStart(2, "0")
     const y = now.getFullYear()
     return `${d}/${m}/${y}`
-  }
+  }, [])
 
   // 1. Quản lý ngày xem xét & thông tin tuần
-  const [currentDateVN, setCurrentDateVN] = useState(getTodayFormatted())
+  const [currentDateVN, setCurrentDateVN] = useState(() =>
+    getInitialDateFormatted(initialDate),
+  )
   const weekInfo = useMemo(() => {
     return getSchoolWeekScheduleFromDate(currentDateVN)
   }, [currentDateVN])
@@ -94,6 +110,21 @@ export default function CreateMenu() {
   const [GRADE_OPTIONS, setGradeOptions] = useState([])
   const [gradeError, setGradeError] = useState("")
   const [selectedGrades, setSelectedGrades] = useState([])
+  const userClearedGradesRef = useRef(false)
+  const userManualGradesRef = useRef(false)
+  const autoAppliedTargetRef = useRef("")
+  const lastLocationKeyRef = useRef(location.key)
+
+  useEffect(() => {
+    if (lastLocationKeyRef.current === location.key) return
+    lastLocationKeyRef.current = location.key
+    userClearedGradesRef.current = false
+    userManualGradesRef.current = false
+    autoAppliedTargetRef.current = ""
+    setSelectedGrades([])
+    setCurrentDateVN(getInitialDateFormatted(initialDate))
+  }, [location.key, initialDate, getInitialDateFormatted])
+
   useEffect(() => {
     let active = true
     MenuService.getContext({ forceRefresh: true }).then((context) => {
@@ -140,21 +171,25 @@ export default function CreateMenu() {
   const handleToggleGrade = (gradeId) => {
     if (saving || loadingSchedule) return
     if (hasUnsavedChanges && !window.confirm("Đổi khối sẽ tải thực đơn tương ứng và bỏ các thay đổi chưa lưu. Tiếp tục?")) return
+    userManualGradesRef.current = true
     setSelectedGrades((prev) => {
-      if (prev.includes(gradeId)) {
-        return prev.filter((id) => id !== gradeId)
-      } else {
-        return [...prev, gradeId]
-      }
+      const next = prev.includes(gradeId)
+        ? prev.filter((id) => id !== gradeId)
+        : [...prev, gradeId]
+      userClearedGradesRef.current = next.length === 0
+      return next
     })
   }
 
   const handleToggleAllGrades = () => {
     if (saving || loadingSchedule) return
     if (hasUnsavedChanges && !window.confirm("Đổi khối sẽ tải thực đơn tương ứng và bỏ các thay đổi chưa lưu. Tiếp tục?")) return
+    userManualGradesRef.current = true
     if (selectedGrades.length === GRADE_OPTIONS.length) {
+      userClearedGradesRef.current = true
       setSelectedGrades([])
     } else {
+      userClearedGradesRef.current = false
       setSelectedGrades(GRADE_OPTIONS.map((g) => g.id))
     }
   }
@@ -255,6 +290,58 @@ export default function CreateMenu() {
     }
   }, [schoolDays[0]?.dateISO, [...selectedGrades].sort().join(",")])
 
+  // Tự động chọn khối áp dụng & nạp thực đơn theo tuần/trạng thái khi mở từ cảnh báo hoặc link
+  useEffect(() => {
+    const weekStart = schoolDays[0]?.dateISO
+    if (!weekStart || !GRADE_OPTIONS.length || userClearedGradesRef.current || selectedGrades.length > 0) return
+    const targetKey = `${weekStart}|${location.key}|${initialMode}|${initialMenuId}|${initialGradeIds.join(",")}`
+    if (autoAppliedTargetRef.current === targetKey) return
+
+    if (initialGradeIds.length > 0) {
+      const resolved = resolveInitialAuthoringGrades({
+        availableMenus: academicWeek?.availableMenus || [],
+        gradeOptions: GRADE_OPTIONS,
+        requestedMenuId: initialMenuId,
+        requestedGradeIds: initialGradeIds,
+        requestedMode: initialMode,
+      })
+      autoAppliedTargetRef.current = targetKey
+      if (resolved.gradeIds.length > 0) setSelectedGrades(resolved.gradeIds)
+      return
+    }
+
+    if (academicWeek?.weekStartDate !== weekStart || !Array.isArray(academicWeek?.availableMenus)) return
+    const resolved = resolveInitialAuthoringGrades({
+      availableMenus: academicWeek.availableMenus,
+      gradeOptions: GRADE_OPTIONS,
+      requestedMenuId: initialMenuId,
+      requestedGradeIds: [],
+      requestedMode: initialMode,
+    })
+    autoAppliedTargetRef.current = targetKey
+    if (resolved.gradeIds.length > 0) setSelectedGrades(resolved.gradeIds)
+  }, [
+    schoolDays,
+    GRADE_OPTIONS,
+    selectedGrades.length,
+    academicWeek?.weekStartDate,
+    academicWeek?.availableMenus,
+    location.key,
+    initialMode,
+    initialMenuId,
+    initialGradeIds,
+  ])
+
+  const revisionRequested =
+    academicWeek?.weeklyMenuStatus === "REVISION_REQUIRED" ||
+    academicWeek?.weeklyMenuStatus === "REVISION_REQUESTED"
+  const {
+    review: revisionReview,
+    loading: revisionLoading,
+    error: revisionError,
+    retry: retryRevisionReview,
+  } = useMenuRevisionReview(academicWeek?.weeklyMenuId, revisionRequested)
+
   // Điều hướng tuần (Tuần trước / Tuần sau)
   const handleShiftWeek = useCallback((offset) => {
     if (!currentDateVN || saving || loadingSchedule) return
@@ -264,6 +351,11 @@ export default function CreateMenu() {
     const curDate = new Date(currentISO)
     curDate.setDate(curDate.getDate() + offset * 7)
     const newDateVN = formatDateVN(curDate.toISOString().slice(0, 10))
+    if (!userManualGradesRef.current) {
+      userClearedGradesRef.current = false
+      autoAppliedTargetRef.current = ""
+      setSelectedGrades([])
+    }
     setCurrentDateVN(newDateVN)
     setAcademicWeek(null)
     setHasCopiedPreviousWeek(false)
@@ -616,10 +708,10 @@ export default function CreateMenu() {
     setSaving(true)
     let draftSaved = false
     try {
-      if (selectedGrades.length === 1 && academicWeek?.weeklyMenuId && academicWeek.weeklyMenuStatus === "PENDING_APPROVAL") {
+      if (!academicWeek?.isSchoolWide && selectedGrades.length === 1 && academicWeek?.weeklyMenuId && academicWeek.weeklyMenuStatus === "PENDING_APPROVAL") {
         await http.post(`/v1/menus/${academicWeek.weeklyMenuId}/revise-and-submit`, payload, { notifyOnError: false })
         MenuService.invalidateMenuCache()
-        navigate(ROUTER.SCHOOL_MENU_PLANNING)
+        navigate(returnTo || ROUTER.SCHOOL_MENU_PLANNING)
         return
       }
       const createRes = await MenuService.saveGradeBatch(payload, { submit: true })
@@ -673,6 +765,15 @@ export default function CreateMenu() {
       <div className={styles.contentWrapper}>
         {/* Header trang chuẩn mực */}
         <MenuAllergyReport report={allergyReport}/>
+        {revisionRequested && !loadingSchedule && !scheduleError && (
+          <MenuRevisionNotice
+            review={revisionReview}
+            loading={revisionLoading}
+            error={revisionError}
+            onRetry={retryRevisionReview}
+            compact
+          />
+        )}
         {(() => {
           // Tiêu đề theo trạng thái thực đơn của tuần đang chọn
           const status = loadingSchedule || scheduleError ? null : academicWeek?.weeklyMenuStatus
@@ -700,7 +801,7 @@ export default function CreateMenu() {
           })[status] || { title: "Tạo thực đơn" }
           return (
             <CreateMenuHeader
-              onBack={() => navigate(location.state?.returnTo || ROUTER.SCHOOL_MENU_PLANNING)}
+              onBack={() => navigate(returnTo || ROUTER.SCHOOL_MENU_PLANNING)}
               title={header.title}
               subtitle={header.subtitle}
               showStatus={false}
@@ -900,7 +1001,7 @@ export default function CreateMenu() {
       {!GRADE_OPTIONS.length && !gradeError && <p role="status">Chưa có khối để lập thực đơn. Ban Giám hiệu cần cấu hình khối trước.</p>}
       {/* Sticky Bottom Bar */}
       <CreateMenuBottomBar
-        onCancel={() => navigate(location.state?.returnTo || ROUTER.SCHOOL_MENU_PLANNING)}
+        onCancel={() => navigate(returnTo || ROUTER.SCHOOL_MENU_PLANNING)}
         onSaveDraft={handleSaveDraft}
         onSubmitApproval={handleOpenConfirmSubmit}
         submitDisabled={Boolean(missingDaysMessage)}

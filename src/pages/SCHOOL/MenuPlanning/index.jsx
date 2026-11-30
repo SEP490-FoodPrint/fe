@@ -22,6 +22,7 @@ import {
   mondayOfIsoDate,
   resolveAcademicWeekView,
 } from "src/services/MenuService/academicWeekView"
+import { buildMenuAuthoringUrl } from "src/services/MenuService/authoringTarget"
 
 export default function MenuPlanning() {
   const navigate = useNavigate()
@@ -436,19 +437,33 @@ export default function MenuPlanning() {
     })
   }
 
-  const handleNavigateCreateWithDate = (dateISO, mealType) => {
+  const handleNavigateCreateWithDate = (dateISO, mealType, target = {}) => {
     const query = academicWeekSearch(
       location.search,
       filters.academicYear,
       filters.week,
     )
-    navigate(ROUTER.SCHOOL_MENU_CREATE, {
-      state: {
-        initialDate: dateISO,
-        initialMealType: mealType,
-        returnTo: `${location.pathname}?${query.toString()}`,
+    const gradeIds = target.gradeIds || (filters.gradeId ? [filters.gradeId] : [])
+    navigate(
+      buildMenuAuthoringUrl({
+        basePath: ROUTER.SCHOOL_MENU_CREATE,
+        weekStartDate: dateISO,
+        mode: target.mode || "",
+        menuId: target.menuId || "",
+        gradeIds,
+        mealType,
+      }),
+      {
+        state: {
+          initialDate: dateISO,
+          initialMealType: mealType,
+          initialMode: target.mode || "",
+          initialMenuId: target.menuId || "",
+          initialGradeIds: gradeIds,
+          returnTo: `${location.pathname}?${query.toString()}`,
+        },
       },
-    })
+    )
   }
 
   const handleEditMenu = menu => {
@@ -476,8 +491,8 @@ export default function MenuPlanning() {
               academicYears={availableAcademicYears}
               weekMenus={weekMenusMap}
               grades={gradeOptions}
-              onCreate={weekStartDate =>
-                handleNavigateCreateWithDate(weekStartDate, "LUNCH")
+              onCreate={(weekStartDate, target) =>
+                handleNavigateCreateWithDate(weekStartDate, "LUNCH", target)
               }
             />
           )}
@@ -555,31 +570,46 @@ export default function MenuPlanning() {
         </button>
         {/* Nút theo trạng thái thực đơn của tuần đang xem */}
         {(() => {
-          const statuses = new Set(menuGroups.map(group => group.status))
-          const editAction = statuses.has("REVISION_REQUESTED")
+          const priorityGroup =
+            menuGroups.find(group => group.status === "REVISION_REQUESTED") ||
+            menuGroups.find(group => group.status === "DRAFT") ||
+            menuGroups.find(group => group.status === "PENDING_APPROVAL") ||
+            null
+          const editAction = priorityGroup?.status === "REVISION_REQUESTED"
             ? {
                 label: "Sửa theo yêu cầu BGH",
                 title: "Sửa thực đơn tuần theo nhận xét của Ban Giám hiệu",
+                mode: "edit",
               }
-            : statuses.has("DRAFT")
+            : priorityGroup?.status === "DRAFT"
               ? {
                   label: "Tiếp tục soạn thực đơn",
                   title: "Tiếp tục soạn bản nháp thực đơn tuần",
+                  mode: "complete",
                 }
-              : statuses.has("PENDING_APPROVAL")
+              : priorityGroup?.status === "PENDING_APPROVAL"
                 ? {
                     label: "Sửa thực đơn",
                     title: "Thực đơn đang chờ BGH duyệt, vẫn sửa được",
+                    mode: "edit",
                   }
                 : null
           const weekStart = selectedWeekObj?.weekStartDate
+          const firstMenu = priorityGroup?.menus?.[0]
+          const target = editAction
+            ? {
+                mode: editAction.mode,
+                menuId: priorityGroup.id,
+                gradeIds: firstMenu?.isSchoolWide ? [] : firstMenu?.gradeIds || [],
+              }
+            : { mode: "create" }
           return editAction ? (
             <button
               type="button"
               className={styles.createBtn}
               onClick={() =>
                 weekStart
-                  ? handleNavigateCreateWithDate(weekStart, "LUNCH")
+                  ? handleNavigateCreateWithDate(weekStart, "LUNCH", target)
                   : handleNavigateCreate()
               }
               title={editAction.title}
@@ -593,7 +623,7 @@ export default function MenuPlanning() {
               className={styles.createBtn}
               onClick={() =>
                 weekStart
-                  ? handleNavigateCreateWithDate(weekStart, "LUNCH")
+                  ? handleNavigateCreateWithDate(weekStart, "LUNCH", target)
                   : handleNavigateCreate()
               }
               title="Tạo thực đơn mới"

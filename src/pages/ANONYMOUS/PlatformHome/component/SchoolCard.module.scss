@@ -1,11 +1,211 @@
-.card { display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-6); min-width: 0; padding: var(--space-6); border: 1px solid var(--border-default); border-radius: var(--radius-lg); background: var(--bg-surface); }
-.topRow { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); }
-.avatarBox { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--color-primary-soft); color: var(--color-primary); font-size: var(--text-sm); font-weight: var(--font-bold); overflow: hidden; }
-.avatarImg { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; background: #ffffff; padding: 3px; }
-.statusPill { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-xs); }
-.activeDot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-primary); }
-.schoolName { margin: 0 0 var(--space-3); font-size: var(--text-lg); line-height: var(--leading-tight); color: var(--text-primary); overflow-wrap: anywhere; }
-.addressRow { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); line-height: var(--leading-relaxed); overflow-wrap: anywhere; svg { flex-shrink: 0; margin-top: 3px; } }
-.footerRow { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding-top: var(--space-4); border-top: 1px solid var(--border-default); }
-.menuTag { font-size: var(--text-xs); color: var(--text-secondary); }
-.viewLink { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-primary); font-size: var(--text-sm); font-weight: var(--font-semibold); text-decoration: none; &:hover { text-decoration: underline; } &:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; } }
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  border-radius: 16px;
+  border: 1px solid #dfece6;
+  background-color: #ffffff;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+
+  &:hover {
+    transform: translateY(-4px);
+    border-color: rgba(10, 128, 102, 0.45);
+    box-shadow: 0 14px 28px -10px rgba(10, 128, 102, 0.18);
+
+    .coverImg {
+      transform: scale(1.07);
+    }
+
+    .schoolName {
+      color: var(--color-primary);
+    }
+
+    .arrowIcon {
+      color: var(--color-primary);
+      transform: translateX(3px);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.coverWrap {
+  position: relative;
+  width: 100%;
+  height: 126px;
+  background-color: #e8f5ee;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.coverFallback {
+  background:
+    radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.18) 0%, transparent 50%),
+    radial-gradient(circle at 15% 85%, rgba(10, 128, 102, 0.14) 0%, transparent 48%),
+    linear-gradient(135deg, #e7f6ee 0%, #f4fbf7 58%, #ddf2e6 100%);
+}
+
+.coverImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.03);
+  transition: transform 0.45s ease;
+}
+
+.coverOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.12) 0%, rgba(15, 23, 42, 0) 45%, rgba(15, 23, 42, 0.18) 100%);
+  pointer-events: none;
+}
+
+.statusPill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  color: #065f46;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.statusPaused {
+  color: #64748b;
+
+  .statusDot {
+    background-color: #94a3b8;
+  }
+}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #10b981;
+  flex-shrink: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 0 18px 16px;
+}
+
+.logoRow {
+  display: flex;
+  align-items: center;
+  margin-top: -26px;
+  margin-bottom: 10px;
+  position: relative;
+  z-index: 2;
+}
+
+.avatarBox {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0a8066 0%, #059669 100%);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatarWithImg {
+  background: #ffffff;
+  padding: 3px;
+}
+
+.avatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.schoolName {
+  margin: 0 0 8px;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #0b3353;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color 0.18s ease;
+}
+
+.addressRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 14px;
+
+  span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+.pinIcon {
+  color: #0a8066;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.footerRow {
+  margin-top: auto;
+  padding-top: 11px;
+  border-top: 1px solid #eef4f1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.traceTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0a8066;
+}
+
+.arrowIcon {
+  color: #94a3b8;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, color 0.18s ease;
+}

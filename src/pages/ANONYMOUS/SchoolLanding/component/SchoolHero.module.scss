@@ -1,261 +1,314 @@
-.heroSection {
-  width: 100%;
-  background-color: var(--bg-page);
-  padding: var(--space-8) 0 var(--space-10);
-}
-
 .container {
   max-width: var(--layout-max-width);
   margin: 0 auto;
   padding: 0 var(--space-6);
+  position: relative;
+  z-index: 2;
+  width: 100%;
 }
 
-.card {
-  background-color: var(--bg-surface);
-  border-radius: var(--radius-xl);
-  border: 1px solid var(--border-default);
-  padding: var(--space-8);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-  position: relative;
-  overflow: hidden;
+/* 1. Khối giới thiệu: nội dung bên trái, ảnh bìa bên phải */
+.heroBannerSection {
+  width: 100%;
+  background-color: var(--bg-page);
+  padding: var(--space-6) 0 0;
+}
+
+.heroCard {
+  background:
+    radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.08) 0%, transparent 45%),
+    linear-gradient(135deg, #ffffff 0%, #f4fbf7 100%);
+  border-radius: 22px;
+  border: 1px solid #d5eadf;
+  padding: var(--space-6);
+  box-shadow: 0 8px 28px -8px rgba(10, 128, 102, 0.1);
 
   @media (min-width: 992px) {
-    padding: var(--space-10);
+    padding: 34px 38px;
   }
 }
 
-.grid {
+.heroGrid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--space-8);
+  gap: var(--space-6);
   align-items: center;
 
   @media (min-width: 992px) {
-    grid-template-columns: 7fr 5fr;
-    gap: var(--space-12);
+    grid-template-columns: 5.5fr 6.5fr;
+    gap: 36px;
   }
 }
 
 .leftCol {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-}
-
-.badgeRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.nationalBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 4px 12px;
-  border-radius: var(--radius-full);
-  background-color: var(--color-primary-soft);
-  color: var(--color-primary);
-  font-size: 11px;
-  font-weight: var(--font-semibold);
-}
-
-.integratedBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 4px 12px;
-  border-radius: var(--radius-full);
-  background-color: var(--color-secondary-soft);
-  color: var(--text-primary);
-  font-size: 11px;
-  font-weight: var(--font-medium);
-}
-
-.titleGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.schoolTitle {
-  font-size: var(--text-2xl);
-  font-weight: var(--font-bold);
-  color: var(--text-primary);
-  line-height: var(--leading-tight);
-  margin: 0;
-
-  @media (min-width: 768px) {
-    font-size: var(--text-3xl);
-  }
-}
-
-.description {
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-  line-height: var(--leading-relaxed);
-  margin: 0;
-}
-
-.metaGrid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-2);
-  width: 100%;
-}
-
-.metaCard {
-  display: flex;
   align-items: flex-start;
-  gap: var(--space-3);
-  padding: 12px var(--space-4);
-  border-radius: var(--radius-lg);
-  background-color: var(--bg-muted);
-  border: 1px solid var(--border-default);
-}
-
-.metaIcon {
-  color: var(--color-primary);
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.metaContent {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.metaLabel {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.metaValue {
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-  color: var(--text-primary);
-  line-height: var(--leading-normal);
-  word-break: break-word;
-}
-
-.ctaGroup {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  padding-top: var(--space-2);
-}
-
-.primaryCta {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 12px 22px;
-  border-radius: var(--radius-md);
-  background-color: var(--color-primary);
-  color: var(--white);
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-  text-decoration: none;
-  box-shadow: 0 4px 12px rgba(10, 128, 102, 0.2);
-  transition: all 0.2s ease;
-
-  &:hover {
-    background-color: var(--color-primary-hover);
-    transform: translateY(-1px);
-  }
-}
-
-.secondaryCta {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 12px 20px;
-  border-radius: var(--radius-md);
-  background-color: var(--color-secondary-soft);
-  color: var(--text-primary);
-  border: 1px solid var(--border-default);
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-  text-decoration: none;
-  transition: all 0.2s ease;
-
-  &:hover {
-    background-color: var(--border-default);
-  }
+  gap: 14px;
 }
 
 .rightCol {
-  position: relative;
   width: 100%;
 }
 
 .imageFrame {
   position: relative;
-  border-radius: var(--radius-xl);
+  border-radius: 18px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-  aspect-ratio: 4 / 3;
-  background-color: var(--bg-muted);
+  aspect-ratio: 16 / 10;
+  background-color: #eef6f2;
+  box-shadow: 0 14px 32px -8px rgba(11, 51, 83, 0.16), 0 0 0 1px rgba(10, 128, 102, 0.1);
 
   &:hover .heroImg {
-    transform: scale(1.03);
+    transform: scale(1.06);
   }
 }
 
 .heroImg {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.6s ease;
+  object-position: center;
+  transform: scale(1.03);
+  transition: transform 0.55s ease;
 }
 
-.imageGradientOverlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 40%, rgba(19, 30, 26, 0.75) 100%);
-  pointer-events: none;
+.schoolTitle {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0b3353;
+  line-height: 1.16;
+  margin: 0;
+  letter-spacing: -0.025em;
+
+  @media (min-width: 768px) {
+    font-size: 36px;
+  }
 }
 
-.floatingBadges {
-  position: absolute;
-  bottom: var(--space-4);
-  left: var(--space-4);
-  right: var(--space-4);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.nutritionBadge {
+.welcomePill {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 6px 12px;
+  gap: 8px;
+  padding: 5px 13px;
   border-radius: var(--radius-full);
-  background-color: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(6px);
-  color: var(--color-primary);
-  font-size: 11px;
+  background-color: #e6f6ee;
+  border: 1px solid #c6e8d6;
+  color: #08604d;
+  font-size: 12.5px;
   font-weight: var(--font-semibold);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-.diaryBadge {
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  background-color: rgba(10, 128, 102, 0.85);
-  backdrop-filter: blur(4px);
-  color: var(--white);
-  font-size: 11px;
-  font-weight: var(--font-medium);
+.welcomeDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #16a34a;
+  flex-shrink: 0;
+}
+
+.description {
+  font-size: 14.5px;
+  color: #475569;
+  line-height: 1.65;
+  margin: 0;
+  max-width: 50ch;
+}
+
+.ctaGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+}
+
+@keyframes traceBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  38% {
+    transform: translateY(-6px);
+  }
+  56% {
+    transform: translateY(-1px);
+  }
+  72% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes traceGlow {
+  0%,
+  100% {
+    box-shadow: 0 6px 18px -2px rgba(10, 128, 102, 0.42), 0 0 0 0 rgba(16, 185, 129, 0.4);
+  }
+  50% {
+    box-shadow: 0 12px 26px -2px rgba(10, 128, 102, 0.52), 0 0 0 7px rgba(16, 185, 129, 0);
+  }
+}
+
+.traceCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, #0a8066 0%, #059669 100%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: var(--text-sm);
+  font-weight: var(--font-bold);
+  text-decoration: none;
+  animation: traceBounce 2.2s ease-in-out infinite, traceGlow 2.2s ease-in-out infinite;
+  transition: filter 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    animation-play-state: paused;
+    filter: brightness(1.05);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px -2px rgba(10, 128, 102, 0.5);
+
+    .ctaArrow {
+      transform: translateX(3px);
+    }
+  }
+}
+
+.tracePulseDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #a7f3d0;
+  flex-shrink: 0;
+}
+
+.ctaArrow {
+  transition: transform 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .traceCta {
+    animation: none;
+  }
+}
+
+/* 2. Dải chương trình minh bạch bữa ăn giống mẫu ảnh */
+.programSection {
+  width: 100%;
+  background-color: var(--bg-page);
+  padding: var(--space-5) 0 var(--space-3);
+}
+
+.programCard {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 12% 100%, rgba(167, 232, 196, 0.28) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 95%, rgba(187, 240, 212, 0.25) 0%, transparent 50%),
+    linear-gradient(120deg, #ebf6ef 0%, #f5faf7 48%, #ebf6ef 100%);
+  border: 1px solid #d5eadf;
+  border-radius: 22px;
+  padding: var(--space-6) var(--space-7);
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.04);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+  align-items: center;
+
+  @media (min-width: 900px) {
+    grid-template-columns: 5fr 7fr;
+    gap: 0;
+    padding: 26px 40px;
+  }
+}
+
+.programLeft {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+
+  @media (min-width: 900px) {
+    padding-right: 36px;
+    border-right: 1.5px solid #96d2b1;
+  }
+}
+
+.programTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  color: #0b3353;
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+}
+
+.programKickerLine {
+  font-size: 20px;
+
+  @media (min-width: 768px) {
+    font-size: 22px;
+  }
+}
+
+.programMainLine {
+  font-size: 21px;
+
+  @media (min-width: 768px) {
+    font-size: 24px;
+  }
+}
+
+.programSwoosh {
+  width: 128px;
+  height: 12px;
+  display: block;
+}
+
+.programRight {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  @media (min-width: 900px) {
+    padding-left: 36px;
+  }
+}
+
+.programChecks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: #1e293b;
+    line-height: 1.45;
+  }
+}
+
+.solidCheckBadge {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #27b35d 0%, #169449 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(22, 148, 73, 0.25);
 }

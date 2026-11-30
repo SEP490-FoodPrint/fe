@@ -8,10 +8,7 @@ import {
 } from "src/utils/publicMeal";
 import { resolveWeekStartDate } from "src/utils/weeklyMenu";
 import SchoolHero from "./component/SchoolHero";
-import QuickStatsStrip from "./component/QuickStatsStrip";
-import DailyMealSection from "./component/DailyMealSection";
 import WeeklyMenuSection from "./component/WeeklyMenuSection";
-import SchoolSuppliersSection from "./component/SchoolSuppliersSection";
 import "./style.scss";
 
 function SchoolLanding() {
@@ -19,14 +16,12 @@ function SchoolLanding() {
   const outletContext = useOutletContext() || {};
   const school = outletContext.school || null;
   // Không đoán mã trường mặc định: thiếu mã thì không tải dữ liệu.
-  const activeCode = (outletContext.schoolCode || schoolCode || school?.code || "").toUpperCase();
+  const activeCode = outletContext.schoolCode || schoolCode || school?.code || "";
 
-  const [dailyMeal, setDailyMeal] = useState(null);
   const [weeklyMenu, setWeeklyMenu] = useState(null);
   const [weeklyMenuError, setWeeklyMenuError] = useState(false);
   const [schoolGrades, setSchoolGrades] = useState([]);
   const [selectedGradeId, setSelectedGradeId] = useState("");
-  const [suppliers, setSuppliers] = useState([]);
   const [, setLoading] = useState(true);
 
   // Tên khối đang chọn, lấy từ danh mục khối gốc của trường
@@ -66,38 +61,17 @@ function SchoolLanding() {
         setSelectedGradeId(firstGradeId);
         const gradeQuery = firstGradeId || undefined;
 
-        const [dailyResult, weeklyResult, suppliersResult] = await Promise.allSettled([
-          SchoolService.getDailyMealMenu(activeCode, undefined, gradeQuery),
+        const [weeklyResult] = await Promise.allSettled([
           SchoolService.getWeeklyMenu(activeCode, undefined, gradeQuery),
-          SchoolService.getSchoolSuppliers(activeCode),
         ]);
 
         if (isMounted) {
-          // Xử lý thực đơn ngày
-          if (dailyResult.status === "fulfilled" && dailyResult.value) {
-            setDailyMeal(getPublicMealData(dailyResult.value));
-          } else {
-            setDailyMeal(null);
-          }
-
           // Xử lý thực đơn tuần (lỗi menu không ảnh hưởng danh sách khối)
           if (weeklyResult.status === "fulfilled") {
             applyWeeklyResponse(weeklyResult.value);
           } else {
             setWeeklyMenu(null);
             setWeeklyMenuError(true);
-          }
-
-          // Xử lý danh sách nhà cung cấp liên kết
-          if (suppliersResult.status === "fulfilled" && suppliersResult.value) {
-            const raw = suppliersResult.value;
-            const supData =
-              raw?.data?.data ||
-              raw?.data ||
-              (Array.isArray(raw) ? raw : []);
-            setSuppliers(Array.isArray(supData) ? supData : []);
-          } else {
-            setSuppliers([]);
           }
         }
       } catch (err) {
@@ -123,17 +97,10 @@ function SchoolLanding() {
     loadWeeklyMenu(weekValue, activeGroup, "Lỗi khi chuyển đổi tuần:");
   };
 
-  // Đổi khối: cập nhật đồng bộ cả thực đơn ngày và thực đơn tuần theo id khối
-  const handleGradeChange = async (groupId, weekValue) => {
+  // Đổi khối: cập nhật thực đơn tuần theo id khối
+  const handleGradeChange = (groupId, weekValue) => {
     setSelectedGradeId(groupId);
     loadWeeklyMenu(weekValue, groupId, "Lỗi khi chuyển đổi khối tuần:");
-    try {
-      const res = await SchoolService.getDailyMealMenu(activeCode, undefined, groupId);
-      setDailyMeal(getPublicMealData(res));
-    } catch (err) {
-      console.error("Lỗi khi lọc thực đơn ngày theo khối:", err);
-      setDailyMeal(null);
-    }
   };
 
   const loadWeeklyMenu = async (weekValue, groupId, errorMessage) => {
@@ -154,16 +121,11 @@ function SchoolLanding() {
   return (
     <div className="school-landing-wrapper">
       <main className="school-landing-main">
-        {/* Banner giới thiệu trường */}
-        <SchoolHero school={school} />
-
-        {/* 3 khối giá trị cốt lõi */}
-        <QuickStatsStrip />
-
-        {/* Thực đơn hôm nay */}
-        <DailyMealSection
-          dailyMeal={dailyMeal}
-          selectedGradeName={selectedGradeName}
+        {/* Giới thiệu trường & điểm truy xuất nguồn gốc */}
+        <SchoolHero
+          school={school}
+          schoolCode={activeCode}
+          gradeCount={schoolGrades.length}
         />
 
         {/* Thực đơn bán trú theo tuần */}
@@ -176,12 +138,6 @@ function SchoolLanding() {
           menuError={weeklyMenuError}
           onWeekChange={handleWeekChange}
           onGroupChange={handleGradeChange}
-        />
-
-        {/* Nhà cung cấp nguyên liệu liên kết */}
-        <SchoolSuppliersSection
-          suppliers={suppliers}
-          schoolName={school?.name}
         />
       </main>
     </div>
