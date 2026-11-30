@@ -10,10 +10,11 @@ export default function RegistrationProfilePage() {
   const navigate = useNavigate()
   const user = userStore.user
   if (!loginStore.isLoginContext) return <Navigate to={ROUTER.LOGIN} replace />
-  if (!user?.onboardingRequired) return <Navigate to={user?.registrationRequest ? ROUTER.REGISTRATION_STATUS : getAuthRedirect(user)} replace />
-  // Hồ sơ đang chờ duyệt chỉ xem; sửa và nộp lại khi bị từ chối.
-  if (user.registrationRequest?.status === "PENDING") return <Navigate to={ROUTER.REGISTRATION_STATUS} replace />
-  return <OrganizationProfileForm requestType={user.orgType} editing={Boolean(user.registrationRequest)} onSubmitted={request => {
+  const editing = user?.registrationRequest?.status === "REJECTED"
+  const readOnly = user?.registrationRequest?.status === "PENDING"
+  if (user?.registrationRequest && !editing && !readOnly) return <Navigate to={ROUTER.REGISTRATION_STATUS} replace />
+  if (!user?.onboardingRequired) return <Navigate to={getAuthRedirect(user)} replace />
+  return <OrganizationProfileForm requestType={user.orgType} editing={editing} readOnly={readOnly} onSubmitted={request => {
     userStore.setUser(current => ({ ...current, registrationRequest: { id: request.id, status: request.status, submittedAt: request.submittedAt, rejectionReason: request.rejectionReason }, status: request.accountStatus, onboardingRequired: true }))
     navigate(ROUTER.REGISTRATION_STATUS, { replace: true })
   }} />

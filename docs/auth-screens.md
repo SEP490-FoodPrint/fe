@@ -10,7 +10,7 @@ Thiết kế: [Figma · Đăng nhập & Đăng ký](https://www.figma.com/design
 4. Backend xác minh email riêng với việc tạo phiên. Sau xác minh thành công, frontend gọi login để thiết lập cookie HttpOnly rồi chuyển về trang chủ. Mật khẩu vừa đăng ký chỉ giữ trong React memory tối đa 10 phút, không ghi vào URL/history, localStorage hoặc sessionStorage. Nếu tải lại trang hoặc bộ nhớ tạm đã hết, màn xác minh yêu cầu nhập lại mật khẩu để tạo phiên. Nếu email đã xác minh nhưng login lỗi, bước đăng nhập có thể thử lại mà không tiêu thụ lại mã.
 5. Trang chủ hiện popup **Hoàn thiện hồ sơ đăng ký**, chỉ có nút **Đồng ý** và biểu tượng **X**. Đồng ý mở form hồ sơ phù hợp với loại đơn vị; X/Escape đóng popup và giữ nguyên phiên tại trang chủ. Không có nút chữ Đóng/Hủy. Click nền không đóng popup. Cờ mở popup được tiêu thụ để không tự xuất hiện lại khi chọn X hoặc quay về trang chủ.
 6. Header công khai thay nút Bảng điều khiển bằng avatar và tên người dùng. Menu có các mục **Bảng điều khiển** (tài khoản ACTIVE), **Profile**, **Hồ sơ đăng ký**, **Đăng xuất**. **Hồ sơ đăng ký** (cả trong menu và sidebar tài khoản) chỉ hiện với School Admin/Supplier Admin tự đăng ký, đã xác minh email và chưa được duyệt (`status = UNVERIFIED`); tài khoản đã duyệt và tài khoản nội bộ không thấy mục này. Đăng xuất gọi API thu hồi phiên, chỉ xóa context và chuyển tới đăng nhập khi API thành công; khi lỗi giữ phiên để thử lại. Avatar dùng ảnh từ dữ liệu tài khoản nếu có, nếu không dùng chữ viết tắt.
-7. Profile mở `/profile` để sửa thông tin cá nhân. Hồ sơ đăng ký mới mở form hoàn thiện thông tin nhà trường/nhà cung cấp; hồ sơ đã gửi mở bảng một hàng với thông tin đơn vị, liên hệ, trạng thái và ngày gửi. Hồ sơ PENDING/REJECTED có nút bút chì mở form điền sẵn để sửa, hủy hoặc lưu và quay về bảng. APPROVED chỉ đọc theo quy trình backend.
+7. Profile mở `/profile` để sửa thông tin cá nhân. Hồ sơ đăng ký mới mở form hoàn thiện thông tin nhà trường/nhà cung cấp. Hồ sơ REJECTED có nút sửa để gửi lại. Với hồ sơ PENDING, nút **Xem hồ sơ đăng ký** mở thông tin đã nộp và danh sách tên tệp ở chế độ chỉ đọc. Tài khoản đã duyệt không truy cập trang hồ sơ đăng ký. Mã trường do System Admin nhập khi duyệt.
 
 SYSTEM_ADMIN vẫn đăng nhập vào danh sách hồ sơ đăng ký. Tài khoản đang hoàn thiện hồ sơ đăng nhập về trang chủ, không tự chuyển vào form đơn vị. Route nghiệp vụ tiếp tục chặn tài khoản UNVERIFIED.
 
@@ -26,8 +26,8 @@ Profile, bảng hồ sơ và form hoàn thiện/chỉnh sửa dùng chung `Accou
 | `/activate-account` | Nhập mã email, gửi lại, lỗi xác minh và chuyển về trang chủ sau thành công |
 | `/` | Trang chủ, avatar/menu tài khoản và popup hoàn thiện hồ sơ sau xác minh/đăng nhập |
 | `/profile` | Profile cá nhân: sửa họ tên/số điện thoại; username/email chỉ đọc theo API hiện tại |
-| `/register/profile` | Form hồ sơ đơn vị riêng, chưa tự nộp khi sửa Profile |
-| `/register/status` | Bảng một hàng hồ sơ lấy từ GET onboarding, trạng thái PENDING/APPROVED/REJECTED và nút sửa |
+| `/register/profile` | Form hồ sơ đơn vị riêng. Hồ sơ PENDING mở ở chế độ chỉ đọc, với nút **Quay lại** về trang trạng thái |
+| `/register/status` | Bảng một hàng hồ sơ lấy từ GET onboarding. Hồ sơ PENDING có nút **Xem hồ sơ đăng ký**, hồ sơ REJECTED có nút **Chỉnh sửa hồ sơ đăng ký** khi tài khoản còn cần hoàn thiện hồ sơ |
 | `/change-password` | Có sidebar; xác nhận mật khẩu hiện tại qua API trước khi mở hai ô mật khẩu mới/xác nhận |
 | `/forgot-password` | Nhập email đã đăng ký để gửi mã khôi phục, response không tiết lộ email tồn tại |
 | `/forgot-password/verify` | Tái sử dụng EmailCodeForm của xác minh đăng ký; nhập mã 6 chữ số, gửi lại/cooldown |
@@ -45,7 +45,7 @@ Profile, bảng hồ sơ và form hoàn thiện/chỉnh sửa dùng chung `Accou
 - `PATCH /auth/me`: chỉ gửi `{ fullName, phone }`; response `data` trực tiếp là SessionUser đã cập nhật. Sau thành công cập nhật tên/avatar trong context/header. Không tự sửa email/username, role, trạng thái hoặc hồ sơ đơn vị.
 - `POST /auth/refresh`: các request 401 đồng thời dùng chung một lần refresh và thử lại một lần; không refresh 403, không chuyển sang dữ liệu demo khi API lỗi.
 - `POST /auth/logout`: thu hồi phiên backend.
-- `GET/POST /auth/onboarding`: tạo hồ sơ, sửa khi PENDING hoặc gửi lại khi REJECTED; nộp JSON nếu không có tệp, hoặc FormData gồm profile và legalDocument/certificate_0, certificate_1… nếu có tệp. Bỏ hàng chứng nhận hoàn toàn trống trước khi đánh index tệp. Chỉ chuyển PENDING khi API xác nhận. Tài khoản vẫn UNVERIFIED cho tới khi được duyệt.
+- `GET/POST /auth/onboarding`: xem hồ sơ, tạo mới hoặc gửi lại khi REJECTED. Gửi lại hồ sơ PENDING nhận 409 (`REGISTRATION_PENDING_LOCKED`). Payload hồ sơ trường bỏ trường `code`. Nộp JSON nếu không có tệp, hoặc FormData gồm profile và legalDocument/certificate_0, certificate_1… nếu có tệp. Bỏ hàng chứng nhận hoàn toàn trống trước khi đánh index tệp. Chỉ chuyển PENDING khi API xác nhận. Tài khoản vẫn UNVERIFIED cho tới khi được duyệt.
 
 - `POST /auth/change-password/verify`: chỉ gửi `{ currentPassword }`; backend xác minh tài khoản từ cookie và trả `{ verified: true }`. Không thay mật khẩu, tạo/thu hồi phiên hoặc phát token ở bước này. Chỉ mở hai ô mật khẩu mới sau response đã xác nhận.
 - `POST /auth/change-password`: `{ currentPassword, newPassword }`, không gửi ô xác nhận, userId/email. Backend vẫn kiểm tra lại mật khẩu cũ khi lưu. Mật khẩu cũ chỉ giữ trong state của form, xóa khi quay lại, rời trang hoặc thành công. Sai mật khẩu cũ giữ ở bước 1; nếu mật khẩu đã đổi ở nơi khác trước khi lưu, yêu cầu xác nhận lại.

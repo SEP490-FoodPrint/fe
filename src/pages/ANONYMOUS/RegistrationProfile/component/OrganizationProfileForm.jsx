@@ -16,34 +16,36 @@ import styles from "./OrganizationProfileForm.module.scss"
 import form from "src/components/Auth/AuthForm.module.scss"
 
 const certificate = id => ({ id, certificationType: "", certificateNo: "", issuedDate: "", expiryDate: "", files: [], existingDocuments: [] })
+const pendingNotice = "Hồ sơ đang chờ xét duyệt, bạn không thể chỉnh sửa trong thời gian này."
 
-export default function OrganizationProfileForm({ requestType, editing = false, onSubmitted }) {
+export default function OrganizationProfileForm({ requestType, editing = false, readOnly = false, onSubmitted }) {
   const supplier = requestType === "SUPPLIER"
-  const [values, setValues] = useState({ name: "", code: "", taxCode: "", email: "", phone: "", address: "", locationId: "" })
+  const profileTitle = supplier ? "Hồ sơ nhà cung cấp" : "Hồ sơ nhà trường"
+  const loadExisting = editing || readOnly
+  const [values, setValues] = useState({ name: "", taxCode: "", email: "", phone: "", address: "", locationId: "" })
   const [certifications, setCertifications] = useState(() => [certificate("cert-1"), certificate("cert-2")])
   const [documents, setDocuments] = useState([])
   const [existingDocuments, setExistingDocuments] = useState([])
   const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(null)
-  const [requestStatus, setRequestStatus] = useState(null)
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState("")
   const nextId = useRef(3)
   const submitting = useRef(false)
   const [loading, setLoading] = useState(false)
-  const [prefilling, setPrefilling] = useState(editing)
+  const [prefilling, setPrefilling] = useState(loadExisting)
   const [loadError, setLoadError] = useState("")
   const [retry, setRetry] = useState(0)
   useEffect(() => {
-    if (!editing) return
+    if (!loadExisting) return
     const controller = new AbortController()
     setPrefilling(true)
     setLoadError("")
     AuthService.getOnboarding({ signal: controller.signal }).then(request => {
       if (controller.signal.aborted) return
       if (!request) throw new Error("Không tìm thấy hồ sơ đăng ký. Vui lòng tải lại trang.")
-      if (!["PENDING", "REJECTED"].includes(request.status)) throw new Error("Hồ sơ đã được xét duyệt và không còn được chỉnh sửa.")
+      if (request.status === "PENDING" && !readOnly) throw new Error(pendingNotice)
+      if (request.status !== "PENDING" && request.status !== "REJECTED") throw new Error("Hồ sơ đã được xét duyệt và không còn được chỉnh sửa.")
       const profile = request?.profileData || {}
-      setRequestStatus(request.status)
       setExpectedUpdatedAt(request.updatedAt)
       setExistingDocuments((request.documents || []).filter(document => document.field === "legalDocument"))
       setValues(previous => ({
@@ -55,7 +57,7 @@ export default function OrganizationProfileForm({ requestType, editing = false, 
     }).catch(error => { if (!controller.signal.aborted) setLoadError(error.message) })
       .finally(() => { if (!controller.signal.aborted) setPrefilling(false) })
     return () => controller.abort()
-  }, [editing, retry])
+  }, [loadExisting, readOnly, retry])
   const change = key => event => setValues(previous => ({ ...previous, [key]: event.target.value }))
   const updateCertificate = (id, key, value) => setCertifications(previous => previous.map(row => row.id === id ? { ...row, [key]: value } : row))
   const addCertificate = () => {
@@ -70,7 +72,7 @@ export default function OrganizationProfileForm({ requestType, editing = false, 
   }
   const submit = async event => {
     event.preventDefault()
-    if (submitting.current) return
+    if (readOnly || submitting.current) return
     const next = {}
     if (!values.name.trim() || values.name.trim().length > 255) next.name = supplier ? "Nhập tên nhà cung cấp, tối đa 255 ký tự." : "Nhập tên trường, tối đa 255 ký tự."
     if (!values.locationId) next.locationId = "Vui lòng chọn tỉnh/thành phố và phường/xã."
@@ -122,15 +124,18 @@ export default function OrganizationProfileForm({ requestType, editing = false, 
   if (loadError) return <AuthCard><Alert severity="error" action={<Button onClick={() => setRetry(value => value + 1)}>Thử lại</Button>}>{loadError}</Alert></AuthCard>
 
   return <section className={styles.page} aria-labelledby="organization-profile-title">
-    <div className={styles.heading}><h1 id="organization-profile-title">{editing ? (supplier ? "Chỉnh sửa hồ sơ nhà cung cấp" : "Chỉnh sửa hồ sơ nhà trường") : (supplier ? "Hoàn thiện hồ sơ nhà cung cấp" : "Hoàn thiện hồ sơ nhà trường")}</h1><span>Kiểm tra thông tin trước khi gửi hồ sơ xét duyệt.</span></div>
-    <Card component="form" variant="outlined" className={styles.card} noValidate onSubmit={submit} aria-busy={loading} aria-label={supplier ? "Hồ sơ nhà cung cấp" : "Hồ sơ nhà trường"}>
-    <FormErrors errors={errors} message={message} />
-    {editing && <p className={form.hint}>Các tệp đã tải lên được giữ lại. Chọn thêm nhiều tệp mới hoặc bấm dấu × cạnh từng tệp để bỏ khỏi hồ sơ.</p>}
-    <fieldset className={styles.fields} disabled={loading}>
+    <div className={styles.heading}>
+      <h1 id="organization-profile-title">{readOnly ? profileTitle : `${editing ? "Chỉnh sửa" : "Hoàn thiện"} ${profileTitle.toLowerCase()}`}</h1>
+      <span>{readOnly ? "Thông tin hồ sơ bạn đã gửi xét duyệt." : "Kiểm tra thông tin trước khi gửi hồ sơ xét duyệt."}</span>
+    </div>
+    <Card component={readOnly ? "div" : "form"} variant="outlined" className={styles.card} noValidate={!readOnly} onSubmit={readOnly ? undefined : submit} aria-busy={loading} aria-label={profileTitle}>
+    {readOnly ? <Alert severity="info">{pendingNotice}</Alert> : <FormErrors errors={errors} message={message} />}
+    {editing && !readOnly && <p className={form.hint}>Các tệp đã tải lên được giữ lại. Chọn thêm nhiều tệp mới hoặc bấm dấu × cạnh từng tệp để bỏ khỏi hồ sơ.</p>}
+    <fieldset className={styles.fields} disabled={readOnly || loading}>
     <div className={form.grid}>
       <div className={form.full}><AuthField id="name" label={supplier ? "Tên nhà cung cấp" : "Tên trường"} required placeholder={supplier ? "Nhập tên nhà cung cấp" : "Nhập tên trường"} value={values.name} onChange={change("name")} error={errors.name} autoComplete="organization" inputProps={{ maxLength: 255 }} /></div>
-      <AuthField id={supplier ? "taxCode" : "code"} label={supplier ? "Mã số thuế" : "Mã trường (nếu có)"} required placeholder={supplier ? "Nhập mã số thuế" : "Nhập mã trường"} value={supplier ? values.taxCode : values.code} onChange={change(supplier ? "taxCode" : "code")} inputProps={{ maxLength: 80 }} />
-      <AuthField id="email" label={supplier ? "Email doanh nghiệp" : "Email liên hệ"} required placeholder={supplier ? "Nhập email doanh nghiệp" : "Nhập email liên hệ"} type="email" value={values.email} onChange={change("email")} error={errors.email} inputProps={{ maxLength: 254 }} />
+      {supplier && <AuthField id="taxCode" label="Mã số thuế" required placeholder="Nhập mã số thuế" value={values.taxCode} onChange={change("taxCode")} inputProps={{ maxLength: 80 }} />}
+      <div className={!supplier ? form.full : undefined}><AuthField id="email" label={supplier ? "Email doanh nghiệp" : "Email liên hệ"} required placeholder={supplier ? "Nhập email doanh nghiệp" : "Nhập email liên hệ"} type="email" value={values.email} onChange={change("email")} error={errors.email} inputProps={{ maxLength: 254 }} /></div>
       <div className={!supplier ? form.full : undefined}><AuthField id="phone" label={supplier ? "Số điện thoại liên hệ" : "Số điện thoại"} required placeholder="Nhập số điện thoại" type="tel" value={values.phone} onChange={change("phone")} error={errors.phone} inputProps={{ maxLength: 30 }} /></div>
       <div className={!supplier ? form.full : undefined}><AuthField id="address" label={supplier ? "Địa chỉ kinh doanh" : "Địa chỉ trường"} required placeholder={supplier ? "Nhập địa chỉ kinh doanh" : "Nhập địa chỉ trường"} value={values.address} onChange={change("address")} autoComplete="street-address" inputProps={{ maxLength: 4000 }} /></div>
       <div className={form.full}>
@@ -149,32 +154,35 @@ export default function OrganizationProfileForm({ requestType, editing = false, 
             }
           }}
           error={errors.locationId}
-          disabled={loading}
+          disabled={readOnly || loading}
         />
       </div>
     </div>
     {supplier ? <section className={styles.certifications} aria-labelledby="certifications-title">
-      <div className={styles.sectionHeading}><span className={styles.headingRequired}><h2 id="certifications-title">Giấy phép & chứng nhận</h2><span className={styles.required}>*</span></span><p className={form.hint}>Bạn có thể thêm nhiều giấy chứng nhận. Mỗi giấy có thông tin và tệp đính kèm riêng.</p></div>
+      <div className={styles.sectionHeading}><span className={styles.headingRequired}><h2 id="certifications-title">Giấy phép & chứng nhận</h2>{!readOnly && <span className={styles.required}>*</span>}</span>{!readOnly && <p className={form.hint}>Bạn có thể thêm nhiều giấy chứng nhận. Mỗi giấy có thông tin và tệp đính kèm riêng.</p>}</div>
+      {readOnly && certifications.length === 0 && <p className={form.hint}>Chưa có giấy chứng nhận.</p>}
       {certifications.map((row, index) => <section key={row.id} className={styles.certificate} aria-labelledby={`${row.id}-title`}>
-        <div className={styles.certificateHeading}><h3 id={`${row.id}-title`}>Giấy chứng nhận {index + 1}</h3><IconButton type="button" onClick={() => removeCertificate(row.id)} aria-label={`Xóa giấy chứng nhận ${index + 1}`}><DeleteOutlineIcon /></IconButton></div>
+        <div className={styles.certificateHeading}><h3 id={`${row.id}-title`}>Giấy chứng nhận {index + 1}</h3>{!readOnly && <IconButton type="button" onClick={() => removeCertificate(row.id)} aria-label={`Xóa giấy chứng nhận ${index + 1}`}><DeleteOutlineIcon /></IconButton>}</div>
         <div className={form.grid}>
           <AuthField id={`${row.id}-certificationType`} label="Loại giấy phép / chứng nhận" required={usedCertification(row)} placeholder="Nhập loại chứng nhận" value={row.certificationType} onChange={event => updateCertificate(row.id, "certificationType", event.target.value)} error={errors[`${row.id}-certificationType`]} inputProps={{ maxLength: 120 }} />
           <AuthField id={`${row.id}-certificateNo`} label="Số giấy phép / chứng nhận" required={usedCertification(row)} placeholder="Nhập số chứng nhận" value={row.certificateNo} onChange={event => updateCertificate(row.id, "certificateNo", event.target.value)} error={errors[`${row.id}-certificateNo`]} inputProps={{ maxLength: 120 }} />
           <AuthField id={`${row.id}-issuedDate`} label="Ngày cấp" type="date" value={row.issuedDate} onChange={event => updateCertificate(row.id, "issuedDate", event.target.value)} inputProps={{ max: row.expiryDate || undefined }} />
           <AuthField id={`${row.id}-expiryDate`} label="Ngày hết hạn" type="date" value={row.expiryDate} onChange={event => updateCertificate(row.id, "expiryDate", event.target.value)} error={errors[`${row.id}-expiryDate`]} inputProps={{ min: row.issuedDate || undefined }} />
         </div>
-        <p className={form.hint}>Nếu nhập cả hai ngày, ngày hết hạn phải bằng hoặc sau ngày cấp.</p>
-        <DocumentUpload id={`${row.id}-file`} title="Tệp chứng nhận" label="Chọn tệp chứng nhận" files={row.files} existingDocuments={row.existingDocuments} disabled={loading} error={errors[`${row.id}-file`]}
+        {!readOnly && <p className={form.hint}>Nếu nhập cả hai ngày, ngày hết hạn phải bằng hoặc sau ngày cấp.</p>}
+        <DocumentUpload id={`${row.id}-file`} title="Tệp chứng nhận" label="Chọn tệp chứng nhận" files={row.files} existingDocuments={row.existingDocuments} readOnly={readOnly} disabled={loading} error={errors[`${row.id}-file`]}
           onChange={files => updateCertificate(row.id, "files", files)}
           onRemoveExisting={id => updateCertificate(row.id, "existingDocuments", row.existingDocuments.filter(document => document.id !== id))} />
       </section>)}
-      <Button id="add-certification" type="button" variant="outlined" startIcon={<AddIcon />} className={form.secondary} onClick={addCertificate} disabled={loading || certifications.length >= 20}>Thêm giấy chứng nhận</Button>
-      <p className={form.hint}>Khi bổ sung một giấy chứng nhận, cần nhập loại và số chứng nhận.</p>
-    </section> : <DocumentUpload id="school-documents" title="Tài liệu pháp lý nhà trường" label="Chọn tệp tài liệu" files={documents} existingDocuments={existingDocuments} disabled={loading} error={errors["school-documents"]} onChange={setDocuments} onRemoveExisting={id => setExistingDocuments(previous => previous.filter(document => document.id !== id))} />}
+      {!readOnly && <>
+        <Button id="add-certification" type="button" variant="outlined" startIcon={<AddIcon />} className={form.secondary} onClick={addCertificate} disabled={loading || certifications.length >= 20}>Thêm giấy chứng nhận</Button>
+        <p className={form.hint}>Khi bổ sung một giấy chứng nhận, cần nhập loại và số chứng nhận.</p>
+      </>}
+    </section> : <DocumentUpload id="school-documents" title="Tài liệu pháp lý nhà trường" label="Chọn tệp tài liệu" files={documents} existingDocuments={existingDocuments} readOnly={readOnly} disabled={loading} error={errors["school-documents"]} onChange={setDocuments} onRemoveExisting={id => setExistingDocuments(previous => previous.filter(document => document.id !== id))} />}
     </fieldset>
     <div className={styles.actions}>
-      {editing && <Button component={Link} to={ROUTER.REGISTRATION_STATUS} variant="outlined" className={form.secondary} disabled={loading}>Hủy thay đổi</Button>}
-      <Button type="submit" variant="contained" className={form.primary} disabled={loading}>{loading ? <CircularProgress size={22} color="inherit" aria-label="Đang gửi hồ sơ" /> : editing ? (requestStatus === "REJECTED" ? "Gửi lại hồ sơ" : "Lưu thay đổi") : "Gửi hồ sơ xét duyệt"}</Button>
+      {(editing || readOnly) && <Button component={Link} to={ROUTER.REGISTRATION_STATUS} variant="outlined" className={form.secondary} disabled={loading}>{readOnly ? "Quay lại" : "Hủy thay đổi"}</Button>}
+      {!readOnly && <Button type="submit" variant="contained" className={form.primary} disabled={loading}>{loading ? <CircularProgress size={22} color="inherit" aria-label="Đang gửi hồ sơ" /> : editing ? "Gửi lại hồ sơ" : "Gửi hồ sơ xét duyệt"}</Button>}
     </div>
   </Card></section>
 }
