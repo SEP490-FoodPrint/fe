@@ -1,174 +1,194 @@
 import React from "react";
 import PropTypes from "prop-types";
-import { Utensils, Info, AlertCircle } from "lucide-react";
-import { Typography } from "@mui/material";
-import DishTraceButton from "src/components/Traceability/DishTraceButton";
+import { ChevronRight } from "lucide-react";
+import logo from "src/assets/images/logo.png";
 import styles from "./MealDishesTable.module.scss";
+
+const cleanPortion = (value) =>
+  value ? String(value).replace(/\s*\/\s*suất$/i, "") : "-";
+
+function MealPanel({
+  title,
+  dishes,
+  mealType,
+  variant,
+  emptyText,
+  onOpenDishModal,
+  onTraceDish,
+}) {
+  const swooshGradId = `meal-swoosh-${variant}`;
+  const waveGradId = `meal-wave-${variant}`;
+  const isLunch = variant === "lunch";
+  const swooshColor = isLunch ? "#7cc991" : "#eab156";
+  const waveColor = isLunch ? "#bfe3c8" : "#f4d8a4";
+
+  return (
+    <section className={`${styles.mealPanel} ${styles[`panel_${variant}`]}`}>
+      <header className={styles.panelHeader}>
+        {/* Họa tiết sóng mềm & nhánh lá mờ bên phải theo mẫu */}
+        <svg
+          className={styles.headerDecor}
+          viewBox="0 0 280 68"
+          fill="none"
+          preserveAspectRatio="xMaxYMid slice"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id={waveGradId} x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor={waveColor} stopOpacity="0.12" />
+              <stop offset="55%" stopColor={waveColor} stopOpacity="0.38" />
+              <stop offset="100%" stopColor={waveColor} stopOpacity="0.52" />
+            </linearGradient>
+          </defs>
+          {/* Sóng cong từ giữa-dưới lượn lên góc phải */}
+          <path
+            d="M42 68C76 62 96 42 134 42C168 42 184 20 218 0H280V68H42Z"
+            fill={`url(#${waveGradId})`}
+          />
+          {/* Nhánh lá mảnh trang trí */}
+          <g opacity="0.48" fill={waveColor}>
+            <path d="M161 48C161 36 162 28 164 20" stroke={waveColor} strokeWidth="1.6" strokeLinecap="round" fill="none" />
+            {/* Lá đỉnh */}
+            <path d="M164 21C162 12 167 4 174 3C176 11 171 19 164 21Z" />
+            {/* Lá trái */}
+            <path d="M162 29C154 27 148 21 148 15C155 15 161 21 162 29Z" />
+            {/* Lá phải nhỏ */}
+            <path d="M163 32C168 27 175 26 179 29C176 34 169 35 163 32Z" />
+          </g>
+        </svg>
+
+        <div className={styles.panelTitleWrap}>
+          <h4 className={styles.panelTitle}>{title}</h4>
+          <svg
+            className={styles.titleSwoosh}
+            viewBox="0 0 112 10"
+            fill="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id={swooshGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor={swooshColor} stopOpacity="0.15" />
+                <stop offset="50%" stopColor={swooshColor} stopOpacity="0.88" />
+                <stop offset="100%" stopColor={swooshColor} stopOpacity="0.12" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M2 7.8C32 1.2 78 1.2 110 7.2C78 3.6 32 3.8 2 7.8Z"
+              fill={`url(#${swooshGradId})`}
+            />
+          </svg>
+        </div>
+
+        <span className={styles.countPill}>{dishes.length} món</span>
+      </header>
+
+      {dishes.length === 0 ? (
+        <div className={styles.emptyMealBox}>{emptyText}</div>
+      ) : (
+        <ul className={styles.dishList}>
+          {dishes.map((dish, index) => {
+            const alt = dish.alternativeDish;
+            const altPortion = alt?.portion ? cleanPortion(alt.portion) : "";
+            const traceLabel = onTraceDish
+              ? `Truy xuất nguồn gốc món ${dish.name}`
+              : "Chọn khối để truy xuất nguồn gốc món";
+
+            return (
+              <li key={dish.id || `${mealType}-${index}`} className={styles.dishRow}>
+                <div className={styles.dishTextCol}>
+                  <button
+                    type="button"
+                    className={styles.dishLink}
+                    onClick={() => onOpenDishModal && onOpenDishModal(dish)}
+                    title="Bấm để xem chi tiết nguyên liệu món ăn này"
+                  >
+                    <span className={styles.dishName}>{dish.name}</span>
+                    <ChevronRight size={14} className={styles.rowChevron} aria-hidden="true" />
+                  </button>
+
+                  {/* Món thay thế dị ứng: đặt dưới món bị thay, trong ngoặc, in nghiêng màu đen */}
+                  {alt && (
+                    <div className={styles.substituteRow}>
+                      <button
+                        type="button"
+                        className={styles.substituteLink}
+                        onClick={() => onOpenDishModal && onOpenDishModal(alt)}
+                        title={`Bấm để xem nguyên liệu món thay thế${alt.allergyGroup ? ` (Nhóm dị ứng: ${alt.allergyGroup})` : ""}`}
+                      >
+                        ({alt.name}
+                        {altPortion && altPortion !== "-" ? ` · ${altPortion}` : ""})
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Bên phải: Định lượng + Nút truy xuất (biểu tượng + chữ Truy xuất nhảy nhẹ) */}
+                <div className={styles.dishActions}>
+                  <span className={styles.portionBadge}>{cleanPortion(dish.portion)}</span>
+
+                  <button
+                    type="button"
+                    className={styles.dishTraceAction}
+                    disabled={!onTraceDish}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (onTraceDish) onTraceDish(dish, mealType);
+                    }}
+                    title={traceLabel}
+                    aria-label={traceLabel}
+                  >
+                    <img src={logo} alt="" className={styles.traceLogo} width={18} height={18} />
+                    <span className={styles.traceText}>Truy xuất</span>
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+MealPanel.propTypes = {
+  title: PropTypes.string.isRequired,
+  dishes: PropTypes.array.isRequired,
+  mealType: PropTypes.oneOf(["LUNCH", "AFTERNOON"]).isRequired,
+  variant: PropTypes.oneOf(["lunch", "afternoon"]).isRequired,
+  emptyText: PropTypes.string.isRequired,
+  onOpenDishModal: PropTypes.func.isRequired,
+  onTraceDish: PropTypes.func,
+};
 
 function MealDishesTable({
   lunchDishes,
   snackDishes,
-  currentMealType,
-  onSelectMealType,
   onOpenDishModal,
   onTraceDish,
 }) {
-  // Hai tab dùng chung một bảng và chọn danh sách từ dữ liệu page đã tải.
-  const currentDishes = currentMealType === "LUNCH" ? lunchDishes : snackDishes;
-
   return (
     <div className={styles.cardContainer}>
-      {/* Header Thẻ Thực Đơn */}
-      <div className={styles.cardHeader}>
-        <div className={styles.headerTop}>
-          <div className={styles.titleWithIcon}>
-            <Utensils size={18} className={styles.utensilsIcon} />
-            <Typography variant="h3" className={styles.cardTitle}>
-              Thực đơn bữa ăn học đường
-            </Typography>
-          </div>
-          <span className={styles.selectTip}>
-            Bấm tên món để xem nguyên liệu · bấm logo FoodPrint để truy xuất
-            nguồn gốc món theo khối
-          </span>
-        </div>
-      </div>
+      {/* Hiển thị đồng thời cả Bữa trưa & Bữa xế */}
+      <div className={styles.mealsGrid}>
+        <MealPanel
+          title="Bữa trưa"
+          dishes={lunchDishes}
+          mealType="LUNCH"
+          variant="lunch"
+          emptyText="Chưa có món cho bữa trưa."
+          onOpenDishModal={onOpenDishModal}
+          onTraceDish={onTraceDish}
+        />
 
-      {/* Tabs Chuyển Bữa: Bữa trưa chính & Bữa xế */}
-      <div className={styles.mealTypeTabs}>
-        <button
-          type="button"
-          className={`${styles.tabButton} ${
-            currentMealType === "LUNCH" ? styles.tabButtonActive : ""
-          }`}
-          onClick={() => onSelectMealType("LUNCH")}
-        >
-          Bữa trưa chính ({lunchDishes.length} món)
-        </button>
-        <button
-          type="button"
-          className={`${styles.tabButton} ${
-            currentMealType === "AFTERNOON" ? styles.tabButtonActive : ""
-          }`}
-          onClick={() => onSelectMealType("AFTERNOON")}
-        >
-          Bữa xế ({snackDishes.length} món)
-        </button>
-      </div>
-
-      {/* Bảng Thực Đơn Tích Hợp 4 Cột: Món Chính & Món Thay Thế Dị Ứng */}
-      <div className={styles.tableResponsive}>
-        <table className={styles.dishTable}>
-          <thead>
-            <tr>
-              <th className={styles.colMainDish}>Món ăn chính (Tiêu chuẩn)</th>
-              <th className={styles.colPortion}>Định lượng / suất</th>
-              <th className={styles.colAltDish}>
-                Món ăn thay thế (Dành cho nhóm dị ứng)
-              </th>
-              <th className={styles.colAltPortion}>Định lượng / suất</th>
-            </tr>
-          </thead>
-          <tbody>
-            {currentDishes.map((dish) => {
-              const alt = dish.alternativeDish;
-              return (
-                <tr key={dish.id} className={styles.tableRow}>
-                  {/* Cột 1: Món ăn chính */}
-                  <td className={styles.cellMainDish}>
-                    <div className={styles.dishInfoWrapper}>
-                      <div className={styles.dishNameRow}>
-                        <DishTraceButton
-                          dishName={dish.name}
-                          disabled={!onTraceDish}
-                          onClick={() => onTraceDish && onTraceDish(dish)}
-                        />
-                        <button
-                          type="button"
-                          className={styles.dishLink}
-                          onClick={() =>
-                            onOpenDishModal && onOpenDishModal(dish)
-                          }
-                          title="Bấm để xem chi tiết nguyên liệu món ăn này"
-                        >
-                          <span className={styles.dishName}>{dish.name}</span>
-                          <Info size={13} className={styles.infoIcon} />
-                        </button>
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* Cột 2: Định lượng món chính */}
-                  <td className={styles.cellPortion}>
-                    <span className={styles.portionBadge}>
-                      {dish.portion
-                        ? String(dish.portion).replace(/\s*\/\s*suất$/i, "")
-                        : "-"}
-                    </span>
-                  </td>
-
-                  {/* Món thay thế mở cùng modal với món chính, bằng dữ liệu của món được bấm. */}
-                  <td className={styles.cellAltDish}>
-                    {alt ? (
-                      <div className={styles.altInfoWrapper}>
-                        <div className={styles.dishNameRow}>
-                          <DishTraceButton
-                            size="sm"
-                            dishName={alt.name}
-                            disabled={!onTraceDish}
-                            onClick={() => onTraceDish && onTraceDish(alt)}
-                          />
-                          <button
-                            type="button"
-                            className={styles.altDishLink}
-                            onClick={() =>
-                              onOpenDishModal && onOpenDishModal(alt)
-                            }
-                            title="Bấm để xem chi tiết nguyên liệu món thay thế"
-                          >
-                            <span className={styles.altDishName}>
-                              {alt.name}
-                            </span>
-                            <Info size={13} className={styles.infoIcon} />
-                          </button>
-                        </div>
-                        {alt.allergyGroup && (
-                          <div className={styles.allergyTag}>
-                            <AlertCircle
-                              size={13}
-                              className={styles.allergyIcon}
-                            />
-                            <span>
-                              Dành cho nhóm dị ứng:{" "}
-                              <strong>{alt.allergyGroup}</strong>
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <span className={styles.sharedDishNote}>
-                        Không cần thay thế
-                      </span>
-                    )}
-                  </td>
-
-                  {/* Cột 4: Định lượng món thay thế */}
-                  <td className={styles.cellAltPortion}>
-                    {alt ? (
-                      <span className={styles.altPortionBadge}>
-                        {alt.portion
-                          ? String(alt.portion).replace(/\s*\/\s*suất$/i, "")
-                          : "-"}
-                      </span>
-                    ) : (
-                      <span className={styles.dashText}>-</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <MealPanel
+          title="Bữa xế"
+          dishes={snackDishes}
+          mealType="AFTERNOON"
+          variant="afternoon"
+          emptyText="Chưa có món cho bữa xế."
+          onOpenDishModal={onOpenDishModal}
+          onTraceDish={onTraceDish}
+        />
       </div>
     </div>
   );
@@ -193,8 +213,6 @@ MealDishesTable.propTypes = {
       alternativeDish: PropTypes.object,
     }),
   ),
-  currentMealType: PropTypes.oneOf(["LUNCH", "AFTERNOON"]).isRequired,
-  onSelectMealType: PropTypes.func.isRequired,
   onOpenDishModal: PropTypes.func.isRequired,
   onTraceDish: PropTypes.func,
 };

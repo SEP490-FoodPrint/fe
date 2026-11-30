@@ -1,21 +1,88 @@
 import React from "react";
 import PropTypes from "prop-types";
 import {
+  AlertCircle,
+  Building2,
+  RefreshCw,
+  Scale,
+  Tag,
+  X,
+} from "lucide-react";
+import {
   Dialog,
-  DialogTitle,
   DialogContent,
+  DialogTitle,
   IconButton,
   Typography,
 } from "@mui/material";
-import { X, ShieldCheck, AlertCircle, Scale, Building2 } from "lucide-react";
 import styles from "./DishIngredientsModal.module.scss";
+
+function IngredientsTable({ ingredients, variant = "standard" }) {
+  if (!Array.isArray(ingredients) || ingredients.length === 0) {
+    return (
+      <div className={styles.emptyIngredients}>
+        <span>Chưa có dữ liệu phân rã chi tiết cho món ăn này.</span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`${styles.tableResponsive} ${variant === "alternative" ? styles.tableAlt : ""
+        }`}
+    >
+      <table className={styles.ingredientTable}>
+        <thead>
+          <tr>
+            <th>Nguyên liệu</th>
+            <th>Định lượng / suất</th>
+            <th>Nhóm thực phẩm</th>
+            <th>Nhà cung cấp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ingredients.map((ing, idx) => (
+            <tr key={ing.id || idx}>
+              <td className={styles.tdName}>
+                <span className={styles.ingName}>{ing.name}</span>
+                {ing.note && (
+                  <span className={styles.ingNote}>{ing.note}</span>
+                )}
+              </td>
+              <td className={styles.tdPortion}>
+                <span className={styles.portionPill}>{ing.portion || "-"}</span>
+              </td>
+              <td className={styles.tdCategory}>
+                <span className={styles.categoryPill}>
+                  {ing.category || "Chưa phân loại"}
+                </span>
+              </td>
+              <td className={styles.tdSupplier}>
+                <div className={styles.supplierBox}>
+                  <Building2 size={14} className={styles.supplierIcon} />
+                  <span>{ing.supplierName || "Chưa cập nhật"}</span>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+IngredientsTable.propTypes = {
+  ingredients: PropTypes.array,
+  variant: PropTypes.oneOf(["standard", "alternative"]),
+};
 
 function DishIngredientsModal({ open, onClose, dish }) {
   if (!dish) return null;
 
-  // Món từ cả hai cột dùng chung modal. allergyGroup quyết định có hiện thông tin nhóm dị ứng.
   const isAlternative = Boolean(dish.allergyGroup);
   const ingredients = Array.isArray(dish.ingredients) ? dish.ingredients : [];
+  const alt = dish.alternativeDish || null;
+  const altIngredients = Array.isArray(alt?.ingredients) ? alt.ingredients : [];
 
   return (
     <Dialog
@@ -27,32 +94,32 @@ function DishIngredientsModal({ open, onClose, dish }) {
         className: styles.dialogPaper,
       }}
     >
-      {/* Header Modal */}
-      <DialogTitle className={styles.dialogHeader}>
+      {/* Header Popup */}
+      <DialogTitle
+        className={`${styles.dialogHeader} ${isAlternative ? styles.dialogHeaderAlt : ""
+          }`}
+      >
         <div className={styles.headerInfo}>
           <div className={styles.titleRow}>
             <Typography variant="h3" className={styles.dishTitle}>
               {dish.name}
             </Typography>
-            {isAlternative ? (
+            {isAlternative && (
               <span className={styles.badgeAlternative}>
                 Món thay thế dị ứng
               </span>
-            ) : (
-              <span className={styles.badgeStandard}>
-                Món ăn chính tiêu chuẩn
-              </span>
             )}
-          </div>
-          <div className={styles.metaRow}>
             {dish.portion && (
               <span className={styles.portionBadge}>
-                <Scale size={14} />
-                <span>Khẩu phần: {dish.portion}</span>
+                <Scale size={13} />
+                <span>{dish.portion}</span>
               </span>
             )}
             {dish.category && (
-              <span className={styles.categoryBadge}>{dish.category}</span>
+              <span className={styles.categoryBadge}>
+                <Tag size={12} />
+                <span>{dish.category}</span>
+              </span>
             )}
           </div>
         </div>
@@ -63,83 +130,79 @@ function DishIngredientsModal({ open, onClose, dish }) {
           className={styles.closeBtn}
           size="small"
         >
-          <X size={20} />
+          <X size={18} />
         </IconButton>
       </DialogTitle>
 
       <DialogContent className={styles.dialogContent}>
-        {/* Banner thông tin an toàn dinh dưỡng / Dị ứng */}
-        {isAlternative ? (
+        {/* Nếu mở trực tiếp món thay thế dị ứng */}
+        {isAlternative && (
           <div className={styles.allergyBanner}>
-            <AlertCircle size={20} className={styles.allergyIcon} />
-            <div>
-              <p className={styles.bannerTitle}>
-                Suất ăn thay thế cho nhóm: <strong>{dish.allergyGroup}</strong>
-              </p>
-            </div>
+            <AlertCircle size={18} className={styles.allergyIcon} />
+            <p className={styles.bannerTitle}>
+              Suất ăn thay thế dành riêng cho nhóm:{" "}
+              <strong>{dish.allergyGroup}</strong>
+            </p>
           </div>
-        ) : (
-          <></>
         )}
 
-        {/* Bảng phân rã nguyên liệu thành phần */}
+        {/* Bảng thành phần nguyên liệu của món đang xem */}
         <div className={styles.tableSection}>
-          <Typography variant="subtitle2" className={styles.tableSectionTitle}>
-            Bảng thành phần nguyên liệu & nguồn gốc xuất xứ:
-          </Typography>
+          <div className={styles.sectionHeaderRow}>
+            <Typography variant="subtitle2" className={styles.tableSectionTitle}>
+              Thành phần nguyên liệu &amp; nguồn gốc
+            </Typography>
+            {ingredients.length > 0 && (
+              <span className={styles.ingCountBadge}>
+                {ingredients.length} nguyên liệu
+              </span>
+            )}
+          </div>
 
-          {ingredients.length === 0 ? (
-            <div className={styles.emptyIngredients}>
-              <span>Chưa có dữ liệu phân rã chi tiết cho món ăn này.</span>
-            </div>
-          ) : (
-            <div className={styles.tableResponsive}>
-              <table className={styles.ingredientTable}>
-                <thead>
-                  <tr>
-                    <th>Tên nguyên liệu</th>
-                    <th>Định lượng / suất</th>
-                    <th>Nhóm thực phẩm</th>
-                    <th>Nhà cung cấp & Tiêu chuẩn</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ingredients.map((ing, idx) => (
-                    <tr key={ing.id || idx}>
-                      <td className={styles.tdName}>
-                        <span className={styles.ingName}>{ing.name}</span>
-                        {ing.note && (
-                          <span className={styles.ingNote}>{ing.note}</span>
-                        )}
-                      </td>
-                      <td className={styles.tdPortion}>
-                        <span className={styles.portionPill}>
-                          {ing.portion || "-"}
-                        </span>
-                      </td>
-                      <td className={styles.tdCategory}>
-                        <span className={styles.categoryPill}>
-                          {ing.category || "Chưa phân loại"}
-                        </span>
-                      </td>
-                      <td className={styles.tdSupplier}>
-                        <div className={styles.supplierBox}>
-                          <Building2
-                            size={14}
-                            className={styles.supplierIcon}
-                          />
-                          <span>
-                            {ing.supplierName || "Chưa cập nhật"}
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <IngredientsTable
+            ingredients={ingredients}
+            variant={isAlternative ? "alternative" : "standard"}
+          />
         </div>
+
+        {/* Nếu món chính có món thay thế dị ứng: hiển thị luôn ngay bên dưới */}
+        {alt && (
+          <section className={styles.altCard} aria-label="Thông tin món thay thế dị ứng">
+            <div className={styles.altCardHeader}>
+              <div className={styles.altTitleBlock}>
+                <div className={styles.altKickerRow}>
+                  <span className={styles.altKicker}>
+                    <RefreshCw size={13} />
+                    <span>Món thay thế dị ứng</span>
+                  </span>
+                  {alt.allergyGroup && (
+                    <span className={styles.altGroupBadge}>
+                      Nhóm: {alt.allergyGroup}
+                    </span>
+                  )}
+                </div>
+                <h4 className={styles.altDishName}>{alt.name}</h4>
+              </div>
+
+              <div className={styles.altMetaBadges}>
+                {alt.portion && (
+                  <span className={styles.altPortionBadge}>
+                    <Scale size={13} />
+                    <span>{alt.portion}</span>
+                  </span>
+                )}
+                {alt.category && (
+                  <span className={styles.altCategoryChip}>{alt.category}</span>
+                )}
+              </div>
+            </div>
+
+            <IngredientsTable
+              ingredients={altIngredients}
+              variant="alternative"
+            />
+          </section>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -153,6 +216,7 @@ DishIngredientsModal.propTypes = {
     name: PropTypes.string,
     portion: PropTypes.string,
     category: PropTypes.string,
+    description: PropTypes.string,
     allergyGroup: PropTypes.string,
     ingredients: PropTypes.arrayOf(
       PropTypes.shape({
@@ -164,6 +228,7 @@ DishIngredientsModal.propTypes = {
         note: PropTypes.string,
       }),
     ),
+    alternativeDish: PropTypes.object,
   }),
 };
 

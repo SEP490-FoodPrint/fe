@@ -1,5 +1,6 @@
 import http from "../01_axios"
 import { apiMenus } from "../MenuService/urls"
+import { buildMenuAuthoringUrl } from "../MenuService/authoringTarget"
 import { getDeliveryInspections } from "../DeliveryInspectionService"
 import { getSchoolClassAllergies } from "../AllergyService"
 import ROUTER from "src/router/ROUTER"
@@ -77,7 +78,14 @@ export async function getNutritionOverviewData({ signal } = {}) {
       status: "BGH yêu cầu sửa",
       statusType: "danger",
       priority: 1,
-      route: ROUTER.SCHOOL_MENU_PLANNING,
+      route: buildMenuAuthoringUrl({
+        basePath: ROUTER.SCHOOL_MENU_CREATE,
+        weekStartDate: menu.weekStartDate,
+        mode: "edit",
+        menuId: menu.id,
+        gradeIds: menu.isSchoolWide ? [] : menu.gradeIds || [],
+        returnTo: ROUTER.SCHOOL_HEALTH_OVERVIEW,
+      }),
       originalData: menu,
     })
   })
@@ -112,7 +120,14 @@ export async function getNutritionOverviewData({ signal } = {}) {
       status: "Bản nháp",
       statusType: "info",
       priority: 3,
-      route: ROUTER.SCHOOL_MENU_PLANNING,
+      route: buildMenuAuthoringUrl({
+        basePath: ROUTER.SCHOOL_MENU_CREATE,
+        weekStartDate: menu.weekStartDate,
+        mode: "complete",
+        menuId: menu.id,
+        gradeIds: menu.isSchoolWide ? [] : menu.gradeIds || [],
+        returnTo: ROUTER.SCHOOL_HEALTH_OVERVIEW,
+      }),
       originalData: menu,
     })
   })

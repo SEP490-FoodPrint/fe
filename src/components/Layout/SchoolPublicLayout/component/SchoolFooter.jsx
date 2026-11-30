@@ -1,126 +1,97 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  Mail,
-  MapPin,
-  Phone,
-  Sun,
-} from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Mail, MapPin, Phone, Sun } from "lucide-react";
 import { NO_DATA_TEXT } from "src/constants/ui";
 import ROUTER from "src/router/ROUTER";
 import styles from "./SchoolFooter.module.scss";
 
 function SchoolFooter({ school }) {
+  const location = useLocation();
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [school?.logoUrl]);
+
+  const schoolCode = school?.code || "";
   const schoolAddress = school?.address || NO_DATA_TEXT;
+  const schoolPhone = school?.phone || school?.hotline || NO_DATA_TEXT;
+  const schoolEmail = school?.email || NO_DATA_TEXT;
+  const landingHref = schoolCode ? `/school/${schoolCode}` : ROUTER.DEFAULT;
+  const dailyMenuHref = schoolCode ? `/school/${schoolCode}/daily-menu` : ROUTER.DEFAULT;
+  const isLanding = Boolean(schoolCode) && location.pathname.toUpperCase() === `/SCHOOL/${schoolCode.toUpperCase()}`;
 
   return (
     <footer className={styles.footer}>
       <div className={styles.container}>
-        <div className={styles.grid}>
-          {/* Col 1: School Info */}
-          <div className={styles.schoolInfoCol}>
-            <div className={styles.brandRow}>
-              <div className={styles.logoBadge}>
-                <Sun size={20} />
+        <div className={styles.topRow}>
+          {/* Thông tin trường kèm logo & địa chỉ */}
+          <div className={styles.schoolBrandBlock}>
+            <Link to={landingHref} className={styles.brandRow}>
+              <div className={`${styles.logoBadge} ${school?.logoUrl && !logoFailed ? styles.logoBadgeImg : ""}`}>
+                {school?.logoUrl && !logoFailed ? (
+                  <img
+                    src={school.logoUrl}
+                    alt={school?.name || "Logo trường"}
+                    className={styles.schoolLogo}
+                    onError={() => setLogoFailed(true)}
+                  />
+                ) : (
+                  <Sun size={18} strokeWidth={2.2} />
+                )}
               </div>
-              <span className={styles.brandName}>
-                {school?.name || NO_DATA_TEXT}
-              </span>
-            </div>
+              <div className={styles.brandText}>
+                <span className={styles.brandName}>
+                  {school?.name || NO_DATA_TEXT}
+                </span>
+                <span className={styles.brandSub}>
+                  Cổng thông tin bán trú minh bạch FoodPrint
+                </span>
+              </div>
+            </Link>
 
-            <p className={styles.description}>
-              Hệ thống quản lý suất ăn bán trú chuẩn hóa, minh bạch nguồn nguyên
-              liệu và an toàn thực phẩm học đường.
-            </p>
-
-            <div className={styles.contactList}>
-              <div className={styles.contactItem}>
-                <MapPin size={16} className={styles.icon} />
+            <div className={styles.metaStack}>
+              <span className={styles.metaItem}>
+                <MapPin size={14} className={styles.icon} />
                 <span>{schoolAddress}</span>
-              </div>
-              <div className={styles.contactItem}>
-                <Phone size={16} className={styles.icon} />
-                <span>{school?.phone || school?.hotline || NO_DATA_TEXT}</span>
-              </div>
-              <div className={styles.contactItem}>
-                <Mail size={16} className={styles.icon} />
-                <span>{school?.email || NO_DATA_TEXT}</span>
+              </span>
+              <div className={styles.contactPairRow}>
+                <span className={styles.metaItem}>
+                  <Phone size={14} className={styles.icon} />
+                  <span>{schoolPhone}</span>
+                </span>
+                <span className={styles.metaItem}>
+                  <Mail size={14} className={styles.icon} />
+                  <span>{schoolEmail}</span>
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Col 2: Thực đơn Bán trú */}
-          <div className={styles.linksCol}>
-            <h4 className={styles.colTitle}>Thực đơn Bán trú</h4>
-            <ul className={styles.linkList}>
-              <li>
-                <a href="#thuc-don-ngay" className={styles.link}>
-                  Thực đơn hôm nay
-                </a>
-              </li>
-              <li>
-                <a href="#thuc-don-tuan" className={styles.link}>
-                  Kế hoạch thực đơn tuần
-                </a>
-              </li>
-              <li>
-                <a href="#thuc-don-ngay" className={styles.link}>
-                  Ý kiến phụ huynh & Học sinh
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Col 3: Nguồn gốc & An toàn */}
-          <div className={styles.linksCol}>
-            <h4 className={styles.colTitle}>Nguồn gốc & An toàn</h4>
-            <ul className={styles.linkList}>
-              <li>
-                <a href="#thuc-don-ngay" className={styles.link}>
-                  Nhật ký kiểm thực 3 bước
-                </a>
-              </li>
-              <li>
-                <Link to={ROUTER.DEFAULT} className={styles.link}>
-                  Danh sách đối tác cung ứng
-                </Link>
-              </li>
-              <li>
-                <a href="#thuc-don-ngay" className={styles.link}>
-                  Chứng chỉ VSATTP
-                </a>
-              </li>
-              <li>
-                <a href="#gioi-thieu" className={styles.link}>
-                  Quy trình bếp một chiều
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Col 4: Nền tảng FoodPrint */}
-          <div className={styles.linksCol}>
-            <h4 className={styles.colTitle}>Nền tảng FoodPrint</h4>
-            <p className={styles.platformText}>
-              Giải pháp quản lý dinh dưỡng và truy xuất nguồn gốc bữa ăn trường học
-              hàng đầu Việt Nam.
-            </p>
-            <div className={styles.platformAction}>
-              <Link to={ROUTER.DEFAULT} className={styles.hubLink}>
-                <span>Cổng thông tin FoodPrint Quốc Gia</span>
-                <ArrowRight size={14} />
+          {/* Điều hướng gọn */}
+          <nav className={styles.navLinks} aria-label="Liên kết nhanh của trường">
+            {isLanding ? (
+              <a href="#thuc-don-tuan" className={styles.link}>
+                Thực đơn tuần
+              </a>
+            ) : (
+              <Link to={landingHref} className={styles.link}>
+                Trang trường
               </Link>
-            </div>
-          </div>
+            )}
+            <Link to={dailyMenuHref} className={styles.link}>
+              Thực đơn hôm nay
+            </Link>
+            <Link to={ROUTER.DEFAULT} className={styles.link}>
+              Trang chủ FoodPrint
+            </Link>
+          </nav>
         </div>
 
-        {/* Bottom Bar */}
         <div className={styles.bottomBar}>
           <p className={styles.copyrightText}>
-            © 2026 {school?.name || NO_DATA_TEXT}. Đồng hành cùng Nền tảng
-            Quản lý bữa ăn học đường FoodPrint.
+            © 2026 {school?.name || NO_DATA_TEXT} · Hệ thống truy xuất bữa ăn học đường FoodPrint
           </p>
         </div>
       </div>
@@ -131,6 +102,8 @@ function SchoolFooter({ school }) {
 SchoolFooter.propTypes = {
   school: PropTypes.shape({
     name: PropTypes.string,
+    code: PropTypes.string,
+    logoUrl: PropTypes.string,
     address: PropTypes.string,
     phone: PropTypes.string,
     hotline: PropTypes.string,

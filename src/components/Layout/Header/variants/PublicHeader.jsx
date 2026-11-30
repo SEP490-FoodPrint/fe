@@ -23,6 +23,7 @@ function PublicHeader() {
   const user = userStore?.user;
 
   const [schools, setSchools] = useState([]);
+  const [failedLogos, setFailedLogos] = useState({});
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [dropdownSearch, setDropdownSearch] = useState("");
   const [activeNav, setActiveNav] = useState("home");
@@ -220,31 +221,56 @@ function PublicHeader() {
             </div>
 
             <div className={styles.schoolList}>
-              {filteredSchools.slice(0, 5).map((school) => (
-                <Link
-                  key={school.id}
-                  to={`/school/${school.code}`}
-                  onClick={() => setIsDropdownOpen(false)}
-                  className={styles.schoolItem}
-                >
-                  <div className={styles.itemLeft}>
-                    <div className={styles.itemAvatar}>
-                      {school.shortName || school.short_name || school.code?.slice(0, 2) || "TH"}
+              {filteredSchools.slice(0, 5).map((school) => {
+                const hasLogo = Boolean(school.logoUrl && !failedLogos[school.id]);
+                const initials =
+                  school.shortName ||
+                  school.short_name ||
+                  school.code?.slice(0, 2) ||
+                  "TH";
+                return (
+                  <Link
+                    key={school.id}
+                    to={`/school/${school.code}`}
+                    onClick={() => setIsDropdownOpen(false)}
+                    className={styles.schoolItem}
+                  >
+                    <div className={styles.itemLeft}>
+                      <div
+                        className={`${styles.itemAvatar} ${
+                          hasLogo ? styles.itemAvatarLogo : ""
+                        }`}
+                      >
+                        {hasLogo ? (
+                          <img
+                            src={school.logoUrl}
+                            alt={`Logo ${school.name}`}
+                            className={styles.itemLogo}
+                            onError={() =>
+                              setFailedLogos((prev) => ({
+                                ...prev,
+                                [school.id]: true,
+                              }))
+                            }
+                          />
+                        ) : (
+                          initials
+                        )}
+                      </div>
+                      <div className={styles.itemInfo}>
+                        <span className={styles.itemSchoolName}>
+                          {school.name}
+                        </span>
+                        <span className={styles.itemAddress}>
+                          {school.district
+                            ? `${school.district}, ${school.city || NO_DATA_TEXT}`
+                            : school.address || NO_DATA_TEXT}
+                        </span>
+                      </div>
                     </div>
-                    <div className={styles.itemInfo}>
-                      <span className={styles.itemSchoolName}>
-                        {school.name}
-                      </span>
-                      <span className={styles.itemAddress}>
-                        {school.district
-                          ? `${school.district}, ${school.city || NO_DATA_TEXT}`
-                          : school.address || NO_DATA_TEXT}
-                      </span>
-                    </div>
-                  </div>
-                  <ArrowRight size={14} className={styles.itemArrow} />
-                </Link>
-              ))}
+                  </Link>
+                );
+              })}
             </div>
 
             <div className={styles.panelFooter}>

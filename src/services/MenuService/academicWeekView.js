@@ -84,6 +84,8 @@ export function weekSchoolDates(week, holidays = []) {
 export function weekMenuSummary(menus = [], schoolDates = []) {
   const menuIds = new Set(menus.map((menu) => menu.weeklyMenuId || menu.id).filter(Boolean))
   const statuses = new Set(menus.map((menu) => menu.weeklyStatus || menu.status).filter(Boolean))
+  const gradeIds = [...new Set(menus.flatMap((menu) => menu.gradeIds || []).filter(Boolean))]
+  const isSchoolWide = menus.some((menu) => menu.isSchoolWide === true)
   const status = statuses.has("REVISION_REQUESTED") ? "REVISION_REQUESTED"
     : statuses.has("REVISION_REQUIRED") ? "REVISION_REQUESTED"
       : statuses.has("PENDING_APPROVAL") ? "PENDING_APPROVAL"
@@ -98,6 +100,8 @@ export function weekMenuSummary(menus = [], schoolDates = []) {
     plannedDays: new Set(schoolDates.filter((date) => menus.some((menu) => menu.rawDate === date && menu.dishes?.length))).size,
     schoolDays: schoolDates.length,
     scope: [...new Set(menus.map((menu) => menu.targetScope).filter(Boolean))].join("; "),
+    gradeIds,
+    isSchoolWide,
   }
 }
 

@@ -3,7 +3,7 @@
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  background-color: var(--bg-page);
+  background-color: #f6faf8;
   font-family: var(--font-sans);
   color: var(--text-primary);
 }
@@ -15,22 +15,16 @@
 
 .mealDishesSection {
   width: 100%;
-  padding-left: var(--space-6);
-  padding-right: var(--space-6);
-  padding-top: var(--space-6);
-  padding-bottom: var(--space-12);
-  background-color: var(--bg-page);
-
-  @media (min-width: 1024px) {
-    padding-left: var(--space-8);
-    padding-right: var(--space-8);
-  }
+  padding: 36px 0 var(--space-14);
+  background-color: #f6faf8;
 }
 
 .contentContainer {
-  max-width: 1152px;
+  width: 100%;
+  max-width: var(--layout-max-width, 1200px);
   margin-left: auto;
   margin-right: auto;
+  padding: 0 var(--space-6);
 }
 
 .tableLayoutWrapper {

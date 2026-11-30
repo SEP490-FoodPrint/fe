@@ -35,17 +35,26 @@ export function nextWeekDeadline(academicYears = [], weekMenus = {}, grades = []
 
   // Nhắc tạo: khối chưa có thực đơn
   const createItems = []
+  let missingGradeIds = []
   if (!rows.length) {
+    missingGradeIds = grades.map(grade => grade.id)
     createItems.push(grades.length ? `${grades.map(grade => grade.name).join(", ")}: chưa tạo thực đơn` : "Chưa tạo thực đơn nào")
   } else if (!rows.some(row => row.isSchoolWide)) {
     const covered = new Set(rows.flatMap(row => row.gradeIds || []))
-    grades.filter(grade => !covered.has(grade.id)).forEach(grade => createItems.push(`${grade.name}: chưa tạo thực đơn`))
+    const missingGrades = grades.filter(grade => !covered.has(grade.id))
+    missingGradeIds = missingGrades.map(grade => grade.id)
+    missingGrades.forEach(grade => createItems.push(`${grade.name}: chưa tạo thực đơn`))
   }
 
   // Nhắc hoàn thành: thực đơn đã tạo nhưng còn nháp / thiếu ngày / cần chỉnh sửa
-  const completeItems = weekMenuGroups(rows, schoolDates)
+  const completionGroups = weekMenuGroups(rows, schoolDates)
     .filter(group => COMPLETION_TEXT[group.status])
+  const completeItems = completionGroups
     .map(group => `${group.scope || "Thực đơn"}: ${COMPLETION_TEXT[group.status](group)}`)
+  const primaryCompletion =
+    completionGroups.find(group => group.status === "REVISION_REQUESTED") ||
+    completionGroups[0] ||
+    null
 
   if (!createItems.length && !completeItems.length) return null
   const deadline = shiftISO(nextMonday, -1)
@@ -56,6 +65,8 @@ export function nextWeekDeadline(academicYears = [], weekMenus = {}, grades = []
     range: `${ddmm(nextMonday)}–${ddmm(shiftISO(nextMonday, 4))}`,
     createItems,
     completeItems,
+    missingGradeIds,
+    primaryCompletion,
     missingGrades: createItems.length > 0,
     needsCompletion: completeItems.length > 0,
     deadline,
@@ -71,6 +82,9 @@ function MenuDeadlineBanner({ academicYears, weekMenus, grades, onCreate }) {
   const heading = info.missingGrades && info.needsCompletion
     ? "chưa tạo đủ và chưa gửi duyệt"
     : info.missingGrades ? "chưa tạo đủ" : "chưa hoàn thành và gửi duyệt"
+  const completeLabel = info.primaryCompletion?.status === "REVISION_REQUESTED"
+    ? "Chỉnh sửa ngay"
+    : "Hoàn thành ngay"
   return (
     <div className={`${styles.banner} ${urgent ? styles.urgent : ""}`} role="status">
       <AlarmClock size={18} className={styles.icon} aria-hidden="true" />
@@ -89,7 +103,16 @@ function MenuDeadlineBanner({ academicYears, weekMenus, grades, onCreate }) {
       {onCreate && (
         <div className={styles.actions}>
           {info.missingGrades && (
-            <button type="button" className={styles.action} onClick={() => onCreate(info.weekStartDate)}>
+            <button
+              type="button"
+              className={styles.action}
+              onClick={() =>
+                onCreate(info.weekStartDate, {
+                  mode: "create",
+                  gradeIds: info.missingGradeIds,
+                })
+              }
+            >
               Tạo ngay
             </button>
           )}
@@ -97,9 +120,17 @@ function MenuDeadlineBanner({ academicYears, weekMenus, grades, onCreate }) {
             <button
               type="button"
               className={info.missingGrades ? styles.actionSecondary : styles.action}
-              onClick={() => onCreate(info.weekStartDate)}
+              onClick={() =>
+                onCreate(info.weekStartDate, {
+                  mode: info.primaryCompletion?.status === "REVISION_REQUESTED" ? "edit" : "complete",
+                  menuId: info.primaryCompletion?.id || "",
+                  gradeIds: info.primaryCompletion?.isSchoolWide
+                    ? []
+                    : info.primaryCompletion?.gradeIds || [],
+                })
+              }
             >
-              Hoàn thành ngay
+              {completeLabel}
             </button>
           )}
         </div>

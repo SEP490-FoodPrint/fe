@@ -1,134 +1,141 @@
-import React from "react"
+import React, { useEffect, useState } from "react"
 import PropTypes from "prop-types"
+import { Link } from "react-router-dom"
 import {
-  CalendarDays,
-  CalendarRange,
-  Leaf,
-  MapPin,
-  Users,
+  Check,
+  ChevronRight,
+  QrCode,
 } from "lucide-react"
+import defaultHeroImage from "src/assets/images/school-meal-service.png"
 import { NO_DATA_TEXT } from "src/constants/ui"
 import styles from "./SchoolHero.module.scss"
 
-const DEFAULT_HERO_IMAGE =
-  "https://lh3.googleusercontent.com/aida/AEtjO1XlqSmOu0ItBe9yXWYK-HH0qJi-YUY5wHooEUPuGWXQR9Az9oxrFxFlAbWGgthrYAGTCYeuN2u9stYeyQ6l9BEvLlCFe6XqUGhD2rR_nVtbVwEDfzHdKY-4ocKe4fUrG0dvyWEwoNn0dDGDAu1QNLeAGbMR1DQo9YR977O5y6shU5EfdeacFlOyzOgKKrbgYXR07wydVVR3ye4bKSfNMVsdxZ4qiYimYtSrWetrL8HJqtU8DKUgRD8Qohk"
+function SchoolHero({ school, schoolCode, gradeCount = 0 }) {
+  const activeCode = school?.code || schoolCode || ""
+  const schoolName = school?.name || NO_DATA_TEXT
+  const traceHref = activeCode ? `/school/${activeCode}/daily-menu` : "#thuc-don-tuan"
+  const [coverFailed, setCoverFailed] = useState(false)
 
-function SchoolHero({ school }) {
-  // Hai liên kết trong banner cuộn đến phần thực đơn tương ứng trên cùng trang.
-  const scrollToDaily = e => {
-    e.preventDefault()
-    const el = document.getElementById("thuc-don-ngay")
-    if (el) el.scrollIntoView({ behavior: "smooth" })
-  }
+  useEffect(() => {
+    setCoverFailed(false)
+  }, [school?.coverImageUrl])
 
-  const scrollToWeekly = e => {
-    e.preventDefault()
-    const el = document.getElementById("thuc-don-tuan")
-    if (el) el.scrollIntoView({ behavior: "smooth" })
-  }
-
-  const schoolAddress = school?.address || NO_DATA_TEXT
-
-  const schoolBoardingScale =
-    school?.boardingScale ||
-    NO_DATA_TEXT
+  const heroSrc =
+    school?.coverImageUrl && !coverFailed ? school.coverImageUrl : defaultHeroImage
 
   return (
-    <section id="gioi-thieu" className={styles.heroSection}>
-      <div className={styles.container}>
-        {/* Main Card */}
-        <div className={styles.card}>
-          <div className={styles.grid}>
-            {/* Col Left: Thông tin trường */}
-            <div className={styles.leftCol}>
-              <div className={styles.titleGroup}>
-                <h1 className={styles.schoolTitle}>
-                  {school?.name || NO_DATA_TEXT}
-                </h1>
-                <p className={styles.description}>
-                  {school?.description || NO_DATA_TEXT}
-                </p>
-              </div>
+    <>
+      {/* 1. Khối giới thiệu: nội dung một bên, ảnh bìa một bên */}
+      <section id="gioi-thieu" className={styles.heroBannerSection}>
+        <div className={styles.container}>
+          <div className={styles.heroCard}>
+            <div className={styles.heroGrid}>
+              {/* Bên trái: Nội dung trường */}
+              <div className={styles.leftCol}>
+                <span className={styles.welcomePill}>
+                  <span className={styles.welcomeDot} aria-hidden="true" />
+                  <span>Chào mừng Quý phụ huynh và các em học sinh!</span>
+                </span>
 
-              {/* 2 Metadata Rows: Địa chỉ & Tổng suất ăn bán trú */}
-              <div className={styles.metaGrid}>
-                <div className={styles.metaCard}>
-                  <MapPin size={20} className={styles.metaIcon} />
-                  <div className={styles.metaContent}>
-                    <span className={styles.metaLabel}>Địa chỉ</span>
-                    <span className={styles.metaValue} title={schoolAddress}>
-                      {schoolAddress}
-                    </span>
-                  </div>
-                </div>
+                <h1 className={styles.schoolTitle}>{schoolName}</h1>
 
-                <div className={styles.metaCard}>
-                  <Users size={20} className={styles.metaIcon} />
-                  <div className={styles.metaContent}>
-                    <span className={styles.metaLabel}>Tổng suất ăn bán trú</span>
-                    <span className={styles.metaValue} title={schoolBoardingScale}>
-                      {schoolBoardingScale}
-                    </span>
-                  </div>
+                {school?.description && (
+                  <p className={styles.description}>{school.description}</p>
+                )}
+
+                <div className={styles.ctaGroup}>
+                  <Link to={traceHref} className={styles.traceCta}>
+                    <span className={styles.tracePulseDot} aria-hidden="true" />
+                    <QrCode size={17} />
+                    <span>Truy xuất nguồn gốc suất ăn</span>
+                    <ChevronRight size={16} className={styles.ctaArrow} />
+                  </Link>
                 </div>
               </div>
 
-              {/* CTA Buttons */}
-              <div className={styles.ctaGroup}>
-                <a
-                  href="#thuc-don-ngay"
-                  onClick={scrollToDaily}
-                  className={styles.primaryCta}
-                >
-                  <CalendarDays size={18} />
-                  <span>Xem thực đơn hôm nay</span>
-                </a>
-                <a
-                  href="#thuc-don-tuan"
-                  onClick={scrollToWeekly}
-                  className={styles.secondaryCta}
-                >
-                  <CalendarRange size={18} />
-                  <span>Xem thực đơn tuần này</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Col Right: Khung ảnh khay cơm thực tế */}
-            <div className={styles.rightCol}>
-              <div className={styles.imageFrame}>
-                <img
-                  src={school?.coverImageUrl || DEFAULT_HERO_IMAGE}
-                  alt={`Khay cơm bán trú học sinh ${school?.name || ""}`}
-                  className={styles.heroImg}
-                  loading="eager"
-                />
-                <div className={styles.imageGradientOverlay} />
-
-                <div className={styles.floatingBadges}>
-                  {/* Ảnh bìa của trường, không phải ảnh trong ngày. */}
-                  <span className={styles.nutritionBadge}>
-                    <Leaf size={14} />
-                    <span>Bữa ăn bán trú của trường</span>
-                  </span>
+              {/* Bên phải: Ảnh bìa trường */}
+              <div className={styles.rightCol}>
+                <div className={styles.imageFrame}>
+                  <img
+                    src={heroSrc}
+                    alt={`Ảnh bìa ${schoolName}`}
+                    className={styles.heroImg}
+                    loading="eager"
+                    onError={() => {
+                      if (!coverFailed) setCoverFailed(true)
+                    }}
+                  />
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      {/* 2. Dải thông tin chương trình minh bạch bữa ăn giống mẫu ảnh */}
+      <section className={styles.programSection} aria-label="Chương trình minh bạch bữa ăn học đường">
+        <div className={styles.container}>
+          <div className={styles.programCard}>
+            <div className={styles.programLeft}>
+              <h2 className={styles.programTitle}>
+                <span className={styles.programKickerLine}>Chương trình</span>
+                <span className={styles.programMainLine}>Minh bạch bữa ăn học đường</span>
+              </h2>
+              <svg
+                className={styles.programSwoosh}
+                viewBox="0 0 180 14"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 10.5C48 3.2 118 2.4 177 6.8"
+                  stroke="#189a52"
+                  strokeWidth="4.2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+
+            <div className={styles.programRight}>
+              <ul className={styles.programChecks}>
+                <li>
+                  <span className={styles.solidCheckBadge} aria-hidden="true">
+                    <Check size={12} strokeWidth={3} />
+                  </span>
+                  <span>Truy xuất rõ ràng nguồn gốc nguyên liệu và nhật ký chế biến mỗi ngày.</span>
+                </li>
+                <li>
+                  <span className={styles.solidCheckBadge} aria-hidden="true">
+                    <Check size={12} strokeWidth={3} />
+                  </span>
+                  <span>
+                    Công khai thực đơn theo tuần{gradeCount > 0 ? ` cho ${gradeCount} khối học` : ""}.
+                  </span>
+                </li>
+                <li>
+                  <span className={styles.solidCheckBadge} aria-hidden="true">
+                    <Check size={12} strokeWidth={3} />
+                  </span>
+                  <span>Đảm bảo dinh dưỡng và an toàn vệ sinh thực phẩm.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </>
   )
 }
 
 SchoolHero.propTypes = {
   school: PropTypes.shape({
     name: PropTypes.string,
-    address: PropTypes.string,
+    code: PropTypes.string,
     description: PropTypes.string,
-    boardingScale: PropTypes.string,
     coverImageUrl: PropTypes.string,
   }),
+  schoolCode: PropTypes.string,
+  gradeCount: PropTypes.number,
 }
 
 export default SchoolHero

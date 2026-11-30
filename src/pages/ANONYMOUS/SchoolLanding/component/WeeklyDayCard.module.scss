@@ -1,6 +1,6 @@
-/* Khung thẻ giống thẻ ngày ở màn Danh sách thực đơn (Dinh dưỡng) */
+/* Thẻ ngày ở trang trường: ấn bất kỳ đâu trên thẻ để sang chi tiết suất ăn; nền trắng mặc định, riêng hôm nay nền vàng + viền xanh */
 .card {
-  background-color: var(--day-tint, #ffffff);
+  background-color: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   overflow: hidden;
@@ -8,21 +8,32 @@
   flex-direction: column;
   height: 100%;
   box-sizing: border-box;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 
   &:hover {
-    border-color: #cbd5e1;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    border-color: rgba(10, 128, 102, 0.45);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+    transform: translateY(-2px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0a8066;
+    outline-offset: 2px;
   }
 }
 
-/* Hôm nay: chỉ một viền xanh ngoài */
+/* Hôm nay: nền vàng nhạt và viền xanh */
 .todayCard {
+  background-color: #fefce8;
   border: 2px solid #0a8066;
   box-shadow: 0 3px 12px rgba(10, 128, 102, 0.12);
 
   &:hover {
-    border-color: #0a8066;
+    border-color: #08604d;
+    box-shadow: 0 8px 20px rgba(10, 128, 102, 0.18);
   }
 }
 
@@ -30,11 +41,35 @@
   flex: 1;
   display: flex;
   flex-direction: column;
+  padding-bottom: 6px;
 }
 
-/* Dòng món chỉ để xem, không bấm từng món */
 .staticRow {
-  cursor: default;
+  cursor: inherit;
+}
+
+.dayHeaderDecorated {
+  position: relative;
+  overflow: hidden;
+  height: 68px !important;
+  min-height: 68px !important;
+  max-height: 68px !important;
+  padding: 10px 12px 12px !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f9fdfb 100%) !important;
+}
+
+.dayHeaderArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dayHeaderContent {
+  position: relative;
+  z-index: 1;
 }
 
 .dayHeader {
@@ -65,10 +100,11 @@
 }
 
 .statusBadge {
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: var(--radius-full);
-  font-size: 10px;
-  font-weight: var(--font-semibold);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .todayBadge {
@@ -77,13 +113,13 @@
 }
 
 .servedBadge {
-  background-color: var(--bg-muted);
-  color: var(--text-secondary);
+  background-color: #e4f2e7;
+  color: #163b24;
 }
 
 .upcomingBadge {
-  background-color: var(--bg-muted);
-  color: var(--text-muted);
+  background-color: #f1f5f9;
+  color: #475569;
 }
 
 /* Khoảng Bữa trưa chính: Tự động co giãn theo nội dung, lấp đầy khoảng trống (flex: 1 1 auto) */
