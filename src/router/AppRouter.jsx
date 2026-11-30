@@ -31,6 +31,7 @@ const OrgApproval = lazy(() => import("src/pages/SYSTEM/OrgApproval"))
 const OrgApprovalDetail = lazy(() => import("src/pages/SYSTEM/OrgApprovalDetail"))
 const MeasurementUnits = lazy(() => import("src/pages/SYSTEM/MeasurementUnits"))
 const SystemConfig = lazy(() => import("src/pages/SYSTEM/SystemConfig"))
+const ProcessReminders = lazy(() => import("src/pages/SYSTEM/ProcessReminders"))
 const AuthorityOfficers = lazy(() => import("src/pages/SYSTEM/AuthorityOfficers"))
 
 // AUTHORITY pages
@@ -223,6 +224,7 @@ const routes = [
           { path: ROUTER.SYSTEM_MEASUREMENT_UNITS, element: <LazyWrapper><MeasurementUnits /></LazyWrapper> },
           { path: ROUTER.SYSTEM_CONFIG, element: <LazyWrapper><SystemConfig /></LazyWrapper> },
           { path: ROUTER.SYSTEM_CONFIG_DETAIL, element: <LazyWrapper><SystemConfig /></LazyWrapper> },
+          { path: ROUTER.SYSTEM_PROCESS_REMINDERS, element: <LazyWrapper><ProcessReminders /></LazyWrapper> },
         ],
       },
     ],

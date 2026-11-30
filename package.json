@@ -11,6 +11,8 @@
     "test:sample-policy": "node --test tests/sample-policy.test.mjs",
     "test:supplier-ingredient-handling": "node --test tests/supplier-ingredient-handling.test.mjs",
     "test:dry-stock-kind": "node --test tests/dry-stock-kind.test.mjs",
+    "test:process-reminders": "node --test tests/process-reminders.test.mjs",
+    "test:school-time-windows": "node --test tests/school-time-windows.test.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },

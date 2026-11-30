@@ -1,318 +1,267 @@
-import React, { useEffect, useState } from "react"
-import {
-  Alert,
-  Button,
-  Divider,
-  Paper,
-  Skeleton,
-  TextField,
-} from "@mui/material"
+import React, { useEffect, useMemo, useState } from "react"
+import { Alert, Button, Divider, InputAdornment, MenuItem, Paper, Skeleton, TextField } from "@mui/material"
 import {
   AlertCircle,
+  CalendarClock,
   CheckCircle2,
+  ClipboardCheck,
+  PackageCheck,
   RotateCcw,
   Truck,
   Utensils,
 } from "lucide-react"
 import notice from "src/components/Notice"
-import SchoolService from "src/services/SchoolService"
+import SchoolTimeWindowService from "src/services/SchoolTimeWindowService"
+import TimeWindowSection from "./component/TimeWindowSection"
+import {
+  DAY_OF_WEEK_OPTIONS,
+  DEFAULT_SHELF_DAYS,
+  PROCESS_LABELS,
+  SECTION_PROCESSES,
+  SHELF_DAYS_FIELD,
+  WEEKLY_PROCESS,
+  buildPayload,
+  fieldKey,
+  hasAnyConfigured,
+  isFormChanged,
+  labelsFrom,
+  parseSaveError,
+  sectionStatus,
+  shelfDaysStatus,
+  toForm,
+  validateForm,
+} from "./component/timeWindowConfig"
 import "./style.scss"
 
-const STORAGE_KEY = "foodprint_receiving_times"
-const errorMessage = (failure, fallback) =>
-  failure?.response?.data?.message || fallback
+const errorMessage = (failure, fallback) => failure?.response?.data?.message || fallback
 
 function MealServingTimes() {
-  const [saved, setSaved] = useState({
-    lunchTime: null,
-    afternoonMealTime: null,
-    deliverySlot1: null,
-    deliverySlot2: null,
-  })
-  const [form, setForm] = useState({
-    lunchTime: "",
-    afternoonMealTime: "",
-    deliverySlot1: "",
-    deliverySlot2: "",
-  })
+  const [labels, setLabels] = useState(PROCESS_LABELS)
+  const [saved, setSaved] = useState(() => toForm(null))
+  const [form, setForm] = useState(() => toForm(null))
+  const [serverErrors, setServerErrors] = useState({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
 
+  const applyResponse = data => {
+    const next = toForm(data)
+    setLabels(labelsFrom(data))
+    setSaved(next)
+    setForm(next)
+    setServerErrors({})
+  }
+
   useEffect(() => {
     let active = true
-    SchoolService.getMealTimes()
-      .then(response => {
-        if (!active) return
-        const mealData = response.data || {}
-        let receivingData = { slot1: "06:00", slot2: "09:30" }
-        try {
-          const cached = localStorage.getItem(STORAGE_KEY)
-          if (cached) {
-            receivingData = JSON.parse(cached)
-          }
-        } catch {
-          // fallback
-        }
-
-        const initialSaved = {
-          lunchTime: mealData.lunchTime || null,
-          afternoonMealTime: mealData.afternoonMealTime || null,
-          deliverySlot1: receivingData.slot1 || null,
-          deliverySlot2: receivingData.slot2 || null,
-        }
-        setSaved(initialSaved)
-        setForm({
-          lunchTime: initialSaved.lunchTime || "",
-          afternoonMealTime: initialSaved.afternoonMealTime || "",
-          deliverySlot1: initialSaved.deliverySlot1 || "",
-          deliverySlot2: initialSaved.deliverySlot2 || "",
-        })
-      })
-      .catch(
-        failure =>
-          active &&
-          setError(errorMessage(failure, "Không thể tải khung giờ vận hành.")),
-      )
-      .finally(() => active && setLoading(false))
+    const load = async () => {
+      try {
+        const response = await SchoolTimeWindowService.getMine()
+        if (active) applyResponse(response?.data)
+      } catch (failure) {
+        if (active) setError(errorMessage(failure, "Không thể tải khung giờ vận hành."))
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    void load()
     return () => {
       active = false
     }
   }, [])
 
-  const hasConfiguredDelivery = Boolean(
-    saved.deliverySlot1 || saved.deliverySlot2,
-  )
-  const hasConfiguredMeals = Boolean(saved.lunchTime || saved.afternoonMealTime)
-  const hasConfigured = hasConfiguredDelivery || hasConfiguredMeals
+  const clientErrors = useMemo(() => validateForm(form), [form])
+  const errors = { ...serverErrors, ...clientErrors }
+  const hasClientErrors = Object.keys(clientErrors).length > 0
+  const changed = isFormChanged(form, saved)
+  const hasConfigured = hasAnyConfigured(saved)
+  const canSave = !saving && changed && !hasClientErrors
 
-  const changedDelivery =
-    (saved.deliverySlot1 || "") !== form.deliverySlot1 ||
-    (saved.deliverySlot2 || "") !== form.deliverySlot2
-  const changedMeals =
-    (saved.lunchTime || "") !== form.lunchTime ||
-    (saved.afternoonMealTime || "") !== form.afternoonMealTime
-  const changed = changedDelivery || changedMeals
-
-  const orderedMeals =
-    !form.lunchTime ||
-    !form.afternoonMealTime ||
-    form.lunchTime < form.afternoonMealTime
-  const orderedDelivery =
-    !form.deliverySlot1 ||
-    !form.deliverySlot2 ||
-    form.deliverySlot1 < form.deliverySlot2
-  const canSave = !saving && changed && orderedMeals && orderedDelivery
-
-  const reset = () => {
-    setForm({
-      lunchTime: saved.lunchTime || "",
-      afternoonMealTime: saved.afternoonMealTime || "",
-      deliverySlot1: saved.deliverySlot1 || "",
-      deliverySlot2: saved.deliverySlot2 || "",
-    })
+  const updateForm = update => {
+    setServerErrors({})
+    setForm(update)
   }
 
-  const save = async () => {
+  const setWindow = (process, part, value) =>
+    updateForm(current => ({
+      ...current,
+      windows: { ...current.windows, [process]: { ...current.windows[process], [part]: value } },
+    }))
+
+  const reset = () => {
+    setServerErrors({})
+    setForm(saved)
+  }
+
+  const save = async event => {
+    event.preventDefault()
+    if (!canSave) return
     setSaving(true)
     try {
-      const response = await SchoolService.updateMealTimes({
-        lunchTime: form.lunchTime || null,
-        afternoonMealTime: form.afternoonMealTime || null,
-      })
-      const nextReceiving = {
-        slot1: form.deliverySlot1 || null,
-        slot2: form.deliverySlot2 || null,
-      }
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextReceiving))
-      } catch {
-        // fallback
-      }
-
-      const nextSaved = {
-        lunchTime: response.data?.lunchTime || null,
-        afternoonMealTime: response.data?.afternoonMealTime || null,
-        deliverySlot1: nextReceiving.slot1,
-        deliverySlot2: nextReceiving.slot2,
-      }
-      setSaved(nextSaved)
+      const response = await SchoolTimeWindowService.updateMine(buildPayload(form))
+      if (Array.isArray(response?.data?.windows)) applyResponse(response.data)
+      else setSaved(form)
       notice({ msg: "Đã lưu khung giờ vận hành" })
     } catch (failure) {
-      notice({
-        msg: errorMessage(failure, "Không thể lưu khung giờ vận hành."),
-        isSuccess: false,
-      })
+      const { message, fields } = parseSaveError(failure, "Không thể lưu khung giờ vận hành.")
+      setServerErrors(fields)
+      notice({ msg: message, isSuccess: false })
     } finally {
       setSaving(false)
     }
   }
 
+  const timeField = (process, label = labels[process]) => {
+    const key = fieldKey(process, "time")
+    return (
+      <TextField
+        key={key}
+        type="time"
+        label={label}
+        value={form.windows[process].time}
+        disabled={saving}
+        error={Boolean(errors[key])}
+        helperText={errors[key]}
+        onChange={event => setWindow(process, "time", event.target.value)}
+        slotProps={{ inputLabel: { shrink: true } }}
+      />
+    )
+  }
+
+  const menuDayKey = fieldKey(WEEKLY_PROCESS, "dayOfWeek")
+
   return (
     <div className="meal-times-page">
       <header>
-        <nav
-          className="meal-times-page__breadcrumb"
-          aria-label="Đường dẫn trang"
-        >
+        <nav className="meal-times-page__breadcrumb" aria-label="Đường dẫn trang">
           <span>Ban Giám hiệu</span>
           <span>/</span>
           <strong>Khung giờ vận hành</strong>
         </nav>
         <h1>Khung giờ vận hành</h1>
+        <p className="meal-times-page__intro">
+          Các mốc dưới đây chỉ dùng để gửi email nhắc trước giờ, không mở hay chặn thao tác nào. Để trống mốc nào thì
+          không nhắc mốc đó. Mốc hằng ngày chỉ nhắc vào ngày học từ Thứ Hai đến Thứ Sáu.
+        </p>
       </header>
 
-      {loading && <Skeleton variant="rounded" height={360} />}
+      {loading && <Skeleton variant="rounded" height={480} />}
 
       {!loading && error && <Alert severity="error">{error}</Alert>}
 
       {!loading && !error && (
-        <Paper variant="outlined" className="meal-times-page__card">
-          {/* Khối 1: Khung giờ nhận nguyên liệu */}
-          <div className="meal-times-page__section">
-            <div className="meal-times-page__section-header">
-              <div className="meal-times-page__section-title">
-                <Truck size={20} />
-                <h2>Khung giờ nhận nguyên liệu</h2>
-                {hasConfiguredDelivery && !changedDelivery && (
-                  <span className="meal-times-page__badge success">
-                    <CheckCircle2 size={13} />
-                    <span>Đang áp dụng</span>
-                  </span>
-                )}
-                {changedDelivery && (
-                  <span className="meal-times-page__badge warning">
-                    <AlertCircle size={13} />
-                    <span>Chưa lưu thay đổi</span>
-                  </span>
-                )}
-                {!hasConfiguredDelivery && !changedDelivery && (
-                  <span className="meal-times-page__badge default">
-                    <span>Chưa thiết lập</span>
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="meal-times-page__fields">
-              <TextField
-                type="time"
-                label="Đợt 1"
-                value={form.deliverySlot1}
-                disabled={saving}
-                onChange={event =>
-                  setForm(current => ({
-                    ...current,
-                    deliverySlot1: event.target.value,
-                  }))
-                }
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
-              <TextField
-                type="time"
-                label="Đợt 2"
-                value={form.deliverySlot2}
-                disabled={saving}
-                error={!orderedDelivery}
-                helperText={
-                  !orderedDelivery ? "Đợt 2 phải sau đợt 1" : undefined
-                }
-                onChange={event =>
-                  setForm(current => ({
-                    ...current,
-                    deliverySlot2: event.target.value,
-                  }))
-                }
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
-            </div>
-          </div>
+        <Paper component="form" variant="outlined" className="meal-times-page__card" onSubmit={save} noValidate>
+          <TimeWindowSection
+            icon={CalendarClock}
+            title="Thực đơn"
+            status={sectionStatus(SECTION_PROCESSES.menu, form, saved)}
+            fieldsLabel="Hạn mong muốn nộp thực đơn"
+            note="Đây là mốc nhắc trong tuần liền trước tuần áp dụng; quá mốc vẫn sửa được thực đơn. Thực đơn chỉ khoá sau hết Chủ nhật của tuần trước tuần áp dụng, mốc khoá này cố định."
+          >
+            <TextField
+              select
+              label="Thứ"
+              value={form.windows[WEEKLY_PROCESS].dayOfWeek}
+              disabled={saving}
+              error={Boolean(errors[menuDayKey])}
+              helperText={errors[menuDayKey]}
+              onChange={event => setWindow(WEEKLY_PROCESS, "dayOfWeek", event.target.value)}
+              slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+            >
+              <MenuItem value="">Không đặt mốc</MenuItem>
+              {DAY_OF_WEEK_OPTIONS.map(option => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </TextField>
+            {timeField(WEEKLY_PROCESS, "Giờ")}
+          </TimeWindowSection>
 
           <Divider className="meal-times-page__divider" />
 
-          {/* Khối 2: Khung giờ phục vụ bữa ăn */}
-          <div className="meal-times-page__section">
-            <div className="meal-times-page__section-header">
-              <div className="meal-times-page__section-title">
-                <Utensils size={20} />
-                <h2>Khung giờ phục vụ bữa ăn</h2>
-                {hasConfiguredMeals && !changedMeals && (
-                  <span className="meal-times-page__badge success">
-                    <CheckCircle2 size={13} />
-                    <span>Đang áp dụng</span>
-                  </span>
-                )}
-                {changedMeals && (
-                  <span className="meal-times-page__badge warning">
-                    <AlertCircle size={13} />
-                    <span>Chưa lưu thay đổi</span>
-                  </span>
-                )}
-                {!hasConfiguredMeals && !changedMeals && (
-                  <span className="meal-times-page__badge default">
-                    <span>Chưa thiết lập</span>
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="meal-times-page__fields">
-              <TextField
-                type="time"
-                label="Bữa trưa"
-                value={form.lunchTime}
-                disabled={saving}
-                onChange={event =>
-                  setForm(current => ({
-                    ...current,
-                    lunchTime: event.target.value,
-                  }))
-                }
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
-              <TextField
-                type="time"
-                label="Bữa xế"
-                value={form.afternoonMealTime}
-                disabled={saving}
-                error={!orderedMeals}
-                helperText={
-                  !orderedMeals ? "Bữa xế phải sau bữa trưa" : undefined
-                }
-                onChange={event =>
-                  setForm(current => ({
-                    ...current,
-                    afternoonMealTime: event.target.value,
-                  }))
-                }
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
-            </div>
-          </div>
+          <TimeWindowSection
+            icon={Truck}
+            title="Nhập hàng & nhận hàng"
+            status={sectionStatus(SECTION_PROCESSES.supply, form, saved)}
+            note="Nhắc nhận đơn hàng được gửi cho nhà cung cấp có đơn giao đúng đợt trong ngày."
+          >
+            {SECTION_PROCESSES.supply.map(process => timeField(process))}
+          </TimeWindowSection>
 
-          {/* Thanh điều khiển cuối thẻ */}
+          <Divider className="meal-times-page__divider" />
+
+          <TimeWindowSection
+            icon={ClipboardCheck}
+            title="Điểm danh"
+            status={sectionStatus(SECTION_PROCESSES.attendance, form, saved)}
+          >
+            {SECTION_PROCESSES.attendance.map(process => timeField(process))}
+          </TimeWindowSection>
+
+          <Divider className="meal-times-page__divider" />
+
+          <TimeWindowSection
+            icon={Utensils}
+            title="Bữa ăn"
+            status={sectionStatus(SECTION_PROCESSES.meals, form, saved)}
+            note="Giờ ăn trưa còn dùng để chia ca bếp: sau giờ này bếp chỉ xử lý lô bữa xế."
+          >
+            {SECTION_PROCESSES.meals.map(process => timeField(process))}
+          </TimeWindowSection>
+
+          <Divider className="meal-times-page__divider" />
+
+          <TimeWindowSection
+            icon={PackageCheck}
+            title="Hạn dùng khi nhập kho"
+            status={shelfDaysStatus(form, saved)}
+            emptyLabel={`Mặc định ${DEFAULT_SHELF_DAYS} ngày`}
+            note="Lô đồ lưu kho phải còn ít nhất số ngày hạn dùng này. Áp dụng khi kho tiếp nhận và khi nhà cung cấp khai lô giao cho trường."
+            wide
+          >
+            <TextField
+              label="Số ngày hạn dùng còn lại tối thiểu của đồ lưu kho"
+              value={form[SHELF_DAYS_FIELD]}
+              placeholder={String(DEFAULT_SHELF_DAYS)}
+              disabled={saving}
+              error={Boolean(errors[SHELF_DAYS_FIELD])}
+              helperText={errors[SHELF_DAYS_FIELD] || `Để trống để dùng mặc định ${DEFAULT_SHELF_DAYS} ngày.`}
+              onChange={event => {
+                const value = event.target.value
+                updateForm(current => ({ ...current, [SHELF_DAYS_FIELD]: value }))
+              }}
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { inputMode: "numeric", autoComplete: "off" },
+                input: { endAdornment: <InputAdornment position="end">ngày</InputAdornment> },
+              }}
+            />
+          </TimeWindowSection>
+
           <div className="meal-times-page__footer">
             <div className="meal-times-page__status-info">
+              {changed && hasClientErrors && (
+                <span className="meal-times-page__status-text warning">
+                  <AlertCircle size={16} /> Kiểm tra lại các ô báo lỗi trước khi lưu.
+                </span>
+              )}
+              {changed && !hasClientErrors && (
+                <span className="meal-times-page__status-text warning">
+                  <AlertCircle size={16} /> Có thay đổi chưa lưu. Nhấn &quot;Lưu cấu hình&quot; để áp dụng.
+                </span>
+              )}
               {!changed && hasConfigured && (
                 <span className="meal-times-page__status-text success">
-                  <CheckCircle2 size={16} /> Toàn bộ khung giờ vận hành hiện tại
-                  đã được cấu hình và đang áp dụng.
+                  <CheckCircle2 size={16} /> Cấu hình đã lưu đang được áp dụng.
                 </span>
               )}
-              {changed && (
-                <span className="meal-times-page__status-text warning">
-                  <AlertCircle size={16} /> Có thay đổi chưa lưu. Nhấn "Lưu cấu
-                  hình" để áp dụng cho vận hành toàn trường.
-                </span>
-              )}
-              {!hasConfigured && !changed && (
-                <span>
-                  Để trống ca mà trường không tổ chức. Thay đổi áp dụng cho các
-                  kế hoạch sau khi lưu.
-                </span>
-              )}
+              {!changed && !hasConfigured && <span>Chưa có mốc nào được thiết lập.</span>}
             </div>
             <div className="meal-times-page__actions">
               {changed && (
                 <Button
+                  type="button"
                   variant="outlined"
                   color="inherit"
                   disabled={saving}
@@ -323,22 +272,12 @@ function MealServingTimes() {
                 </Button>
               )}
               <Button
+                type="submit"
                 variant="contained"
-                disabled={
-                  saving || !changed || !orderedMeals || !orderedDelivery
-                }
-                onClick={save}
-                startIcon={
-                  !changed && hasConfigured ? (
-                    <CheckCircle2 size={16} />
-                  ) : undefined
-                }
+                disabled={!canSave}
+                startIcon={!changed && hasConfigured ? <CheckCircle2 size={16} /> : undefined}
               >
-                {saving
-                  ? "Đang lưu..."
-                  : !changed && hasConfigured
-                    ? "Đã lưu cấu hình"
-                    : "Lưu cấu hình"}
+                {saving ? "Đang lưu..." : !changed && hasConfigured ? "Đã lưu cấu hình" : "Lưu cấu hình"}
               </Button>
             </div>
           </div>
