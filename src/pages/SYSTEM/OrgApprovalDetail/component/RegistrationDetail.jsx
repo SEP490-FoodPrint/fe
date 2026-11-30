@@ -121,7 +121,6 @@ export default function RegistrationDetail() {
         kind="registrations"
         recordId={request.id}
         title="Niêm phong hồ sơ trên blockchain"
-        canVerify={permissions.includes("registration.view")}
         canAnchor={permissions.includes("registration.approve")}
         refreshKey={request.updated_at}
       />

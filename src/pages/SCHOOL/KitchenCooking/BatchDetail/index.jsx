@@ -14,6 +14,7 @@ import { StoreContext } from "src/contexts";
 import BlockchainProofCard from "src/components/BlockchainProof/BlockchainProofCard";
 import notice from "src/components/Notice";
 import KitchenService from "src/services/KitchenService";
+import { isSealedError } from "src/services/BlockchainProofService/seal";
 import { adaptBatchDetail, canRecordBatchSample } from "src/services/KitchenService/adapter";
 import BatchDetailHeader from "./component/BatchDetailHeader";
 import BatchDishesCard from "./component/BatchDishesCard";
@@ -31,7 +32,7 @@ export default function KitchenBatchDetail() {
   const { userStore } = useContext(StoreContext) || {};
   const permissions = userStore?.user?.permissions || [];
   const canSeeProof = permissions.includes("traceability.view");
-  const canVerifyProof = permissions.includes("traceability.verify");
+  const canAnchorProof = permissions.includes("traceability.verify");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -159,6 +160,13 @@ export default function KitchenBatchDetail() {
       const refreshed = await fetchBatch();
       if (canRecordBatchSample(refreshed)) setIsSampleOpen(true);
     } catch (err) {
+      if (isSealedError(err)) {
+        // Mẫu của món này đã được lưu (và niêm phong) trước đó: tải lại để thấy bản đã chốt.
+        setIsSampleOpen(false);
+        notice({ msg: err.message, type: "warning" });
+        await fetchBatch();
+        return;
+      }
       notice({
         msg: err.message || "Không thể ghi nhận lưu mẫu thực phẩm.",
         isSuccess: false,
@@ -290,8 +298,7 @@ export default function KitchenBatchDetail() {
               kind="cooking-batches"
               recordId={batchData.id}
               title="Niêm phong mẻ nấu"
-              canVerify={canVerifyProof}
-              canAnchor={canVerifyProof}
+              canAnchor={canAnchorProof}
             />
             {(batchData.retainedFoodSamples || [])
               .filter((sample) => sample?.id)
@@ -303,8 +310,7 @@ export default function KitchenBatchDetail() {
                     kind="retained-samples"
                     recordId={sample.id}
                     title={`Niêm phong mẫu lưu${dish?.name ? ` – ${dish.name}` : ""}`}
-                    canVerify={canVerifyProof}
-                    canAnchor={canVerifyProof}
+                    canAnchor={canAnchorProof}
                     refreshKey={sample.disposedAt || sample.updatedAt || ""}
                   />
                 );

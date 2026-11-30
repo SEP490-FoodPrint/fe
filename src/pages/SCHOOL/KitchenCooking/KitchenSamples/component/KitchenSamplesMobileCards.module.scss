@@ -281,26 +281,6 @@
   }
 }
 
-.actionUpdateBtn {
-  height: 44px; // Mobile touch target >= 44px
-  padding: 0 12px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-radius: 6px;
-  border: 1px solid var(--border-default, #e2e8f0);
-  background-color: #ffffff;
-  color: #475569;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-
-  &:hover {
-    background-color: #f8fafc;
-  }
-}
-
 .actionDisposeBtn {
   height: 44px; // Mobile touch target >= 44px
   padding: 0 14px;

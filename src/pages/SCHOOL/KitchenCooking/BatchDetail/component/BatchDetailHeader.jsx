@@ -10,6 +10,7 @@ import {
   CookingPot,
 } from "lucide-react"
 import ROUTER from "src/router/ROUTER"
+import SealBadge from "src/components/SealBadge"
 import { BATCH_STATUSES } from "src/services/KitchenService/adapter"
 import styles from "./BatchDetailHeader.module.scss"
 import { isVietnamWeekend, WEEKEND_LOCK_MESSAGE } from "src/utils/weekend"
@@ -97,6 +98,7 @@ export default function BatchDetailHeader({
             <span className={styles.batchCode}>#{batchData?.code || "—"}</span>
           </div>
           {getStatusBadge()}
+          <SealBadge seal={batchData?.seal} fallback={isCompleted} />
           {cutAwaitingRound2 && (
             <span className={`${styles.statusBadge} ${styles.statusDraft}`}>
               Đã cắt mẫu, sẽ bù ở Đợt 2

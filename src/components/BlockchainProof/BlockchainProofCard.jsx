@@ -2,19 +2,18 @@ import React, { useCallback, useEffect, useRef, useState } from "react"
 import PropTypes from "prop-types"
 import { Button, Card, CircularProgress, Collapse } from "@mui/material"
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, ExternalLink, FileText, RefreshCw,
-  ShieldAlert, ShieldCheck, ShieldEllipsis, ShieldQuestion, XCircle,
+  AlertTriangle, ChevronDown, ExternalLink, RefreshCw,
+  ShieldAlert, ShieldCheck, ShieldEllipsis, ShieldQuestion,
 } from "lucide-react"
 import BlockchainProofService from "src/services/BlockchainProofService"
 import {
-  CHECK_STATES, DOCUMENT_STATES, SEAL_STATES, firstUnconfirmed, latestConfirmed, sealState, shortHash,
+  SEAL_STATES, firstUnconfirmed, latestConfirmed, sealState, shortHash,
 } from "src/services/BlockchainProofService/adapter"
 import styles from "./BlockchainProofCard.module.scss"
 
 const POLL_MS = 8000
 const MAX_POLLS = 15
 const SEAL_ICONS = { NONE: ShieldQuestion, PENDING: ShieldEllipsis, FAILED: ShieldAlert, CONFIRMED: ShieldCheck }
-const RESULT_ICONS = { success: CheckCircle2, error: XCircle, warning: AlertTriangle, neutral: AlertTriangle }
 
 function formatTime(value) {
   if (!value) return "—"
@@ -27,17 +26,17 @@ function formatTime(value) {
 /**
  * Shows whether a record is sealed on the blockchain, in plain language.
  * Hidden when the viewer has no permission (403) so pages can mount it unconditionally.
+ * No integrity check here: sealed data cannot be edited (be/specs/sealed-record-lock).
  */
 export default function BlockchainProofCard({
-  kind, recordId = null, title = "Niêm phong blockchain", canVerify = false, canAnchor = false, refreshKey = null,
+  kind, recordId = null, title = "Niêm phong blockchain", canAnchor = false, refreshKey = null,
 }) {
   const [versions, setVersions] = useState([])
   const [loading, setLoading] = useState(true)
   const [hidden, setHidden] = useState(false)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(null)
-  const [check, setCheck] = useState(null)
-  const [checkError, setCheckError] = useState("")
+  const [actionError, setActionError] = useState("")
   const [open, setOpen] = useState(false)
   const [reload, setReload] = useState(0)
   const polls = useRef(0)
@@ -64,8 +63,7 @@ export default function BlockchainProofCard({
     let timer = null
     polls.current = 0
     setLoading(true)
-    setCheck(null)
-    setCheckError("")
+    setActionError("")
     const tick = async () => {
       const rows = await load(controller.signal)
       // Keep refreshing while the transaction is on its way, then stop.
@@ -85,42 +83,21 @@ export default function BlockchainProofCard({
   const SealIcon = SEAL_ICONS[state]
   const confirmed = latestConfirmed(versions)
   const retry = firstUnconfirmed(versions)
-  const lastCheck = versions
-    .filter(item => item.verifiedAt)
-    .sort((a, b) => new Date(b.verifiedAt) - new Date(a.verifiedAt))[0]
   const headingId = `proof-${kind}-${recordId}`
-
-  const runCheck = async () => {
-    if (!confirmed) return
-    setBusy("verify")
-    setCheckError("")
-    try {
-      const result = await BlockchainProofService.verify(kind, confirmed.id)
-      setCheck(result)
-      setVersions(rows => rows.map(row => (row.id === result.id ? { ...row, ...result } : row)))
-    } catch (err) {
-      setCheckError(err.message)
-    } finally {
-      setBusy(null)
-    }
-  }
 
   const runAnchor = async () => {
     if (!retry) return
     setBusy("anchor")
-    setCheckError("")
+    setActionError("")
     try {
       await BlockchainProofService.anchor(kind, retry.id)
     } catch (err) {
-      setCheckError(err.message)
+      setActionError(err.message)
     } finally {
       setBusy(null)
       setReload(value => value + 1)
     }
   }
-
-  const checkState = check ? CHECK_STATES[check.verificationStatus] || CHECK_STATES.FAILED : null
-  const ResultIcon = checkState ? RESULT_ICONS[checkState.tone] : null
 
   return (
     <Card component="section" variant="outlined" className={styles.card} aria-labelledby={headingId} aria-busy={loading}>
@@ -151,52 +128,17 @@ export default function BlockchainProofCard({
             <dl className={styles.facts}>
               <div><dt>Niêm phong lúc</dt><dd>{formatTime(confirmed?.recordedAt)}</dd></div>
               <div><dt>Số lần ghi nhận</dt><dd>{versions.length}</dd></div>
-              <div>
-                <dt>Kiểm tra gần nhất</dt>
-                <dd>{lastCheck ? <>{CHECK_STATES[lastCheck.verificationStatus]?.label} <span className={styles.subtle}>· {formatTime(lastCheck.verifiedAt)}</span></> : "Chưa kiểm tra"}</dd>
-              </div>
             </dl>
           )}
 
-          {check && checkState && (
-            <div className={`${styles.result} ${styles[checkState.tone]}`} role="status">
-              <div className={styles.resultHead}>
-                <ResultIcon size={18} aria-hidden="true" />
-                <div>
-                  <strong>{checkState.label}</strong>
-                  {check.verificationResult && <p>{check.verificationResult}</p>}
-                </div>
-              </div>
-              {check.documents?.length > 0 && (
-                <ul className={styles.files} aria-label="Đối chiếu từng tệp minh chứng">
-                  {check.documents.map(document => {
-                    const status = DOCUMENT_STATES[document.status] || DOCUMENT_STATES.NO_HASH
-                    return (
-                      <li key={document.id || document.fileName}>
-                        <FileText size={16} aria-hidden="true" />
-                        <span className={styles.fileName}>{document.fileName}</span>
-                        <span className={`${styles.pill} ${styles[status.tone]}`}>{status.label}</span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
-          {checkError && (
+          {actionError && (
             <div className={`${styles.notice} ${styles.warning}`} role="alert">
-              <AlertTriangle size={18} aria-hidden="true" /><span>{checkError}</span>
+              <AlertTriangle size={18} aria-hidden="true" /><span>{actionError}</span>
             </div>
           )}
 
           {(versions.length > 0) && (
             <div className={styles.actions}>
-              {canVerify && confirmed && (
-                <Button variant="contained" onClick={runCheck} disabled={Boolean(busy)}
-                  startIcon={busy === "verify" ? <CircularProgress size={14} color="inherit" /> : <ShieldCheck size={18} />}>
-                  {busy === "verify" ? "Đang đối chiếu…" : "Kiểm tra toàn vẹn"}
-                </Button>
-              )}
               {canAnchor && state === "FAILED" && retry && (
                 <Button variant="outlined" onClick={runAnchor} disabled={Boolean(busy)} startIcon={<RefreshCw size={18} />}>
                   {busy === "anchor" ? "Đang gửi lại…" : "Gửi lại lên blockchain"}
@@ -231,9 +173,6 @@ export default function BlockchainProofCard({
                             : shortHash(version.transactionHash)}
                         </dd>
                       </div>
-                      {version.verificationStatus !== "NOT_VERIFIED" && (
-                        <div><dt>Kiểm tra</dt><dd>{CHECK_STATES[version.verificationStatus]?.label} <span className={styles.subtle}>· {formatTime(version.verifiedAt)}</span></dd></div>
-                      )}
                       {version.transactionStatus === "FAILED" && version.lastError && (
                         <div className={styles.wide}><dt>Lỗi</dt><dd>{version.lastError}</dd></div>
                       )}
@@ -253,7 +192,6 @@ BlockchainProofCard.propTypes = {
   kind: PropTypes.oneOf(["deliveries", "cooking-batches", "retained-samples", "registrations"]).isRequired,
   recordId: PropTypes.string,
   title: PropTypes.string,
-  canVerify: PropTypes.bool,
   canAnchor: PropTypes.bool,
   refreshKey: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
 }

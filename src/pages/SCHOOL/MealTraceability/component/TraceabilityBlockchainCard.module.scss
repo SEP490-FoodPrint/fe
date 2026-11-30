@@ -489,22 +489,6 @@
   margin: 0;
 }
 
-.badgeCheckStatus {
-  display: inline-flex;
-  align-items: center;
-  font-size: 12px;
-  font-weight: var(--font-medium, 500);
-  padding: 2px 10px;
-  border-radius: var(--radius-full, 9999px);
-  background: var(--neutral-200, #e8eeeb);
-  color: var(--neutral-700, #52635c);
-
-  &.verified {
-    background: var(--green-50, #e8f5f1);
-    color: var(--green-700, #08604d);
-    border: 1px solid var(--green-300, #65bea6);
-  }
-}
 
 .detailList {
   display: flex;
@@ -555,11 +539,6 @@
   border-color: var(--neutral-300, #dce5e0);
 }
 
-.badgeCheckStatus.mismatch {
-  background: var(--color-error-bg);
-  color: var(--color-error);
-  border: 1px solid var(--color-error-border);
-}
 
 .recordBlock + .recordBlock {
   margin-top: 12px;
@@ -626,8 +605,3 @@
   }
 }
 
-.errorNote {
-  font-size: 13px;
-  color: var(--color-error);
-  margin: 4px 0 0;
-}

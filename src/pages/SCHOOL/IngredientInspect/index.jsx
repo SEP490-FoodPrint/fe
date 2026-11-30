@@ -25,6 +25,8 @@ import DeliveryEmptyState from "./component/DeliveryEmptyState"
 import DeliveryDetailView from "./component/DeliveryDetailView"
 import DeliveryApprovalModal from "./component/DeliveryApprovalModal"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
+import notice from "src/components/Notice"
+import { isSealedError } from "src/services/BlockchainProofService/seal"
 import styles from "./index.module.scss"
 
 const getTodayDateString = () => {
@@ -213,12 +215,28 @@ export default function IngredientInspect() {
   const submitApproval = async (decision, reason, photo) => {
     if (!deliveryForApproval) return
     const version = selectionRevision.current
-    const result = await decideDeliveryInspection(
-      deliveryForApproval.id,
-      decision,
-      reason,
-      photo,
-    )
+    let result
+    try {
+      result = await decideDeliveryInspection(
+        deliveryForApproval.id,
+        decision,
+        reason,
+        photo,
+      )
+    } catch (failure) {
+      if (!isSealedError(failure)) throw failure
+      // Biên bản đã được chốt ở máy khác: đóng form và tải lại để thấy kết quả đã niêm phong.
+      setDeliveryForApproval(null)
+      notice({ msg: failure.message, type: "warning" })
+      setRevision(value => value + 1)
+      try {
+        const refreshed = await getDeliveryInspection(deliveryForApproval.id)
+        if (version === selectionRevision.current) setSelectedDelivery(refreshed)
+      } catch {
+        setError("Tải lại trang để xem kết quả mới nhất.")
+      }
+      return
+    }
     setDeliveryForApproval(null)
     setCancelToast(Boolean(result.cancellationNotice))
     setRevision(value => value + 1)

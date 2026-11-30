@@ -7,6 +7,7 @@ import {
   Dialog, DialogActions, DialogContent, DialogTitle, ToggleButton, ToggleButtonGroup,
 } from "@mui/material";
 import { BarChart3, CheckCircle2, ChevronDown, GraduationCap, Info } from "lucide-react";
+import SealBadge from "src/components/SealBadge";
 import ClassAllocationDetailModal from "./ClassAllocationDetailModal";
 import styles from "./AllocationDetails.module.scss";
 
@@ -455,6 +456,7 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
               ? mealDistribution.message || NO_DATA_TEXT
               : "Hoàn tất phân bổ đủ suất của bữa này trước khi xác nhận giao."}
           </span>
+          <SealBadge seal={mealDistribution?.seal} fallback={delivered} />
         </div>
 
         <Button

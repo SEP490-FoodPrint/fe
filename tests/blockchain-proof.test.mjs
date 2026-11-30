@@ -5,6 +5,7 @@ import {
 } from "../src/services/BlockchainProofService/adapter.js"
 import { apiAnchorProofVersion, apiGetGradeChain, apiGetProofVersions, apiGetPublicGradeChain, apiGetPublicGradeMeals, apiVerifyProofVersion } from "../src/services/BlockchainProofService/urls.js"
 import { classLabel, gradeLabel, gradeMeal, mealChain, parseMealKey, readableResult } from "../src/services/BlockchainProofService/chainAdapter.js"
+import { isSealed, isSealedError, sealLabel } from "../src/services/BlockchainProofService/seal.js"
 
 const row = (version, transactionStatus, extra = {}) => proofVersion({
   id: `00000000-0000-4000-8000-00000000000${version}`,
@@ -213,4 +214,28 @@ test("classes without a grade are traced together", () => {
   assert.equal(chain.meal.gradeLabel, "Chưa xếp khối")
   assert.equal(chain.stops.at(-1).title, "Phát suất ăn cho các lớp chưa xếp khối")
   assert.equal(chain.stops.at(-1).expectsProof, true)
+})
+
+test("seal flag wins over the status fallback", () => {
+  assert.equal(isSealed({ sealed: true }), true)
+  assert.equal(isSealed({ sealed: false }, true), false)
+  assert.equal(isSealed(null, true), true)
+  assert.equal(isSealed(undefined), false)
+})
+
+test("seal label follows the transaction status", () => {
+  assert.deepEqual(sealLabel({ sealed: true, transactionStatus: "CONFIRMED" }), { tone: "success", label: "Đã niêm phong" })
+  assert.equal(sealLabel({ sealed: true, transactionStatus: "SUBMITTED" }).tone, "info")
+  assert.equal(sealLabel({ sealed: true, transactionStatus: "PREPARED" }).tone, "info")
+  assert.equal(sealLabel({ sealed: true, transactionStatus: "FAILED" }).tone, "warning")
+  // Blockchain off: locked without a proof.
+  assert.deepEqual(sealLabel({ sealed: true, transactionStatus: null }), { tone: "neutral", label: "Đã chốt" })
+})
+
+test("only a 409 with the sealed code is a sealed error", () => {
+  const response = (status, error) => ({ response: { status, data: { message: "x", error } } })
+  assert.equal(isSealedError(response(409, { code: "SEALED_RECORD" })), true)
+  assert.equal(isSealedError(response(409, { code: "ALLOCATION_STALE" })), false)
+  assert.equal(isSealedError(response(400, { code: "SEALED_RECORD" })), false)
+  assert.equal(isSealedError(new Error("offline")), false)
 })

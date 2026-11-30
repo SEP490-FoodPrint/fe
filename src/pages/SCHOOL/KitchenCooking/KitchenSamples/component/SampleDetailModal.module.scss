@@ -365,27 +365,6 @@
   }
 }
 
-.editBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 6px;
-  border: 1px solid var(--border-default, #cbd5e1);
-  background-color: #ffffff;
-  color: #334155;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.12s ease;
-
-  &:hover {
-    background-color: #f8fafc;
-    color: #0f172a;
-  }
-}
-
 .disposeBtn {
   display: inline-flex;
   align-items: center;

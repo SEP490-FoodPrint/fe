@@ -675,6 +675,8 @@ function adaptDeliveryDetail(row = {}) {
     items: Array.isArray(row.items) ? row.items.map(adaptDeliveryItem) : [],
     topUpLots: Array.isArray(row.topUpLots) ? row.topUpLots : [],
     topUpReadiness: Array.isArray(row.topUpReadiness) ? row.topUpReadiness : [],
+    // Khóa sửa khai báo sau khi xác nhận xuất hàng (be/specs/sealed-record-lock).
+    declarationSeal: row.declarationSeal ?? null,
   }
 }
 
