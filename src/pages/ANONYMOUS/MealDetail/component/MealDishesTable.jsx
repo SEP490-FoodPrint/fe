@@ -1,7 +1,6 @@
 import React from "react";
 import PropTypes from "prop-types";
 import { ChevronRight } from "lucide-react";
-import logo from "src/assets/images/logo.png";
 import styles from "./MealDishesTable.module.scss";
 
 const cleanPortion = (value) =>
@@ -14,7 +13,6 @@ function MealPanel({
   variant,
   emptyText,
   onOpenDishModal,
-  onTraceDish,
 }) {
   const swooshGradId = `meal-swoosh-${variant}`;
   const waveGradId = `meal-wave-${variant}`;
@@ -89,9 +87,6 @@ function MealPanel({
           {dishes.map((dish, index) => {
             const alt = dish.alternativeDish;
             const altPortion = alt?.portion ? cleanPortion(alt.portion) : "";
-            const traceLabel = onTraceDish
-              ? `Truy xuất nguồn gốc món ${dish.name}`
-              : "Chọn khối để truy xuất nguồn gốc món";
 
             return (
               <li key={dish.id || `${mealType}-${index}`} className={styles.dishRow}>
@@ -99,7 +94,7 @@ function MealPanel({
                   <button
                     type="button"
                     className={styles.dishLink}
-                    onClick={() => onOpenDishModal && onOpenDishModal(dish)}
+                    onClick={() => onOpenDishModal?.(dish, mealType, dish)}
                     title="Bấm để xem chi tiết nguyên liệu món ăn này"
                   >
                     <span className={styles.dishName}>{dish.name}</span>
@@ -112,7 +107,7 @@ function MealPanel({
                       <button
                         type="button"
                         className={styles.substituteLink}
-                        onClick={() => onOpenDishModal && onOpenDishModal(alt)}
+                        onClick={() => onOpenDishModal?.(alt, mealType, dish)}
                         title={`Bấm để xem nguyên liệu món thay thế${alt.allergyGroup ? ` (Nhóm dị ứng: ${alt.allergyGroup})` : ""}`}
                       >
                         ({alt.name}
@@ -122,25 +117,7 @@ function MealPanel({
                   )}
                 </div>
 
-                {/* Bên phải: Định lượng + Nút truy xuất (biểu tượng + chữ Truy xuất nhảy nhẹ) */}
-                <div className={styles.dishActions}>
-                  <span className={styles.portionBadge}>{cleanPortion(dish.portion)}</span>
-
-                  <button
-                    type="button"
-                    className={styles.dishTraceAction}
-                    disabled={!onTraceDish}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (onTraceDish) onTraceDish(dish, mealType);
-                    }}
-                    title={traceLabel}
-                    aria-label={traceLabel}
-                  >
-                    <img src={logo} alt="" className={styles.traceLogo} width={18} height={18} />
-                    <span className={styles.traceText}>Truy xuất</span>
-                  </button>
-                </div>
+                <span className={styles.portionBadge}>{cleanPortion(dish.portion)}</span>
               </li>
             );
           })}
@@ -157,14 +134,12 @@ MealPanel.propTypes = {
   variant: PropTypes.oneOf(["lunch", "afternoon"]).isRequired,
   emptyText: PropTypes.string.isRequired,
   onOpenDishModal: PropTypes.func.isRequired,
-  onTraceDish: PropTypes.func,
 };
 
 function MealDishesTable({
   lunchDishes,
   snackDishes,
   onOpenDishModal,
-  onTraceDish,
 }) {
   return (
     <div className={styles.cardContainer}>
@@ -177,7 +152,6 @@ function MealDishesTable({
           variant="lunch"
           emptyText="Chưa có món cho bữa trưa."
           onOpenDishModal={onOpenDishModal}
-          onTraceDish={onTraceDish}
         />
 
         <MealPanel
@@ -187,7 +161,6 @@ function MealDishesTable({
           variant="afternoon"
           emptyText="Chưa có món cho bữa xế."
           onOpenDishModal={onOpenDishModal}
-          onTraceDish={onTraceDish}
         />
       </div>
     </div>
@@ -214,13 +187,11 @@ MealDishesTable.propTypes = {
     }),
   ),
   onOpenDishModal: PropTypes.func.isRequired,
-  onTraceDish: PropTypes.func,
 };
 
 MealDishesTable.defaultProps = {
   lunchDishes: [],
   snackDishes: [],
-  onTraceDish: null,
 };
 
 export default MealDishesTable;

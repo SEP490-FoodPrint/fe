@@ -87,11 +87,13 @@ const reviewRequest = async (id, body) => {
   const rejectionReason = body.rejection_reason?.trim() || null
   if (body.status === "REJECTED" && !rejectionReason) throw new Error("Vui lòng nhập lý do từ chối hồ sơ.")
   if (rejectionReason && rejectionReason.length > 4000) throw new Error("Lý do từ chối tối đa 4000 ký tự.")
+  const schoolCode = body.status === "APPROVED" && body.school_code?.trim()
   const response = checkResponse(await http.post(
     body.status === "APPROVED" ? apiApproveRegistrationRequest(id) : apiRejectRegistrationRequest(id),
     {
       expectedReviewVersion: readReviewVersion(body.expected_review_version),
       ...(body.status === "REJECTED" ? { rejectionReason } : {}),
+      ...(schoolCode ? { schoolCode } : {}),
     },
     { notifyOnError: false },
   ))
