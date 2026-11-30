@@ -25,7 +25,7 @@ export default function DeliveryStatsRail({ stats, onFilterBatchType, activeBatc
     },
     {
       id: "COMPLETED",
-      label: "Đã duyệt 4/4 & Vào bếp",
+      label: "Đã duyệt & Vào bếp",
       count: stats.completedCount || 0,
 
     },

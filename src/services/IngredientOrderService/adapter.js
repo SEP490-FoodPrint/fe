@@ -5,7 +5,7 @@ import { batchTypeOf } from "../../utils/supplyBatch";
 
 export const HANDLING_TYPES = {
   DRY_STOCK: {
-    label: "Kho khô",
+    label: "Đồ lưu kho",
     color: "#b45309",
     bg: "#fef3c7",
     note: "Lưu kho dài ngày (gạo, muối, gia vị...)",
@@ -265,11 +265,11 @@ export function adaptDeliveryItem(item) {
   // 4. Nhãn trạng thái tiếng Việt
   const statusLabels = {
     RECEIVED: "Đã nhận hàng & Vào bếp",
-    COMPLETED: "4/4 Đã duyệt & Bàn giao bếp",
-    APPROVED: "4/4 Đã duyệt & Bàn giao bếp",
+    COMPLETED: "Đã duyệt & Bàn giao bếp",
+    APPROVED: "Đã duyệt & Bàn giao bếp",
     ARRIVED: "Đã đến cổng - Chờ kiểm tra",
-    PENDING_APPROVAL: "Đang kiểm tra 4 bên",
-    INSPECTING: "Đang kiểm tra 4 bên",
+    PENDING_APPROVAL: "Đang kiểm tra các bên",
+    INSPECTING: "Đang kiểm tra các bên",
     IN_TRANSIT: "NCC đang vận chuyển",
     CREATED: "Chờ NCC xác nhận",
     SENT: "Chờ NCC xác nhận",
