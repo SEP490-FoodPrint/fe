@@ -1,7 +1,6 @@
 import { batchSampleProgress } from "src/services/KitchenService/adapter";
 import React, { useMemo } from "react";
 import PropTypes from "prop-types";
-import MenuScopeSelect from "src/components/MenuScopeSelect";
 import {
   Calendar,
   Clock,
@@ -17,7 +16,6 @@ import {
 import styles from "./CreateBatchKanban.module.scss";
 import { batchDisplayName, withDishLotNumbers } from "../batchLabel";
 import useKanbanDrag from "./useKanbanDrag";
-import KitchenProgressStrip from "./KitchenProgressStrip";
 import { isVietnamWeekend, WEEKEND_LOCK_MESSAGE } from "src/utils/weekend";
 
 const COLUMNS = [
@@ -59,12 +57,6 @@ export default function CreateBatchKanban({
   mealTimes = null,
   onSelectMeal,
   mealLocked = false,
-  gradeMenus = [],
-  grades = [],
-  gradeValue = "",
-  gradeMenuId = "",
-  onGradeChange,
-  gradeDisabled = false,
   emptyState = null,
   onOpenDetail,
   onOpenPlanModal,
@@ -75,8 +67,6 @@ export default function CreateBatchKanban({
   submittingId = null,
   actionLoadingId = null,
   locked = isVietnamWeekend(),
-  dayProgress = null,
-  onPickProgress,
 }) {
   const today = new Date();
   const dayNames = [
@@ -266,23 +256,13 @@ export default function CreateBatchKanban({
             <ChevronDown size={14} className={styles.selectArrow} aria-hidden="true" />
           </div>
           )}
-          <MenuScopeSelect menus={gradeMenus} grades={grades} gradeValue={gradeValue} value={gradeMenuId} onChange={onGradeChange} disabled={gradeDisabled} />
         </div>
       </div>
 
-      {locked ? (
+      {locked && (
         <div className={styles.weekendNotice} role="status">
           {WEEKEND_LOCK_MESSAGE}
         </div>
-      ) : (
-        <KitchenProgressStrip
-          progress={dayProgress}
-          mealTimes={mealTimes}
-          selectedMeal={selectedMeal}
-          onlyCurrent={mealLocked}
-          activeMenuId={gradeMenuId}
-          onPick={onPickProgress}
-        />
       )}
 
       {emptyState ? emptyState : <>
@@ -487,12 +467,6 @@ CreateBatchKanban.propTypes = {
   mealTimes: PropTypes.shape({ lunch: PropTypes.string, afternoon: PropTypes.string }),
   onSelectMeal: PropTypes.func,
   mealLocked: PropTypes.bool,
-  gradeMenus: PropTypes.arrayOf(PropTypes.object),
-  grades: PropTypes.arrayOf(PropTypes.object),
-  gradeValue: PropTypes.string,
-  gradeMenuId: PropTypes.string,
-  onGradeChange: PropTypes.func,
-  gradeDisabled: PropTypes.bool,
   emptyState: PropTypes.node,
   onOpenDetail: PropTypes.func,
   onOpenPlanModal: PropTypes.func,
@@ -503,6 +477,4 @@ CreateBatchKanban.propTypes = {
   submittingId: PropTypes.string,
   actionLoadingId: PropTypes.string,
   locked: PropTypes.bool,
-  dayProgress: PropTypes.object,
-  onPickProgress: PropTypes.func,
 };

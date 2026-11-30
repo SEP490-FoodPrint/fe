@@ -1,22 +1,19 @@
 import { hasMealWindow, mealByTime, mealWindowBlock } from "src/utils/mealWindow";
-import { formatLargeQuantity } from "src/utils/quantity"
 import useConfirmAction from "../CreateBatch/component/useConfirmAction";
 import { batchDisplayName } from "../CreateBatch/batchLabel";
 import InlineError from "src/components/InlineError"
-import { formatSmallQuantity } from "src/utils/quantity"
 import CookingProgressPreview from "../CreateBatch/CookingProgressPreview";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import FoodPrintLoading from "src/components/FoodPrintLoading";
 import notice from "src/components/Notice";
 import ROUTER from "src/router/ROUTER";
-import MenuService from "src/services/MenuService";
 import KitchenService from "src/services/KitchenService";
 import { adaptBatchDetail } from "src/services/KitchenService/adapter";
 import CreateBatchSeparateHeader from "./component/CreateBatchSeparateHeader";
 import CreateBatchKanban from "../CreateBatch/component/CreateBatchKanban";
 import CreateBatchDetailModal from "../CreateBatch/component/CreateBatchDetailModal";
-import { splitRoundBatches } from "../CreateBatch/roundBatches";
+import { loadTodayKitchenData } from "../CreateBatch/todayKitchenData";
 import RetainedSampleModal from "../BatchDetail/component/RetainedSampleModal";
 import styles from "./index.module.scss";
 
@@ -34,14 +31,6 @@ function CreateBatchSeparatePage() {
   const [hasApprovedMenu, setHasApprovedMenu] = useState(false);
   const [selectedMeal, setSelectedMeal] = useState(() => mealByTime(null));
   const manualMealRef = useRef(false);
-  const [menuId, setMenuId] = useState("");
-  const [gradeId, setGradeId] = useState("");
-  const [grades, setGrades] = useState([]);
-  const [gradeError, setGradeError] = useState("");
-  useEffect(() => { let active = true; MenuService.getContext({ forceRefresh: true }).then(data => { if (active) setGrades(data.grades || []) }).catch(error => { if (active) setGradeError(error.message) }); return () => { active = false } }, []);
-  const [menuOptions, setMenuOptions] = useState([]);
-  // Tiến độ hôm nay của mọi khối để cảnh báo khối/bữa chưa nấu xong
-  const [dayProgress, setDayProgress] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [submittingId, setSubmittingId] = useState(null);
@@ -101,7 +90,7 @@ function CreateBatchSeparatePage() {
   const [isSampleModalOpen, setIsSampleModalOpen] = useState(false);
   const [sampleLoading, setSampleLoading] = useState(false);
 
-  // Tải danh sách món ăn từ thực đơn đã duyệt hôm nay
+  // Tải danh sách món ăn từ thực đơn đã duyệt hôm nay (gộp toàn trường, không tách khối)
   const loadTodayData = useCallback(async (signal) => {
     setLoading(true);
     setLoadError("");
@@ -110,126 +99,14 @@ function CreateBatchSeparatePage() {
       const pad = (n) => String(n).padStart(2, "0");
       const todayISO = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
 
-      const [scheduleRes, batchesRes] = await Promise.all([
-        MenuService.getWeekSchedule(todayISO, menuId ? { menuId } : {}),
-        KitchenService.getAllBatches({ date: todayISO }),
-      ]);
+      const result = await loadTodayKitchenData(todayISO, signal);
+      if (!result || signal?.aborted) return;
 
-      if (signal?.aborted) return;
-      setMenuOptions(scheduleRes?.data?.availableMenus || []);
-      KitchenService.getDayProgress({ signal })
-        .then((progress) => { if (!signal?.aborted) setDayProgress(progress); })
-        .catch(() => { if (!signal?.aborted) setDayProgress(null); });
-      const dayIds = new Set((scheduleRes?.data?.days || []).map((day) => day.menuDayId).filter(Boolean));
-      const existingBatches = (batchesRes?.items || []).filter((batch) => dayIds.has(batch.menuDayId));
-      const todayDay = scheduleRes?.data?.days?.find((d) => d.date === todayISO);
-      const demandByMeal = {};
-      const allTodayDishes = [];
-      const approved = todayDay?.status === "APPROVED" && Boolean(todayDay.meals);
-      setHasApprovedMenu(approved);
-
-      if (todayDay?.status === "APPROVED" && todayDay.meals) {
-        await Promise.all(
-          ["LUNCH", "AFTERNOON"]
-            .filter((type) => (todayDay.meals[type]?.allDishes || todayDay.meals[type]?.dishes || []).length)
-            .map(async (type) => {
-              demandByMeal[type] = await MenuService.getMealRequirements(
-                todayDay.menuDayId,
-                type
-              );
-            })
-        );
-
-        const lunchDishes = todayDay.meals.LUNCH?.allDishes || todayDay.meals.LUNCH?.dishes || [];
-        lunchDishes.forEach((d, idx) => {
-          allTodayDishes.push({
-            id: d.id || d.dishId || `dish-lunch-${idx}`,
-            dishId: d.dishId || d.id,
-            menuDayId: todayDay.menuDayId,
-            mealType: "lunch",
-            mealName: "Bữa trưa",
-            name: d.name,
-            portionStandard: demandByMeal.LUNCH?.dishPortions?.[d.dishId || d.id] ?? 0,
-            unfinalizedClasses: demandByMeal.LUNCH?.unfinalizedClasses || [],
-            ingredients: d.ingredients || [],
-          });
-        });
-
-        const afternoonDishes = todayDay.meals.AFTERNOON?.allDishes || todayDay.meals.AFTERNOON?.dishes || [];
-        afternoonDishes.forEach((d, idx) => {
-          allTodayDishes.push({
-            id: d.id || d.dishId || `dish-afternoon-${idx}`,
-            dishId: d.dishId || d.id,
-            menuDayId: todayDay.menuDayId,
-            mealType: "afternoon",
-            mealName: "Bữa xế",
-            name: d.name,
-            portionStandard: demandByMeal.AFTERNOON?.dishPortions?.[d.dishId || d.id] ?? 0,
-            unfinalizedClasses: demandByMeal.AFTERNOON?.unfinalizedClasses || [],
-            ingredients: d.ingredients || [],
-          });
-        });
-      }
-
-      // Dữ liệu chi tiết món trong lô là nguồn chính; hỗ trợ cả bản ghi cũ một món.
-      const formattedBatches = existingBatches.map((b) => {
-        const dishes = Array.isArray(b.dishes) && b.dishes.length
-          ? b.dishes
-          : b.dishId ? [{ dishId: b.dishId, name: b.Dish?.name || b.dishName, plannedPortions: b.plannedPortions }] : [];
-        const dishIds = dishes.map((dish) => dish.dishId).filter(Boolean);
-        const dishName = dishes.map((dish) => dish.name).filter(Boolean).join(", ") || b.Dish?.name || b.dishName || "";
-        const mealType = String(b.mealType || "").toLowerCase() === "afternoon" ? "afternoon" : "lunch";
-        const mealName = mealType === "afternoon" ? "Bữa xế" : "Bữa trưa";
-        const matchedDish = allTodayDishes.find(
-          (d) => dishIds.includes(d.dishId) && d.mealType === mealType
-        );
-        const lots = [
-          ...(b.cookingBatchLots || []),
-          ...dishes.flatMap((dish) => (dish.cookingBatchLots || []).map((lot) => ({ ...lot, dishId: lot.dishId || dish.dishId, dishName: dish.name }))),
-        ];
-        const uniqueLots = [...new Map(lots.map((lot) => [`${lot.dishId || ""}:${lot.ingredientLotId || lot.id}`, lot])).values()];
-
-        return {
-          id: b.id,
-          batchNumber: b.batchNumber ?? null,
-          batchCode: b.batchCode || "",
-          dishId: dishIds[0] || null,
-          batchDishIds: dishIds,
-          dishes,
-          dishName,
-          name: dishName,
-          mealType,
-          mealName,
-          portionStandard: b.plannedPortions || matchedDish?.portionStandard || 0,
-          plannedPortions: b.plannedPortions || 0,
-          status: b.status || "UNCONFIRMED",
-          confirmedAt: b.confirmedAt,
-          completedAt: b.completedAt,
-          cookingModeApplied: b.cookingModeApplied,
-          retainedFoodSamples: b.retainedFoodSamples || b.RetainedFoodSample || [],
-          ingredients: uniqueLots.length
-            ? uniqueLots.map((lot, idx) => ({
-                id: lot.ingredientLotId || idx,
-                name: lot.ingredientName || lot.IngredientLot?.DeliveryItem?.SupplyRequestItem?.IngredientEntry?.Ingredient?.name || lot.name || `Lô #${idx + 1}`,
-                code: lot.IngredientLot?.lotCode || lot.lotCode || "",
-                supplierName: lot.supplierName || "",
-                amount: lot.quantityUsed ? formatLargeQuantity(lot.quantityUsed, lot.unit) : "",
-                quantity: lot.quantityUsed,
-                cookedQuantity: lot.cookedQuantity,
-                unit: lot.unit || "kg",
-                dishId: lot.dishId,
-                dishName: lot.dishName,
-              }))
-            : (matchedDish?.ingredients || []),
-        };
-      });
-
-      // Lô theo đợt giao: chỉ lô chính thức vào kanban, món chưa có lô chính thức ở lại cột chờ.
-      const { pending, batches: kitchenBatches } = splitRoundBatches(formattedBatches, allTodayDishes);
-      setPendingDishes(pending);
-      setMealRequirements(demandByMeal);
-      setBatches(kitchenBatches);
-      return { pending };
+      setPendingDishes(result.pending);
+      setMealRequirements(result.mealRequirements);
+      setHasApprovedMenu(result.hasApprovedMenu);
+      setBatches(result.batches);
+      return { pending: result.pending };
     } catch (err) {
       console.warn("Lỗi tải tiến độ nấu riêng hôm nay:", err);
       if (!signal?.aborted) {
@@ -242,7 +119,7 @@ function CreateBatchSeparatePage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [menuId]);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -393,8 +270,8 @@ function CreateBatchSeparatePage() {
           title="Tiến độ chế biến"
           subtitle="Theo dõi lô nấu riêng do hệ thống lập theo đợt giao: nấu xong và lưu mẫu"
         />
-        {loadError || gradeError ? (
-          <InlineError messages={[loadError, gradeError]} />
+        {loadError ? (
+          <InlineError messages={[loadError]} />
         ) : loading ? (
           <div
             style={{
@@ -408,17 +285,7 @@ function CreateBatchSeparatePage() {
           </div>
         ) : (
           <CreateBatchKanban
-            gradeMenus={menuOptions}
-            grades={grades}
-            gradeValue={gradeId}
-            gradeMenuId={menuId}
-            onGradeChange={(id, selectedGrade) => { setGradeId(selectedGrade); setMenuId(id); }}
-            gradeDisabled={Boolean(submittingId || actionLoadingId)}
-            emptyState={gradeId && !menuOptions.some(menu => menu.gradeIds?.includes(gradeId) || !menu.gradeIds?.length) ? (
-          <p role="status">Khối này chưa có thực đơn trong tuần này.</p>
-        ) : menuOptions.length > 1 && !menuId ? (
-          <p role="status">Chọn khối để xem tiến độ chế biến riêng.</p>
-        ) : !hasAnyData && hasApprovedMenu ? (
+            emptyState={!hasAnyData && hasApprovedMenu ? (
           <p role="status" className={styles.portionWarning}>Chưa có nhu cầu suất ăn cần chế biến. Vui lòng kiểm tra việc chốt suất của các lớp.</p>
         ) : !hasAnyData ? (
           <div className="p-8 my-6 text-center bg-white rounded-xl border border-slate-200 shadow-sm">
@@ -448,12 +315,6 @@ function CreateBatchSeparatePage() {
             onOpenDetail={handleOpenDetail}
             onStartCooking={askStartCooking}
             mealTimes={mealTimes}
-            dayProgress={dayProgress}
-            onPickProgress={(id, gradeKey, meal) => {
-              setGradeId(gradeKey);
-              setMenuId(id);
-              handleSelectMeal(meal);
-            }}
             onNotify={(msg) => notice({ msg, isSuccess: false })}
             onOpenSampleModal={handleOpenSampleModal}
             onCompleteCooking={askCompleteCooking}

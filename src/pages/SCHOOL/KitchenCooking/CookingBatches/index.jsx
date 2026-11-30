@@ -310,9 +310,8 @@ export default function CookingBatches() {
       .then(([schedules, batchesRes]) => {
         if (!active) return;
         const allBatches = batchesRes?.items || [];
-        let total = 0;
-        let created = 0;
         const todayDayIds = new Set();
+        const seenDishes = new Set();
         for (const schedule of schedules || []) {
           const today = schedule?.days?.find((day) => day.date === todayISO);
           if (!today?.menuDayId || todayDayIds.has(today.menuDayId)) continue;
@@ -320,13 +319,19 @@ export default function CookingBatches() {
           for (const mealType of ["LUNCH", "AFTERNOON"]) {
             const dishes = today.meals?.[mealType]?.allDishes || today.meals?.[mealType]?.dishes || [];
             for (const dish of dishes) {
-              total += 1;
-              if (getDishBatchState(allBatches, dish.dishId || dish.id, mealType, today.menuDayId).isBatchCreated)
-                created += 1;
+              const dishId = dish.dishId || dish.id;
+              seenDishes.add(`${mealType}:${dishId}`);
             }
           }
         }
         const todayBatches = allBatches.filter((batch) => todayDayIds.has(batch.menuDayId));
+        let created = 0;
+        for (const key of seenDishes) {
+          const [mealType, dishId] = key.split(":");
+          if (getDishBatchState(todayBatches, dishId, mealType).isBatchCreated)
+            created += 1;
+        }
+        const total = seenDishes.size;
         const state = !todayBatches.length
           ? "none"
           : total && created < total
