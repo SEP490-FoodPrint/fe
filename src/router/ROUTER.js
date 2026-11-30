@@ -33,6 +33,7 @@ const ROUTER = {
   SYSTEM_MEASUREMENT_UNITS: "/system/measurement-units",
   SYSTEM_CONFIG: "/system/config",
   SYSTEM_CONFIG_DETAIL: "/system/config/:id",
+  SYSTEM_PROCESS_REMINDERS: "/system/process-reminders",
 
   // Phân hệ AUTHORITY (Cán bộ An toàn thực phẩm cấp xã — không có Dashboard)
   AUTHORITY: "/authority",

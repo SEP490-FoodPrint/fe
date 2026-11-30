@@ -38,7 +38,6 @@ import ROUTER from "./ROUTER"
  * Menu dành cho phân hệ Quản trị Hệ thống (SYSTEM)
  */
 export const MenuItemSystem = () => [
-  { key: ROUTER.SYSTEM_MEASUREMENT_UNITS, label: "Đơn vị tính", icon: <TuneOutlinedIcon />, roles: [ROLES.SYSTEM_ADMIN] },
   {
     key: ROUTER.SYSTEM_ORG_APPROVAL,
     label: "Hồ sơ đăng ký",
@@ -70,10 +69,29 @@ export const MenuItemSystem = () => [
     roles: [ROLES.SYSTEM_ADMIN],
   },
   {
-    key: ROUTER.SYSTEM_CONFIG,
+    key: "SYSTEM_CONFIGURATION",
     label: "Cấu hình hệ thống",
     icon: <SettingsOutlinedIcon />,
-    roles: [ROLES.SYSTEM_ADMIN],
+    children: [
+      {
+        key: ROUTER.SYSTEM_CONFIG,
+        label: "Cấu hình quyền",
+        icon: <AdminPanelSettingsOutlinedIcon />,
+        roles: [ROLES.SYSTEM_ADMIN],
+      },
+      {
+        key: ROUTER.SYSTEM_MEASUREMENT_UNITS,
+        label: "Đơn vị tính",
+        icon: <ScaleOutlinedIcon />,
+        roles: [ROLES.SYSTEM_ADMIN],
+      },
+      {
+        key: ROUTER.SYSTEM_PROCESS_REMINDERS,
+        label: "Cấu hình thời gian thông báo",
+        icon: <ScheduleOutlinedIcon />,
+        roles: [ROLES.SYSTEM_ADMIN],
+      },
+    ],
   },
 ];
 
