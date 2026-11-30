@@ -13,6 +13,28 @@ import styles from "./index.module.scss"
 const FORMAT_ERROR = "Mã gồm 0x và 64 ký tự (0–9, a–f). Hãy sao chép lại từ nhãn “Đã niêm phong” hoặc từ Etherscan."
 const IDLE = { status: "idle", result: null, message: "" }
 
+// Mã đang tra được nhớ trong phiên của tab để quay lại từ trang khác (menu mở đường dẫn trơn)
+// vẫn thấy đúng kết quả.
+const MEMORY_KEY = "reverse-trace-hash"
+
+function readMemory() {
+  try {
+    const value = normalizeHash(sessionStorage.getItem(MEMORY_KEY));
+    return isLookupHash(value) ? value : "";
+  } catch {
+    return "";
+  }
+}
+
+function writeMemory(value) {
+  try {
+    if (value) sessionStorage.setItem(MEMORY_KEY, value);
+    else sessionStorage.removeItem(MEMORY_KEY);
+  } catch {
+    // Trình duyệt chặn lưu trữ: chỉ mất việc nhớ mã.
+  }
+}
+
 /**
  * Reverse trace for the management board: paste a blockchain transaction hash and read back
  * what was sealed, with the stored data compared to the chain (be/specs/blockchain-hash-lookup).
@@ -21,11 +43,22 @@ const IDLE = { status: "idle", result: null, message: "" }
 export default function ReverseTrace() {
   const [params, setParams] = useSearchParams()
   const queryHash = normalizeHash(params.get("hash"))
+  const [remembered] = useState(readMemory)
   const [input, setInput] = useState(queryHash)
   const [formatError, setFormatError] = useState("")
   const [state, setState] = useState(IDLE)
   const [attempt, setAttempt] = useState(0)
   const top = useRef(null)
+
+  // Mở từ menu (không có ?hash=) thì dùng lại mã đã tra; ?hash= trên đường dẫn thì được ưu tiên.
+  useEffect(() => {
+    if (!params.has("hash") && remembered) setParams({ hash: remembered }, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    writeMemory(isLookupHash(queryHash) ? queryHash : "")
+  }, [queryHash])
 
   useEffect(() => {
     setInput(queryHash)
