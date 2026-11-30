@@ -29,6 +29,27 @@ import styles from "./index.module.scss";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+// Ngày, khối, bữa, món đang xem được nhớ trong phiên để quay lại từ trang khác (vd. Truy xuất ngược)
+// không bị nhảy về ngày hôm nay.
+const MEMORY_KEY = "traceability-selection";
+
+function readMemory() {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(MEMORY_KEY) || "null");
+    return value && DATE_PATTERN.test(value.date || "") ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeMemory(value) {
+  try {
+    sessionStorage.setItem(MEMORY_KEY, JSON.stringify(value));
+  } catch {
+    // Trình duyệt chặn lưu trữ: bỏ qua, chỉ mất việc nhớ lựa chọn.
+  }
+}
+
 // Cache trong phiên làm việc để chuyển món / đổi ngày / quay lại tab không phải gọi lại API trùng
 const schoolCodeCache = new Map();
 const gradesCache = new Map();
@@ -93,11 +114,16 @@ export default function Traceability() {
 
   const todayIso = useMemo(() => vietnamTodayISO(), []);
   const [searchParams, setSearchParams] = useSearchParams();
-  const paramDate = searchParams.get("date");
+  // Mở từ menu (không có ?date=) thì dùng lựa chọn đã nhớ; có ?date= trên URL thì URL thắng.
+  const [remembered] = useState(readMemory);
+  const source = searchParams.has("date")
+    ? searchParams
+    : new URLSearchParams(remembered);
+  const paramDate = source.get("date");
   const date = DATE_PATTERN.test(paramDate || "") ? paramDate : todayIso;
-  const paramGradeId = searchParams.get("gradeId") || "";
-  const paramMealType = searchParams.get("mealType") || "";
-  const paramDishId = searchParams.get("dishId") || "";
+  const paramGradeId = source.get("gradeId") || "";
+  const paramMealType = source.get("mealType") || "";
+  const paramDishId = source.get("dishId") || "";
 
   const [schoolCode, setSchoolCode] = useState(
     () => schoolCodeCache.get(schoolId) || "",
@@ -144,6 +170,23 @@ export default function Traceability() {
     },
     [setSearchParams],
   );
+
+  // Đưa lựa chọn đã nhớ lên URL để chia sẻ được và các bước sau đọc từ một nguồn.
+  useEffect(() => {
+    if (!searchParams.has("date") && remembered.date) {
+      setSearchParams(new URLSearchParams(remembered), { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    writeMemory({
+      date,
+      gradeId: selectedGradeId || "",
+      mealType: selectedMealType || "",
+      dishId: selectedDishId || "",
+    });
+  }, [date, selectedGradeId, selectedMealType, selectedDishId]);
 
   // 1. Tải song song mã trường & danh sách khối ngay khi mở trang (có cache)
   useEffect(() => {
