@@ -340,13 +340,30 @@ test("onboarding omits unused certificate rows and maps file indexes after filte
 
 test("onboarding without documents sends JSON and accepts only a confirmed PENDING receipt", async () => {
   respond = () => ({ success: true, statusCode: 201, data: { id, status: "PENDING", accountStatus: "UNVERIFIED" } })
-  const result = await AuthService.submitOnboarding({ requestType: "SCHOOL", values: { name: " School ", code: "", email: "", phone: "", address: "" } })
+  const result = await AuthService.submitOnboarding({ requestType: "SCHOOL", values: { name: " School ", code: "OLD-SCHOOL-CODE", email: "", phone: "", address: "" } })
   assert.equal(result.status, "PENDING")
   assert.equal(requests[0].url, "/auth/onboarding")
   assert.equal(requests[0].headers["X-CSRF-Protection"], "1")
-  assert.deepEqual(JSON.parse(requests[0].data), { name: "School", code: null, email: null, phone: null, address: null })
+  assert.deepEqual(JSON.parse(requests[0].data), { name: "School", email: null, phone: null, address: null })
   respond = () => success({ id, status: "APPROVED" })
   await assert.rejects(AuthService.submitOnboarding({ requestType: "SCHOOL", values: { name: "School" } }), /Chưa xác nhận/)
+})
+
+test("supplier onboarding still sends the supplier tax code", async () => {
+  respond = () => success({ id, status: "PENDING", accountStatus: "UNVERIFIED" })
+  await AuthService.submitOnboarding({ requestType: "SUPPLIER", values: { name: "Supplier", taxCode: " 123 " } })
+  assert.equal(JSON.parse(requests[0].data).taxCode, "123")
+})
+
+test("onboarding preserves the backend message when the pending request is locked", async () => {
+  const message = "Hồ sơ đang chờ xét duyệt và không thể chỉnh sửa"
+  respond = config => {
+    throw new AxiosError("Request failed", "ERR_BAD_RESPONSE", config, null, {
+      status: 409,
+      data: { success: false, statusCode: 409, message, error: { code: "REGISTRATION_PENDING_LOCKED" } },
+    })
+  }
+  await assert.rejects(AuthService.submitOnboarding({ requestType: "SCHOOL", values: { name: "School" }, editing: true }), { message })
 })
 
 test("basic backend pagination remains readable without inventing totals or unsupported statistic filters", async () => {
@@ -575,7 +592,7 @@ test("document preview resolves an authenticated fresh URL and surfaces denied, 
 })
 
 test("multiple school/certificate files append alongside retained files without sending storage metadata", async () => {
-  const values = { name: "School" }
+  const values = { name: "School", code: "OLD-SCHOOL-CODE" }
   const files = [new File(["%PDF-1.7"], "one.pdf", { type: "application/pdf" }), new File(["%PDF-1.7"], "two.pdf", { type: "application/pdf" })]
   const existingDocuments = [{ id: "old-one", publicId: "DO_NOT_SEND" }, { id: "old-two" }]
   const body = onboardingBody({ requestType: "SCHOOL", values, documents: files, existingDocuments, editing: true })
@@ -589,6 +606,7 @@ test("multiple school/certificate files append alongside retained files without 
   await AuthService.submitOnboarding({ requestType: "SCHOOL", values, documents: files, existingDocuments, editing: true })
   assert.equal(requests.at(-1).timeout, 120000)
   assert.equal(requests.at(-1).data.getAll("legalDocument").length, 2)
+  assert.equal(Object.hasOwn(JSON.parse(requests.at(-1).data.get("profile")), "code"), false)
 })
 
 test("document selection appends across picks, deduplicates and does not mutate previous selections", () => {

@@ -13,8 +13,7 @@ export default function ReviewDialog({ mode, request, onClose, onReviewed, onRel
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)")
   const [reason, setReason] = useState("")
   const [reasonError, setReasonError] = useState("")
-  const initialSchoolCode = typeof request.profile_data?.code === "string" ? request.profile_data.code.trim() : ""
-  const [schoolCode, setSchoolCode] = useState(initialSchoolCode)
+  const [schoolCode, setSchoolCode] = useState("")
   const [schoolCodeError, setSchoolCodeError] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
@@ -24,12 +23,12 @@ export default function ReviewDialog({ mode, request, onClose, onReviewed, onRel
   useEffect(() => {
     setReason("")
     setReasonError("")
-    setSchoolCode(initialSchoolCode)
+    setSchoolCode("")
     setSchoolCodeError("")
     setError("")
     setConflict(false)
     setLocationInactive(false)
-  }, [mode, initialSchoolCode])
+  }, [mode, request.id])
   const isResult = mode === "RESULT"
   const isReject = mode === "REJECTED"
   const isSchoolApproval = mode === "APPROVED" && request.request_type === "SCHOOL"
