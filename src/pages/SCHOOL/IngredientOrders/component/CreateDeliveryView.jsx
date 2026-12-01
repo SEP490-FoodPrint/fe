@@ -2457,6 +2457,13 @@ export default function CreateDeliveryView({
                     </TableCell>
                     <TableCell
                       align="right"
+                      className={styles.batch2Col}
+                      style={{ width: 130 }}
+                    >
+                      Bù lưu mẫu Đợt 1
+                    </TableCell>
+                    <TableCell
+                      align="right"
                       className={styles.totalCol}
                       style={{ width: 135 }}
                     >
@@ -2468,7 +2475,7 @@ export default function CreateDeliveryView({
                 <TableBody>
                   {isTableLoading ? (
                     <TableRow>
-                      <TableCell colSpan={5} align="center" sx={{ py: 6 }}>
+                      <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
                         <Box
                           sx={{
                             display: "flex",
@@ -2491,7 +2498,7 @@ export default function CreateDeliveryView({
                     </TableRow>
                   ) : itemsState.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} align="center" sx={{ py: 6 }}>
+                      <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
                         <Box
                           sx={{
                             display: "flex",
@@ -2616,6 +2623,25 @@ export default function CreateDeliveryView({
                               </Typography>
                             </TableCell>
 
+                            {/* Phần bù lưu mẫu của Đợt 1, cộng vào tổng Đợt 2 */}
+                            <TableCell
+                              align="right"
+                              className={styles.batch2Cell}
+                            >
+                              <Typography
+                                variant="subtitle2"
+                                className={
+                                  ing.compensationQty > 0
+                                    ? styles.carryText
+                                    : styles.mutedNote
+                                }
+                              >
+                                {ing.compensationQty > 0
+                                  ? `+${ing.compensationQty} ${ing.unit}`
+                                  : "—"}
+                              </Typography>
+                            </TableCell>
+
                             {/* Cột 3: Tổng SL Đợt 2 */}
                             <TableCell
                               align="right"
@@ -2627,24 +2653,6 @@ export default function CreateDeliveryView({
                               >
                                 {ing.batchQty} {ing.unit}
                               </Typography>
-                              {(ing.carryQty > 0 || ing.compensationQty > 0) && (
-                                <Typography
-                                  variant="caption"
-                                  className={styles.carryText}
-                                  sx={{ display: "block" }}
-                                >
-                                  {[
-                                    ing.carryQty > 0
-                                      ? `gồm bù làm tròn Đợt 1 ${ing.carryQty} ${ing.unit}`
-                                      : null,
-                                    ing.compensationQty > 0
-                                      ? `bù lưu mẫu Đợt 1 ${ing.compensationQty} ${ing.unit}`
-                                      : null,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </Typography>
-                              )}
                             </TableCell>
 
                             <TableCell>
@@ -2661,7 +2669,7 @@ export default function CreateDeliveryView({
                           {isExpanded && isMulti && (
                             <TableRow sx={{ bgcolor: "#f8fafc" }}>
                               <TableCell
-                                colSpan={5}
+                                colSpan={6}
                                 sx={{
                                   py: 1.25,
                                   px: 3,
