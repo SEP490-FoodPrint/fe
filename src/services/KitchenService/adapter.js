@@ -64,7 +64,17 @@ export const BATCH_STATUSES = {
   COMPLETED: "Đã hoàn thành",
 };
 
+/**
+ * Bếp đã bấm "Nấu" chưa. API mới trả `cookingStartedAt` (null = mẻ chính thức, chưa nấu);
+ * API cũ chưa có trường này thì giữ cách hiểu cũ: mẻ CONFIRMED là đang nấu.
+ */
+export function isCookingStarted(batch) {
+  return batch?.cookingStartedAt !== null;
+}
+
 function batchStatusLabel(batch) {
+  if (batch.status === "CONFIRMED" && batch.cookingStartedAt !== undefined)
+    return batch.cookingStartedAt ? "Đang nấu" : "Chính thức – sẵn sàng nấu";
   return batch.status === "CONFIRMED" && batch.BatchGroup?.supplyRoundId
     ? "Chính thức – sẵn sàng nấu"
     : BATCH_STATUSES[batch.status] || "Chưa xác định";
@@ -259,6 +269,7 @@ export function adaptCookingBatch(batch) {
     note: batch.note || "",
     createdAt: batch.createdAt,
     confirmedAt: batch.confirmedAt,
+    cookingStartedAt: batch.cookingStartedAt,
     completedAt: batch.completedAt,
   };
 }
