@@ -1,12 +1,9 @@
 import React, { useEffect, useRef, useState } from "react"
 import { Alert, Button, Card, CircularProgress } from "@mui/material"
 import UserAvatar from "src/components/Common/UserAvatar"
-import { Link } from "react-router-dom"
-import ArrowBackOutlinedIcon from "@mui/icons-material/ArrowBackOutlined"
 import AuthField from "src/components/Auth/AuthField"
 import FormErrors from "src/components/Auth/FormErrors"
 import AuthService from "src/services/AuthService"
-import ROUTER from "src/router/ROUTER"
 import styles from "./ProfileForm.module.scss"
 
 export default function ProfileForm({ user, onUpdated }) {
@@ -33,9 +30,7 @@ export default function ProfileForm({ user, onUpdated }) {
     // Loading is tied to the account ID; save operations update the same account in place.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id, retry])
-  const name = user.fullName || user.username || "Tài khoản"
   const dirty = values.fullName !== (user.fullName || "") || values.phone !== (user.phone || "")
-  const reset = () => { setValues({ fullName: user.fullName || "", phone: user.phone || "" }); setErrors({}); setMessage(""); setSaved(false) }
   const submit = async event => {
     event.preventDefault()
     if (locked.current) return
@@ -57,21 +52,27 @@ export default function ProfileForm({ user, onUpdated }) {
     finally { locked.current = false; setLoading(false) }
   }
   return <section className={styles.page} aria-labelledby="personal-profile-title">
-    <div className={styles.heading}><div><h1 id="personal-profile-title">Profile</h1><span>Quản lý thông tin cá nhân và liên hệ của bạn.</span></div></div>
-    <Card component="form" onSubmit={submit} noValidate variant="outlined" className={styles.card} aria-busy={loading}>
-      <div className={styles.identity}><UserAvatar user={user} className={styles.avatar} /><div><h2>{name}</h2><p>{user.email || user.username}</p></div></div>
-      <div className={styles.formBody}>
-      <FormErrors errors={errors} message={message} />
+    <header className={styles.heading}>
+      <div><h1 id="personal-profile-title">Profile</h1><p>Quản lý thông tin cá nhân và liên hệ của bạn.</p></div>
+      {/* Vòng tải nằm ở tiêu đề để form không bị đẩy xuống khi dữ liệu về. */}
       {fetching && <CircularProgress size={24} aria-label="Đang tải profile" />}
-      {loadError && <Alert severity="error" action={<Button onClick={() => setRetry(value => value + 1)}>Thử lại</Button>}>{loadError}</Alert>}
-      {saved && <Alert severity="success" role="status">Đã lưu thông tin profile.</Alert>}
-      <div className={styles.fields}>
-        <AuthField id="profile-full-name" label="Họ và tên" disabled={fetching || loading} required autoComplete="name" value={values.fullName} onChange={event => { setValues(previous => ({ ...previous, fullName: event.target.value })); setSaved(false) }} error={errors["profile-full-name"]} inputProps={{ maxLength: 255 }} />
-        <AuthField id="profile-phone" label="Số điện thoại" disabled={fetching || loading} type="tel" autoComplete="tel" value={values.phone} onChange={event => { setValues(previous => ({ ...previous, phone: event.target.value })); setSaved(false) }} error={errors["profile-phone"]} inputProps={{ maxLength: 30 }} placeholder="Nhập số điện thoại" />
-        <AuthField id="profile-username" label="Tên đăng nhập" value={user.username || ""} disabled inputProps={{ readOnly: true }} hint="Tên đăng nhập không thể thay đổi." />
-        <AuthField id="profile-email" label="Email tài khoản" type="email" value={user.email || ""} placeholder="Chưa có thông tin" inputProps={{ readOnly: true }} />
-      </div>
-      <div className={styles.actions}><Button type="button" variant="outlined" onClick={reset} disabled={loading || fetching || !dirty}>Hủy thay đổi</Button><Button type="submit" variant="contained" disabled={loading || fetching || Boolean(loadError) || !dirty}>{loading ? <CircularProgress color="inherit" size={22} aria-label="Đang lưu profile" /> : "Lưu thay đổi"}</Button></div>
+    </header>
+    <Card component="form" onSubmit={submit} noValidate variant="outlined" className={styles.card} aria-busy={loading || fetching}>
+      <div className={styles.identity}><UserAvatar user={user} className={styles.avatar} /></div>
+      <div className={styles.formBody}>
+        <FormErrors errors={errors} message={message} />
+        {loadError && <Alert severity="error" action={<Button onClick={() => setRetry(value => value + 1)}>Thử lại</Button>}>{loadError}</Alert>}
+        {saved && <Alert severity="success" role="status">Đã lưu thông tin profile.</Alert>}
+        {/* Nhóm sửa được ở trên, nhóm bị khóa ở dưới để người dùng phân biệt ngay. */}
+        <div className={styles.fields}>
+          <AuthField id="profile-full-name" label="Họ và tên" disabled={fetching || loading} required autoComplete="name" value={values.fullName} onChange={event => { setValues(previous => ({ ...previous, fullName: event.target.value })); setSaved(false) }} error={errors["profile-full-name"]} inputProps={{ maxLength: 255 }} />
+          <AuthField id="profile-phone" label="Số điện thoại" disabled={fetching || loading} type="tel" autoComplete="tel" value={values.phone} onChange={event => { setValues(previous => ({ ...previous, phone: event.target.value })); setSaved(false) }} error={errors["profile-phone"]} inputProps={{ maxLength: 30 }} placeholder="Nhập số điện thoại" />
+        </div>
+        <div className={`${styles.fields} ${styles.locked}`}>
+          <AuthField id="profile-username" label="Tên đăng nhập" value={user.username || ""} disabled inputProps={{ readOnly: true }} hint="Tên đăng nhập không thể thay đổi." />
+          <AuthField id="profile-email" label="Email tài khoản" type="email" value={user.email || ""} placeholder="Chưa có thông tin" disabled inputProps={{ readOnly: true }} />
+        </div>
+        <div className={styles.actions}><Button type="submit" variant="contained" disabled={loading || fetching || Boolean(loadError) || !dirty}>{loading ? <CircularProgress color="inherit" size={22} aria-label="Đang lưu profile" /> : "Lưu thay đổi"}</Button></div>
       </div>
     </Card>
   </section>

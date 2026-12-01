@@ -415,7 +415,7 @@ test("new applicants land on home and open registration only through the chosen 
   assert.equal(navigation.getAuthRedirect(user), "/")
   assert.equal(navigation.needsRegistrationCompletion(user), true)
   assert.equal(navigation.getRegistrationDestination(user), "/register/profile")
-  assert.equal(navigation.getRegistrationDestination({ ...user, registrationRequest: { status: "PENDING" } }), "/register/status")
+  assert.equal(navigation.getRegistrationDestination({ ...user, registrationRequest: { status: "PENDING" } }), "/register/detail")
   assert.equal(navigation.needsRegistrationCompletion({ ...user, registrationRequest: { status: "PENDING" } }), false)
   assert.equal(navigation.getAuthRedirect(principal), "/system/organization-approval")
 })
@@ -492,7 +492,7 @@ test("new files are appended alongside retained files; first submissions keep th
 })
 
 test("rejected applications open the summary and are edited through the pencil action", () => {
-  assert.equal(navigation.getRegistrationDestination({ orgType: "SCHOOL", registrationRequest: { status: "REJECTED" } }), "/register/status")
+  assert.equal(navigation.getRegistrationDestination({ orgType: "SCHOOL", registrationRequest: { status: "REJECTED" } }), "/register/detail")
 })
 
 
@@ -589,6 +589,20 @@ test("document preview resolves an authenticated fresh URL and surfaces denied, 
   }
   const controller = new AbortController(); controller.abort()
   await assert.rejects(RegistrationService.getDocument(id, "file-id", { signal: controller.signal }), error => error.code === "ERR_CANCELED")
+})
+
+test("applicant document preview requests its own fresh link and rejects unsafe ones", async () => {
+  respond = () => success({ url: "https://documents.example.test/own.png?signature=test", expiresIn: 60 })
+  const link = await AuthService.getOnboardingDocument("file/id")
+  assert.equal(requests[0].url, "/auth/onboarding/documents/file%2Fid")
+  assert.equal(requests[0].withCredentials, true)
+  assert.deepEqual(link, { url: "https://documents.example.test/own.png?signature=test", expiresIn: 60 })
+  for (const data of [{ url: "http://insecure.example.test/file.png", expiresIn: 60 }, { url: "https://example.test/file.png", expiresIn: 0 }, { url: "not a url", expiresIn: 60 }]) {
+    respond = () => success(data)
+    await assert.rejects(AuthService.getOnboardingDocument("file-id"), /hợp lệ/)
+  }
+  respond = config => { throw new AxiosError("Failed", "ERR_BAD_RESPONSE", config, null, { status: 404, data: { message: "Không tìm thấy tài liệu" } }) }
+  await assert.rejects(AuthService.getOnboardingDocument("file-id"), /Không tìm thấy tài liệu/)
 })
 
 test("multiple school/certificate files append alongside retained files without sending storage metadata", async () => {

@@ -5,15 +5,8 @@ import CloseIcon from "@mui/icons-material/Close"
 import { appendDocumentFiles } from "src/services/AuthService/onboarding"
 import styles from "./DocumentUpload.module.scss"
 
-export default function DocumentUpload({ id, title, label, files, onChange, error, multiple = true, existingDocuments = [], onRemoveExisting, disabled = false, readOnly = false }) {
+export default function DocumentUpload({ id, title, label, files, onChange, error, multiple = true, existingDocuments = [], onRemoveExisting, disabled = false }) {
   const input = useRef(null)
-  if (readOnly) return <section className={styles.field} aria-labelledby={`${id}-label`}>
-    <span id={`${id}-label`} className={styles.title}>{title}</span>
-    {existingDocuments.length > 0 ? (
-      <ul className={styles.files}>{existingDocuments.map(document => <li key={document.id}><span>{document.fileName}</span></li>)}</ul>
-    ) : <p className={styles.hint}>Chưa có tệp đính kèm.</p>}
-  </section>
-
   return <div className={styles.field}>
     <label id={`${id}-label`} htmlFor={`${id}-input`}>{title}</label>
     <input ref={input} id={`${id}-input`} type="file" accept="application/pdf,image/png,image/jpeg" className={styles.nativeInput} multiple={multiple} disabled={disabled} onChange={event => { onChange(multiple ? appendDocumentFiles(files, Array.from(event.target.files || [])) : Array.from(event.target.files || []).slice(0, 1)); event.target.value = "" }} />

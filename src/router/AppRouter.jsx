@@ -16,7 +16,7 @@ const MealDetail = lazy(() => import("src/pages/ANONYMOUS/MealDetail"))
 const LoginPage = lazy(() => import("src/pages/ANONYMOUS/Login"))
 const RegisterPage = lazy(() => import("src/pages/ANONYMOUS/Register"))
 const RegistrationProfile = lazy(() => import("src/pages/ANONYMOUS/RegistrationProfile"))
-const RegistrationStatus = lazy(() => import("src/pages/ANONYMOUS/RegistrationStatus"))
+const RegistrationDetail = lazy(() => import("src/pages/ANONYMOUS/RegistrationDetail"))
 const AccountActivation = lazy(() => import("src/pages/ANONYMOUS/AccountActivation"))
 const EmailSetup = lazy(() => import("src/pages/ANONYMOUS/EmailSetup"))
 const ForgotPassword = lazy(() => import("src/pages/ANONYMOUS/ForgotPassword"))
@@ -145,7 +145,9 @@ const routes = [
       { path: ROUTER.PROFILE, element: <LazyWrapper><ProfilePage /></LazyWrapper> },
       { path: ROUTER.CHANGE_PASSWORD, element: <LazyWrapper><ChangePassword /></LazyWrapper> },
       { path: ROUTER.REGISTRATION_PROFILE, element: <LazyWrapper><RegistrationProfile /></LazyWrapper> },
-      { path: ROUTER.REGISTRATION_STATUS, element: <LazyWrapper><RegistrationStatus /></LazyWrapper> },
+      // Trang trạng thái cũ đã gộp vào trang chi tiết; giữ đường dẫn cũ để link/bookmark cũ vẫn tới đúng chỗ.
+      { path: "/register/status", element: <Navigate to={ROUTER.REGISTRATION_DETAIL} replace /> },
+      { path: ROUTER.REGISTRATION_DETAIL, element: <LazyWrapper><RegistrationDetail /></LazyWrapper> },
     ],
   },
 

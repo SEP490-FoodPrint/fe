@@ -9,7 +9,7 @@ const ROUTER = {
   ACTIVATE_ACCOUNT: "/activate-account",
   EMAIL_SETUP: "/email-setup",
   REGISTRATION_PROFILE: "/register/profile",
-  REGISTRATION_STATUS: "/register/status",
+  REGISTRATION_DETAIL: "/register/detail",
   FORGOT_PASSWORD: "/forgot-password",
   PASSWORD_RECOVERY_CODE: "/forgot-password/verify",
   RESET_PASSWORD: "/reset-password",
