@@ -3,10 +3,25 @@ export const COOKING_MODES = {
   SEPARATE_BY_LOT: "Nấu riêng theo lô",
 };
 
+/**
+ * Mọi thực đơn mẻ phục vụ. Mẻ nấu chung nhiều khối có `menuDayIds` từ bảng nối;
+ * `menuDayId` chỉ là thực đơn chính (API cũ chưa có `menuDayIds` thì dùng nó).
+ */
+export function batchMenuDayIds(batch) {
+  if (Array.isArray(batch?.menuDayIds) && batch.menuDayIds.length) return batch.menuDayIds;
+  return batch?.menuDayId ? [batch.menuDayId] : [];
+}
+
+/** Mẻ có phục vụ thực đơn này không; mẻ không rõ thực đơn coi như phục vụ. */
+export function batchServesMenu(batch, menuDayId) {
+  const ids = batchMenuDayIds(batch);
+  return !menuDayId || !ids.length || ids.includes(menuDayId);
+}
+
 export function getDishBatchState(batches, dishId, mealType, menuDayId) {
   const matches = (batches || []).filter(batch =>
     batch.mealType === mealType &&
-    (!menuDayId || batch.menuDayId === menuDayId) &&
+    batchServesMenu(batch, menuDayId) &&
     (Array.isArray(batch.dishes) && batch.dishes.length
       ? batch.dishes.some(dish => dish.dishId === dishId)
       : batch.dishId === dishId),
