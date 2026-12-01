@@ -90,4 +90,4 @@ export const canAccessRegistration = user => Boolean(
 )
 
 export const getRegistrationDestination = user => (user?.role === "SYSTEM_ADMIN" || user?.role === ROLES?.SYSTEM_ADMIN) ? ROUTER.SYSTEM_ORG_APPROVAL
-  : user?.registrationRequest ? ROUTER.REGISTRATION_STATUS : ROUTER.REGISTRATION_PROFILE
+  : user?.registrationRequest ? ROUTER.REGISTRATION_DETAIL : ROUTER.REGISTRATION_PROFILE

@@ -7,6 +7,7 @@ export const apiSignup = "/auth/signup"
 export const apiRefresh = "/auth/refresh"
 export const apiLogout = "/auth/logout"
 export const apiOnboarding = "/auth/onboarding"
+export const apiOnboardingDocument = documentId => `${apiOnboarding}/documents/${encodeURIComponent(documentId)}`
 
 export const apiSendActivationCode = "/auth/email-verification/request"
 export const apiVerifyActivationCode = "/auth/email-verification/verify"

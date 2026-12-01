@@ -11,11 +11,10 @@ export default function RegistrationProfilePage() {
   const user = userStore.user
   if (!loginStore.isLoginContext) return <Navigate to={ROUTER.LOGIN} replace />
   const editing = user?.registrationRequest?.status === "REJECTED"
-  const readOnly = user?.registrationRequest?.status === "PENDING"
-  if (user?.registrationRequest && !editing && !readOnly) return <Navigate to={ROUTER.REGISTRATION_STATUS} replace />
+  if (user?.registrationRequest && !editing) return <Navigate to={ROUTER.REGISTRATION_DETAIL} replace />
   if (!user?.onboardingRequired) return <Navigate to={getAuthRedirect(user)} replace />
-  return <OrganizationProfileForm requestType={user.orgType} editing={editing} readOnly={readOnly} onSubmitted={request => {
+  return <OrganizationProfileForm requestType={user.orgType} editing={editing} onSubmitted={request => {
     userStore.setUser(current => ({ ...current, registrationRequest: { id: request.id, status: request.status, submittedAt: request.submittedAt, rejectionReason: request.rejectionReason }, status: request.accountStatus, onboardingRequired: true }))
-    navigate(ROUTER.REGISTRATION_STATUS, { replace: true })
+    navigate(ROUTER.REGISTRATION_DETAIL, { replace: true })
   }} />
 }
