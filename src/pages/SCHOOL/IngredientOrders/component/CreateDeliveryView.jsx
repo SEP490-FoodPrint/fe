@@ -1004,9 +1004,13 @@ export default function CreateDeliveryView({
             displayRate: "",
             standardQty: std,
             standardQtyInput: String(std),
+            isCountUnit: Boolean(it.isCountUnit),
+            rawOrderQuantity: q3(it.orderQuantity),
             // V15: lượng đặt cố định theo máy chủ tính (không cho sửa).
             batchQty:
-              batchNo === 2 ? q3(it.orderQuantity) : q3(std + carryQty),
+              batchNo === 2
+                ? q3(it.roundedOrderQuantity ?? it.orderQuantity)
+                : q3(std + carryQty),
           };
         });
         setItemsState(initialItems);
@@ -2653,6 +2657,17 @@ export default function CreateDeliveryView({
                               >
                                 {ing.batchQty} {ing.unit}
                               </Typography>
+                              {ing.isCountUnit &&
+                                ing.rawOrderQuantity != null &&
+                                ing.rawOrderQuantity !== ing.batchQty && (
+                                  <Typography
+                                    variant="caption"
+                                    display="block"
+                                    className={styles.mutedNote}
+                                  >
+                                    ({ing.rawOrderQuantity} {ing.unit} làm tròn lên)
+                                  </Typography>
+                                )}
                             </TableCell>
 
                             <TableCell>
