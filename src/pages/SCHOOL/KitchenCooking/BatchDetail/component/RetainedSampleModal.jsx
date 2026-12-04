@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Alert, Button, Typography } from "@mui/material";
 import { NO_DATA_TEXT } from "src/constants/ui";
 import useMeasurementUnits from "src/hooks/useMeasurementUnits";
+import useSchoolMeals from "src/hooks/useSchoolMeals";
+import { mealLabel } from "src/utils/schoolMeals";
 import PhotoPicker from "src/components/PhotoPicker";
 import PropTypes from "prop-types";
 import { minimumSampleQuantity, sampleQuantityError, sampleUnitOptions, selectedSampleUnit } from "src/utils/sampleRules";
@@ -30,6 +32,7 @@ export default function RetainedSampleModal({
   loading = false,
 }) {
   const unitCatalog = useMeasurementUnits();
+  const { meals: schoolMeals } = useSchoolMeals();
   const [selectedDishId, setSelectedDishId] = useState("");
   const [sampledAt, setSampledAt] = useState(() => {
     const d = new Date();
@@ -156,15 +159,13 @@ export default function RetainedSampleModal({
     });
   };
 
-  // adaptBatchDetail trả `mealType` là chữ ("Bữa xế"); mã bữa gốc nằm ở `mealTypeCode`.
-  const mealName =
-    batchData.mealName ||
-    batchData.mealLabel ||
-    { LUNCH: "Bữa trưa", AFTERNOON: "Bữa xế" }[
-      String(batchData.mealTypeCode || batchData.mealType || "").toUpperCase()
-    ] ||
-    batchData.mealType ||
-    "Bữa trưa";
+  // adaptBatchDetail trả `mealType` là chữ; mã bữa gốc nằm ở `mealTypeCode`.
+  const mealCode = batchData.mealTypeCode || batchData.mealType || "";
+  const mealName = mealLabel(
+    mealCode,
+    schoolMeals,
+    batchData.mealName || batchData.mealLabel,
+  );
 
   const portionsCount =
     batchData.portions ||

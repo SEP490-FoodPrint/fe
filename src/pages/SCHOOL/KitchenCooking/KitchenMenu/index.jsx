@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom"
 import ROUTER from "src/router/ROUTER"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import MenuService from "src/services/MenuService"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import { getSchoolWeekScheduleFromDate } from "src/services/MenuService/adapter"
 import { loadKitchenGradeSchedules } from "src/services/MenuService/gradeSchedule"
 import { groupSimilarGradeSchedules } from "src/services/MenuService/gradeAuthoring"
@@ -14,6 +16,7 @@ import styles from "./index.module.scss"
 
 export default function KitchenMenu() {
   const navigate = useNavigate()
+  const { meals, activeMeals } = useSchoolMeals()
   const [years, setYears] = useState([])
   const [academicYear, setAcademicYear] = useState("")
   const [selectedWeek, setSelectedWeek] = useState(null)
@@ -134,6 +137,21 @@ export default function KitchenMenu() {
     }
   }, [week, gradeId, requestKey])
 
+  const mealOptions = useMemo(() => {
+    const codesFromSchedules = schedules.flatMap((schedule) =>
+      (schedule.days || []).flatMap((day) => Object.keys(day.meals || {})),
+    )
+    const ordered = orderMealCodes(
+      [...activeMeals.map((meal) => meal.code), ...codesFromSchedules],
+      meals,
+    )
+    const finalCodes = ordered.length > 0 ? ordered : ["LUNCH", "AFTERNOON"]
+    return finalCodes.map((code) => ({
+      code,
+      label: mealLabel(code, meals),
+    }))
+  }, [activeMeals, meals, schedules])
+
   const groups = useMemo(() => {
     if (!week) return []
     return groupSimilarGradeSchedules(schedules).map((schedule) => ({
@@ -142,26 +160,27 @@ export default function KitchenMenu() {
         week.weekStartDate,
       ).schoolDays.map((day) => {
         const stored = schedule.days?.find((row) => row.date === day.dateISO)
+        const fallbackMeals = Object.fromEntries(
+          mealOptions.map((option) => [option.code, { dishes: [] }]),
+        )
         return {
           ...day,
           isHoliday: stored?.isHoliday || false,
           holidayReason: stored?.holidayReason || "",
           status: stored?.status,
-          meals: stored?.meals || {
-            LUNCH: { dishes: [] },
-            AFTERNOON: { dishes: [] },
-          },
+          meals: stored?.meals || fallbackMeals,
         }
       }),
     }))
-  }, [week, schedules])
+  }, [week, schedules, mealOptions])
   const totalDishes = groups.reduce(
     (total, group) =>
       total +
       group.schoolDays.reduce(
         (sum, day) =>
           sum +
-          ["LUNCH", "AFTERNOON"]
+          mealOptions
+            .map((option) => option.code)
             .filter(
               (type) => mealTypeFilter === "ALL" || type === mealTypeFilter,
             )
@@ -229,6 +248,7 @@ export default function KitchenMenu() {
         totalDishes={totalDishes}
         mealTypeFilter={mealTypeFilter}
         onMealTypeFilterChange={setMealTypeFilter}
+        mealOptions={mealOptions}
         gradeOptions={gradeOptions}
         gradeId={gradeId}
         onGradeChange={setGradeId}
@@ -260,6 +280,7 @@ export default function KitchenMenu() {
             <KitchenMenuWeeklyGrid
               schoolDays={group.schoolDays}
               mealTypeFilter={mealTypeFilter}
+              mealOptions={mealOptions}
               todayISO={todayISO}
             />
           </section>

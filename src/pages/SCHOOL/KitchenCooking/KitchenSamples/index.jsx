@@ -7,6 +7,9 @@ import notice from "src/components/Notice";
 import KitchenService from "src/services/KitchenService";
 import { isSealedError } from "src/services/BlockchainProofService/seal";
 import { getWeeksOfAcademicYear, getISOWeekNumber } from "src/services/MenuService/adapter";
+import useSchoolMeals from "src/hooks/useSchoolMeals";
+import { mealLabel } from "src/utils/schoolMeals";
+import { buildSampleMealFilterOptions, formatDayMealCounts } from "./mealHelper";
 import { get24hRetainedStatus } from "./retainedStatusHelper";
 import KitchenSamplesHeader from "./component/KitchenSamplesHeader";
 import KitchenSamplesKPICards from "./component/KitchenSamplesKPICards";
@@ -27,6 +30,7 @@ export default function KitchenSamples() {
   const { date: routeDate } = useParams();
   const [searchParams] = useSearchParams();
   const activeDate = routeDate || searchParams.get("date") || "";
+  const { meals: schoolMeals, activeMeals } = useSchoolMeals();
 
   // 1. Data States: Không khởi tạo bằng Mock, mặc định rỗng
   const [samples, setSamples] = useState([]);
@@ -69,19 +73,19 @@ export default function KitchenSamples() {
       }
 
       const rawItems = samplesRes?.items || [];
-      const mapped = rawItems.map((item) => ({
-        ...item,
-        dishName:
-          item.dishName || item.CookingBatch?.Dish?.name || "Món ăn bán trú",
-        batchCode:
-          item.batchCode || item.CookingBatch?.batchCode || item.cookingBatchId,
-        mealType: item.mealType || item.CookingBatch?.mealType || "LUNCH",
-        mealLabel:
-          (item.mealType || item.CookingBatch?.mealType) === "AFTERNOON"
-            ? "Bữa xế"
-            : "Bữa trưa",
-        portions: item.CookingBatch?.plannedPortions || 0,
-      }));
+      const mapped = rawItems.map((item) => {
+        const mealType = item.mealType || item.CookingBatch?.mealType || "";
+        return {
+          ...item,
+          dishName:
+            item.dishName || item.CookingBatch?.Dish?.name || "Món ăn bán trú",
+          batchCode:
+            item.batchCode || item.CookingBatch?.batchCode || item.cookingBatchId,
+          mealType,
+          mealName: item.mealName || item.CookingBatch?.mealName || "",
+          portions: item.CookingBatch?.plannedPortions || 0,
+        };
+      });
       setSamples(mapped);
 
       // Lấy danh sách các mẻ nấu đã hoàn thành nhưng chưa lưu mẫu thật
@@ -115,8 +119,8 @@ export default function KitchenSamples() {
           dishes,
           retainedFoodSamples: b.retainedFoodSamples || [],
           dishCategory: "Món ăn bán trú",
-          mealType: b.mealType,
-          mealLabel: b.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa",
+          mealType: b.mealType || "",
+          mealName: b.mealName || "",
           portions: b.plannedPortions || 0,
           completedAt: b.completedAt || b.createdAt,
           defaultQuantity: "150",
@@ -144,6 +148,34 @@ export default function KitchenSamples() {
     fetchSamples(controller.signal);
     return () => controller.abort();
   }, [fetchSamples]);
+
+  const samplesWithMealLabel = useMemo(
+    () =>
+      samples.map((s) => ({
+        ...s,
+        mealLabel: mealLabel(s.mealType, schoolMeals, s.mealName),
+      })),
+    [samples, schoolMeals],
+  );
+
+  const unsampledBatchesWithMealLabel = useMemo(
+    () =>
+      unsampledBatches.map((b) => ({
+        ...b,
+        mealLabel: mealLabel(b.mealType, schoolMeals, b.mealName),
+      })),
+    [unsampledBatches, schoolMeals],
+  );
+
+  const mealFilterOptions = useMemo(
+    () =>
+      buildSampleMealFilterOptions(
+        samples.map((s) => s.mealType),
+        schoolMeals,
+        activeMeals,
+      ),
+    [samples, schoolMeals, activeMeals],
+  );
 
   // 5. Thống kê 3 chỉ số KPI (Đang lưu, Đã đủ 24h, Đã tiêu hủy)
   const kpiStats = useMemo(() => {
@@ -229,7 +261,7 @@ export default function KitchenSamples() {
   const filteredSamples = useMemo(() => {
     const searchLower = searchTerm.trim().toLowerCase();
 
-    const result = samples.filter((s) => {
+    const result = samplesWithMealLabel.filter((s) => {
       // Tìm kiếm từ khóa
       if (searchLower) {
         const dishMatch = s.dishName?.toLowerCase().includes(searchLower);
@@ -308,7 +340,7 @@ export default function KitchenSamples() {
       const timeB = new Date(b.sampledAt || b.createdAt || 0).getTime();
       return timeB - timeA;
     });
-  }, [samples, searchTerm, statusFilter, mealTypeFilter, weekFilter, allAcademicWeeks]);
+  }, [samplesWithMealLabel, searchTerm, statusFilter, mealTypeFilter, weekFilter, allAcademicWeeks]);
 
   const DAYS_OF_WEEK = [
     "Chủ Nhật",
@@ -343,8 +375,7 @@ export default function KitchenSamples() {
           isToday: key === todayKey,
           isYesterday: key === yesterdayKey,
           samples: [],
-          lunchCount: 0,
-          afternoonCount: 0,
+          mealCounts: {},
           storedCount: 0,
           readyCount: 0,
           disposedCount: 0,
@@ -353,10 +384,8 @@ export default function KitchenSamples() {
 
       const group = map.get(key);
       group.samples.push(item);
-      if (item.mealType === "AFTERNOON") {
-        group.afternoonCount += 1;
-      } else {
-        group.lunchCount += 1;
+      if (item.mealType) {
+        group.mealCounts[item.mealType] = (group.mealCounts[item.mealType] || 0) + 1;
       }
 
       const info = get24hRetainedStatus(item.sampledAt, item.status);
@@ -508,7 +537,7 @@ export default function KitchenSamples() {
 
     const searchLower = searchTerm.trim().toLowerCase();
 
-    return samples
+    return samplesWithMealLabel
       .filter((s) => {
         // Lọc theo ngày (nếu không phải "all")
         if (activeDate.toLowerCase() !== "all") {
@@ -559,7 +588,7 @@ export default function KitchenSamples() {
         const timeB = new Date(b.sampledAt || b.createdAt || 0).getTime();
         return timeB - timeA;
       });
-  }, [samples, activeDate, searchTerm, mealTypeFilter, statusFilter]);
+  }, [samplesWithMealLabel, activeDate, searchTerm, mealTypeFilter, statusFilter]);
 
   const hasActiveFilters =
     Boolean(searchTerm.trim()) ||
@@ -769,7 +798,15 @@ export default function KitchenSamples() {
                 </div>
                 <p className={styles.detailSubtitle}>
                   {selectedGroup
-                    ? `Tổng số ${daySamples.length} mẫu lưu (${selectedGroup.lunchCount} Bữa trưa · ${selectedGroup.afternoonCount} Bữa xế)`
+                    ? (() => {
+                        const mealSummary = formatDayMealCounts(
+                          selectedGroup.mealCounts,
+                          schoolMeals,
+                        );
+                        return mealSummary
+                          ? `Tổng số ${daySamples.length} mẫu lưu (${mealSummary})`
+                          : `Tổng số ${daySamples.length} mẫu lưu`;
+                      })()
                     : `Tổng số ${daySamples.length} mẫu lưu`}
                 </p>
               </div>
@@ -834,8 +871,11 @@ export default function KitchenSamples() {
                   title="Lọc ca ăn"
                 >
                   <option value="ALL">Tất cả bữa ăn</option>
-                  <option value="LUNCH">Bữa trưa</option>
-                  <option value="AFTERNOON">Bữa xế</option>
+                  {mealFilterOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -916,6 +956,7 @@ export default function KitchenSamples() {
             onStatusChange={setStatusFilter}
             mealTypeFilter={mealTypeFilter}
             onMealTypeChange={setMealTypeFilter}
+            mealOptions={mealFilterOptions}
             weekFilter={weekFilter}
             onWeekChange={setWeekFilter}
             weeks={weekFilterOptions}
@@ -960,7 +1001,7 @@ export default function KitchenSamples() {
       {/* SCREEN 02: Modal Ghi nhận mẫu lưu */}
       <CreateSampleModal
         open={isCreateOpen}
-        availableBatches={activeDate ? unsampledBatches.filter((batch) => batch.menuDate === activeDate) : unsampledBatches}
+        availableBatches={activeDate ? unsampledBatchesWithMealLabel.filter((batch) => batch.menuDate === activeDate) : unsampledBatchesWithMealLabel}
         dateLabel={activeDate ? activeDate.split("-").reverse().join("/") : ""}
         onClose={() => setIsCreateOpen(false)}
         onSubmit={handleCreateSampleSubmit}

@@ -1,3 +1,5 @@
+import { mealLabel } from "../../../../utils/schoolMeals.js";
+
 /**
  * Chuẩn hóa `traceData` (GET /meal-traceability/grade) thành 5 chặng cho
  * TraceabilityBlockchainCard. Chỉ dùng dữ liệu thật: chặng chưa có bằng chứng
@@ -41,8 +43,6 @@ export function formatShortHash(hash) {
   if (hash.length <= 16) return hash;
   return `${hash.slice(0, 8)}...${hash.slice(-6)}`;
 }
-
-export const MEAL_TYPE_LABELS = { LUNCH: "Bữa trưa", AFTERNOON: "Bữa xế" };
 
 const INSPECTION_ROLE_LABELS = {
   SCHOOL_KITCHEN_STAFF: "Nhân viên bếp",
@@ -149,7 +149,7 @@ function buildDeliveryRounds(suppliers, declaredNodes, inspectedNodes) {
 }
 
 /** 5 chặng blockchain của món đang chọn, chung cho mọi lớp của khối. */
-export function buildBlockchainSteps(traceData, activeDish) {
+export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
   if (!traceData) return [];
 
   const chain = traceData.blockchainProof;
@@ -340,7 +340,7 @@ export function buildBlockchainSteps(traceData, activeDish) {
       emptyTimeText: "Chưa phân bổ",
       shortLabel: "Phân bổ",
       title: "Phân bổ suất đến các lớp",
-      subtitle: `${MEAL_TYPE_LABELS[meal.mealType] || ""} · ${gradeName}`,
+      subtitle: `${mealLabel(meal.mealType, schoolMeals, meal.mealName)} · ${gradeName}`,
       badges: [
         deliver.distributed
           ? "Đã phân bổ"

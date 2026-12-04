@@ -12,6 +12,8 @@ import {
 } from "lucide-react"
 import { Link } from "react-router-dom"
 import MealPortionService from "src/services/MealPortionService"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
+import { mealLabel } from "src/utils/schoolMeals"
 import ROUTER from "src/router/ROUTER"
 import ClassAllergyDialog from "./component/ClassAllergyDialog"
 import {
@@ -20,11 +22,6 @@ import {
   totalAllergyCount,
 } from "src/utils/allergyGroups"
 import "./style.scss"
-
-const meals = [
-  { type: "LUNCH", label: "Bữa trưa" },
-  { type: "AFTERNOON", label: "Bữa xế" },
-]
 
 const statusMeta = submission => {
   if (!submission) return { label: "Chưa khai báo", tone: "neutral" }
@@ -35,17 +32,43 @@ const statusMeta = submission => {
 
 function HomeroomOverview() {
   const today = useMemo(() => dayjs().format("YYYY-MM-DD"), [])
+  const {
+    meals: configuredMeals,
+    activeMeals,
+    loading: mealsLoading,
+    error: mealsError,
+  } = useSchoolMeals()
+  const mealList = useMemo(
+    () =>
+      activeMeals.map(meal => ({
+        type: meal.code,
+        label: mealLabel(meal.code, configuredMeals),
+      })),
+    [activeMeals, configuredMeals],
+  )
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [allergyDialogOpen, setAllergyDialogOpen] = useState(false)
 
   const load = useCallback(async () => {
+    if (mealsLoading) return
+    if (mealsError) {
+      setData(null)
+      setError(mealsError)
+      setLoading(false)
+      return
+    }
+    if (mealList.length === 0) {
+      setData(null)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError("")
     try {
       const responses = await Promise.all(
-        meals.map(meal =>
+        mealList.map(meal =>
           MealPortionService.getMyClassMeal({
             date: today,
             mealType: meal.type,
@@ -53,11 +76,11 @@ function HomeroomOverview() {
         ),
       )
       setData({
-        class: responses[0].data.class,
+        class: responses[0]?.data?.class,
         submissions: Object.fromEntries(
-          meals.map((meal, index) => [
+          mealList.map((meal, index) => [
             meal.type,
-            responses[index].data.submission,
+            responses[index]?.data?.submission,
           ]),
         ),
       })
@@ -70,7 +93,7 @@ function HomeroomOverview() {
     } finally {
       setLoading(false)
     }
-  }, [today])
+  }, [today, mealsLoading, mealsError, mealList])
 
   useEffect(() => {
     load()
@@ -78,7 +101,7 @@ function HomeroomOverview() {
 
   const allergies = data?.class?.classAllergies || []
   const pendingMeals = data
-    ? meals.filter(meal => data.submissions[meal.type]?.status !== "FINALIZED")
+    ? mealList.filter(meal => data.submissions[meal.type]?.status !== "FINALIZED")
         .length
     : 0
 
@@ -134,17 +157,25 @@ function HomeroomOverview() {
                 <p>
                   {pendingMeals
                     ? `${pendingMeals} bữa cần hoàn tất khai báo.`
-                    : "Đã hoàn tất khai báo cho cả hai bữa."}
+                    : mealList.length === 2
+                      ? "Đã hoàn tất khai báo cho cả hai bữa."
+                      : "Đã hoàn tất khai báo tất cả các bữa."}
                 </p>
               </div>
             </div>
             <Link
               className="homeroom-overview__meal-card"
-              aria-label={`Khai báo suất ăn hôm nay: ${pendingMeals ? `${pendingMeals} bữa chưa chốt` : "đã chốt cả hai bữa"}`}
+              aria-label={`Khai báo suất ăn hôm nay: ${
+                pendingMeals
+                  ? `${pendingMeals} bữa chưa chốt`
+                  : mealList.length === 2
+                    ? "đã chốt cả hai bữa"
+                    : "đã chốt tất cả các bữa"
+              }`}
               to={`${ROUTER.SCHOOL_DAILY_CONFIRM}?date=${today}`}
             >
               <ul className="homeroom-overview__meal-rows">
-                {meals.map(meal => {
+                {mealList.map(meal => {
                   const submission = data.submissions[meal.type]
                   const status = statusMeta(submission)
                   return (

@@ -1,4 +1,5 @@
-import { hasMenuScope, menuScopeLabel } from "./scope";
+import { hasMenuScope, menuScopeLabel } from "./scope.js";
+import { mealLabel, orderMealCodes } from "../../utils/schoolMeals.js";
 
 /**
  * Adapter module: Chuẩn hóa dữ liệu giữa Backend Prisma Schema và Giao diện Frontend
@@ -457,7 +458,63 @@ function groupMenuCardDishes(day, mealType, dishes) {
   });
 }
 
-export function adaptWeeklyMenuToCardList(weeklyMenu) {
+function normalizeDishRow(dishRow) {
+  return {
+    id: dishRow.dishId || dishRow.id,
+    dishId: dishRow.dishId || dishRow.id,
+    name: dishRow.Dish?.name || dishRow.name || "Món ăn",
+    category: dishRow.Dish?.category ?? dishRow.category ?? null,
+    categoryLabel: dishRow.Dish?.categoryLabel ?? dishRow.categoryLabel ?? null,
+    qty: dishRow.ingredients?.[0]
+      ? `${Number(dishRow.ingredients[0].quantityPerPortion)}${dishRow.ingredients[0].unit}`
+      : "50g",
+    ingredients: Array.isArray(dishRow.ingredients)
+      ? dishRow.ingredients.map(
+        (ing) => ing.ingredient?.name || ing.name || "Nguyên liệu",
+      )
+      : [],
+  };
+}
+
+function normalizeSeasoningName(s) {
+  return (
+    s.ingredientEntry?.Ingredient?.name ||
+    s.ingredientEntry?.ingredient?.name ||
+    s.Ingredient?.name ||
+    s.ingredient?.name ||
+    s.name ||
+    "Gia vị"
+  );
+}
+
+function collectDayMealCodes(day, extraCodes = []) {
+  const codes = [];
+  if (Array.isArray(day?.meals)) {
+    for (const meal of day.meals) {
+      if (meal?.mealType) codes.push(meal.mealType);
+    }
+  }
+  for (const row of day?.menuDayDishes || []) {
+    if (row?.mealType) codes.push(row.mealType);
+  }
+  for (const row of day?.mealSeasonings || []) {
+    if (row?.mealType) codes.push(row.mealType);
+  }
+  for (const row of day?.portionGroups || []) {
+    if (row?.mealType) codes.push(row.mealType);
+  }
+  for (const code of extraCodes || []) {
+    if (code) codes.push(code);
+  }
+  return [...new Set(codes)];
+}
+
+function findDayMealEntry(day, mealType) {
+  if (!Array.isArray(day?.meals)) return null;
+  return day.meals.find((meal) => meal?.mealType === mealType) || null;
+}
+
+export function adaptWeeklyMenuToCardList(weeklyMenu, schoolMeals = []) {
   if (!weeklyMenu || !weeklyMenu.menuDays) return [];
   if (!hasMenuScope(weeklyMenu)) return [];
 
@@ -476,76 +533,91 @@ export function adaptWeeklyMenuToCardList(weeklyMenu) {
     const dayStatus = normalizeStatus(day.approvalStatus || weeklyMenu.status);
     const dayStatusLabel = getStatusLabel(dayStatus);
 
-    const dishesByMeal = {
-      LUNCH: [],
-      AFTERNOON: [],
-    };
+    const dishesByMeal = {};
+    const seasoningsByMeal = {};
+    const mealNameByCode = {};
 
-    if (Array.isArray(day.menuDayDishes)) {
-      day.menuDayDishes.forEach((dishRow) => {
-        const mealType = dishRow.mealType || "LUNCH";
-        const dishItem = {
-          id: dishRow.dishId || dishRow.id,
-          name: dishRow.Dish?.name || "Món ăn",
-          category: dishRow.Dish?.category ?? null,
-          categoryLabel: dishRow.Dish?.categoryLabel ?? null,
-          qty: dishRow.ingredients?.[0]
-            ? `${Number(dishRow.ingredients[0].quantityPerPortion)}${dishRow.ingredients[0].unit}`
-            : "50g",
-          ingredients: Array.isArray(dishRow.ingredients)
-            ? dishRow.ingredients.map(
-              (ing) => ing.ingredient?.name || "Nguyên liệu",
-            )
-            : [],
-        };
-        if (dishesByMeal[mealType]) {
-          dishesByMeal[mealType].push(dishItem);
+    if (Array.isArray(day.meals)) {
+      day.meals.forEach((meal) => {
+        if (meal?.mealType && meal.mealName) {
+          mealNameByCode[meal.mealType] = meal.mealName;
         }
       });
     }
 
-    // Seasonings
-    const seasoningsByMeal = {
-      LUNCH: [],
-      AFTERNOON: [],
-    };
+    if (Array.isArray(day.menuDayDishes)) {
+      day.menuDayDishes.forEach((dishRow) => {
+        const mealType = dishRow.mealType || "LUNCH";
+        if (dishRow.mealName && !mealNameByCode[mealType]) {
+          mealNameByCode[mealType] = dishRow.mealName;
+        }
+        if (!dishesByMeal[mealType]) dishesByMeal[mealType] = [];
+        dishesByMeal[mealType].push(normalizeDishRow(dishRow));
+      });
+    }
+
     if (Array.isArray(day.mealSeasonings)) {
       day.mealSeasonings.forEach((s) => {
         const mType = s.mealType || "LUNCH";
-        const sName = s.ingredientEntry?.Ingredient?.name || "Gia vị";
-        if (
-          seasoningsByMeal[mType] &&
-          !seasoningsByMeal[mType].includes(sName)
-        ) {
+        if (s.mealName && !mealNameByCode[mType]) {
+          mealNameByCode[mType] = s.mealName;
+        }
+        const sName = normalizeSeasoningName(s);
+        if (!seasoningsByMeal[mType]) seasoningsByMeal[mType] = [];
+        if (!seasoningsByMeal[mType].includes(sName)) {
           seasoningsByMeal[mType].push(sName);
         }
       });
     }
 
-    // Portion groups & allergy/substitute
     const portionGroups = Array.isArray(day.portionGroups)
       ? day.portionGroups
       : [];
-    const allergyGroup = portionGroups.find((g) => !g.isDefault);
 
-    const finalLunchDishes = groupMenuCardDishes(day, "LUNCH", dishesByMeal.LUNCH);
-    const finalAfternoonDishes = groupMenuCardDishes(day, "AFTERNOON", dishesByMeal.AFTERNOON);
-    const subLunch = finalLunchDishes.find(dish => dish.substituteDish)?.substituteDish || null;
-    const subAfternoon = finalAfternoonDishes.find(dish => dish.substituteDish)?.substituteDish || null;
+    const rawCodes = collectDayMealCodes(day);
+    const orderedCodes = orderMealCodes(rawCodes, schoolMeals);
+    const mealCodesToCheck = orderedCodes.length ? orderedCodes : ["LUNCH"];
 
-    // Tạo card cho bữa trưa (nếu có món trưa hoặc là bữa mặc định)
-    if (finalLunchDishes.length > 0 || finalAfternoonDishes.length === 0) {
+    const preparedMeals = mealCodesToCheck.map((mealType) => {
+      const mealEntry = findDayMealEntry(day, mealType);
+      const mealGroups = portionGroups.filter((g) => g.mealType === mealType);
+      const finalDishes = groupMenuCardDishes(day, mealType, dishesByMeal[mealType] || []);
+      const subDish = finalDishes.find((dish) => dish.substituteDish)?.substituteDish || null;
+      const mealSeasonings = seasoningsByMeal[mealType] || [];
+      return {
+        mealType,
+        mealName: mealEntry?.mealName ?? mealNameByCode[mealType] ?? null,
+        finalDishes,
+        subDish,
+        mealGroups,
+        mealSeasonings,
+      };
+    });
+
+    const hasAnyDishes = preparedMeals.some((item) => item.finalDishes.length > 0);
+    const cardsToEmit = preparedMeals.filter((item, index) => {
+      if (item.finalDishes.length > 0 || item.mealSeasonings.length > 0) return true;
+      return !hasAnyDishes && index === 0;
+    });
+
+    cardsToEmit.forEach((item, index) => {
+      const { mealType, mealName, finalDishes, subDish, mealGroups, mealSeasonings } = item;
+      const resolvedLabel = mealLabel(mealType, schoolMeals, mealName);
+      const allergyGroup = mealGroups.find((g) => !g.isDefault);
+      const cardCodeIndex = String(index + 1).padStart(2, "0");
+
       result.push({
-        id: `${weeklyMenu.id}_${day.id}_LUNCH`,
+        id: `${weeklyMenu.id}_${day.id}_${mealType}`,
         weeklyMenuId: weeklyMenu.id,
         menuDayId: day.id,
-        code: `TD-${rawDate.replace(/-/g, "")}-01`,
-        name: weeklyMenu.title || `Thực đơn ${dateStr} (Trưa)`,
+        code: `TD-${rawDate.replace(/-/g, "")}-${cardCodeIndex}`,
+        name: weeklyMenu.title || `Thực đơn ${dateStr} (${resolvedLabel})`,
         date: dateStr,
         rawDate,
         week: weekCategory,
-        mealType: "LUNCH",
-        mealTypeLabel: "Trưa",
+        mealType,
+        mealName,
+        mealTypeLabel: resolvedLabel,
         targetScope: menuScopeLabel(weeklyMenu),
         gradeIds: (weeklyMenu.grades || []).map((row) => row.gradeId),
         portionCount: null,
@@ -556,49 +628,18 @@ export function adaptWeeklyMenuToCardList(weeklyMenu) {
         status: dayStatus,
         statusLabel: dayStatusLabel,
         feedback: "",
-        dishes: finalLunchDishes,
-        substituteDish: subLunch,
+        dishes: finalDishes,
+        substituteDish: subDish,
         notes: day.note ?? "",
-        portionGroups: portionGroups.filter(group => group.mealType === "LUNCH").map(group => ({ name: group.name, isDefault: group.isDefault, dishIds: (group.dishes || []).map(row => row.dishId), avoidedIngredientEntryIds: (group.avoidances || []).map(row => row.ingredientEntryId) })),
-        seasonings: seasoningsByMeal.LUNCH,
+        portionGroups: mealGroups.map((group) => ({
+          name: group.name,
+          isDefault: group.isDefault,
+          dishIds: (group.dishes || []).map((row) => row.dishId),
+          avoidedIngredientEntryIds: (group.avoidances || []).map((row) => row.ingredientEntryId),
+        })),
+        seasonings: mealSeasonings,
       });
-    }
-
-    // Tạo card cho bữa xế (nếu có món xế)
-    if (finalAfternoonDishes.length > 0) {
-      result.push({
-        id: `${weeklyMenu.id}_${day.id}_AFTERNOON`,
-        weeklyMenuId: weeklyMenu.id,
-        menuDayId: day.id,
-        code: `TD-${rawDate.replace(/-/g, "")}-02`,
-        name: weeklyMenu.title || `Thực đơn ${dateStr} (Chiều)`,
-        date: dateStr,
-        rawDate,
-        week: weekCategory,
-        mealType: "AFTERNOON",
-        mealTypeLabel: "Chiều",
-        targetScope: menuScopeLabel(weeklyMenu),
-        gradeIds: (weeklyMenu.grades || []).map((row) => row.gradeId),
-        portionCount: null,
-        hasAllergyMenu: portionGroups.some(
-          (group) => !group.isDefault && group.mealType === "AFTERNOON"
-        ),
-        allergyNote:
-          portionGroups.find(
-            (group) => !group.isDefault && group.mealType === "AFTERNOON"
-          )?.name || "Không có",
-        weeklyStatus: normalizeStatus(weeklyMenu.status),
-        isSchoolWide: weeklyMenu.isSchoolWide === true,
-        status: dayStatus,
-        statusLabel: dayStatusLabel,
-        feedback: "",
-        dishes: finalAfternoonDishes,
-        substituteDish: subAfternoon,
-        notes: day.note ?? "",
-        portionGroups: portionGroups.filter(group => group.mealType === "AFTERNOON").map(group => ({ name: group.name, isDefault: group.isDefault, dishIds: (group.dishes || []).map(row => row.dishId), avoidedIngredientEntryIds: (group.avoidances || []).map(row => row.ingredientEntryId) })),
-        seasonings: seasoningsByMeal.AFTERNOON,
-      });
-    }
+    });
   });
 
   return result;
@@ -611,6 +652,7 @@ export function adaptBackendMenuDetailToView(
   weeklyMenu,
   targetMenuDayId = null,
   targetMealType = "LUNCH",
+  schoolMeals = [],
 ) {
   if (!weeklyMenu) return null;
 
@@ -730,6 +772,10 @@ export function adaptBackendMenuDetailToView(
     formattedTitle = formattedTitle.replace(/tuần\s+\d{1,2}\/\d{1,2}\s*[-–—]\s*\d{1,2}\/\d{1,2}/gi, `Tuần ${weekNumber}`);
   }
 
+  const mealEntry = findDayMealEntry(currentDay, targetMealType);
+  const resolvedMealName = mealEntry?.mealName ?? null;
+  const resolvedMealLabel = mealLabel(targetMealType, schoolMeals, resolvedMealName);
+
   return {
     id: weeklyMenu.id,
     weeklyMenuId: weeklyMenu.id,
@@ -741,10 +787,11 @@ export function adaptBackendMenuDetailToView(
     date: dateStr,
     rawDate,
     mealType: targetMealType,
+    mealName: resolvedMealName,
     notes: currentDay.note ?? "",
     weeklyStatus: normalizeStatus(weeklyMenu.status),
     hasMeal: finalDishes.length > 0 || seasonings.length > 0,
-    mealTypeLabel: targetMealType === "AFTERNOON" ? "Chiều" : "Trưa",
+    mealTypeLabel: resolvedMealLabel,
     targetScope,
     portionCount: null,
     hasAllergyMenu: Boolean(allergyGroup),
@@ -861,21 +908,34 @@ export function adaptFormToBackendWrite({
 }
 
 // The backend PUT contract replaces all days, so merge a meal into a fresh snapshot.
-export function menuWeekMeals(snapshot) {
+export function menuWeekMeals(snapshot, schoolMeals = []) {
+  const configuredCodes = Array.isArray(schoolMeals) && schoolMeals.length
+    ? schoolMeals.map((meal) => meal.code).filter(Boolean)
+    : ["LUNCH", "AFTERNOON"];
+
   return (snapshot.menuDays || []).map(day => {
     const meals = {};
     const seasoningsByMeal = {};
+    const mealNames = {};
     const portionGroups = Array.isArray(day.portionGroups) ? day.portionGroups : [];
-    const substitutesByMeal = { LUNCH: {}, AFTERNOON: {} };
+    const substitutesByMeal = {};
+    const dayCodes = orderMealCodes(
+      collectDayMealCodes(day, configuredCodes),
+      schoolMeals,
+    );
 
-    for (const mealType of ["LUNCH", "AFTERNOON"]) {
+    for (const mealType of dayCodes) {
+      const mealEntry = findDayMealEntry(day, mealType);
+      if (mealEntry?.mealName) mealNames[mealType] = mealEntry.mealName;
 
-      const allDishes = (day.menuDayDishes || []).filter(row => row.mealType === mealType).map(row => ({
-        id: row.dishId,
-        dishId: row.dishId,
-        name: row.Dish?.name || "",
-        category: row.Dish?.category ?? null,
-        categoryLabel: row.Dish?.categoryLabel ?? null,
+      const sourceDishes = (day.menuDayDishes || []).filter(row => row.mealType === mealType);
+
+      const allDishes = sourceDishes.map(row => ({
+        id: row.dishId || row.id,
+        dishId: row.dishId || row.id,
+        name: row.Dish?.name || row.name || "",
+        category: row.Dish?.category ?? row.category ?? null,
+        categoryLabel: row.Dish?.categoryLabel ?? row.categoryLabel ?? null,
         ingredientIds: (row.ingredients || []).map(line => line.ingredientId),
         ingredientStandards: (row.ingredients || []).map(line => ({ ingredientId: line.ingredientId, quantityPerPortion: String(line.quantityPerPortion), unit: line.unit })),
         ingredientDetails: (row.ingredients || []).map(line => ({
@@ -893,6 +953,7 @@ export function menuWeekMeals(snapshot) {
         unit: row.ingredients?.[0]?.unit ?? "",
       }));
 
+      substitutesByMeal[mealType] = {};
       const finalDishes = groupMenuCardDishes(day, mealType, allDishes);
       for (const dish of finalDishes) {
         if (dish.substituteDish) substitutesByMeal[mealType][dish.dishId] = dish.substituteDish;
@@ -901,18 +962,27 @@ export function menuWeekMeals(snapshot) {
 
       meals[mealType] = { dishes: finalDishes, allDishes, substituteDish: subDish };
 
-      seasoningsByMeal[mealType] = (day.mealSeasonings || []).filter(row => row.mealType === mealType).map(row => ({
+      const sourceSeasonings = (day.mealSeasonings || []).filter(row => row.mealType === mealType);
+
+      seasoningsByMeal[mealType] = sourceSeasonings.map(row => ({
         id: row.ingredientEntryId, ingredientEntryId: row.ingredientEntryId,
-        catalogId: row.ingredientEntryId, ingredientId: row.ingredientEntry?.ingredientId, name: row.ingredientEntry?.Ingredient?.name || "",
+        catalogId: row.ingredientEntryId, ingredientId: row.ingredientEntry?.ingredientId, name: row.ingredientEntry?.Ingredient?.name || row.name || "",
         portionQty: String(row.quantityPerPortion), quantityPerPortion: String(row.quantityPerPortion), unit: row.unit,
       }));
     }
     const portionGroupsByMeal = {};
-    for (const mealType of ["LUNCH", "AFTERNOON"]) {
+    for (const mealType of dayCodes) {
       const groups = portionGroups.filter(g => g.mealType === mealType);
       if (groups.length) portionGroupsByMeal[mealType] = groups.map(g => ({ id: g.id, name: g.name, isDefault: g.isDefault, dishIds: (g.dishes || []).map(d => d.dishId), avoidedIngredientEntryIds: (g.avoidances || []).map(a => a.ingredientEntryId) }));
     }
-    const firstSub = Object.values(substitutesByMeal.LUNCH)[0] || Object.values(substitutesByMeal.AFTERNOON)[0] || null;
+    let firstSub = null;
+    for (const mealType of dayCodes) {
+      const candidate = Object.values(substitutesByMeal[mealType] || {})[0];
+      if (candidate) {
+        firstSub = candidate;
+        break;
+      }
+    }
     return {
       date: day.menuDate.slice(0, 10),
       menuDayId: day.id,
@@ -923,12 +993,14 @@ export function menuWeekMeals(snapshot) {
       canEdit: snapshot.status !== "APPROVED" && day.canEdit !== false &&
         ["DRAFT", "REVISION_REQUIRED"].includes(day.approvalStatus) &&
         snapshot.status !== "PENDING_APPROVAL",
+      mealOrder: dayCodes,
+      mealNames,
       meals,
       seasoningsByMeal,
       portionGroupsByMeal,
       substitutesByMeal,
       substituteDish: firstSub,
-      seasonings: seasoningsByMeal.LUNCH,
+      seasonings: seasoningsByMeal[dayCodes[0]] || seasoningsByMeal.LUNCH || [],
     };
   });
 }
@@ -967,9 +1039,27 @@ export function mergeMenuMealWrite(snapshot, edited, selectedId) {
   return { weekStartDate, title: edited.title, days };
 }
 
-export function menuDayWrite(day) {
+const NON_MEAL_ARRAY_KEYS = new Set(["seasonings", "persistedMeals", "allDays", "days", "mealOrder"]);
+
+function dayMealCodesForWrite(day, mealCodes = null) {
+  if (Array.isArray(mealCodes) && mealCodes.length) return mealCodes;
+  const codes = new Set(Array.isArray(day?.mealOrder) ? day.mealOrder : []);
+  for (const key of Object.keys(day?.substitutesByMeal || {})) codes.add(key);
+  for (const key of Object.keys(day?.seasoningsByMeal || {})) codes.add(key);
+  for (const key of Object.keys(day?.portionGroupsByMeal || {})) codes.add(key);
+  for (const [key, value] of Object.entries(day || {})) {
+    if (!NON_MEAL_ARRAY_KEYS.has(key) && Array.isArray(value) && key === key.toUpperCase()) {
+      codes.add(key);
+    }
+  }
+  if (!codes.size) return ["LUNCH", "AFTERNOON"];
+  return [...codes];
+}
+
+export function menuDayWrite(day, mealCodes = null) {
   if (!day.useDishRecipes && day.persistedMeals) return { menuDate: day.dateISO || day.date, note: day.note ?? null, meals: day.persistedMeals };
-  const meals = ["LUNCH", "AFTERNOON"].flatMap(mealType => {
+  const targetCodes = dayMealCodesForWrite(day, mealCodes);
+  const meals = targetCodes.flatMap(mealType => {
     const dishes = [
       ...(day[mealType] || []),
       ...Object.values(day.substitutesByMeal?.[mealType] || {}),

@@ -280,12 +280,7 @@ export default function CookingBatchesTable({
                     </span>
                     <span className={styles.metaDot}>•</span>
                     <span>
-                      {row.dateLabel} ·{" "}
-                      {row.mealType === "LUNCH"
-                        ? "Trưa"
-                        : row.mealType === "AFTERNOON"
-                          ? "Xế"
-                          : "—"}
+                      {row.dateLabel} · {row.mealLabel || "—"}
                     </span>
                     {row.status === "COMPLETED" && (
                       <>

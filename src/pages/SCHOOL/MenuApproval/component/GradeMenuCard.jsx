@@ -14,7 +14,7 @@ const STATUS_CONFIG = {
 }
 
 // Một thực đơn của một (hoặc nhiều) khối: tên khối + thao tác + bảng món tuần
-function GradeMenuCard({ menu, position, total, submitting, disabled, onApprove, onReject }) {
+function GradeMenuCard({ menu, schoolMeals = [], position, total, submitting, disabled, onApprove, onReject }) {
   const status = STATUS_CONFIG[menu.status] || { label: "Chưa gửi duyệt", className: styles.statusPending, Icon: ClipboardCheck }
   const scope = menuScopeLabel(menu)
   const titleId = `grade-menu-${menu.id}`
@@ -57,7 +57,7 @@ function GradeMenuCard({ menu, position, total, submitting, disabled, onApprove,
         )}
       </header>
 
-      <MenuSchedule days={menu.days} label={`Thực đơn tuần ${scope}`} />
+      <MenuSchedule days={menu.days} schoolMeals={schoolMeals} label={`Thực đơn tuần ${scope}`} />
 
       {/* Chỉ hiện ý kiến BGH khi đã có quyết định; lúc chờ duyệt đã có nhãn trạng thái */}
       {menu.status !== "PENDING_APPROVAL" && menu.approval && (
@@ -69,6 +69,7 @@ function GradeMenuCard({ menu, position, total, submitting, disabled, onApprove,
 
 GradeMenuCard.propTypes = {
   menu: PropTypes.object.isRequired,
+  schoolMeals: PropTypes.array,
   position: PropTypes.number.isRequired,
   total: PropTypes.number.isRequired,
   submitting: PropTypes.bool,

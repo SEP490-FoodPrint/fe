@@ -17,22 +17,20 @@ import CloseIcon from "@mui/icons-material/Close"
 import IconButton from "@mui/material/IconButton"
 import { parseApiError } from "src/components/ComplaintThread"
 import { EvidenceFilePicker } from "src/components/EvidenceFiles"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
 import ROUTER from "src/router/ROUTER"
 import ComplaintService from "src/services/ComplaintService"
 import {
   createComplaintTypes,
   errorMessage,
   formatMealDate,
-  mealLabels,
+  getClassComplaintMeals,
+  isComplaintMealEligible,
 } from "../labels"
 import styles from "./ComplaintDrawer.module.scss"
 
-const mealChoices = [
-  ["lunch", "LUNCH"],
-  ["afternoon", "AFTERNOON"],
-]
-
 export default function ComplaintDrawer({ isTeacher, onClose, onCreated }) {
+  const { meals: schoolMeals } = useSchoolMeals()
   const [options, setOptions] = useState(null)
   const [optionsError, setOptionsError] = useState("")
   const [submitError, setSubmitError] = useState("")
@@ -69,11 +67,8 @@ export default function ComplaintDrawer({ isTeacher, onClose, onCreated }) {
     ? options.classes[0]
     : options?.classes?.find(item => item.classId === classId)
 
-  const eligible = mealChoices.some(
-    ([key]) =>
-      selectedClass?.[key]?.canComplain &&
-      selectedClass[key].dailyMealPortionId === mealId,
-  )
+  const classMeals = getClassComplaintMeals(selectedClass, schoolMeals)
+  const eligible = isComplaintMealEligible(selectedClass, mealId, schoolMeals)
   const trimmedDescLength = Array.from(description.trim()).length
   const trimmedTitleLength = Array.from(title.trim()).length
   const canSubmit =
@@ -207,24 +202,27 @@ export default function ComplaintDrawer({ isTeacher, onClose, onCreated }) {
                     value={mealId}
                     onChange={event => setMealId(event.target.value)}
                   >
-                    {mealChoices.map(([key, type]) => {
-                      const meal = selectedClass[key]
-                      return (
-                        <div key={key} className={styles.meal}>
+                    {classMeals.length ? (
+                      classMeals.map(meal => (
+                        <div key={meal.mealType} className={styles.meal}>
                           <FormControlLabel
-                            value={meal?.dailyMealPortionId ?? key}
+                            value={meal.dailyMealPortionId ?? meal.mealType}
                             control={<Radio />}
-                            label={mealLabels[type]}
-                            disabled={saving || !meal?.canComplain}
+                            label={meal.label}
+                            disabled={saving || !meal.canComplain}
                           />
-                          {!meal?.canComplain ? (
+                          {!meal.canComplain ? (
                             <small>
-                              {meal ? "Chưa xác nhận giao" : "Chưa có bữa"}
+                              {meal.dailyMealPortionId
+                                ? "Chưa xác nhận giao"
+                                : "Chưa có bữa"}
                             </small>
                           ) : null}
                         </div>
-                      )
-                    })}
+                      ))
+                    ) : (
+                      <small>Chưa có bữa ăn.</small>
+                    )}
                   </RadioGroup>
                 </FormControl>
               ) : null}

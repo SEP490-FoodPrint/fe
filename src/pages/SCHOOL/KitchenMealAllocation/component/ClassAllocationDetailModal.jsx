@@ -22,7 +22,7 @@ export default function ClassAllocationDetailModal({ open, onClose, classData })
         <div className={styles.titleArea}>
           <h2 id="class-allocation-detail-title">Chi tiết phân bổ lô — {className}</h2>
           <p>
-            {mealLabel || "Bữa trưa"} · Tổng nhu cầu: <strong>{totalPortions} suất</strong>
+            {mealLabel ? `${mealLabel} · ` : ""}Tổng nhu cầu: <strong>{totalPortions} suất</strong>
           </p>
         </div>
         <IconButton

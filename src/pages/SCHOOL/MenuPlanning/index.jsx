@@ -7,6 +7,8 @@ import FoodPrintLoading from "src/components/FoodPrintLoading"
 import styles from "./index.module.scss"
 import ROUTER from "src/router/ROUTER"
 import MenuService from "src/services/MenuService"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import { SCHOOL_DAY_LABELS } from "src/services/MenuService/adapter"
 import {
   filterMenuCardsByGrade,
@@ -44,6 +46,19 @@ export default function MenuPlanning() {
   const [availableAcademicYears, setAvailableAcademicYears] = useState([])
   const [calendarLoading, setCalendarLoading] = useState(true)
   const [calendarError, setCalendarError] = useState("")
+  const { meals: schoolMeals, activeMeals } = useSchoolMeals()
+
+  const filterMealOptions = useMemo(() => {
+    const activeByCode = new Map(activeMeals.map(meal => [meal.code, meal]))
+    const codes = orderMealCodes(
+      [...activeMeals.map(meal => meal.code), ...allMenus.map(menu => menu.mealType)],
+      schoolMeals,
+    )
+    return codes.map(code => ({
+      code,
+      name: mealLabel(code, schoolMeals, activeByCode.get(code)?.name),
+    }))
+  }, [activeMeals, allMenus, schoolMeals])
 
   // Năm học và số tuần đều do BE cung cấp từ cấu hình của trường.
   const [filters, setFilters] = useState({
@@ -653,6 +668,7 @@ export default function MenuPlanning() {
         onRetryGrades={() => setGradeRetry(value => value + 1)}
         onChangeFilter={handleChangeFilter}
         onResetFilters={handleResetFilters}
+        meals={filterMealOptions}
       />
 
       {/* Section 4: HIỂN THỊ DUY NHẤT KIỂU TUẦN DỌC CHUẨN MỰC CHO Y TẾ */}
@@ -694,6 +710,8 @@ export default function MenuPlanning() {
               filteredMenus.some(row => row.id === menu.id),
             )}
             mealTypeFilter={filters.mealType}
+            schoolMeals={schoolMeals}
+            activeMeals={activeMeals}
             onViewDetail={handleViewDetail}
             onEditMenu={handleEditMenu}
             onNavigateCreate={handleNavigateCreateWithDate}
@@ -721,6 +739,7 @@ export default function MenuPlanning() {
         isOpen={isDetailOpen}
         onClose={() => setIsDetailOpen(false)}
         menu={selectedMenu}
+        schoolMeals={schoolMeals}
         onEditMenu={handleEditMenu}
       />
     </div>

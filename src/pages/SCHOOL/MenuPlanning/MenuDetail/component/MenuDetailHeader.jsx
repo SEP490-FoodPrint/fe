@@ -1,5 +1,6 @@
 import React, { useMemo } from "react"
 import { useNavigate } from "react-router-dom"
+import { mealLabel } from "src/utils/schoolMeals"
 import styles from "./MenuDetailHeader.module.scss"
 import ROUTER from "src/router/ROUTER"
 import { isMenuEditable, MENU_PENDING_LOCK_MESSAGE } from "../../menuEditable"
@@ -43,6 +44,7 @@ function getDayOfWeekLabel(dateISO) {
 export default function MenuDetailHeader({
   menu,
   menuId,
+  schoolMeals = [],
   onSubmitApproval,
   onEdit,
   onOpenTrace,
@@ -147,7 +149,7 @@ export default function MenuDetailHeader({
         </span>
         <span className={styles.divider}>•</span>
         <span className={styles.mealBadge}>
-          {menu?.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa"}
+          {mealLabel(menu?.mealType, schoolMeals, menu?.mealName || menu?.mealTypeLabel)}
         </span>
       </div>
     </div>

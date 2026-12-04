@@ -13,6 +13,7 @@ import {
   Sunset,
   UtensilsCrossed,
 } from "lucide-react";
+import { buildDailyMenuMealSections } from "../dailyMenuMeals";
 import styles from "./TraceabilityMenuSidebar.module.scss";
 
 export const formatDMY = (iso) => {
@@ -23,7 +24,7 @@ export const formatDMY = (iso) => {
 /**
  * Cột trái cho màn Truy xuất BGH:
  * - Bộ lọc ngày/tháng/năm + chọn khối
- * - Danh sách món ăn của Bữa trưa & Bữa xế trong ngày
+ * - Danh sách món ăn theo các bữa trong ngày
  */
 export default function TraceabilityMenuSidebar({
   date,
@@ -33,6 +34,7 @@ export default function TraceabilityMenuSidebar({
   selectedGradeId,
   onGradeChange,
   dailyMenu,
+  schoolMeals = [],
   loadingMenu,
   menuError,
   selectedMealType,
@@ -42,27 +44,12 @@ export default function TraceabilityMenuSidebar({
   onToggleCollapse,
 }) {
   const isToday = date === todayDate;
-  const lunchDishes = Array.isArray(dailyMenu?.lunch?.dishes)
-    ? dailyMenu.lunch.dishes
-    : [];
-  const snackDishes = Array.isArray(dailyMenu?.snack?.dishes)
-    ? dailyMenu.snack.dishes
-    : [];
-
-  const mealSections = [
-    {
-      mealType: "LUNCH",
-      title: "Bữa trưa",
-      Icon: Sun,
-      dishes: lunchDishes,
-    },
-    {
-      mealType: "AFTERNOON",
-      title: "Bữa xế",
-      Icon: Sunset,
-      dishes: snackDishes,
-    },
-  ].filter((sec) => sec.dishes.length > 0);
+  const mealSections = buildDailyMenuMealSections(dailyMenu, schoolMeals).map(
+    (sec) => ({
+      ...sec,
+      Icon: sec.mealType === "AFTERNOON" ? Sunset : Sun,
+    }),
+  );
 
   if (collapsed) {
     return (
@@ -249,6 +236,7 @@ TraceabilityMenuSidebar.propTypes = {
   selectedGradeId: PropTypes.string.isRequired,
   onGradeChange: PropTypes.func.isRequired,
   dailyMenu: PropTypes.object,
+  schoolMeals: PropTypes.array,
   loadingMenu: PropTypes.bool,
   menuError: PropTypes.bool,
   selectedMealType: PropTypes.string,

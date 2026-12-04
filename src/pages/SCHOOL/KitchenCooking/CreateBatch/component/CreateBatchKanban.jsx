@@ -1,4 +1,5 @@
 import { batchSampleProgress } from "src/services/KitchenService/adapter";
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals";
 import React, { useMemo } from "react";
 import PropTypes from "prop-types";
 import {
@@ -30,16 +31,22 @@ const COLUMNS = [
 const NEXT_COLUMN = { dishes: "cooking", cooking: "cooked", cooked: "sampled" };
 const COLUMN_TITLE = Object.fromEntries(COLUMNS.map((column) => [column.key, column.title]));
 
-function MealTag({ mealType }) {
-  const isAfternoon = String(mealType || "").toLowerCase() === "afternoon";
+function MealTag({ mealType, mealName, meals = [] }) {
+  const code = String(mealType || "").toUpperCase();
+  const isAfternoon = code === "AFTERNOON";
+  const label = mealLabel(code, meals, mealName);
   return (
     <span className={`${styles.mealTag} ${isAfternoon ? styles.mealTagAfternoon : styles.mealTagLunch}`}>
-      {isAfternoon ? "Bữa xế" : "Bữa trưa"}
+      {label}
     </span>
   );
 }
 
-MealTag.propTypes = { mealType: PropTypes.string };
+MealTag.propTypes = {
+  mealType: PropTypes.string,
+  mealName: PropTypes.string,
+  meals: PropTypes.arrayOf(PropTypes.object),
+};
 
 /**
  * CreateBatchKanban - Tiến độ chế biến 4 cột:
@@ -54,7 +61,9 @@ export default function CreateBatchKanban({
   pendingDishes: propPendingDishes,
   batches: propBatches,
   mealRequirements = {},
-  selectedMeal = "lunch",
+  meals = [],
+  activeMeals = [],
+  selectedMeal = "LUNCH",
   mealTimes = null,
   onSelectMeal,
   mealLocked = false,
@@ -105,15 +114,20 @@ export default function CreateBatchKanban({
   }, [propBatches, dishes]);
 
   // Lọc theo ca ăn
+  const normalizedSelectedMeal = String(selectedMeal || "").toUpperCase();
   const filteredPending = useMemo(() => {
-    if (selectedMeal === "all") return effectivePendingDishes;
-    return effectivePendingDishes.filter((d) => d.mealType === selectedMeal);
-  }, [effectivePendingDishes, selectedMeal]);
+    if (normalizedSelectedMeal === "ALL") return effectivePendingDishes;
+    return effectivePendingDishes.filter(
+      (d) => String(d.mealType || "").toUpperCase() === normalizedSelectedMeal,
+    );
+  }, [effectivePendingDishes, normalizedSelectedMeal]);
 
   const filteredBatches = useMemo(() => {
-    if (selectedMeal === "all") return effectiveBatches;
-    return effectiveBatches.filter((b) => b.mealType === selectedMeal);
-  }, [effectiveBatches, selectedMeal]);
+    if (normalizedSelectedMeal === "ALL") return effectiveBatches;
+    return effectiveBatches.filter(
+      (b) => String(b.mealType || "").toUpperCase() === normalizedSelectedMeal,
+    );
+  }, [effectiveBatches, normalizedSelectedMeal]);
 
   // Phân chia 4 cột Kanban:
   // 1. Chờ tạo lô (Chưa tạo lô)
@@ -133,10 +147,36 @@ export default function CreateBatchKanban({
     () => filteredBatches.filter((batch) => batch.status === "COMPLETED" && batchSampleProgress(batch).complete),
     [filteredBatches]
   );
-  const portionMeals = [
-    { type: "LUNCH", key: "lunch", label: "Bữa trưa" },
-    { type: "AFTERNOON", key: "afternoon", label: "Bữa xế" },
-  ].filter((meal) => selectedMeal === "all" || selectedMeal === meal.key);
+  const allMealCodes = useMemo(() => {
+    const codes = [
+      ...activeMeals.map((m) => m.code),
+      ...Object.keys(mealRequirements || {}),
+      ...effectivePendingDishes.map((d) => String(d.mealType || "").toUpperCase()),
+      ...effectiveBatches.map((b) => String(b.mealType || "").toUpperCase()),
+    ].filter(Boolean);
+    const ordered = orderMealCodes(codes, meals);
+    return ordered.length > 0 ? ordered : ["LUNCH", "AFTERNOON"];
+  }, [activeMeals, mealRequirements, effectivePendingDishes, effectiveBatches, meals]);
+
+  const mealOptions = useMemo(
+    () =>
+      allMealCodes.map((code) => ({
+        type: code,
+        label: mealLabel(code, meals),
+        time:
+          code === "LUNCH"
+            ? mealTimes?.lunch
+            : code === "AFTERNOON"
+              ? mealTimes?.afternoon
+              : "",
+      })),
+    [allMealCodes, meals, mealTimes],
+  );
+
+  const portionMeals = mealOptions.filter(
+    (meal) => normalizedSelectedMeal === "ALL" || normalizedSelectedMeal === meal.type,
+  );
+  const selectedMealOption = mealOptions.find((m) => m.type === normalizedSelectedMeal);
 
   const allFinished =
     (effectivePendingDishes.length > 0 || effectiveBatches.length > 0) &&
@@ -243,9 +283,9 @@ export default function CreateBatchKanban({
             <div className={styles.mealFixed} title="Theo khung giờ bữa ăn BGH cấu hình">
               <Clock size={14} aria-hidden="true" />
               <span>
-                {selectedMeal === "afternoon"
-                  ? `Bữa xế${mealTimes?.afternoon ? ` (${mealTimes.afternoon})` : ""}`
-                  : `Bữa trưa${mealTimes?.lunch ? ` (${mealTimes.lunch})` : ""}`}
+                {selectedMealOption
+                  ? `${selectedMealOption.label}${selectedMealOption.time ? ` (${selectedMealOption.time})` : ""}`
+                  : mealLabel(normalizedSelectedMeal, meals)}
               </span>
             </div>
           ) : (
@@ -253,12 +293,15 @@ export default function CreateBatchKanban({
             <Clock size={14} className={styles.selectIcon} />
             <select
               className={styles.selectInput}
-              value={selectedMeal}
+              value={normalizedSelectedMeal}
               onChange={(e) => onSelectMeal?.(e.target.value)}
               aria-label="Chọn bữa ăn"
             >
-              <option value="lunch">Bữa trưa{mealTimes?.lunch ? ` (${mealTimes.lunch})` : ""}</option>
-              <option value="afternoon">Bữa xế{mealTimes?.afternoon ? ` (${mealTimes.afternoon})` : ""}</option>
+              {mealOptions.map((meal) => (
+                <option key={meal.type} value={meal.type}>
+                  {meal.label}{meal.time ? ` (${meal.time})` : ""}
+                </option>
+              ))}
             </select>
             <ChevronDown size={14} className={styles.selectArrow} aria-hidden="true" />
           </div>
@@ -274,6 +317,7 @@ export default function CreateBatchKanban({
         <KitchenProgressStrip
           progress={dayProgress}
           mealTimes={mealTimes}
+          meals={meals}
           selectedMeal={selectedMeal}
           alertsOnly
         />
@@ -341,7 +385,7 @@ export default function CreateBatchKanban({
                     >
                       <div className={styles.cardTop}>
                         <h3 className={styles.dishCardTitle}>{dish.name}</h3>
-                        <MealTag mealType={dish.mealType} />
+                        <MealTag mealType={dish.mealType} mealName={dish.mealName} meals={meals} />
                       </div>
                       {dish.waitReason && (
                         <span className={styles.cardMeta} role="status">{dish.waitReason}</span>
@@ -400,7 +444,7 @@ export default function CreateBatchKanban({
                       >
                         <div className={styles.cardTop}>
                           <h3 className={styles.dishCardTitle}>{name}</h3>
-                          <MealTag mealType={batch.mealType} />
+                          <MealTag mealType={batch.mealType} mealName={batch.mealName} meals={meals} />
                         </div>
                         <div className={styles.cardFooter}>
                           <span className={styles.cardMeta}>{portions} suất{sampleProgressText}{time}</span>
@@ -468,7 +512,7 @@ export default function CreateBatchKanban({
         >
           <div className={styles.cardTop}>
             <span className={styles.dishCardTitle}>{drag.preview.title}</span>
-            <MealTag mealType={drag.preview.mealType} />
+            <MealTag mealType={drag.preview.mealType} mealName={drag.preview.mealName} meals={meals} />
           </div>
           <span className={styles.cardMeta}>
             {drag.over && drag.over !== drag.from
@@ -488,6 +532,8 @@ CreateBatchKanban.propTypes = {
   pendingDishes: PropTypes.arrayOf(PropTypes.object),
   batches: PropTypes.arrayOf(PropTypes.object),
   mealRequirements: PropTypes.object,
+  meals: PropTypes.arrayOf(PropTypes.object),
+  activeMeals: PropTypes.arrayOf(PropTypes.object),
   selectedMeal: PropTypes.string,
   mealTimes: PropTypes.shape({ lunch: PropTypes.string, afternoon: PropTypes.string }),
   onSelectMeal: PropTypes.func,

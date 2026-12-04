@@ -26,6 +26,7 @@ import {
   dishCategoryKey,
 } from "src/services/DishService"
 import { inspectMenuMealSelection } from "src/services/MenuService"
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import MenuGradeRecipePreview from "../component/MenuGradeRecipePreview"
 import MenuRevisionNotice from "../component/MenuRevisionNotice"
 
@@ -53,6 +54,8 @@ export default function CreateMenuDayModal({
   dayData,
   dayMenu,
   initialMealType = "LUNCH",
+  schoolMeals = [],
+  activeMeals = [],
   onSaveDay,
   submitText = "Cập nhật",
   revisionRequested = false,
@@ -61,24 +64,33 @@ export default function CreateMenuDayModal({
   revisionError = "",
   onRetryRevision,
 }) {
+  const mealCodes = useMemo(() => {
+    const codes = orderMealCodes(
+      [
+        ...activeMeals.map((m) => m.code),
+        ...(dayMenu?.mealOrder || []),
+        ...Object.keys(dayMenu?.meals || {}),
+        initialMealType,
+      ].filter(Boolean),
+      schoolMeals,
+    )
+    return codes.length ? codes : ["LUNCH", "AFTERNOON"]
+  }, [activeMeals, dayMenu, initialMealType, schoolMeals])
+
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
   const saveLock = useRef(false)
   const [selectedMealType, setSelectedMealType] = useState(
-    initialMealType === "AFTERNOON" ? "AFTERNOON" : "LUNCH"
+    initialMealType || "LUNCH"
   )
 
-  // Local state món ăn của ngày đang chỉnh sửa
-  const [lunchDishes, setLunchDishes] = useState([])
-  const [afternoonDishes, setAfternoonDishes] = useState([])
-  const [seasoningsByMeal, setSeasoningsByMeal] = useState({
-    LUNCH: [],
-    AFTERNOON: [],
-  })
+  // Local state món ăn của ngày đang chỉnh sửa theo mã bữa
+  const [dishesByMeal, setDishesByMeal] = useState({})
+  const [seasoningsByMeal, setSeasoningsByMeal] = useState({})
   const [recipeLoading, setRecipeLoading] = useState(false)
-  const [gradePreviewsByMeal, setGradePreviewsByMeal] = useState({ LUNCH: [], AFTERNOON: [] })
+  const [gradePreviewsByMeal, setGradePreviewsByMeal] = useState({})
   const [allergyLoading, setAllergyLoading] = useState(false)
-  const [allergyIssuesByMeal, setAllergyIssuesByMeal] = useState({ LUNCH: [], AFTERNOON: [] })
+  const [allergyIssuesByMeal, setAllergyIssuesByMeal] = useState({})
   const [edited, setEdited] = useState(false)
   const [recipeOptions, setRecipeOptions] = useState([])
   const [dishCatalog, setDishCatalog] = useState([])
@@ -90,36 +102,32 @@ export default function CreateMenuDayModal({
   ], [categoryOptions])
 
   // Quản lý món ăn thay thế cho học sinh dị ứng theo từng ca ăn
-  const [substitutesByMeal, setSubstitutesByMeal] = useState({
-    LUNCH: {},
-    AFTERNOON: {},
-  })
+  const [substitutesByMeal, setSubstitutesByMeal] = useState({})
 
   // Chế độ chọn món riêng thay thế cho học sinh dị ứng ở cột bên phải
   const [selectingSubstituteFor, setSelectingSubstituteFor] = useState(null)
 
   // Kết quả kiểm tra dị ứng tự động cho từng ca ăn
-  const [allergiesByMeal, setAllergiesByMeal] = useState({
-    LUNCH: { hasConflict: false, conflicts: [] },
-    AFTERNOON: { hasConflict: false, conflicts: [] },
-  })
+  const [allergiesByMeal, setAllergiesByMeal] = useState({})
 
-  // Gia vị theo suất của cả ngày: cộng dồn bữa trưa + bữa xế theo cùng gia vị và đơn vị.
+  // Gia vị theo suất của cả ngày: cộng dồn các bữa theo cùng gia vị và đơn vị.
   const seasonings = useMemo(() => {
     const merged = new Map()
-    for (const item of [...(seasoningsByMeal.LUNCH || []), ...(seasoningsByMeal.AFTERNOON || [])]) {
-      const unit = item.unit || "g"
-      const key = `${item.ingredientEntryId || item.id || item.name}:${unit}`
-      const qty = Number(item.portionQty)
-      const existing = merged.get(key)
-      if (!existing) {
-        merged.set(key, { ...item, unit, portionQty: Number.isFinite(qty) ? qty : item.portionQty })
-      } else if (Number.isFinite(qty) && Number.isFinite(Number(existing.portionQty))) {
-        existing.portionQty = Number(existing.portionQty) + qty
+    for (const code of mealCodes) {
+      for (const item of seasoningsByMeal[code] || []) {
+        const unit = item.unit || "g"
+        const key = `${item.ingredientEntryId || item.id || item.name}:${unit}`
+        const qty = Number(item.portionQty)
+        const existing = merged.get(key)
+        if (!existing) {
+          merged.set(key, { ...item, unit, portionQty: Number.isFinite(qty) ? qty : item.portionQty })
+        } else if (Number.isFinite(qty) && Number.isFinite(Number(existing.portionQty))) {
+          existing.portionQty = Number(existing.portionQty) + qty
+        }
       }
     }
     return [...merged.values()]
-  }, [seasoningsByMeal])
+  }, [seasoningsByMeal, mealCodes])
 
   // Search & filter món ăn từ kho
   const [searchKeyword, setSearchKeyword] = useState("")
@@ -164,43 +172,48 @@ export default function CreateMenuDayModal({
   }, [isCatDropdownOpen])
 
   // Trạng thái thu gọn (collapsible) ở cột preview bên trái
-  const [isLunchCollapsed, setIsLunchCollapsed] = useState(false)
-  const [isAfternoonCollapsed, setIsAfternoonCollapsed] = useState(false)
+  const [collapsedMeals, setCollapsedMeals] = useState({})
   const [isSeasoningCollapsed, setIsSeasoningCollapsed] = useState(false)
 
   // Đồng bộ dữ liệu khi modal mở ra
   useEffect(() => {
     if (isOpen) {
-      setGradePreviewsByMeal({ LUNCH: [], AFTERNOON: [] })
-      setSelectedMealType(
-        initialMealType === "AFTERNOON" ? "AFTERNOON" : "LUNCH"
-      )
-      const initialLunch = Array.isArray(dayMenu?.LUNCH) ? [...dayMenu.LUNCH] : []
-      const initialAfternoon = Array.isArray(dayMenu?.AFTERNOON)
-        ? [...dayMenu.AFTERNOON]
-        : []
+      setGradePreviewsByMeal({})
+      const targetInitial = mealCodes.includes(initialMealType)
+        ? initialMealType
+        : (mealCodes[0] || "LUNCH")
+      setSelectedMealType(targetInitial)
 
-      setLunchDishes(initialLunch)
-      setAfternoonDishes(initialAfternoon)
+      const initialDishes = Object.fromEntries(
+        mealCodes.map((code) => [
+          code,
+          Array.isArray(dayMenu?.[code])
+            ? [...dayMenu[code]]
+            : Array.isArray(dayMenu?.meals?.[code]?.dishes)
+              ? [...dayMenu.meals[code].dishes]
+              : [],
+        ]),
+      )
+      setDishesByMeal(initialDishes)
       setEdited(false)
       setSaveError("")
-      setSeasoningsByMeal(
-        dayMenu?.seasoningsByMeal || {
-          LUNCH: dayMenu?.seasonings || [],
-          AFTERNOON: [],
-        }
+
+      const initialSeasonings = Object.fromEntries(
+        mealCodes.map((code) => [
+          code,
+          dayMenu?.seasoningsByMeal?.[code] ||
+            (code === "LUNCH" && !dayMenu?.seasoningsByMeal ? dayMenu?.seasonings || [] : []),
+        ]),
       )
+      setSeasoningsByMeal(initialSeasonings)
 
       // Khởi tạo món thay thế nếu có sẵn trong dayMenu
-      const existingSubs = dayMenu?.substitutesByMeal || {
-        LUNCH: {},
-        AFTERNOON: {},
-      }
+      const existingSubs = Object.fromEntries(
+        mealCodes.map((code) => [code, { ...(dayMenu?.substitutesByMeal?.[code] || {}) }]),
+      )
       if (dayMenu?.substituteDish) {
-        const targetMeal = initialMealType || "LUNCH"
-        const conflictDish = (
-          targetMeal === "AFTERNOON" ? initialAfternoon : initialLunch
-        ).find(
+        const targetMeal = initialMealType || mealCodes[0] || "LUNCH"
+        const conflictDish = (initialDishes[targetMeal] || []).find(
           (d) => (d.dishId || d.id) === dayMenu.substituteDish.substituteForDishId
         )
         if (conflictDish) {
@@ -217,7 +230,7 @@ export default function CreateMenuDayModal({
       setSelectedCategories([])
       setIsCatDropdownOpen(false)
     }
-  }, [isOpen, dayMenu, initialMealType])
+  }, [isOpen, dayMenu, initialMealType, mealCodes])
 
   // Tải danh mục món ăn & kho gia vị
   useEffect(() => {
@@ -260,28 +273,22 @@ export default function CreateMenuDayModal({
       refreshRecipe: edited,
     })
 
-    Promise.all([
-      inspect("LUNCH", lunchDishes),
-      inspect("AFTERNOON", afternoonDishes),
-    ])
-      .then(([lunch, afternoon]) => {
+    Promise.all(
+      mealCodes.map((type) =>
+        inspect(type, dishesByMeal[type] || []).then((result) => [type, result]),
+      ),
+    )
+      .then((entries) => {
         if (active) {
-          setAllergiesByMeal({
-            LUNCH: lunch.allergies,
-            AFTERNOON: afternoon.allergies,
-          })
-          setAllergyIssuesByMeal({ LUNCH: lunch.issues, AFTERNOON: afternoon.issues })
-          setGradePreviewsByMeal({ LUNCH: lunch.gradePreviews || [], AFTERNOON: afternoon.gradePreviews || [] })
-          setSeasoningsByMeal({
-            LUNCH: lunch.seasonings,
-            AFTERNOON: afternoon.seasonings,
-          })
+          setAllergiesByMeal(Object.fromEntries(entries.map(([code, r]) => [code, r.allergies])))
+          setAllergyIssuesByMeal(Object.fromEntries(entries.map(([code, r]) => [code, r.issues])))
+          setGradePreviewsByMeal(Object.fromEntries(entries.map(([code, r]) => [code, r.gradePreviews || []])))
+          setSeasoningsByMeal(Object.fromEntries(entries.map(([code, r]) => [code, r.seasonings])))
         }
       })
       .catch((error) => {
         if (active) setAllergyIssuesByMeal({
-          LUNCH: [`Chưa kiểm tra được dị ứng: ${error.message || "Vui lòng thử lại."}`],
-          AFTERNOON: [],
+          [mealCodes[0] || "LUNCH"]: [`Chưa kiểm tra được dị ứng: ${error.message || "Vui lòng thử lại."}`],
         })
       })
       .finally(() => {
@@ -291,7 +298,7 @@ export default function CreateMenuDayModal({
     return () => {
       active = false
     }
-  }, [isOpen, edited, lunchDishes, afternoonDishes, substitutesByMeal, gradeIds, dayMenu?.gradeSnapshots])
+  }, [isOpen, edited, dishesByMeal, substitutesByMeal, gradeIds, dayMenu?.gradeSnapshots, mealCodes])
 
   const getDishAllergyConflict = useCallback(
     (dish, mealType) => {
@@ -305,13 +312,21 @@ export default function CreateMenuDayModal({
     [allergiesByMeal]
   )
 
-  // Chỉ hiện món thuộc bữa đang chọn; món "BOTH" xuất hiện ở cả hai bữa.
+  // Chỉ hiện món thuộc bữa đang chọn; ưu tiên danh sách schoolMeals từ API, fallback theo mealType cũ.
   const mealCatalog = useMemo(
-    () => dishCatalog.filter((dish) => dish.mealType === selectedMealType || dish.mealType === "BOTH"),
+    () =>
+      dishCatalog.filter((dish) =>
+        Array.isArray(dish.schoolMeals) && dish.schoolMeals.length
+          ? dish.schoolMeals.some((meal) => meal?.code === selectedMealType)
+          : dish.mealType === selectedMealType || dish.mealType === "BOTH",
+      ),
     [dishCatalog, selectedMealType]
   )
   const unclassifiedMealCount = useMemo(
-    () => dishCatalog.filter((dish) => !dish.mealType).length,
+    () =>
+      dishCatalog.filter(
+        (dish) => !(Array.isArray(dish.schoolMeals) && dish.schoolMeals.length) && !dish.mealType,
+      ).length,
     [dishCatalog]
   )
 
@@ -362,8 +377,7 @@ export default function CreateMenuDayModal({
   }, [mealCatalog, selectedCategories, searchKeyword, selectingSubstituteFor])
 
   // Set các món đã chọn trong ca hiện tại
-  const currentMealDishes =
-    selectedMealType === "LUNCH" ? lunchDishes : afternoonDishes
+  const currentMealDishes = dishesByMeal[selectedMealType] || []
   const selectedDishIds = useMemo(() => {
     return new Set(currentMealDishes.map((d) => d.dishId || d.id || d.name))
   }, [currentMealDishes])
@@ -371,16 +385,13 @@ export default function CreateMenuDayModal({
   // Thao tác thêm/bỏ món vào ca ăn
   const handleToggleDish = useCallback(
     (dish) => {
-      const isLunch = selectedMealType === "LUNCH"
-      const targetSetter = isLunch ? setLunchDishes : setAfternoonDishes
-
       setEdited(true)
-      targetSetter((prev) => {
+      setDishesByMeal((prevMap) => {
+        const prev = prevMap[selectedMealType] || []
         const exists = prev.some(
           (d) => (d.dishId || d.id || d.name) === dish.id
         )
         if (exists) {
-          // Bỏ chọn món: nếu món này có món riêng thay thế thì dọn dẹp luôn
           setSubstitutesByMeal((prevSubs) => {
             const copy = { ...prevSubs }
             if (copy[selectedMealType]?.[dish.id]) {
@@ -390,9 +401,12 @@ export default function CreateMenuDayModal({
             }
             return copy
           })
-          return prev.filter(
-            (d) => (d.dishId || d.id || d.name) !== dish.id
-          )
+          return {
+            ...prevMap,
+            [selectedMealType]: prev.filter(
+              (d) => (d.dishId || d.id || d.name) !== dish.id
+            ),
+          }
         } else {
           const newDish = {
             id: `dish-picked-${Date.now()}-${Math.random()
@@ -411,7 +425,10 @@ export default function CreateMenuDayModal({
             gradeRecipes: dish.gradeRecipes,
             seasonings: dish.seasonings || [],
           }
-          return [...prev, newDish]
+          return {
+            ...prevMap,
+            [selectedMealType]: [...prev, newDish],
+          }
         }
       })
     },
@@ -421,15 +438,12 @@ export default function CreateMenuDayModal({
   // Xóa món trực tiếp từ cột Preview
   const handleRemoveDishFromPreview = useCallback((mealType, dishId) => {
     setEdited(true)
-    if (mealType === "LUNCH") {
-      setLunchDishes((prev) =>
-        prev.filter((d) => d.id !== dishId && d.dishId !== dishId)
-      )
-    } else {
-      setAfternoonDishes((prev) =>
-        prev.filter((d) => d.id !== dishId && d.dishId !== dishId)
-      )
-    }
+    setDishesByMeal((prevMap) => ({
+      ...prevMap,
+      [mealType]: (prevMap[mealType] || []).filter(
+        (d) => d.id !== dishId && d.dishId !== dishId
+      ),
+    }))
     // Dọn dẹp món thay thế nếu có
     setSubstitutesByMeal((prev) => {
       const copy = { ...prev }
@@ -613,46 +627,42 @@ export default function CreateMenuDayModal({
     setSaving(true)
     setSaveError("")
     try {
-    // Tổng hợp món ăn: bao gồm món thường và các món riêng thay thế
-    const allLunchDishes = [...lunchDishes]
-    Object.values(substitutesByMeal.LUNCH || {}).forEach((sub) => {
-      if (
-        sub &&
-        !allLunchDishes.some(
-          (d) => (d.dishId || d.id) === (sub.dishId || sub.id)
-        )
-      ) {
-        allLunchDishes.push(sub)
-      }
-    })
-
-    const allAfternoonDishes = [...afternoonDishes]
-    Object.values(substitutesByMeal.AFTERNOON || {}).forEach((sub) => {
-      if (
-        sub &&
-        !allAfternoonDishes.some(
-          (d) => (d.dishId || d.id) === (sub.dishId || sub.id)
-        )
-      ) {
-        allAfternoonDishes.push(sub)
-      }
-    })
-
-    const portionGroupsByMeal = !edited && dayMenu?.portionGroupsByMeal ? { ...dayMenu.portionGroupsByMeal } : {
-      LUNCH: buildPortionGroupsForMeal(lunchDishes, substitutesByMeal.LUNCH, "LUNCH"),
-      AFTERNOON: buildPortionGroupsForMeal(
-        afternoonDishes,
-        substitutesByMeal.AFTERNOON,
-        "AFTERNOON"
-      ),
+    // Tổng hợp món ăn theo từng bữa: bao gồm món thường và các món riêng thay thế
+    const allDishesByMeal = {}
+    for (const mealType of mealCodes) {
+      const merged = [...(dishesByMeal[mealType] || [])]
+      Object.values(substitutesByMeal[mealType] || {}).forEach((sub) => {
+        if (
+          sub &&
+          !merged.some(
+            (d) => (d.dishId || d.id) === (sub.dishId || sub.id)
+          )
+        ) {
+          merged.push(sub)
+        }
+      })
+      allDishesByMeal[mealType] = merged
     }
 
-    const firstSubstitute =
-      Object.values(substitutesByMeal.LUNCH || {})[0] ||
-      Object.values(substitutesByMeal.AFTERNOON || {})[0] ||
-      null
+    const portionGroupsByMeal = !edited && dayMenu?.portionGroupsByMeal
+      ? { ...dayMenu.portionGroupsByMeal }
+      : Object.fromEntries(
+          mealCodes.map((mealType) => [
+            mealType,
+            buildPortionGroupsForMeal(dishesByMeal[mealType] || [], substitutesByMeal[mealType], mealType),
+          ]),
+        )
 
-    for (const mealType of ["LUNCH", "AFTERNOON"]) {
+    let firstSubstitute = null
+    for (const mealType of mealCodes) {
+      const candidate = Object.values(substitutesByMeal[mealType] || {})[0]
+      if (candidate) {
+        firstSubstitute = candidate
+        break
+      }
+    }
+
+    for (const mealType of mealCodes) {
       const groupsForMeal = portionGroupsByMeal[mealType] || []
       const usedIds = new Set(groupsForMeal.map(group => group.id).filter(Boolean))
       portionGroupsByMeal[mealType] = groupsForMeal.map(group => {
@@ -670,9 +680,11 @@ export default function CreateMenuDayModal({
     if (!onSaveDay) throw new Error("Chưa có thao tác lưu thực đơn.")
     await onSaveDay({
         dateISO: dayData?.dateISO,
-        LUNCH: allLunchDishes,
-        AFTERNOON: allAfternoonDishes,
-        seasonings: seasoningsByMeal.LUNCH,
+        ...allDishesByMeal,
+        LUNCH: allDishesByMeal.LUNCH || [],
+        AFTERNOON: allDishesByMeal.AFTERNOON || [],
+        mealOrder: mealCodes,
+        seasonings: seasoningsByMeal[mealCodes[0]] || seasoningsByMeal.LUNCH || [],
         seasoningsByMeal,
         useDishRecipes: edited || Boolean(dayMenu?.useDishRecipes),
         ...(!edited && dayMenu?.persistedMeals ? { persistedMeals: dayMenu.persistedMeals } : {}),
@@ -690,17 +702,15 @@ export default function CreateMenuDayModal({
   }
 
   // Đánh giá trạng thái dị ứng tổng quát cho ngày
-  const hasAnyAllergyConflict = useMemo(() => {
-    const lunchHas = (allergiesByMeal.LUNCH?.conflicts || []).length > 0
-    const afternoonHas = (allergiesByMeal.AFTERNOON?.conflicts || []).length > 0
-    return lunchHas || afternoonHas
-  }, [allergiesByMeal])
+  const hasAnyAllergyConflict = useMemo(
+    () => mealCodes.some((code) => (allergiesByMeal[code]?.conflicts || []).length > 0),
+    [allergiesByMeal, mealCodes]
+  )
 
-  const allergyIssues = [
-    ...allergyIssuesByMeal.LUNCH.map(message => `Bữa trưa: ${message}`),
-    ...allergyIssuesByMeal.AFTERNOON.map(message => `Bữa xế: ${message}`),
-  ]
-  const hasSelectedDishes = lunchDishes.length > 0 || afternoonDishes.length > 0
+  const allergyIssues = mealCodes.flatMap((code) =>
+    (allergyIssuesByMeal[code] || []).map((message) => `${mealLabel(code, schoolMeals)}: ${message}`),
+  )
+  const hasSelectedDishes = mealCodes.some((code) => (dishesByMeal[code] || []).length > 0)
 
   if (!isOpen) return null
 
@@ -740,369 +750,191 @@ export default function CreateMenuDayModal({
           <div className={styles.previewColumn}>
 
             <div className={styles.previewScrollArea}>
-              <MenuGradeRecipePreview previews={gradePreviewsByMeal[selectedMealType]} grades={gradeOptions} dishes={[...lunchDishes, ...afternoonDishes, ...dishCatalog]} ingredientOptions={recipeOptions} loading={allergyLoading} />
-              {/* KHỐI 1: BỮA TRƯA */}
-              <div className={styles.previewMealCard}>
-                <div
-                  className={`${styles.mealBanner} ${styles.lunchBanner}`}
-                  onClick={() => setIsLunchCollapsed((prev) => !prev)}
-                  title="Bấm để sổ lên / sổ xuống bữa trưa"
-                >
-                  <div className={styles.bannerLeft}>
-                    <Utensils size={13} className={styles.lunchBannerIcon} />
-                    <span className={styles.bannerText}>BỮA TRƯA</span>
-                  </div>
-                  <div className={styles.bannerRight}>
-                    <span className={styles.dishesCountBadge}>
-                      {lunchDishes.length} món
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.bannerCollapseBtn}
-                      aria-label={isLunchCollapsed ? "Mở rộng" : "Thu gọn"}
+              <MenuGradeRecipePreview previews={gradePreviewsByMeal[selectedMealType]} grades={gradeOptions} dishes={[...mealCodes.flatMap((code) => dishesByMeal[code] || []), ...dishCatalog]} ingredientOptions={recipeOptions} loading={allergyLoading} />
+              {mealCodes.map((mealCode) => {
+                const mealDishes = dishesByMeal[mealCode] || []
+                const isCollapsed = !!collapsedMeals[mealCode]
+                const isLunch = mealCode === "LUNCH"
+                const MealIcon = isLunch ? Utensils : Coffee
+                const label = mealLabel(mealCode, schoolMeals, dayMenu?.mealNames?.[mealCode])
+
+                return (
+                  <div key={mealCode} className={styles.previewMealCard}>
+                    <div
+                      className={`${styles.mealBanner} ${isLunch ? styles.lunchBanner : styles.afternoonBanner}`}
+                      onClick={() => setCollapsedMeals((prev) => ({ ...prev, [mealCode]: !prev[mealCode] }))}
+                      title={`Bấm để sổ lên / sổ xuống ${label.toLowerCase()}`}
                     >
-                      {isLunchCollapsed ? (
-                        <ChevronDown size={14} />
-                      ) : (
-                        <ChevronUp size={14} />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {!isLunchCollapsed && (
-                  <div className={styles.previewDishesList}>
-                    {lunchDishes.length === 0 ? (
-                      <div className={styles.emptyNotice}>
-                        <span>
-                          Chưa có món trưa. Chọn món từ danh sách bên phải để
-                          thêm.
-                        </span>
+                      <div className={styles.bannerLeft}>
+                        <MealIcon size={13} className={isLunch ? styles.lunchBannerIcon : styles.afternoonBannerIcon} />
+                        <span className={styles.bannerText}>{label.toUpperCase()}</span>
                       </div>
-                    ) : (
-                      lunchDishes.map((dish) => {
-                        const dishKey = dish.dishId || dish.id
-                        const conflict = getDishAllergyConflict(dish, "LUNCH")
-                        const substitute = substitutesByMeal.LUNCH?.[dishKey]
-                        const affectedCount =
-                          conflict?.affectedClasses?.reduce(
-                            (acc, c) => acc + c.count,
-                            0
-                          ) || 0
+                      <div className={styles.bannerRight}>
+                        <span className={styles.dishesCountBadge}>
+                          {mealDishes.length} món
+                        </span>
+                        <button
+                          type="button"
+                          className={styles.bannerCollapseBtn}
+                          aria-label={isCollapsed ? "Mở rộng" : "Thu gọn"}
+                        >
+                          {isCollapsed ? (
+                            <ChevronDown size={14} />
+                          ) : (
+                            <ChevronUp size={14} />
+                          )}
+                        </button>
+                      </div>
+                    </div>
 
-                        return (
-                          <div key={dish.id} className="flex flex-col">
-                            {/* Dòng món ăn chính */}
-                            <div className={styles.previewDishItem}>
-                              <div className={styles.dishInfoLeft}>
-                                <span className={styles.dishBulletLunch} />
-                                <span
-                                  className={styles.dishName}
-                                  title={dish.name}
-                                >
-                                  {dish.name}
-                                </span>
-                                {substitute && (
-                                  <span
-                                    className={styles.regularBadge}
-                                    title="Món này giữ nguyên cho học sinh không dị ứng"
-                                  >
-                                    Suất thường
-                                  </span>
-                                )}
-                                {renderCategoryBadge(dish)}
-                              </div>
-                              <div className={styles.dishInfoRight}>
-                                <button
-                                  type="button"
-                                  className={styles.removeIconBtn}
-                                  onClick={() =>
-                                    handleRemoveDishFromPreview(
-                                      "LUNCH",
-                                      dish.id
-                                    )
-                                  }
-                                  title={`Xóa ${dish.name} khỏi bữa trưa`}
-                                >
-                                  <Trash2 size={13} />
-                                </button>
-                              </div>
-                            </div>
+                    {!isCollapsed && (
+                      <div className={styles.previewDishesList}>
+                        {mealDishes.length === 0 ? (
+                          <div className={styles.emptyNotice}>
+                            <span>
+                              Chưa có món ({label}). Chọn món từ danh sách bên phải để thêm.
+                            </span>
+                          </div>
+                        ) : (
+                          mealDishes.map((dish) => {
+                            const dishKey = dish.dishId || dish.id
+                            const conflict = getDishAllergyConflict(dish, mealCode)
+                            const substitute = substitutesByMeal[mealCode]?.[dishKey]
+                            const affectedCount =
+                              conflict?.affectedClasses?.reduce(
+                                (acc, c) => acc + c.count,
+                                0
+                              ) || 0
 
-                            {/* Cảnh báo dị ứng tự động & Nút đổi món riêng */}
-                            {conflict && (
-                              <div className={styles.dishAllergyRow}>
-                                <span className={styles.dishAllergyBadge}>
-                                  <AlertTriangle size={12} />
-                                  <span>
-                                    Dị ứng: {conflict.ingredientName} (
-                                    {affectedCount} HS)
-                                  </span>
-                                </span>
-                                {(() => {
-                                  const isCurrentTarget =
-                                    selectingSubstituteFor &&
-                                    selectingSubstituteFor.mealType === "LUNCH" &&
-                                    (selectingSubstituteFor.dish?.dishId === dishKey ||
-                                      selectingSubstituteFor.dish?.id === dishKey)
-
-                                  return (
+                            return (
+                              <div key={dish.id} className="flex flex-col">
+                                <div className={styles.previewDishItem}>
+                                  <div className={styles.dishInfoLeft}>
+                                    <span className={isLunch ? styles.dishBulletLunch : styles.dishBulletAfternoon} />
+                                    <span
+                                      className={styles.dishName}
+                                      title={dish.name}
+                                    >
+                                      {dish.name}
+                                    </span>
+                                    {substitute && (
+                                      <span
+                                        className={styles.regularBadge}
+                                        title="Món này giữ nguyên cho học sinh không dị ứng"
+                                      >
+                                        Suất thường
+                                      </span>
+                                    )}
+                                    {renderCategoryBadge(dish)}
+                                  </div>
+                                  <div className={styles.dishInfoRight}>
                                     <button
                                       type="button"
-                                      className={`${styles.dishSubstituteActionBtn} ${
-                                        isCurrentTarget
-                                          ? styles.dishSubstituteActionBtnActive
-                                          : ""
-                                      }`}
-                                      onClick={() => {
-                                        if (isCurrentTarget) {
-                                          handleCancelSelectSubstitute()
-                                        } else {
-                                          handleStartSelectSubstitute(
-                                            dish,
-                                            conflict,
-                                            "LUNCH"
-                                          )
-                                        }
-                                      }}
-                                      title={
-                                        isCurrentTarget
-                                          ? "Bấm để hủy chọn món riêng"
-                                          : "Chọn món thay thế an toàn ở cột bên phải"
+                                      className={styles.removeIconBtn}
+                                      onClick={() =>
+                                        handleRemoveDishFromPreview(
+                                          mealCode,
+                                          dish.id
+                                        )
                                       }
+                                      title={`Xóa ${dish.name} khỏi ${label.toLowerCase()}`}
                                     >
-                                      <ShieldCheck size={13} />
-                                      <span>
-                                        {isCurrentTarget
-                                          ? "Đang chọn ở cột phải..."
-                                          : substitute
-                                            ? "Đổi món riêng"
-                                            : "Món riêng cho người dị ứng"}
-                                      </span>
+                                      <Trash2 size={13} />
                                     </button>
-                                  )
-                                })()}
-                              </div>
-                            )}
-
-                            {/* Món ăn riêng thay thế */}
-                            {substitute && (
-                              <div className={styles.substituteDishCard}>
-                                <div className={styles.subLeft}>
-                                  <span className={styles.subArrow}>↳</span>
-                                  <span className={styles.subBadge}>
-                                    Món riêng dị ứng:
-                                  </span>
-                                  <strong className={styles.subDishName}>
-                                    ({substitute.name})
-                                  </strong>
-                                  <span className={styles.subSafeNote}>
-                                    (Thay cho HS dị ứng{" "}
-                                    {conflict?.ingredientName || "món gốc"})
-                                  </span>
+                                  </div>
                                 </div>
-                                <button
-                                  type="button"
-                                  className={styles.subRemoveBtn}
-                                  onClick={() =>
-                                    handleRemoveSubstitute("LUNCH", dishKey)
-                                  }
-                                  title="Bỏ món riêng này"
-                                >
-                                  <X size={12} />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })
-                    )}
-                  </div>
-                )}
-              </div>
 
-              {/* KHỐI 2: BỮA XẾ */}
-              <div className={styles.previewMealCard}>
-                <div
-                  className={`${styles.mealBanner} ${styles.afternoonBanner}`}
-                  onClick={() => setIsAfternoonCollapsed((prev) => !prev)}
-                  title="Bấm để sổ lên / sổ xuống bữa xế"
-                >
-                  <div className={styles.bannerLeft}>
-                    <Coffee size={13} className={styles.afternoonBannerIcon} />
-                    <span className={styles.bannerText}>BỮA XẾ</span>
-                  </div>
-                  <div className={styles.bannerRight}>
-                    <span className={styles.dishesCountBadge}>
-                      {afternoonDishes.length} món
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.bannerCollapseBtn}
-                      aria-label={isAfternoonCollapsed ? "Mở rộng" : "Thu gọn"}
-                    >
-                      {isAfternoonCollapsed ? (
-                        <ChevronDown size={14} />
-                      ) : (
-                        <ChevronUp size={14} />
-                      )}
-                    </button>
-                  </div>
-                </div>
+                                {conflict && (
+                                  <div className={styles.dishAllergyRow}>
+                                    <span className={styles.dishAllergyBadge}>
+                                      <AlertTriangle size={12} />
+                                      <span>
+                                        Dị ứng: {conflict.ingredientName} (
+                                        {affectedCount} HS)
+                                      </span>
+                                    </span>
+                                    {(() => {
+                                      const isCurrentTarget =
+                                        selectingSubstituteFor &&
+                                        selectingSubstituteFor.mealType === mealCode &&
+                                        (selectingSubstituteFor.dish?.dishId === dishKey ||
+                                          selectingSubstituteFor.dish?.id === dishKey)
 
-                {!isAfternoonCollapsed && (
-                  <div className={styles.previewDishesList}>
-                    {afternoonDishes.length === 0 ? (
-                      <div className={styles.emptyNotice}>
-                        <span>
-                          Chưa có món xế. Chọn ca Bữa xế bên phải để thêm.
-                        </span>
-                      </div>
-                    ) : (
-                      afternoonDishes.map((dish) => {
-                        const dishKey = dish.dishId || dish.id
-                        const conflict = getDishAllergyConflict(
-                          dish,
-                          "AFTERNOON"
-                        )
-                        const substitute =
-                          substitutesByMeal.AFTERNOON?.[dishKey]
-                        const affectedCount =
-                          conflict?.affectedClasses?.reduce(
-                            (acc, c) => acc + c.count,
-                            0
-                          ) || 0
-
-                        return (
-                          <div key={dish.id} className="flex flex-col">
-                            {/* Dòng món ăn chính */}
-                            <div className={styles.previewDishItem}>
-                              <div className={styles.dishInfoLeft}>
-                                <span className={styles.dishBulletAfternoon} />
-                                <span
-                                  className={styles.dishName}
-                                  title={dish.name}
-                                >
-                                  {dish.name}
-                                </span>
-                                {substitute && (
-                                  <span
-                                    className={styles.regularBadge}
-                                    title="Món này giữ nguyên cho học sinh không dị ứng"
-                                  >
-                                    Suất thường
-                                  </span>
+                                      return (
+                                        <button
+                                          type="button"
+                                          className={`${styles.dishSubstituteActionBtn} ${
+                                            isCurrentTarget
+                                              ? styles.dishSubstituteActionBtnActive
+                                              : ""
+                                          }`}
+                                          onClick={() => {
+                                            if (isCurrentTarget) {
+                                              handleCancelSelectSubstitute()
+                                            } else {
+                                              handleStartSelectSubstitute(
+                                                dish,
+                                                conflict,
+                                                mealCode
+                                              )
+                                            }
+                                          }}
+                                          title={
+                                            isCurrentTarget
+                                              ? "Bấm để hủy chọn món riêng"
+                                              : "Chọn món thay thế an toàn ở cột bên phải"
+                                          }
+                                        >
+                                          <ShieldCheck size={13} />
+                                          <span>
+                                            {isCurrentTarget
+                                              ? "Đang chọn ở cột phải..."
+                                              : substitute
+                                                ? "Đổi món riêng"
+                                                : "Món riêng cho người dị ứng"}
+                                          </span>
+                                        </button>
+                                      )
+                                    })()}
+                                  </div>
                                 )}
-                                {renderCategoryBadge(dish)}
-                              </div>
-                              <div className={styles.dishInfoRight}>
-                                <button
-                                  type="button"
-                                  className={styles.removeIconBtn}
-                                  onClick={() =>
-                                    handleRemoveDishFromPreview(
-                                      "AFTERNOON",
-                                      dish.id
-                                    )
-                                  }
-                                  title={`Xóa ${dish.name} khỏi bữa xế`}
-                                >
-                                  <Trash2 size={13} />
-                                </button>
-                              </div>
-                            </div>
 
-                            {/* Cảnh báo dị ứng tự động & Nút đổi món riêng */}
-                            {conflict && (
-                              <div className={styles.dishAllergyRow}>
-                                <span className={styles.dishAllergyBadge}>
-                                  <AlertTriangle size={12} />
-                                  <span>
-                                    Dị ứng: {conflict.ingredientName} (
-                                    {affectedCount} HS)
-                                  </span>
-                                </span>
-                                {(() => {
-                                  const isCurrentTarget =
-                                    selectingSubstituteFor &&
-                                    selectingSubstituteFor.mealType === "AFTERNOON" &&
-                                    (selectingSubstituteFor.dish?.dishId === dishKey ||
-                                      selectingSubstituteFor.dish?.id === dishKey)
-
-                                  return (
+                                {substitute && (
+                                  <div className={styles.substituteDishCard}>
+                                    <div className={styles.subLeft}>
+                                      <span className={styles.subArrow}>↳</span>
+                                      <span className={styles.subBadge}>
+                                        Món riêng dị ứng:
+                                      </span>
+                                      <strong className={styles.subDishName}>
+                                        ({substitute.name})
+                                      </strong>
+                                      <span className={styles.subSafeNote}>
+                                        (Thay cho HS dị ứng{" "}
+                                        {conflict?.ingredientName || "món gốc"})
+                                      </span>
+                                    </div>
                                     <button
                                       type="button"
-                                      className={`${styles.dishSubstituteActionBtn} ${
-                                        isCurrentTarget
-                                          ? styles.dishSubstituteActionBtnActive
-                                          : ""
-                                      }`}
-                                      onClick={() => {
-                                        if (isCurrentTarget) {
-                                          handleCancelSelectSubstitute()
-                                        } else {
-                                          handleStartSelectSubstitute(
-                                            dish,
-                                            conflict,
-                                            "AFTERNOON"
-                                          )
-                                        }
-                                      }}
-                                      title={
-                                        isCurrentTarget
-                                          ? "Bấm để hủy chọn món riêng"
-                                          : "Chọn món thay thế an toàn ở cột bên phải"
+                                      className={styles.subRemoveBtn}
+                                      onClick={() =>
+                                        handleRemoveSubstitute(mealCode, dishKey)
                                       }
+                                      title="Bỏ món riêng này"
                                     >
-                                      <ShieldCheck size={13} />
-                                      <span>
-                                        {isCurrentTarget
-                                          ? "Đang chọn ở cột phải..."
-                                          : substitute
-                                            ? "Đổi món riêng"
-                                            : "Món riêng cho người dị ứng"}
-                                      </span>
+                                      <X size={12} />
                                     </button>
-                                  )
-                                })()}
+                                  </div>
+                                )}
                               </div>
-                            )}
-
-                            {/* Món ăn riêng thay thế */}
-                            {substitute && (
-                              <div className={styles.substituteDishCard}>
-                                <div className={styles.subLeft}>
-                                  <span className={styles.subArrow}>↳</span>
-                                  <span className={styles.subBadge}>
-                                    Món riêng dị ứng:
-                                  </span>
-                                  <strong className={styles.subDishName}>
-                                    ({substitute.name})
-                                  </strong>
-                                  <span className={styles.subSafeNote}>
-                                    (Thay cho HS dị ứng{" "}
-                                    {conflict?.ingredientName || "món gốc"})
-                                  </span>
-                                </div>
-                                <button
-                                  type="button"
-                                  className={styles.subRemoveBtn}
-                                  onClick={() =>
-                                    handleRemoveSubstitute("AFTERNOON", dishKey)
-                                  }
-                                  title="Bỏ món riêng này"
-                                >
-                                  <X size={12} />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        )
-                      })
+                            )
+                          })
+                        )}
+                      </div>
                     )}
                   </div>
-                )}
-              </div>
+                )
+              })}
 
               {/* KHỐI 3: GIA VỊ THEO SUẤT */}
               <div className={styles.previewSeasoningCard}>
@@ -1187,11 +1019,13 @@ export default function CreateMenuDayModal({
             <div className={styles.columnStickyHeaderRight}>
               <p className={styles.mealPickerLabel} id="meal-picker-label">Chọn bữa để thêm món</p>
               <div className={styles.mealTypeSwitchTabs} role="radiogroup" aria-labelledby="meal-picker-label">
-                {[
-                  { key: "LUNCH", label: "Bữa trưa", Icon: Utensils, count: lunchDishes.length, activeClass: styles.activeMealTabLunch },
-                  { key: "AFTERNOON", label: "Bữa xế", Icon: Coffee, count: afternoonDishes.length, activeClass: styles.activeMealTabAfternoon },
-                ].map(({ key, label, Icon, count, activeClass }) => {
+                {mealCodes.map((key) => {
                   const active = selectedMealType === key
+                  const isLunch = key === "LUNCH"
+                  const Icon = isLunch ? Utensils : Coffee
+                  const label = mealLabel(key, schoolMeals, dayMenu?.mealNames?.[key])
+                  const count = (dishesByMeal[key] || []).length
+                  const activeClass = isLunch ? styles.activeMealTabLunch : styles.activeMealTabAfternoon
                   return (
                     <button
                       key={key}
@@ -1218,7 +1052,7 @@ export default function CreateMenuDayModal({
                 })}
               </div>
               <p className={styles.mealPickerHint}>
-                Món bạn chọn bên dưới sẽ được thêm vào <strong>{selectedMealType === "LUNCH" ? "Bữa trưa" : "Bữa xế"}</strong>.
+                Món bạn chọn bên dưới sẽ được thêm vào <strong>{mealLabel(selectedMealType, schoolMeals, dayMenu?.mealNames?.[selectedMealType])}</strong>.
               </p>
             </div>
 
@@ -1378,7 +1212,7 @@ export default function CreateMenuDayModal({
                 ) : filteredCatalog.length === 0 ? (
                   <div className={styles.emptyCatalog}>
                     <AlertCircle size={24} />
-                    <p>{mealCatalog.length ? "Không tìm thấy món ăn nào phù hợp với bộ lọc hiện tại." : `Chưa có món nào thuộc ${selectedMealType === "LUNCH" ? "bữa trưa" : "bữa xế"}.`}</p>
+                    <p>{mealCatalog.length ? "Không tìm thấy món ăn nào phù hợp với bộ lọc hiện tại." : `Chưa có món nào thuộc ${mealLabel(selectedMealType, schoolMeals, dayMenu?.mealNames?.[selectedMealType])}.`}</p>
                   </div>
                 ) : (
                   filteredCatalog.map((dish) => {

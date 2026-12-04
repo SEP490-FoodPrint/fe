@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import ROUTER from "src/router/ROUTER";
 import KitchenService from "src/services/KitchenService";
+import { buildPlanBatchPayload } from "src/services/KitchenService/adapter";
 import styles from "./CreateBatchSeparateFooter.module.scss";
 
 export default function CreateBatchSeparateFooter({
@@ -55,12 +56,9 @@ export default function CreateBatchSeparateFooter({
 
     setSubmitting(true);
     try {
-      const mealType = String(selectedDish.mealType || selectedMeal || "LUNCH").toUpperCase();
-      const res = await KitchenService.planBatch({
-        dishId: selectedDish.dishId || selectedDish.id,
-        menuDayId: selectedDish.menuDayId,
-        mealType: mealType === "AFTERNOON" ? "AFTERNOON" : "LUNCH",
-      });
+      const res = await KitchenService.planBatch(
+        buildPlanBatchPayload(selectedDish, selectedMeal),
+      );
 
       setIsError(false);
       if (!Array.isArray(res?.batches) || !res.batches.length) throw new Error("Phản hồi thiếu phương án lô; vui lòng tải lại danh sách.");

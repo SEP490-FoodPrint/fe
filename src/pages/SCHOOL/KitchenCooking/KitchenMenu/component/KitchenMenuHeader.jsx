@@ -31,6 +31,7 @@ export default function KitchenMenuHeader({
   totalDishes = 0,
   mealTypeFilter = "ALL",
   onMealTypeFilterChange,
+  mealOptions = [],
   gradeOptions = [],
   gradeId = "",
   onGradeChange,
@@ -186,28 +187,22 @@ export default function KitchenMenuHeader({
             >
               Tất cả
             </button>
-            <button
-              type="button"
-              className={`${styles.filterSegmentBtn} ${
-                mealTypeFilter === "LUNCH"
-                  ? styles.filterSegmentLunchActive
-                  : ""
-              }`}
-              onClick={() => onMealTypeFilterChange?.("LUNCH")}
-            >
-              Bữa trưa
-            </button>
-            <button
-              type="button"
-              className={`${styles.filterSegmentBtn} ${
-                mealTypeFilter === "AFTERNOON"
-                  ? styles.filterSegmentAfternoonActive
-                  : ""
-              }`}
-              onClick={() => onMealTypeFilterChange?.("AFTERNOON")}
-            >
-              Bữa xế / chiều
-            </button>
+            {mealOptions.map((option) => (
+              <button
+                key={option.code}
+                type="button"
+                className={`${styles.filterSegmentBtn} ${
+                  mealTypeFilter === option.code
+                    ? option.code === "AFTERNOON"
+                      ? styles.filterSegmentAfternoonActive
+                      : styles.filterSegmentLunchActive
+                    : ""
+                }`}
+                onClick={() => onMealTypeFilterChange?.(option.code)}
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
 
           <span className={styles.inlineDivider} />
@@ -243,6 +238,9 @@ KitchenMenuHeader.propTypes = {
   totalDishes: PropTypes.number,
   mealTypeFilter: PropTypes.string,
   onMealTypeFilterChange: PropTypes.func,
+  mealOptions: PropTypes.arrayOf(
+    PropTypes.shape({ code: PropTypes.string, label: PropTypes.string }),
+  ),
   gradeOptions: PropTypes.array,
   gradeId: PropTypes.string,
   onGradeChange: PropTypes.func,

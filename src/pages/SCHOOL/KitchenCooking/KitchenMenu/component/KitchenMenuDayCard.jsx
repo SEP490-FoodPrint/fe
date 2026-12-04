@@ -9,26 +9,34 @@ export default function KitchenMenuDayCard({
   dayData,
   isToday = false,
   mealTypeFilter = "ALL",
+  mealOptions = [],
 }) {
   const isHoliday = Boolean(dayData?.isHoliday)
   const holidayReason = dayData?.holidayReason || "Ngày nghỉ toàn trường"
-  const showLunch = mealTypeFilter === "ALL" || mealTypeFilter === "LUNCH"
-  const showAfternoon = mealTypeFilter === "ALL" || mealTypeFilter === "AFTERNOON"
-  const lunchDishes = showLunch ? dayData?.meals?.LUNCH?.dishes || [] : []
-  const afternoonDishes = showAfternoon ? dayData?.meals?.AFTERNOON?.dishes || [] : []
+  const visibleMeals = mealOptions.filter(
+    (option) => mealTypeFilter === "ALL" || mealTypeFilter === option.code,
+  )
 
-  // Mỗi thứ chỉ báo đủ/thiếu bữa (trạng thái duyệt là của cả tuần, hiện ở đầu trang)
-  const hasLunch = (dayData?.meals?.LUNCH?.dishes || []).length > 0
-  const hasAfternoon = (dayData?.meals?.AFTERNOON?.dishes || []).length > 0
+  const hasAnyMealDishes = mealOptions.some(
+    (option) => (dayData?.meals?.[option.code]?.dishes || []).length > 0,
+  )
+  const missingMeals = mealOptions.filter(
+    (option) => !(dayData?.meals?.[option.code]?.dishes || []).length,
+  )
   const mealProgress = isHoliday
     ? null
-    : !hasLunch && !hasAfternoon
+    : !hasAnyMealDishes
       ? null // chưa có món thì không hiện nhãn
-      : !hasLunch
-        ? { label: "Thiếu bữa trưa", className: nv.badgePartial, Icon: AlertCircle }
-        : !hasAfternoon
-          ? { label: "Thiếu bữa xế", className: nv.badgePartial, Icon: AlertCircle }
-          : { label: "Đủ bữa", className: nv.badgeCompleted, Icon: CheckCircle2 }
+      : missingMeals.length > 0
+        ? {
+            label:
+              missingMeals.length === 1
+                ? `Thiếu ${missingMeals[0].label.toLowerCase()}`
+                : `Thiếu ${missingMeals.length} bữa`,
+            className: nv.badgePartial,
+            Icon: AlertCircle,
+          }
+        : { label: "Đủ bữa", className: nv.badgeCompleted, Icon: CheckCircle2 }
 
   return (
     <div
@@ -65,49 +73,50 @@ export default function KitchenMenuDayCard({
         </div>
       ) : (
         <div className={nv.dayMealsBody}>
-          {showLunch && (
-            <div className={nv.mealBlock}>
-              <div className={nv.lunchBanner}>
-                <div className={nv.bannerLeft}>
-                  <Utensils size={13} className={nv.lunchIcon} />
-                  <span className={nv.lunchTitle}>BỮA TRƯA</span>
+          {visibleMeals.map((option) => {
+            const isAfternoon = option.code === "AFTERNOON"
+            const dishes = dayData?.meals?.[option.code]?.dishes || []
+            const emptyBoxClass = isAfternoon
+              ? nv.emptySingleMealBoxSm
+              : nv.emptySingleMealBox
+            return (
+              <div key={option.code} className={nv.mealBlock}>
+                <div className={isAfternoon ? nv.afternoonBanner : nv.lunchBanner}>
+                  <div className={nv.bannerLeft}>
+                    {isAfternoon ? (
+                      <Coffee size={13} className={nv.afternoonIcon} />
+                    ) : (
+                      <Utensils size={13} className={nv.lunchIcon} />
+                    )}
+                    <span className={isAfternoon ? nv.afternoonTitle : nv.lunchTitle}>
+                      {option.label.toUpperCase()}
+                    </span>
+                  </div>
                 </div>
+                {dishes.length > 0 ? (
+                  <div
+                    className={
+                      isAfternoon ? nv.dishesListAfternoon : nv.dishesListLunch
+                    }
+                  >
+                    {dishes.map((dish) => (
+                      <KitchenMenuDishCard
+                        key={dish.id || dish.name}
+                        dish={dish}
+                        mealType={option.code}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className={emptyBoxClass}>
+                    <span className={nv.emptyMealText}>
+                      Chưa có thực đơn {option.label.toLowerCase()}
+                    </span>
+                  </div>
+                )}
               </div>
-              {lunchDishes.length > 0 ? (
-                <div className={nv.dishesListLunch}>
-                  {lunchDishes.map((dish) => (
-                    <KitchenMenuDishCard key={dish.id || dish.name} dish={dish} mealType="LUNCH" />
-                  ))}
-                </div>
-              ) : (
-                <div className={nv.emptySingleMealBox}>
-                  <span className={nv.emptyMealText}>Chưa có thực đơn trưa</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {showAfternoon && (
-            <div className={nv.mealBlock}>
-              <div className={nv.afternoonBanner}>
-                <div className={nv.bannerLeft}>
-                  <Coffee size={13} className={nv.afternoonIcon} />
-                  <span className={nv.afternoonTitle}>BỮA XẾ</span>
-                </div>
-              </div>
-              {afternoonDishes.length > 0 ? (
-                <div className={nv.dishesListAfternoon}>
-                  {afternoonDishes.map((dish) => (
-                    <KitchenMenuDishCard key={dish.id || dish.name} dish={dish} mealType="AFTERNOON" />
-                  ))}
-                </div>
-              ) : (
-                <div className={nv.emptySingleMealBoxSm}>
-                  <span className={nv.emptyMealText}>Chưa có thực đơn xế</span>
-                </div>
-              )}
-            </div>
-          )}
+            )
+          })}
         </div>
       )}
     </div>

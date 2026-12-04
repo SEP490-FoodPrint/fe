@@ -1,3 +1,5 @@
+import { mealLabel, orderMealCodes } from "../../../utils/schoolMeals.js"
+
 export const createComplaintTypes = {
   MEAL_QUALITY: "Chất lượng bữa ăn",
   FOOD_HYGIENE: "Vệ sinh thực phẩm",
@@ -12,10 +14,42 @@ export const complaintTypes = {
   OTHER: "Khác",
 }
 
-export const mealLabels = {
-  LUNCH: "Bữa trưa",
-  AFTERNOON: "Bữa xế",
+/**
+ * Build ordered meal choices for a class from `selectedClass.meals`,
+ * falling back to `schoolMeals` order when available and preserving
+ * backend order otherwise.
+ */
+export const getClassComplaintMeals = (selectedClass, schoolMeals = []) => {
+  const rawMeals = Array.isArray(selectedClass?.meals)
+    ? selectedClass.meals.filter((entry) => entry?.mealType)
+    : []
+  if (!rawMeals.length) return []
+
+  const byCode = new Map(rawMeals.map((entry) => [entry.mealType, entry]))
+  const orderedCodes =
+    Array.isArray(schoolMeals) && schoolMeals.length > 0
+      ? orderMealCodes(
+          rawMeals.map((entry) => entry.mealType),
+          schoolMeals,
+        )
+      : rawMeals.map((entry) => entry.mealType)
+
+  return orderedCodes.map((code) => {
+    const entry = byCode.get(code)
+    return {
+      mealType: code,
+      label: mealLabel(code, schoolMeals, entry?.mealName),
+      dailyMealPortionId: entry?.dailyMealPortionId ?? null,
+      canComplain: Boolean(entry?.canComplain && entry?.dailyMealPortionId),
+    }
+  })
 }
+
+export const isComplaintMealEligible = (selectedClass, mealId, schoolMeals = []) =>
+  Boolean(mealId) &&
+  getClassComplaintMeals(selectedClass, schoolMeals).some(
+    (meal) => meal.canComplain && meal.dailyMealPortionId === mealId,
+  )
 
 export const formatMealDate = date => {
   if (!date || typeof date !== "string") return "—"

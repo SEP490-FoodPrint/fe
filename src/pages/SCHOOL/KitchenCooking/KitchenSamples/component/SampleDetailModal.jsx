@@ -231,7 +231,7 @@ export default function SampleDetailModal({
             <div className={styles.infoItem}>
               <span className={styles.infoLabel}>Bữa ăn</span>
               <span className={styles.infoValue}>
-                {sample.mealLabel || (sample.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa")}
+                {sample.mealLabel || sample.mealType || "—"}
               </span>
             </div>
 

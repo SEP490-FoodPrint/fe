@@ -1,16 +1,24 @@
 import React, { useMemo } from "react"
 import PropTypes from "prop-types"
 import dayjs from "dayjs"
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import styles from "./RecentDays.module.scss"
 
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]
-const MEALS = [
-  { type: "LUNCH", label: "Trưa" },
-  { type: "AFTERNOON", label: "Xế" },
-]
 
 /** Earlier days at a glance, newest first. Read only: a day can only be declared on that day. */
-export default function RecentDays({ items, today, limit = 10 }) {
+export default function RecentDays({ items, today, limit = 10, meals = [], activeMeals = [] }) {
+  const mealList = useMemo(() => {
+    const codes = orderMealCodes(
+      [...activeMeals.map(m => m.code), ...items.map(i => i.mealType)],
+      meals,
+    )
+    const effectiveCodes = codes.length > 0 ? codes : ["LUNCH", "AFTERNOON"]
+    return effectiveCodes.map(code => ({
+      type: code,
+      label: mealLabel(code, meals),
+    }))
+  }, [activeMeals, items, meals])
   const days = useMemo(() => {
     const map = new Map()
     for (const item of items) {
@@ -33,7 +41,7 @@ export default function RecentDays({ items, today, limit = 10 }) {
               <span className={styles.date}>
                 <strong>{WEEKDAYS[dayjs(date).day()]}</strong> {dayjs(date).format("DD/MM")}
               </span>
-              {MEALS.map(meal => {
+              {mealList.map(meal => {
                 const item = meals[meal.type]
                 const tone = !item ? "none" : item.status === "FINALIZED" ? "done" : "draft"
                 return (
@@ -55,4 +63,6 @@ RecentDays.propTypes = {
   items: PropTypes.arrayOf(PropTypes.object).isRequired,
   today: PropTypes.string.isRequired,
   limit: PropTypes.number,
+  meals: PropTypes.arrayOf(PropTypes.object),
+  activeMeals: PropTypes.arrayOf(PropTypes.object),
 }

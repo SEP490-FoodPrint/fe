@@ -33,7 +33,7 @@ export default function KitchenSamplesMobileCards({
                       : styles.mealLunch
                     }`}
                 >
-                  {row.mealLabel || (row.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa")}
+                  {row.mealLabel || row.mealType || "—"}
                 </span>
               </div>
 

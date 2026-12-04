@@ -10,6 +10,7 @@ export default function CookingBatchesFilter({
   onReset,
   academicYearOptions = [],
   weeks = [],
+  mealOptions = [],
 }) {
   const update = (field, value) => onChange({ ...filters, [field]: value })
 
@@ -117,8 +118,11 @@ export default function CookingBatchesFilter({
             title="Lọc theo bữa ăn"
           >
             <option value="">Tất cả bữa ăn</option>
-            <option value="LUNCH">Bữa trưa</option>
-            <option value="AFTERNOON">Bữa xế</option>
+            {mealOptions.map((meal) => (
+              <option key={meal.code} value={meal.code}>
+                {meal.name || meal.code}
+              </option>
+            ))}
           </select>
           <ChevronDown size={14} className={styles.chevronIcon} aria-hidden="true" />
         </div>

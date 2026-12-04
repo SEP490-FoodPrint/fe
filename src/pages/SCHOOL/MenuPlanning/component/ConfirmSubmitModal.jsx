@@ -1,4 +1,5 @@
 import React from "react"
+import { mealLabel } from "src/utils/schoolMeals"
 import styles from "./ConfirmSubmitModal.module.scss"
 
 export default function ConfirmSubmitModal({
@@ -6,6 +7,7 @@ export default function ConfirmSubmitModal({
   onClose,
   onConfirm,
   menuData,
+  schoolMeals = [],
   dishesCount,
   selectedAllergyOption,
   conflictCount
@@ -34,7 +36,7 @@ export default function ConfirmSubmitModal({
             <div className={styles.summaryItem}>
               <span className={styles.summaryLabel}>Ngày & Bữa ăn:</span>
               <strong className={styles.summaryVal}>
-                {menuData.date} • {menuData.mealType === "LUNCH" ? "Bữa trưa" : "Bữa xế"}
+                {menuData.date} • {menuData.mealType === "WEEKLY" ? "Cả tuần" : mealLabel(menuData.mealType, schoolMeals, menuData.mealName || menuData.mealTypeLabel)}
               </strong>
             </div>
             <div className={styles.summaryItem}>

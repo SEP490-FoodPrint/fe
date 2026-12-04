@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react"
 import { dayTintStyle } from "src/utils/dayTint"
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import {
   Calendar,
   Utensils,
@@ -26,6 +27,8 @@ export default function MenuListWeeklyVerticalView({
   menus = [],
   allMenus = menus,
   mealTypeFilter = "all",
+  schoolMeals = [],
+  activeMeals = [],
   onViewDetail,
   onEditMenu,
   onNavigateCreate,
@@ -84,6 +87,14 @@ export default function MenuListWeeklyVerticalView({
     }
   }
 
+  const displayMealCodes = useMemo(() => {
+    const codes = orderMealCodes(
+      [...activeMeals.map((m) => m.code), ...allMenus.map((m) => m.mealType)],
+      schoolMeals,
+    )
+    return codes.length ? codes : ["LUNCH", "AFTERNOON"]
+  }, [activeMeals, allMenus, schoolMeals])
+
   // Đánh giá dữ liệu & tiến độ nhập liệu của từng ngày
   const dayEvaluations = useMemo(() => {
     const map = {}
@@ -95,10 +106,7 @@ export default function MenuListWeeklyVerticalView({
           holidayReason: sd.holidayReason,
           hasLunch: false,
           hasAfternoon: false,
-          resolvedLunchMenu: null,
-          resolvedAfternoonMenu: null,
-          lunchDishes: [],
-          afternoonDishes: [],
+          mealsByCode: {},
           progress: {
             type: "HOLIDAY",
             label: "Nghỉ",
@@ -114,16 +122,13 @@ export default function MenuListWeeklyVerticalView({
       const dayMenus = menus.filter(
         (m) => m.rawDate === sd.dateISO || m.date === sd.dateVN
       )
-      const lunchMenu = dayMenus.find((m) => m.mealType === "LUNCH")
-      const afternoonMenu = dayMenus.find((m) => m.mealType === "AFTERNOON")
-
       const savedDayMenus = allMenus.filter(m => m.rawDate === sd.dateISO || m.date === sd.dateVN)
       const hasLunch = savedDayMenus.some(m => m.mealType === "LUNCH" && m.dishes?.length)
       const hasAfternoon = savedDayMenus.some(m => m.mealType === "AFTERNOON" && m.dishes?.length)
-      const isEmpty = !hasLunch && !hasAfternoon
+      const hasAnySavedDish = savedDayMenus.some(m => m.dishes?.length)
 
       let progress
-      if (isEmpty) {
+      if (!hasAnySavedDish) {
         // Chưa có món: không hiện nhãn ở thứ đó
         progress = null
       } else if (!hasLunch || !hasAfternoon) {
@@ -133,26 +138,29 @@ export default function MenuListWeeklyVerticalView({
         progress = { type: "COMPLETED", label: "Đủ bữa", badgeClass: styles.badgeCompleted, IconComponent: CheckCircle2 }
       }
 
-      const resolvedLunch = lunchMenu || null
-      const resolvedAfternoon = afternoonMenu || null
+      const mealsByCode = {}
+      displayMealCodes.forEach((mealCode) => {
+        const dayMenu = dayMenus.find((m) => m.mealType === mealCode) || null
+        const savedMenu = savedDayMenus.find((m) => m.mealType === mealCode) || null
+        mealsByCode[mealCode] = {
+          menu: dayMenu,
+          dishes: dayMenu?.dishes || [],
+          hasDishes: Boolean(savedMenu?.dishes?.length),
+        }
+      })
 
       map[sd.dayOfWeek] = {
         hasLunch,
         hasAfternoon,
-        resolvedLunchMenu: resolvedLunch,
-        resolvedAfternoonMenu: resolvedAfternoon,
-        lunchDishes: resolvedLunch?.dishes || [],
-        afternoonDishes: resolvedAfternoon?.dishes || [],
+        mealsByCode,
         seasonings: [...new Set(dayMenus.flatMap(menu => menu.seasonings || [])
           .map(item => typeof item === "string" ? item : item.name).filter(Boolean))],
         progress,
-        hasAllergy: Boolean(
-          resolvedLunch?.hasAllergyMenu || resolvedAfternoon?.hasAllergyMenu
-        ),
+        hasAllergy: dayMenus.some((menu) => menu.hasAllergyMenu),
       }
     })
     return map
-  }, [schoolDays, menus, allMenus])
+  }, [schoolDays, menus, allMenus, displayMealCodes])
 
   // Thống kê tiến độ nhập liệu của tuần (bỏ qua ngày nghỉ BGH)
   const weekProgressStats = useMemo(() => {
@@ -340,12 +348,7 @@ export default function MenuListWeeklyVerticalView({
           {schoolDays.map((sd) => {
             const dayData = dayEvaluations[sd.dayOfWeek] || {}
             const {
-              hasLunch,
-              hasAfternoon,
-              resolvedLunchMenu,
-              resolvedAfternoonMenu,
-              lunchDishes,
-              afternoonDishes,
+              mealsByCode = {},
               seasonings = [],
               progress,
               hasAllergy,
@@ -354,8 +357,6 @@ export default function MenuListWeeklyVerticalView({
             const isHiddenOnMobile =
               selectedDayOfWeek !== "ALL" && selectedDayOfWeek !== sd.dayOfWeek
 
-            const canEditLunch = canEditWeeklyMenu && Boolean(resolvedLunchMenu) && resolvedLunchMenu.status !== "APPROVED"
-            const canEditAfternoon = canEditWeeklyMenu && Boolean(resolvedAfternoonMenu) && resolvedAfternoonMenu.status !== "APPROVED"
             const ProgressIcon = progress?.IconComponent || CheckCircle2
 
             return (
@@ -420,185 +421,102 @@ export default function MenuListWeeklyVerticalView({
                     </div>
                   ) : (
                     <div className={styles.dayMealsBody}>
-                      {/* ========================================================
-                          BỮA TRƯA: CHIỀU CAO THEO NỘI DUNG DÀI NHẤT TRONG TUẦN
-                          ======================================================== */}
-                      {(mealTypeFilter === "all" || mealTypeFilter === "LUNCH") && (
-                        <div className={styles.mealBlock}>
-                          {/* Dải Banner Bữa Trưa (36px) */}
-                          <div className={styles.lunchBanner}>
-                            <div className={styles.bannerLeft}>
-                              <Utensils size={13} className={styles.lunchIcon} />
-                              <span className={styles.lunchTitle}>BỮA TRƯA</span>
-                            </div>
+                      {displayMealCodes
+                        .filter((mealCode) => mealTypeFilter === "all" || mealTypeFilter === mealCode)
+                        .map((mealCode) => {
+                          const mealEntry = mealsByCode[mealCode] || { menu: null, dishes: [], hasDishes: false }
+                          const resolvedMenu = mealEntry.menu
+                          const mealDishes = mealEntry.dishes || []
+                          const hasMealDishes = mealEntry.hasDishes
+                          const canEditMeal = canEditWeeklyMenu && Boolean(resolvedMenu) && resolvedMenu.status !== "APPROVED"
+                          const isLunch = mealCode === "LUNCH"
+                          const MealIcon = isLunch ? Utensils : Coffee
+                          const label = mealLabel(mealCode, schoolMeals, resolvedMenu?.mealName)
 
-                            {/* Nút Xem & Sửa: Icon-only tinh tế */}
-                            <div className={styles.bannerActions}>
-                              {hasLunch && (
-                                <button
-                                  type="button"
-                                  className={`${styles.mealIconBtn} ${styles.lunchIconBtn}`}
-                                  onClick={() => onViewDetail(resolvedLunchMenu)}
-                                  title="Xem chi tiết thực đơn trưa"
-                                  aria-label="Xem chi tiết trưa"
-                                >
-                                  <Eye size={12} />
-                                </button>
-                              )}
-                              {canEditLunch && (
-                                <button
-                                  type="button"
-                                  className={`${styles.mealIconBtn} ${styles.lunchEditBtn} ${progress?.type === "REVISION_REQUIRED"
-                                    ? styles.revisionEditBtn
-                                    : ""
-                                    }`}
-                                  onClick={() => onEditMenu(resolvedLunchMenu)}
-                                  title={
-                                    progress?.type === "REVISION_REQUIRED"
-                                      ? `Sửa thực đơn theo BGH: ${progress.note || "Yêu cầu chỉnh sửa"}`
-                                      : "Chỉnh sửa thực đơn trưa"
-                                  }
-                                  aria-label="Chỉnh sửa trưa"
-                                >
-                                  <Edit2 size={12} />
-                                </button>
-                              )}
-                            </div>
-                          </div>
+                          return (
+                            <div key={mealCode} className={styles.mealBlock}>
+                              <div className={isLunch ? styles.lunchBanner : styles.afternoonBanner}>
+                                <div className={styles.bannerLeft}>
+                                  <MealIcon size={13} className={isLunch ? styles.lunchIcon : styles.afternoonIcon} />
+                                  <span className={isLunch ? styles.lunchTitle : styles.afternoonTitle}>{label}</span>
+                                </div>
 
-                          {/* Danh sách món trưa, không giới hạn số dòng */}
-                          {hasLunch ? (
-                            <div className={styles.dishesListLunch}>
-                              {lunchDishes.map((dish) => {
-                                const dishKey = dish.id || dish.dishId
-                                const substitutes = dish.substituteDishes || []
+                                <div className={styles.bannerActions}>
+                                  {hasMealDishes && resolvedMenu && (
+                                    <button
+                                      type="button"
+                                      className={`${styles.mealIconBtn} ${isLunch ? styles.lunchIconBtn : styles.afternoonIconBtn}`}
+                                      onClick={() => onViewDetail(resolvedMenu)}
+                                      title={`Xem chi tiết ${label.toLowerCase()}`}
+                                      aria-label={`Xem chi tiết ${label.toLowerCase()}`}
+                                    >
+                                      <Eye size={12} />
+                                    </button>
+                                  )}
+                                  {canEditMeal && (
+                                    <button
+                                      type="button"
+                                      className={`${styles.mealIconBtn} ${isLunch ? styles.lunchEditBtn : styles.afternoonEditBtn} ${progress?.type === "REVISION_REQUIRED"
+                                        ? styles.revisionEditBtn
+                                        : ""
+                                        }`}
+                                      onClick={() => onEditMenu(resolvedMenu)}
+                                      title={
+                                        progress?.type === "REVISION_REQUIRED"
+                                          ? `Sửa thực đơn theo BGH: ${progress.note || "Yêu cầu chỉnh sửa"}`
+                                          : `Chỉnh sửa ${label.toLowerCase()}`
+                                      }
+                                      aria-label={`Chỉnh sửa ${label.toLowerCase()}`}
+                                    >
+                                      <Edit2 size={12} />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
 
-                                return (
-                                  <div
-                                    key={dishKey || dish.name}
-                                    className={styles.lunchDishRow}
-                                    onClick={() => onViewDetail(resolvedLunchMenu)}
-                                    title={`Món: ${dish.name} (Bữa trưa) — Bấm xem chi tiết`}
-                                  >
-                                    <div className={styles.dishCol}>
-                                      <div className={styles.dishLeftWrap}>
-                                        <span className={styles.dishDotLunch} />
-                                        <span className={styles.dishName}>
-                                          {dish.name}
-                                        </span>
+                              {hasMealDishes ? (
+                                <div className={isLunch ? styles.dishesListLunch : styles.dishesListAfternoon}>
+                                  {mealDishes.map((dish) => {
+                                    const dishKey = dish.id || dish.dishId
+                                    const substitutes = dish.substituteDishes || []
+
+                                    return (
+                                      <div
+                                        key={dishKey || dish.name}
+                                        className={isLunch ? styles.lunchDishRow : styles.afternoonDishRow}
+                                        onClick={() => resolvedMenu && onViewDetail(resolvedMenu)}
+                                        title={`Món: ${dish.name} (${label}) — Bấm xem chi tiết`}
+                                      >
+                                        <div className={styles.dishCol}>
+                                          <div className={styles.dishLeftWrap}>
+                                            <span className={isLunch ? styles.dishDotLunch : styles.dishDotAfternoon} />
+                                            <span className={styles.dishName}>
+                                              {dish.name}
+                                            </span>
+                                          </div>
+                                          {substitutes.map(sub => (
+                                            <div key={sub.dishId} className={styles.substituteDishNote}>
+                                              ({sub.name})
+                                            </div>
+                                          ))}
+                                          {dish.excludedInGroups?.length > 0 && (
+                                            <div className={styles.substituteDishNote}>
+                                              (Không dùng cho {dish.excludedInGroups.join(", ")})
+                                            </div>
+                                          )}
+                                        </div>
                                       </div>
-                                      {substitutes.map(sub => (
-                                        <div key={sub.dishId} className={styles.substituteDishNote}>
-                                          ({sub.name})
-                                        </div>
-                                      ))}
-                                      {dish.excludedInGroups?.length > 0 && (
-                                        <div className={styles.substituteDishNote}>
-                                          (Không dùng cho {dish.excludedInGroups.join(", ")})
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          ) : (
-                            <div className={styles.emptySingleMealBox}>
-                              <span className={styles.emptyMealText}>Chưa có thực đơn trưa</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* ========================================================
-                          BỮA XẾ: DÙNG CHUNG HÀNG VỚI CÁC NGÀY KHÁC
-                          ======================================================== */}
-                      {(mealTypeFilter === "all" || mealTypeFilter === "AFTERNOON") && (
-                        <div className={styles.mealBlock}>
-                          {/* Dải Banner Bữa Xế (36px) */}
-                          <div className={styles.afternoonBanner}>
-                            <div className={styles.bannerLeft}>
-                              <Coffee size={13} className={styles.afternoonIcon} />
-                              <span className={styles.afternoonTitle}>BỮA XẾ</span>
-                            </div>
-
-                            {/* Nút Xem & Sửa: Icon-only tinh tế */}
-                            <div className={styles.bannerActions}>
-                              {hasAfternoon && (
-                                <button
-                                  type="button"
-                                  className={`${styles.mealIconBtn} ${styles.afternoonIconBtn}`}
-                                  onClick={() => onViewDetail(resolvedAfternoonMenu)}
-                                  title="Xem chi tiết thực đơn xế"
-                                  aria-label="Xem chi tiết xế"
-                                >
-                                  <Eye size={12} />
-                                </button>
-                              )}
-                              {canEditAfternoon && (
-                                <button
-                                  type="button"
-                                  className={`${styles.mealIconBtn} ${styles.afternoonEditBtn} ${progress?.type === "REVISION_REQUIRED"
-                                    ? styles.revisionEditBtn
-                                    : ""
-                                    }`}
-                                  onClick={() => onEditMenu(resolvedAfternoonMenu)}
-                                  title={
-                                    progress?.type === "REVISION_REQUIRED"
-                                      ? `Sửa thực đơn theo BGH: ${progress.note || "Yêu cầu chỉnh sửa"}`
-                                      : "Chỉnh sửa thực đơn xế"
-                                  }
-                                  aria-label="Chỉnh sửa xế"
-                                >
-                                  <Edit2 size={12} />
-                                </button>
+                                    )
+                                  })}
+                                </div>
+                              ) : (
+                                <div className={isLunch ? styles.emptySingleMealBox : styles.emptySingleMealBoxSm}>
+                                  <span className={styles.emptyMealText}>Chưa có {label.toLowerCase()}</span>
+                                </div>
                               )}
                             </div>
-                          </div>
-
-                          {/* Danh sách món xế, không giới hạn số dòng */}
-                          {hasAfternoon ? (
-                            <div className={styles.dishesListAfternoon}>
-                              {afternoonDishes.map((dish) => {
-                                const dishKey = dish.id || dish.dishId
-                                const substitutes = dish.substituteDishes || []
-
-                                return (
-                                  <div
-                                    key={dishKey || dish.name}
-                                    className={styles.afternoonDishRow}
-                                    onClick={() => onViewDetail(resolvedAfternoonMenu)}
-                                    title={`Món: ${dish.name} (Bữa xế) — Bấm xem chi tiết`}
-                                  >
-                                    <div className={styles.dishCol}>
-                                      <div className={styles.dishLeftWrap}>
-                                        <span className={styles.dishDotAfternoon} />
-                                        <span className={styles.dishName}>
-                                          {dish.name}
-                                        </span>
-                                      </div>
-                                      {substitutes.map(sub => (
-                                        <div key={sub.dishId} className={styles.substituteDishNote}>
-                                          ({sub.name})
-                                        </div>
-                                      ))}
-                                      {dish.excludedInGroups?.length > 0 && (
-                                        <div className={styles.substituteDishNote}>
-                                          (Không dùng cho {dish.excludedInGroups.join(", ")})
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          ) : (
-                            <div className={styles.emptySingleMealBoxSm}>
-                              <span className={styles.emptyMealText}>Chưa có thực đơn xế</span>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                          )
+                        })}
                       <div className={styles.mealBlock}>
                         <div className={styles.seasoningBanner}>
                           <div className={styles.bannerLeft}>

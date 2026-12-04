@@ -21,6 +21,8 @@ import { useSearchParams } from "react-router-dom"
 import notice from "src/components/Notice"
 import { mealByTime } from "src/utils/mealWindow"
 import KitchenService from "src/services/KitchenService"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import useConfirmAction from "../KitchenCooking/CreateBatch/component/useConfirmAction"
 import MealAllocationService from "src/services/MealAllocationService"
 import { isSealed, isSealedError } from "src/services/BlockchainProofService/seal"
@@ -94,7 +96,7 @@ function projectMaterialPreview(data, plan, editing) {
   }
 }
 
-function getView(data, draft = {}) {
+function getView(data, draft = {}, meals = []) {
   if (!data) return { batches: [], demands: [], grades: [] }
 
   // Nếu API đã trả về cấu trúc phân cấp theo Khối -> Món -> Lô (grades)
@@ -215,13 +217,18 @@ function getView(data, draft = {}) {
       .filter(entry => entry.locked)
       .reduce((sum, entry) => sum + (entry.portions ?? 0), 0)
     const total = batch.plannedPortions ?? 0
+    const batchMealName = mealLabel(
+      batch.mealType,
+      meals,
+      batch.mealName || "",
+    )
     return {
       ...batch,
       name:
         batch.batchNumber != null
-          ? `Lô ${batch.batchNumber} · ${batch.mealType === "LUNCH" ? "Bữa trưa" : "Bữa xế"} · ${batch.scopeLabel || "Toàn trường"}`
+          ? `Lô ${batch.batchNumber} · ${batchMealName} · ${batch.scopeLabel || "Toàn trường"}`
           : batch.name ||
-            `Lô ${index + 1} · ${batch.mealType === "LUNCH" ? "Bữa trưa" : "Bữa xế"} · ${batch.scopeLabel || "Toàn trường"}`,
+            `Lô ${index + 1} · ${batchMealName} · ${batch.scopeLabel || "Toàn trường"}`,
       total,
       entries,
       editableCapacity: total - lockedCount,
@@ -245,8 +252,10 @@ function hasGradeCapacity(batch) {
 export default function KitchenMealAllocation() {
   const [params, setParams] = useSearchParams()
   const activeTab = params.get("tab") === "details" ? "details" : "allocation"
+  const { meals, activeMeals } = useSchoolMeals()
   const [data, setData] = useState(null)
   const [meal, setMeal] = useState(() => mealByTime(null).toUpperCase())
+  const manualMealRef = React.useRef(false)
   const [mealTimes, setMealTimes] = useState(null)
   // Mặc định xem bữa theo khung giờ của trường.
   const [scheduledMeal, setScheduledMeal] = useState(() =>
@@ -279,7 +288,8 @@ export default function KitchenMealAllocation() {
   useEffect(() => {
     const apply = () => {
       setScheduledMeal(mealByTime(mealTimes).toUpperCase())
-      if (!dirtyDraft && !saving) setMeal(mealByTime(mealTimes).toUpperCase())
+      if (!dirtyDraft && !saving && !manualMealRef.current)
+        setMeal(mealByTime(mealTimes).toUpperCase())
     }
     apply()
     const timer = setInterval(apply, 60000)
@@ -347,7 +357,19 @@ export default function KitchenMealAllocation() {
     : plan
       ? projectMaterialPreview(data, plan, false)
       : data
-  const view = getView(displayData, draft)
+  const view = getView(displayData, draft, meals)
+  const allocationMealCodes = orderMealCodes(
+    [
+      ...activeMeals.map(m => m.code),
+      ...(data?.mealDistribution || []).map(m => m.mealType),
+    ],
+    meals,
+  )
+  const currentMealName = mealLabel(
+    meal,
+    meals,
+    data?.mealDistribution?.find(m => m.mealType === meal)?.mealName || "",
+  )
   // Lọc theo khối: mặc định tất cả; khối không còn trong dữ liệu thì quay về tất cả.
   const gradeOptions = view.grades.map(grade => ({
     id: grade.gradeId,
@@ -667,11 +689,13 @@ export default function KitchenMealAllocation() {
       )
       setData(result)
       setLoadVersion(v => v + 1)
+      const confirmedName = mealLabel(
+        mealType,
+        meals,
+        distribution?.mealName || "",
+      )
       notice({
-        msg:
-          mealType === "LUNCH"
-            ? "Đã xác nhận giao bữa trưa."
-            : "Đã xác nhận giao bữa xế.",
+        msg: `Đã xác nhận giao ${confirmedName === mealType ? confirmedName : confirmedName.toLowerCase()}.`,
         isSuccess: true,
       })
     } catch (error) {
@@ -786,9 +810,48 @@ export default function KitchenMealAllocation() {
       >
         <div className={detailsStyles.toolbar}>
           <div className={detailsStyles.mealStatus}>
-            <strong className={detailsStyles.mealLabel}>
-              {meal === "LUNCH" ? "Bữa trưa" : "Bữa xế"}
-            </strong>
+            {allocationMealCodes.length > 2 ? (
+              <TextField
+                select
+                size="small"
+                label="Bữa ăn"
+                value={meal}
+                disabled={saving}
+                onChange={event => {
+                  const nextMeal = event.target.value
+                  if (dirty) {
+                    confirm({
+                      title: "Đổi bữa?",
+                      message: "Bỏ các thay đổi phân bổ chưa lưu?",
+                      confirmText: "Đổi bữa",
+                      onConfirm: () => {
+                        manualMealRef.current = true
+                        setMeal(nextMeal)
+                      },
+                    })
+                  } else {
+                    manualMealRef.current = true
+                    setMeal(nextMeal)
+                  }
+                }}
+                sx={{ minWidth: 160 }}
+              >
+                {allocationMealCodes.map(code => (
+                  <MenuItem key={code} value={code}>
+                    {mealLabel(
+                      code,
+                      meals,
+                      data?.mealDistribution?.find(m => m.mealType === code)
+                        ?.mealName || "",
+                    )}
+                  </MenuItem>
+                ))}
+              </TextField>
+            ) : (
+              <strong className={detailsStyles.mealLabel}>
+                {currentMealName}
+              </strong>
+            )}
             {ready && versionStatus && (
               <Chip
                 size="small"
@@ -1039,6 +1102,8 @@ export default function KitchenMealAllocation() {
         {!loading && !loadError && data?.distribution && (
           <AllocationDetails
             data={data}
+            meals={meals}
+            activeMeals={activeMeals}
             dirty={dirty}
             meal={detailsMeal}
             onMealChange={setSelectedDetailsMeal}

@@ -1,4 +1,5 @@
 import http from "../01_axios";
+import { mealLabel, orderMealCodes } from "../../utils/schoolMeals.js";
 
 export const DISH_MEAL_TYPES = [
   { key: "LUNCH", label: "Bữa trưa" },
@@ -6,6 +7,26 @@ export const DISH_MEAL_TYPES = [
   { key: "BOTH", label: "Cả hai bữa" },
 ];
 export const dishMealTypeLabel = value => DISH_MEAL_TYPES.find(option => option.key === value)?.label || "Chưa phân loại";
+
+export const dishSchoolMealCodes = (dish) => {
+  if (Array.isArray(dish?.schoolMeals) && dish.schoolMeals.length) {
+    return dish.schoolMeals.map((meal) => meal?.code).filter(Boolean);
+  }
+  if (dish?.mealType === "BOTH") return ["LUNCH", "AFTERNOON"];
+  if (dish?.mealType) return [dish.mealType];
+  return [];
+};
+
+export const dishMealLabel = (dish, schoolMeals = []) => {
+  if (Array.isArray(dish?.schoolMeals) && dish.schoolMeals.length) {
+    const byCode = new Map(dish.schoolMeals.map((meal) => [meal?.code, meal?.name]));
+    const ordered = orderMealCodes([...byCode.keys()], schoolMeals);
+    return ordered
+      .map((code) => mealLabel(code, schoolMeals, byCode.get(code)))
+      .join(", ");
+  }
+  return dishMealTypeLabel(dish?.mealType);
+};
 
 export const dishIngredientIds = dish => [...new Set([
   ...(dish?.ingredientIds || []),

@@ -1,6 +1,7 @@
 import React from "react";
 import PropTypes from "prop-types";
 import { Sun, Sunset, CalendarDays, Layers } from "lucide-react";
+import { mealLabel } from "src/utils/schoolMeals";
 import styles from "./TraceabilityHero.module.scss";
 
 const formatMealDate = (d) => {
@@ -24,7 +25,7 @@ const weekdayOf = (d) => {
 };
 
 /** Giới thiệu gọn: trường, tên món nổi bật và ngữ cảnh khối · ngày · bữa. */
-export default function TraceabilityHero({ data, activeDish }) {
+export default function TraceabilityHero({ data, activeDish, schoolMeals = [] }) {
   if (!data) return null;
   const school = data.school || {};
   const grade = data.grade || {};
@@ -64,7 +65,7 @@ export default function TraceabilityHero({ data, activeDish }) {
 
           <span className={styles.metaChip}>
             <MealIcon size={14} className={styles.mealIcon} aria-hidden="true" />
-            <span>{isAfternoon ? "Bữa xế" : "Bữa trưa"}</span>
+            <span>{mealLabel(meal.mealType, schoolMeals, meal.mealName)}</span>
           </span>
         </div>
       </div>
@@ -77,4 +78,5 @@ TraceabilityHero.propTypes = {
   activeDish: PropTypes.shape({
     dishName: PropTypes.string,
   }),
+  schoolMeals: PropTypes.array,
 };

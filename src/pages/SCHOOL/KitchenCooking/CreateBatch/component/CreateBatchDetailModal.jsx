@@ -18,6 +18,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { batchDisplayName } from "../batchLabel";
+import { mealLabel } from "src/utils/schoolMeals";
 import styles from "./CreateBatchDetailModal.module.scss";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -66,10 +67,13 @@ export default function CreateBatchDetailModal({
   onOpenSampleModal,
   submitting = false,
   onViewBatchDetail,
+  meals = [],
   locked = isVietnamWeekend(),
 }) {
   const current = item || batch || dish;
-  const isAfternoon = String(current?.mealType || "").toUpperCase() === "AFTERNOON";
+  const mealCode = String(current?.mealType || "").toUpperCase();
+  const isAfternoon = mealCode === "AFTERNOON";
+  const currentMealLabel = mealLabel(mealCode, meals, current?.mealName);
   const portions = Number(current?.portionStandard ?? current?.plannedPortions ?? current?.portions ?? 0);
   const isCreated = Boolean(current?.isBatchCreated || current?.batchCode || current?.code || current?.status);
   const status = current?.status || (isCreated ? "UNCONFIRMED" : "PENDING");
@@ -202,7 +206,7 @@ export default function CreateBatchDetailModal({
           <h2 id="batch-detail-title" className={styles.title}>{batchDisplayName(current)}</h2>
           <div className={styles.chips}>
             <span className={`${styles.chip} ${isAfternoon ? styles.chipAfternoon : styles.chipLunch}`}>
-              {isAfternoon ? "Bữa xế" : "Bữa trưa"}
+              {currentMealLabel}
             </span>
             <span className={styles.chip}>
               {Number.isFinite(portions) ? portions.toLocaleString("vi-VN") : 0} suất
