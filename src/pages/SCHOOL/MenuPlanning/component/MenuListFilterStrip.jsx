@@ -1,6 +1,7 @@
 import InlineError from "src/components/InlineError"
 import React from "react"
 import { Button, NativeSelect } from "@mui/material"
+import { mealLabel } from "src/utils/schoolMeals"
 import {
   Search,
   GraduationCap,
@@ -22,6 +23,7 @@ export default function MenuListFilterStrip({
   gradeLoading = false,
   gradeError = "",
   onRetryGrades,
+  meals = [],
 }) {
   const {
     searchKeyword = "",
@@ -131,8 +133,11 @@ export default function MenuListFilterStrip({
             title="Chọn ca ăn"
           >
             <option value="all">Tất cả ca</option>
-            <option value="LUNCH">Bữa trưa</option>
-            <option value="AFTERNOON">Bữa xế</option>
+            {meals.map((meal) => (
+              <option key={meal.code} value={meal.code}>
+                {mealLabel(meal.code, meals, meal.name)}
+              </option>
+            ))}
           </select>
           <ChevronDown size={13} className={styles.selChevron} />
         </div>

@@ -1,7 +1,9 @@
+import { mealLabel } from "src/utils/schoolMeals";
+
 /**
  * Chuyển đổi dữ liệu phân bổ suất ăn ngày hôm nay từ Backend sang định dạng hiển thị cho component RecentMealAllocations
  */
-export function adaptRecentAllocations(data) {
+export function adaptRecentAllocations(data, meals = []) {
   if (!data) return [];
 
   // Ưu tiên 1: Lấy danh sách phân bổ các lớp từ distribution.demands
@@ -27,7 +29,7 @@ export function adaptRecentAllocations(data) {
         statusType = "warning";
       }
 
-      const mealTag = d.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa";
+      const mealTag = mealLabel(d.mealType, meals, d.mealName || "");
       const rawName = d.className || d.name || "Lớp học";
       const target = rawName.toLowerCase().startsWith("lớp") ? rawName : `Lớp ${rawName}`;
       const portions = Number(d.allocatedPortions || d.requiredPortions || 0);
@@ -51,10 +53,11 @@ export function adaptRecentAllocations(data) {
         const rawName = d.className || d.name || "Lớp học";
         const target = rawName.toLowerCase().startsWith("lớp") ? rawName : `Lớp ${rawName}`;
         const portions = Number(d.totalPortions || d.total || 0);
+        const mealTag = mealLabel(d.mealType, meals, d.mealName || "");
         items.push({
           id: d.id,
           target,
-          timeTag: "Bữa trưa",
+          timeTag: mealTag,
           portion: `${portions.toLocaleString("vi-VN")} suất`,
           status: "Chờ phân bổ",
           statusType: "warning",
@@ -75,7 +78,7 @@ export function adaptRecentAllocations(data) {
       return {
         id: d.id,
         target,
-        timeTag: d.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa",
+        timeTag: mealLabel(d.mealType, meals, d.mealName || ""),
         portion: `${portions.toLocaleString("vi-VN")} suất`,
         status: "Chờ phân bổ",
         statusType: "warning",

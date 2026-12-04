@@ -1,0 +1,14 @@
+.fields {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+}
+
+.active {
+  justify-self: start;
+}

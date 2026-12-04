@@ -432,6 +432,7 @@ const IngredientOrderService = {
             fetchAllPages("/ingredients"),
             http
               .get("/v1/daily-meal-portions", {
+                // BE bắt buộc mealType ở /v1/daily-meal-portions; mã "LUNCH" là mã cố định của bữa mặc định dùng để lấy sĩ số lớp toàn trường (không phải nhãn hiển thị).
                 params: { date: queryDate, mealType: "LUNCH" },
                 notifyOnError: false,
                 skipAuthRedirect: true,
@@ -718,8 +719,8 @@ const IngredientOrderService = {
                     base.setUTCDate(base.getUTCDate() + offset);
                     return { date: base.toISOString().slice(0, 10) };
                   }),
-            mealType: "LUNCH",
-            mealTypeLabel: "Bữa trưa",
+            mealType: params?.mealType || m.mealType || "",
+            mealTypeLabel: m.mealName || "",
             targetScope,
             gradeNames,
             isSchoolWide: Boolean(m.isSchoolWide),

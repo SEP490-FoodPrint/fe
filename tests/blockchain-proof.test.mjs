@@ -171,7 +171,7 @@ test("send failures and pending sends are not reported as intact", () => {
 })
 
 test("grade meal rows get readable labels and keys", () => {
-  const row = gradeMeal({ key: "g1:AFTERNOON", gradeId: "g1", gradeName: "Khối 1", schoolName: "TH A", mealType: "AFTERNOON", classCount: 3, portions: 90, status: "PARTIAL" })
+  const row = gradeMeal({ key: "g1:AFTERNOON", gradeId: "g1", gradeName: "Khối 1", schoolName: "TH A", mealType: "AFTERNOON", mealName: "Bữa xế", classCount: 3, portions: 90, status: "PARTIAL" })
   assert.equal(row.gradeLabel, "Khối 1")
   assert.equal(row.mealLabel, "Bữa xế")
   assert.equal(row.statusLabel, "Đang phát")
@@ -179,7 +179,7 @@ test("grade meal rows get readable labels and keys", () => {
   assert.equal(gradeLabel("2"), "Khối 2")
   assert.deepEqual(parseMealKey("none:LUNCH"), { gradeId: null, mealType: "LUNCH" })
   assert.deepEqual(parseMealKey(row.key), { gradeId: "g1", mealType: "AFTERNOON" })
-  assert.throws(() => parseMealKey("g1:DINNER"), /không hợp lệ/)
+  assert.throws(() => parseMealKey("g1:dinner"), /không hợp lệ/)
   assert.equal(readableResult("Không kết nối được blockchain"), "Không kết nối được blockchain")
 })
 

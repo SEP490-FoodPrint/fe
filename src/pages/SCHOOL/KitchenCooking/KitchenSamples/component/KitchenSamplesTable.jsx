@@ -68,7 +68,7 @@ export default function KitchenSamplesTable({
                           : styles.mealLunch
                         }`}
                     >
-                      {row.mealLabel || (row.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa")}
+                      {row.mealLabel || row.mealType || "—"}
                     </span>
                   </td>
 

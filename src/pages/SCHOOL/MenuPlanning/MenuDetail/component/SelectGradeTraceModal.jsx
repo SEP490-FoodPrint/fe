@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Dialog } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import { Scan, X, Check } from "lucide-react";
+import { mealLabel } from "src/utils/schoolMeals";
 import styles from "./SelectGradeTraceModal.module.scss";
 import SchoolGradeService from "src/services/SchoolGradeService";
 import { gradeTracePath } from "src/services/TraceabilityService";
@@ -22,6 +23,8 @@ export default function SelectGradeTraceModal({
   onClose,
   menuDate,
   mealType = "LUNCH",
+  mealName = "",
+  schoolMeals = [],
   gradeIds,
   dishId,
   dishName,
@@ -125,7 +128,7 @@ export default function SelectGradeTraceModal({
           </span>
           <span>
             Bữa ăn:{" "}
-            <strong>{mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa"}</strong>
+            <strong>{mealLabel(mealType, schoolMeals, mealName)}</strong>
           </span>
           {dishName && (
             <span>

@@ -14,6 +14,7 @@ import { StoreContext } from "src/contexts";
 import BlockchainProofCard from "src/components/BlockchainProof/BlockchainProofCard";
 import notice from "src/components/Notice";
 import KitchenService from "src/services/KitchenService";
+import useSchoolMeals from "src/hooks/useSchoolMeals";
 import { isSealedError } from "src/services/BlockchainProofService/seal";
 import { adaptBatchDetail, canRecordBatchSample } from "src/services/KitchenService/adapter";
 import BatchDetailHeader from "./component/BatchDetailHeader";
@@ -29,6 +30,7 @@ export default function KitchenBatchDetail() {
   const weekendLocked = isVietnamWeekend();
   const { id } = useParams();
   const navigate = useNavigate();
+  const { meals } = useSchoolMeals();
   const { userStore } = useContext(StoreContext) || {};
   const permissions = userStore?.user?.permissions || [];
   const canSeeProof = permissions.includes("traceability.view");
@@ -66,7 +68,7 @@ export default function KitchenBatchDetail() {
       setError("");
       try {
         const rawBatch = await KitchenService.getBatchDetail(id, { signal });
-        const adapted = adaptBatchDetail(rawBatch);
+        const adapted = adaptBatchDetail(rawBatch, meals);
         adapted.mealTypeCode = rawBatch?.mealType || "";
         setBatchData(adapted);
 
@@ -95,7 +97,7 @@ export default function KitchenBatchDetail() {
         }
       }
     },
-    [id],
+    [id, meals],
   );
 
   useEffect(() => {
@@ -251,7 +253,9 @@ export default function KitchenBatchDetail() {
             servingTime:
               (batchData.mealTypeCode === "LUNCH"
                 ? mealTimes?.lunch
-                : mealTimes?.afternoon) || null,
+                : batchData.mealTypeCode === "AFTERNOON"
+                  ? mealTimes?.afternoon
+                  : null) || null,
           }}
           onOpenConfirmModal={() => setIsConfirmOpen(true)}
           onCompleteBatch={handleCompleteBatch}

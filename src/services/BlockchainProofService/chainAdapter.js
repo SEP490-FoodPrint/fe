@@ -1,8 +1,7 @@
 // Turns the meal chain API into "stops" of a delivery-style timeline, so a broken or missing
 // proof shows at the step where it happened instead of disappearing from the list.
 import { proofVersion } from "./adapter.js"
-
-export const MEAL_TYPE_LABELS = { LUNCH: "Bữa trưa", AFTERNOON: "Bữa xế" }
+import { mealLabel as resolveMealLabel } from "../../utils/schoolMeals.js"
 
 export const ALLOCATION_STATUS_LABELS = {
   ALLOCATED: "Đã phân bổ",
@@ -76,16 +75,16 @@ export function gradeLabel(name) {
 /** Generated codes like "CB-<uuid>" help no one reading the page. */
 const readableCode = value => (text(value) && value.length <= 24 ? value : null)
 
-const MEAL_TYPES = ["LUNCH", "AFTERNOON"]
+const MEAL_CODE_REGEX = /^[A-Z][A-Z0-9_]{1,39}$/
 
 /** `<gradeId|none>:<mealType>` -> { gradeId (null for none), mealType }. */
 export function parseMealKey(key) {
   const [grade, mealType] = String(key || "").split(":")
-  if (!grade || !MEAL_TYPES.includes(mealType)) throw new Error("Bữa ăn không hợp lệ.")
+  if (!grade || !MEAL_CODE_REGEX.test(mealType || "")) throw new Error("Bữa ăn không hợp lệ.")
   return { gradeId: grade === "none" ? null : grade, mealType }
 }
 
-const mealLabel = mealType => MEAL_TYPE_LABELS[mealType] || mealType || "Bữa ăn"
+const mealLabel = (mealType, mealName) => resolveMealLabel(mealType, [], mealName) || "Bữa ăn"
 const statusLabel = status => ALLOCATION_STATUS_LABELS[status] || status || ""
 
 /** One grade's meal on a day, as a row to pick. */
@@ -96,7 +95,7 @@ export function gradeMeal(value) {
     gradeLabel: gradeLabel(value?.gradeName),
     schoolName: text(value?.schoolName),
     mealType: value?.mealType,
-    mealLabel: mealLabel(value?.mealType),
+    mealLabel: mealLabel(value?.mealType, value?.mealName),
     classCount: number(value?.classCount),
     portions: number(value?.portions),
     status: value?.status,
@@ -119,7 +118,7 @@ function chainMeal(value) {
     gradeId: text(value?.gradeId),
     gradeLabel: gradeLabel(value?.gradeName),
     mealType: value?.mealType,
-    mealLabel: mealLabel(value?.mealType),
+    mealLabel: mealLabel(value?.mealType, value?.mealName),
     portions: number(value?.portions),
     status: value?.status,
     statusLabel: statusLabel(value?.status),

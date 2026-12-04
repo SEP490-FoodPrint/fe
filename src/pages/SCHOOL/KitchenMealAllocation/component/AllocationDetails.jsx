@@ -8,11 +8,30 @@ import {
 } from "@mui/material";
 import { BarChart3, CheckCircle2, ChevronDown, GraduationCap, Info } from "lucide-react";
 import SealBadge from "src/components/SealBadge";
+import { mealLabel as resolveMealLabel, orderMealCodes } from "src/utils/schoolMeals";
 import ClassAllocationDetailModal from "./ClassAllocationDetailModal";
 import styles from "./AllocationDetails.module.scss";
 
-const mealLabels = { LUNCH: "Bữa trưa", AFTERNOON: "Bữa xế" };
-const mealTypes = Object.keys(mealLabels);
+export function distributionBlockMessage(mealDistribution, meals = []) {
+  if (!mealDistribution) return "";
+  if (
+    mealDistribution.blockedByMealCode ||
+    mealDistribution.blockedByMealName ||
+    mealDistribution.blockedByLunch
+  ) {
+    if (mealDistribution.message) return mealDistribution.message;
+    const blockerName = mealDistribution.blockedByMealCode
+      ? resolveMealLabel(
+          mealDistribution.blockedByMealCode,
+          meals,
+          mealDistribution.blockedByMealName || "",
+        )
+      : mealDistribution.blockedByMealName ||
+        resolveMealLabel("LUNCH", meals);
+    return `Cần xác nhận giao ${blockerName} trước.`;
+  }
+  return "";
+}
 
 function AllocationRow({ title, summary, icon, badge, expanded, onChange, children }) {
   return (
@@ -32,14 +51,32 @@ function AllocationRow({ title, summary, icon, badge, expanded, onChange, childr
   );
 }
 
-export default function AllocationDetails({ data, dirty, saving, onDiscard, onConfirm, meal, onMealChange, locked = isVietnamWeekend() }) {
+export default function AllocationDetails({ data, meals = [], activeMeals = [], dirty, saving, onDiscard, onConfirm, meal, onMealChange, locked = isVietnamWeekend() }) {
   const [groupBy, setGroupBy] = useState("batch");
   const [expandedBatches, setExpandedBatches] = useState(() => new Set());
   const [confirmMeal, setConfirmMeal] = useState(null);
   const [selectedClassDetail, setSelectedClassDetail] = useState(null);
 
   const { distribution, grades } = data || {};
-  const visibleMeals = meal ? [meal] : mealTypes;
+  const mealTypes = orderMealCodes(
+    [
+      ...(data?.mealDistribution || []).map((entry) => entry.mealType),
+      ...(distribution?.demands || []).map((demand) => demand.mealType),
+      ...(data?.batches || []).map((batch) => batch.mealType),
+      ...activeMeals.map((item) => item.code),
+    ],
+    meals,
+  );
+  const effectiveMealTypes = mealTypes.length > 0 ? mealTypes : ["LUNCH", "AFTERNOON"];
+  const labelOf = (code) => {
+    const distName = data?.mealDistribution?.find((entry) => entry.mealType === code)?.mealName;
+    return resolveMealLabel(code, meals, distName || "");
+  };
+  const lowerLabelOf = (code) => {
+    const text = labelOf(code);
+    return text && text !== code ? text.toLowerCase() : text;
+  };
+  const visibleMeals = meal ? [meal] : effectiveMealTypes;
   const visibleDemands = (distribution?.demands || []).filter((demand) => visibleMeals.includes(demand.mealType));
 
   const batchesById = new Map(
@@ -76,7 +113,8 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
   const delivered = mealDistribution?.status === "DISTRIBUTED";
   const ready = mealDistribution?.status === "READY";
   const canConfirm = ready && !saving && !dirty && !locked;
-  const mealLabel = mealLabels[meal]?.toLowerCase() ?? NO_DATA_TEXT;
+  const mealLabel = meal ? lowerLabelOf(meal) : NO_DATA_TEXT;
+  const blockMessage = distributionBlockMessage(mealDistribution, meals);
   const allVisibleBatchKeys = grades && Array.isArray(grades) && grades.length > 0
     ? grades.flatMap((g) =>
         (g.dishes || [])
@@ -175,8 +213,8 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
             }
           }}
         >
-          {mealTypes.map((type) => (
-            <ToggleButton key={type} value={type}>{mealLabels[type]}</ToggleButton>
+          {effectiveMealTypes.map((type) => (
+            <ToggleButton key={type} value={type}>{labelOf(type)}</ToggleButton>
           ))}
         </ToggleButtonGroup>
 
@@ -232,7 +270,7 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
                   .map((dish) => (
                     <div key={dish.dishId} style={{ display: "grid", gap: "var(--space-2)" }}>
                       <p className={styles.kicker} style={{ marginTop: "var(--space-1)" }}>
-                        Món: {dish.dishName} ({mealLabels[dish.mealType]}) — {dish.totalRequiredPortions} suất
+                        Món: {dish.dishName} ({labelOf(dish.mealType)}) — {dish.totalRequiredPortions} suất
                       </p>
 
                       {(dish.batches || []).map((batchSlot) => {
@@ -302,7 +340,7 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
                   <div className={styles.groupHeading}>
                     <h2>
                       <span aria-hidden="true" />
-                      {mealLabels[type]}
+                      {labelOf(type)}
                     </h2>
                     <span className={styles.badge}>
                       Nhu cầu <strong>{required} suất</strong>
@@ -383,7 +421,7 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
                     <td>
                       <strong>{demand.className}</strong>
                       <div style={{ fontSize: "var(--text-xs)", color: "var(--text-muted)" }}>
-                        {mealLabels[demand.mealType]}
+                        {labelOf(demand.mealType)}
                       </div>
                     </td>
                     <td>
@@ -400,7 +438,7 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
                             setSelectedClassDetail({
                               className: demand.className,
                               totalPortions: demand.requiredPortions,
-                              mealLabel: mealLabels[demand.mealType],
+                              mealLabel: labelOf(demand.mealType),
                               dishes: dishesDetail,
                             })
                           }
@@ -427,7 +465,7 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
 
       {incomplete.length > 0 && (
         <Alert severity="warning">
-          Còn {incomplete.length} lớp chưa chốt hoặc chưa được phân bổ đủ suất ăn{meal ? ` trong ${mealLabels[meal].toLowerCase()}` : ""}.
+          Còn {incomplete.length} lớp chưa chốt hoặc chưa được phân bổ đủ suất ăn{meal ? ` trong ${lowerLabelOf(meal)}` : ""}.
         </Alert>
       )}
 
@@ -452,9 +490,7 @@ export default function AllocationDetails({ data, dirty, saving, onDiscard, onCo
               ? `Suất ăn ${mealLabel} đã được xác nhận bàn giao.`
               : ready
               ? `Đã sẵn sàng xác nhận giao ${mealLabel}.`
-              : mealDistribution?.blockedByLunch
-              ? mealDistribution.message || NO_DATA_TEXT
-              : "Hoàn tất phân bổ đủ suất của bữa này trước khi xác nhận giao."}
+              : blockMessage || "Hoàn tất phân bổ đủ suất của bữa này trước khi xác nhận giao."}
           </span>
           <SealBadge seal={mealDistribution?.seal} fallback={delivered} />
         </div>

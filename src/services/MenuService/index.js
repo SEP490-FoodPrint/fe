@@ -263,7 +263,7 @@ const MenuService = {
           : rawItems;
 
         const cardList = Array.isArray(weeklyMenus)
-          ? weeklyMenus.flatMap(adaptWeeklyMenuToCardList)
+          ? weeklyMenus.flatMap((menu) => adaptWeeklyMenuToCardList(menu, params.schoolMeals))
           : [];
 
         const result = {
@@ -294,7 +294,7 @@ const MenuService = {
   /**
    * Lấy chi tiết 1 thực đơn theo ID (WeeklyMenuId hoặc compound id)
    */
-  getMenuDetail: async (id) => {
+  getMenuDetail: async (id, schoolMeals = []) => {
     if (!id) throw new Error("Thiếu mã định danh thực đơn.");
 
     let weeklyId = id;
@@ -315,6 +315,7 @@ const MenuService = {
         rawMenu,
         targetDayId,
         targetMealType,
+        schoolMeals,
       );
       return {
         isOk: true,
@@ -372,7 +373,7 @@ const MenuService = {
         if (schedule.weeklyMenuId) {
           const detail = await http.get(apiMenuDetail(schedule.weeklyMenuId), { notifyOnError: false });
           if (!detail?.data?.id) throw new Error("Không tải được nội dung thực đơn tuần.");
-          mealDays = menuWeekMeals(detail.data);
+          mealDays = menuWeekMeals(detail.data, selection.schoolMeals);
         }
         return { isOk: true, success: true, data: { ...schedule, days: (schedule.days || []).map(day => ({ ...day, ...mealDays.find(mealDay => mealDay.date === day.date) })) }, isMock: false };
       }

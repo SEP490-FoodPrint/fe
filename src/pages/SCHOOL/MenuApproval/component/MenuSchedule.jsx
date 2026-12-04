@@ -3,12 +3,8 @@ import { dayTint } from "src/utils/dayTint"
 import PropTypes from "prop-types"
 import { Tooltip } from "@mui/material"
 import { Cookie, Users, Utensils } from "lucide-react"
+import { buildApprovalMealRows } from "../menuApprovalMeals"
 import styles from "./MenuSchedule.module.scss"
-
-const MEALS = [
-  { key: "lunch", label: "Bữa trưa", Icon: Utensils },
-  { key: "snack", label: "Bữa xế", Icon: Cookie },
-]
 
 function DishCell({ dishes }) {
   if (!dishes.length) return <span className={styles.missing}>Chưa có món</span>
@@ -42,8 +38,9 @@ function DishCell({ dishes }) {
 }
 
 // Bảng cả tuần của một thực đơn: cột là ngày, hàng là bữa ăn
-function MenuSchedule({ days, label }) {
+function MenuSchedule({ days, schoolMeals = [], label }) {
   if (!days.length) return <p className={styles.missing}>Thực đơn chưa có ngày ăn.</p>
+  const mealRows = buildApprovalMealRows(days, schoolMeals)
 
   return (
     <div className={styles.scroller}>
@@ -60,18 +57,28 @@ function MenuSchedule({ days, label }) {
           </tr>
         </thead>
         <tbody>
-          {MEALS.map(({ key, label: mealLabel, Icon }) => (
-            <tr key={key}>
-              <th scope="row" className={styles.mealHead}>
-                <Icon size={16} /> {mealLabel}
-              </th>
-              {days.map(day => (
-                <td key={day.id} className={day[key].length ? undefined : styles.emptyCell} style={{ backgroundColor: dayTint(day.date) || undefined }}>
-                  <DishCell dishes={day[key]} />
-                </td>
-              ))}
-            </tr>
-          ))}
+          {mealRows.map(({ mealType, label: mealRowLabel, dishesByDay }) => {
+            const Icon = mealType === "AFTERNOON" ? Cookie : Utensils
+            return (
+              <tr key={mealType}>
+                <th scope="row" className={styles.mealHead}>
+                  <Icon size={16} /> {mealRowLabel}
+                </th>
+                {days.map((day, dayIndex) => {
+                  const dishes = dishesByDay[dayIndex] || []
+                  return (
+                    <td
+                      key={day.id}
+                      className={dishes.length ? undefined : styles.emptyCell}
+                      style={{ backgroundColor: dayTint(day.date) || undefined }}
+                    >
+                      <DishCell dishes={dishes} />
+                    </td>
+                  )
+                })}
+              </tr>
+            )
+          })}
           <tr className={styles.portionRow}>
             <th scope="row" className={styles.mealHead}>
               <Users size={16} /> Số suất
@@ -89,6 +96,7 @@ function MenuSchedule({ days, label }) {
 DishCell.propTypes = { dishes: PropTypes.array.isRequired }
 MenuSchedule.propTypes = {
   days: PropTypes.array.isRequired,
+  schoolMeals: PropTypes.array,
   label: PropTypes.string,
 }
 

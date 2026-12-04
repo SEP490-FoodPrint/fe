@@ -16,9 +16,9 @@ import FoodSafetyIncidentService, {
   formatDateTimeVi,
   formatDateVi,
   getCompletenessMeta,
-  MEAL_TYPE_LABELS,
   MISSING_REASON_LABELS,
 } from "src/services/FoodSafetyIncidentService"
+import { mealLabel } from "src/utils/schoolMeals"
 import IncidentStatusBadge from "./IncidentStatusBadge"
 import styles from "../FoodSafetyIncidents.module.scss"
 
@@ -434,7 +434,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
                         Suất ăn: {alloc.className || alloc.class?.name || "Lớp học"}
                         {alloc.mealDate ? ` · ${formatDateVi(alloc.mealDate)}` : ""}
                         {alloc.mealType
-                          ? ` · ${MEAL_TYPE_LABELS[alloc.mealType] || alloc.mealType}`
+                          ? ` · ${mealLabel(alloc.mealType, [], alloc.mealName)}`
                           : ""}
                         {alloc.portionCount != null
                           ? ` · ${alloc.portionCount} suất`

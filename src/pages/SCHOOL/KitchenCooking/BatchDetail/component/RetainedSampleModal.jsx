@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { Alert, Button, Typography } from "@mui/material";
+import { NO_DATA_TEXT } from "src/constants/ui";
+import useMeasurementUnits from "src/hooks/useMeasurementUnits";
+import useSchoolMeals from "src/hooks/useSchoolMeals";
+import { mealLabel } from "src/utils/schoolMeals";
 import PhotoPicker from "src/components/PhotoPicker";
 import PropTypes from "prop-types";
-import { minimumSampleQuantity, sampleQuantityError } from "src/utils/sampleRules";
+import { minimumSampleQuantity, sampleQuantityError, sampleUnitOptions, selectedSampleUnit } from "src/utils/sampleRules";
 import StorageUnitField, { storageUnitBlockReason, storageCompartmentBlockReason } from "../../KitchenSamples/component/StorageUnitField";
 import {
   X,
@@ -26,6 +31,8 @@ export default function RetainedSampleModal({
   batchData = {},
   loading = false,
 }) {
+  const unitCatalog = useMeasurementUnits();
+  const { meals: schoolMeals } = useSchoolMeals();
   const [selectedDishId, setSelectedDishId] = useState("");
   const [sampledAt, setSampledAt] = useState(() => {
     const d = new Date();
@@ -60,7 +67,10 @@ export default function RetainedSampleModal({
   const hasPlannedSample =
     selectedDish?.sampleQuantity != null && selectedDish?.sampleUnit != null;
   const plannedQuantity = hasPlannedSample ? String(selectedDish.sampleQuantity) : quantity;
-  const plannedUnit = hasPlannedSample ? selectedDish.sampleUnit : unit;
+  const catalogReady = !unitCatalog.loading && !unitCatalog.error;
+  const options = catalogReady ? sampleUnitOptions(unitCatalog.units) : [];
+  const manualUnit = selectedSampleUnit(options, unit);
+  const plannedUnit = hasPlannedSample ? selectedDish.sampleUnit : manualUnit?.symbol ?? "";
 
   useEffect(() => {
     if (isOpen && batchData.dishes && batchData.dishes.length > 0) {
@@ -120,7 +130,7 @@ export default function RetainedSampleModal({
       return;
     }
     if (!hasPlannedSample) {
-      const quantityError = sampleQuantityError(quantity, unit);
+      const quantityError = sampleQuantityError(quantity, plannedUnit, manualUnit?.group);
       if (quantityError) {
         setErrorMsg(quantityError);
         return;
@@ -141,7 +151,7 @@ export default function RetainedSampleModal({
     }
     onConfirm({
       ...(selectedDishId ? { dishId: selectedDishId } : {}),
-      ...(hasPlannedSample ? {} : { quantity: String(Number(quantity)), unit }),
+      ...(hasPlannedSample ? {} : { quantity: String(Number(quantity)), unit: plannedUnit }),
       storageUnitId,
       storageLocation: storagePosition,
       sampledAt: selectedTime.toISOString(),
@@ -149,15 +159,13 @@ export default function RetainedSampleModal({
     });
   };
 
-  // adaptBatchDetail trả `mealType` là chữ ("Bữa xế"); mã bữa gốc nằm ở `mealTypeCode`.
-  const mealName =
-    batchData.mealName ||
-    batchData.mealLabel ||
-    { LUNCH: "Bữa trưa", AFTERNOON: "Bữa xế" }[
-      String(batchData.mealTypeCode || batchData.mealType || "").toUpperCase()
-    ] ||
-    batchData.mealType ||
-    "Bữa trưa";
+  // adaptBatchDetail trả `mealType` là chữ; mã bữa gốc nằm ở `mealTypeCode`.
+  const mealCode = batchData.mealTypeCode || batchData.mealType || "";
+  const mealName = mealLabel(
+    mealCode,
+    schoolMeals,
+    batchData.mealName || batchData.mealLabel,
+  );
 
   const portionsCount =
     batchData.portions ||
@@ -289,7 +297,7 @@ export default function RetainedSampleModal({
                 />
               </div>
 
-              {/* 2. Khối lượng mẫu */}
+              {/* 2. Lượng mẫu */}
               <div className={styles.formGroupFull}>
                 <label className={styles.fieldLabel} htmlFor="sample-qty">
                   Lượng mẫu lưu <span className={styles.required}>*</span>
@@ -299,7 +307,8 @@ export default function RetainedSampleModal({
                     id="sample-qty"
                     type="number"
                     min={hasPlannedSample ? undefined : minimumSampleQuantity(plannedUnit)}
-                    step="any"
+                    step="0.001"
+                    inputMode="decimal"
                     placeholder="150"
                     className={styles.textInput}
                     value={plannedQuantity}
@@ -309,21 +318,43 @@ export default function RetainedSampleModal({
                     required={!hasPlannedSample}
                   />
                   <select
+                    aria-label="Đơn vị mẫu lưu"
                     className={styles.unitSelect}
                     value={plannedUnit}
                     onChange={(e) => setUnit(e.target.value)}
-                    disabled={loading || hasPlannedSample}
+                    disabled={loading || hasPlannedSample || !options.length}
                   >
-                    <option value="g">gam (g)</option>
-                    <option value="ml">mililit (ml)</option>
+                    {hasPlannedSample ? (
+                      <option value={plannedUnit}>{plannedUnit}</option>
+                    ) : (
+                      <>
+                        <option value="" disabled>Chọn đơn vị</option>
+                        {options.map(option => (
+                          <option key={option.id} value={option.symbol}>
+                            {option.symbol}
+                          </option>
+                        ))}
+                      </>
+                    )}
                   </select>
                 </div>
                 {hasPlannedSample && (
-                  <span className={styles.fieldHint} style={{ marginTop: 4, display: "block" }}>
-                    {selectedDish.sampleRatio && Number(selectedDish.sampleRatio) !== 1
-                      ? `Đã làm tròn theo đơn vị đếm, lượng mẫu ${selectedDish.sampleQuantity} ${selectedDish.sampleUnit}`
-                      : `Lượng mẫu ấn định theo kế hoạch: ${selectedDish.sampleQuantity} ${selectedDish.sampleUnit}`}
-                  </span>
+                  <Typography variant="caption" color="text.secondary">
+                    Lượng mẫu ấn định theo kế hoạch: {plannedQuantity} {plannedUnit}
+                  </Typography>
+                )}
+                {!hasPlannedSample && unitCatalog.loading && (
+                  <Typography variant="caption" color="text.secondary" role="status">
+                    Đang tải danh mục đơn vị…
+                  </Typography>
+                )}
+                {!hasPlannedSample && unitCatalog.error && (
+                  <Alert severity="error" action={<Button onClick={unitCatalog.retry}>Thử lại</Button>}>
+                    {unitCatalog.error}
+                  </Alert>
+                )}
+                {!hasPlannedSample && catalogReady && !options.length && (
+                  <Typography variant="caption" color="text.secondary">{NO_DATA_TEXT}</Typography>
                 )}
               </div>
               {/* 3. Tủ lưu mẫu (bắt buộc) và ngăn trong tủ */}
@@ -395,7 +426,7 @@ export default function RetainedSampleModal({
             <button
               type="submit"
               className={styles.submitBtn}
-              disabled={loading}
+              disabled={loading || (!hasPlannedSample && !options.length)}
             >
               <Check size={16} />
               <span>{loading ? "Đang lưu mẫu…" : "Lưu mẫu niêm phong"}</span>

@@ -1,5 +1,6 @@
 import { formatSmallQuantity } from "src/utils/quantity"
 import { isMenuEditable } from "../menuEditable"
+import { mealLabel } from "src/utils/schoolMeals"
 import React, { useState } from "react"
 import styles from "./MenuDetailModal.module.scss"
 import SelectGradeTraceModal from "../MenuDetail/component/SelectGradeTraceModal"
@@ -8,6 +9,7 @@ export default function MenuDetailModal({
   isOpen,
   onClose,
   menu,
+  schoolMeals = [],
   onEditMenu
 }) {
   const [isTraceModalOpen, setIsTraceModalOpen] = useState(false)
@@ -76,7 +78,7 @@ export default function MenuDetailModal({
             <div className={styles.metricItem}>
               <span className={styles.metricLabel}>Bữa ăn</span>
               <span className={styles.metricValue}>
-                {menu.mealType === "LUNCH" ? "Bữa trưa" : "Bữa xế"}
+                {mealLabel(menu.mealType, schoolMeals, menu.mealName || menu.mealTypeLabel)}
               </span>
             </div>
             <div className={styles.metricItem}>
@@ -243,6 +245,8 @@ export default function MenuDetailModal({
         onClose={() => setIsTraceModalOpen(false)}
         menuDate={menu.rawDate || menu.date}
         mealType={menu.mealType}
+        mealName={menu.mealName || menu.mealTypeLabel}
+        schoolMeals={schoolMeals}
         gradeIds={menu.gradeIds}
       />
     </div>

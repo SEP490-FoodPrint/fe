@@ -1,16 +1,30 @@
 import { formatSmallQuantity } from "src/utils/quantity"
 import { dayTintStyle } from "src/utils/dayTint"
-import React from "react"
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
+import React, { useMemo } from "react"
 import { Eye, Utensils, Coffee, AlertTriangle, CalendarCheck } from "lucide-react"
 import styles from "./CreateMenuWeeklyLivePreview.module.scss"
 
 export default function CreateMenuWeeklyLivePreview({
   schoolDays = [],
   weeklyMeals = {},
+  schoolMeals = [],
+  activeMeals = [],
   activeDate = "",
   activeMealType = "LUNCH",
   onSelectMeal,
 }) {
+  const displayMealCodes = useMemo(() => {
+    const dataCodes = Object.values(weeklyMeals).flatMap((day) => [
+      ...(day?.mealOrder || []),
+      ...Object.keys(day?.meals || {}),
+    ])
+    const codes = orderMealCodes(
+      [...activeMeals.map((m) => m.code), ...dataCodes],
+      schoolMeals,
+    )
+    return codes.length ? codes : ["LUNCH", "AFTERNOON"]
+  }, [activeMeals, weeklyMeals, schoolMeals])
   // Tính tiến độ của tuần (bao nhiêu ca / ngày đã có món)
   let completedDaysCount = 0
   schoolDays.forEach((sd) => {
@@ -53,16 +67,6 @@ export default function CreateMenuWeeklyLivePreview({
       <div className={styles.weekGrid}>
         {schoolDays.map((sd) => {
           const dayData = weeklyMeals[sd.dateISO] || {}
-          const lunchDishes = dayData.LUNCH || []
-          const afternoonDishes = dayData.AFTERNOON || []
-
-          const isLunchActive =
-            (activeDate === sd.dateISO || activeDate === sd.dateVN) &&
-            activeMealType === "LUNCH"
-
-          const isAfternoonActive =
-            (activeDate === sd.dateISO || activeDate === sd.dateVN) &&
-            activeMealType === "AFTERNOON"
 
           return (
             <div key={sd.dateISO} className={styles.dayColumn} style={dayTintStyle(sd.dateISO, { holiday: sd.isHoliday })}>
@@ -72,121 +76,73 @@ export default function CreateMenuWeeklyLivePreview({
                 <span className={styles.dayDate}>{sd.dateVN?.slice(0, 5)}</span>
               </div>
 
-              {/* Ca 1: Bữa Trưa */}
-              <div
-                className={`${styles.mealBlock} ${
-                  isLunchActive ? styles.mealBlockActive : ""
-                }`}
-                onClick={() => onSelectMeal && onSelectMeal(sd.dateISO, "LUNCH")}
-                title="Bấm để chọn và soạn thảo Bữa trưa ngày này"
-              >
-                <div className={`${styles.mealBanner} ${styles.mealBannerLunch}`}>
-                  <div className={styles.bannerTitle}>
-                    <Utensils size={12} />
-                    <span>Bữa trưa</span>
-                  </div>
-                  {isLunchActive && (
-                    <span className={styles.editingBadge}>Đang soạn</span>
-                  )}
-                </div>
+              {displayMealCodes.map((mealCode) => {
+                const mealDishes = dayData[mealCode] || []
+                const isMealActive =
+                  (activeDate === sd.dateISO || activeDate === sd.dateVN) &&
+                  activeMealType === mealCode
+                const isLunch = mealCode === "LUNCH"
+                const MealIcon = isLunch ? Utensils : Coffee
+                const label = mealLabel(mealCode, schoolMeals, dayData.mealNames?.[mealCode])
 
-                <div className={styles.dishesList}>
-                  {lunchDishes.length === 0 ? (
-                    <div className={styles.emptyMealNotice}>
-                      <span>Chưa có món</span>
-                      <span>(Click để thêm)</span>
+                return (
+                  <div
+                    key={mealCode}
+                    className={`${styles.mealBlock} ${
+                      isMealActive ? styles.mealBlockActive : ""
+                    }`}
+                    onClick={() => onSelectMeal && onSelectMeal(sd.dateISO, mealCode)}
+                    title={`Bấm để chọn và soạn thảo ${label} ngày này`}
+                  >
+                    <div className={`${styles.mealBanner} ${isLunch ? styles.mealBannerLunch : styles.mealBannerAfternoon}`}>
+                      <div className={styles.bannerTitle}>
+                        <MealIcon size={12} />
+                        <span>{label}</span>
+                      </div>
+                      {isMealActive && (
+                        <span className={styles.editingBadge}>Đang soạn</span>
+                      )}
                     </div>
-                  ) : (
-                    lunchDishes.map((dish, idx) => {
-                      const dishKey = dish.dishId || dish.id
-                      const sub =
-                        dish.substituteDish ||
-                        dayData.substitutesByMeal?.LUNCH?.[dishKey] ||
-                        (dayData.substituteDish?.substituteForDishId === dishKey
-                          ? dayData.substituteDish
-                          : null)
 
-                      return (
-                        <div key={dishKey || idx} className={styles.dishItem}>
-                          <div className={styles.dishNameCol}>
-                            <span className={styles.dishNameText} title={dish.name}>
-                              {dish.name}
-                            </span>
-                            {sub && (
-                              <span className={styles.substituteDishNote}>
-                                ({sub.name})
-                              </span>
-                            )}
-                          </div>
-                          <span className={styles.dishQtyText}>
-                            {formatSmallQuantity(dish.portionQty, dish.unit || "g")}
-                          </span>
+                    <div className={styles.dishesList}>
+                      {mealDishes.length === 0 ? (
+                        <div className={styles.emptyMealNotice}>
+                          <span>Chưa có món</span>
+                          <span>(Click để thêm)</span>
                         </div>
-                      )
-                    })
-                  )}
-                </div>
-              </div>
+                      ) : (
+                        mealDishes.map((dish, idx) => {
+                          const dishKey = dish.dishId || dish.id
+                          const sub =
+                            dish.substituteDish ||
+                            dayData.substitutesByMeal?.[mealCode]?.[dishKey] ||
+                            (dayData.substituteDish?.substituteForDishId === dishKey
+                              ? dayData.substituteDish
+                              : null)
 
-              {/* Ca 2: Bữa Xế */}
-              <div
-                className={`${styles.mealBlock} ${
-                  isAfternoonActive ? styles.mealBlockActive : ""
-                }`}
-                onClick={() =>
-                  onSelectMeal && onSelectMeal(sd.dateISO, "AFTERNOON")
-                }
-                title="Bấm để chọn và soạn thảo Bữa xế ngày này"
-              >
-                <div
-                  className={`${styles.mealBanner} ${styles.mealBannerAfternoon}`}
-                >
-                  <div className={styles.bannerTitle}>
-                    <Coffee size={12} />
-                    <span>Bữa xế</span>
-                  </div>
-                  {isAfternoonActive && (
-                    <span className={styles.editingBadge}>Đang soạn</span>
-                  )}
-                </div>
-
-                <div className={styles.dishesList}>
-                  {afternoonDishes.length === 0 ? (
-                    <div className={styles.emptyMealNotice}>
-                      <span>Chưa có món</span>
-                      <span>(Click để thêm)</span>
+                          return (
+                            <div key={dishKey || idx} className={styles.dishItem}>
+                              <div className={styles.dishNameCol}>
+                                <span className={styles.dishNameText} title={dish.name}>
+                                  {dish.name}
+                                </span>
+                                {sub && (
+                                  <span className={styles.substituteDishNote}>
+                                    ({sub.name})
+                                  </span>
+                                )}
+                              </div>
+                              <span className={styles.dishQtyText}>
+                                {formatSmallQuantity(dish.portionQty, dish.unit || "g")}
+                              </span>
+                            </div>
+                          )
+                        })
+                      )}
                     </div>
-                  ) : (
-                    afternoonDishes.map((dish, idx) => {
-                      const dishKey = dish.dishId || dish.id
-                      const sub =
-                        dish.substituteDish ||
-                        dayData.substitutesByMeal?.AFTERNOON?.[dishKey] ||
-                        (dayData.substituteDish?.substituteForDishId === dishKey
-                          ? dayData.substituteDish
-                          : null)
-
-                      return (
-                        <div key={dishKey || idx} className={styles.dishItem}>
-                          <div className={styles.dishNameCol}>
-                            <span className={styles.dishNameText} title={dish.name}>
-                              {dish.name}
-                            </span>
-                            {sub && (
-                              <span className={styles.substituteDishNote}>
-                                ({sub.name})
-                              </span>
-                            )}
-                          </div>
-                          <span className={styles.dishQtyText}>
-                            {formatSmallQuantity(dish.portionQty, dish.unit || "g")}
-                          </span>
-                        </div>
-                      )
-                    })
-                  )}
-                </div>
-              </div>
+                  </div>
+                )
+              })}
             </div>
           )
         })}

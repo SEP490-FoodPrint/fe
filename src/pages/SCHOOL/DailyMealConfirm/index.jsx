@@ -17,6 +17,8 @@ import dayjs from "dayjs"
 import { CheckCircle2, MessageSquarePlus, Send, Users } from "lucide-react"
 import notice from "src/components/Notice"
 import MealPortionService from "src/services/MealPortionService"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
+import { mealLabel } from "src/utils/schoolMeals"
 import PortionStepper from "./component/PortionStepper"
 import RecentDays from "./component/RecentDays"
 import {
@@ -26,10 +28,6 @@ import {
 } from "src/utils/allergyGroups"
 import "./style.scss"
 
-const MEALS = [
-  { type: "LUNCH", label: "Bữa trưa" },
-  { type: "AFTERNOON", label: "Bữa xế" },
-]
 const WEEKDAYS = [
   "Chủ nhật",
   "Thứ Hai",
@@ -42,9 +40,6 @@ const WEEKDAYS = [
 
 const errorMessage = (failure, fallback) =>
   failure?.response?.data?.message || fallback
-const labelOf = type => MEALS.find(meal => meal.type === type)?.label || type
-const joinMeals = types =>
-  types.map(type => labelOf(type).toLowerCase()).join(" và ")
 
 /**
  * GVCN báo số suất ăn hôm nay cho bếp: điền sẵn sĩ số đăng ký, chỉnh số em vắng bằng −/+,
@@ -53,14 +48,43 @@ const joinMeals = types =>
 function DailyMealConfirm() {
   const today = useMemo(() => dayjs().format("YYYY-MM-DD"), [])
   const isWeekend = [0, 6].includes(dayjs(today).day())
+  const {
+    meals,
+    activeMeals,
+    loading: mealsLoading,
+    error: mealsError,
+  } = useSchoolMeals()
+
+  const mealList = useMemo(
+    () =>
+      activeMeals.map(meal => ({
+        type: meal.code,
+        label: mealLabel(meal.code, meals),
+      })),
+    [activeMeals, meals],
+  )
+  const labelOf = useCallback(
+    type => mealLabel(type, meals),
+    [meals],
+  )
+  const joinMeals = useCallback(
+    types =>
+      types
+        .map(type => {
+          const text = labelOf(type)
+          return text && text !== type ? text.toLowerCase() : text
+        })
+        .join(" và "),
+    [labelOf],
+  )
 
   const [contexts, setContexts] = useState(null)
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [portions, setPortions] = useState("")
-  // Mặc định chưa tích bữa nào: GVCN tự tích một bữa hoặc cả hai bữa cần báo
-  const [selected, setSelected] = useState({ LUNCH: false, AFTERNOON: false })
+  // Mặc định chưa tích bữa nào: GVCN tự tích các bữa cần báo
+  const [selected, setSelected] = useState({})
   // Số suất hôm nay của từng nhóm dị ứng của lớp: { [groupNo]: "" | số } (0 khi các em trong nhóm nghỉ)
   const [allergyCounts, setAllergyCounts] = useState({})
   const [notes, setNotes] = useState("")
@@ -70,6 +94,13 @@ function DailyMealConfirm() {
   const [sendErrors, setSendErrors] = useState([])
 
   const load = useCallback(async () => {
+    if (mealsLoading) return
+    if (mealsError) {
+      setContexts(null)
+      setError(mealsError)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError("")
     try {
@@ -82,26 +113,36 @@ function DailyMealConfirm() {
         setContexts(null)
         return
       }
-      const [lunch, afternoon, historyResponse] = await Promise.all([
-        ...MEALS.map(meal =>
+      if (mealList.length === 0) {
+        setHistory((await historyRequest).data.items || [])
+        setContexts({})
+        return
+      }
+      const mealResponses = await Promise.all(
+        mealList.map(meal =>
           MealPortionService.getMyClassMeal({
             date: today,
             mealType: meal.type,
           }),
         ),
-        historyRequest,
-      ])
-      const next = { LUNCH: lunch.data, AFTERNOON: afternoon.data }
+      )
+      const historyResponse = await historyRequest
+      const next = Object.fromEntries(
+        mealList.map((meal, index) => [meal.type, mealResponses[index].data]),
+      )
       setContexts(next)
       setHistory(historyResponse.data.items || [])
 
-      const open = MEALS.map(meal => meal.type).filter(
-        type => next[type].submission?.status !== "FINALIZED",
+      const open = mealList
+        .map(meal => meal.type)
+        .filter(type => next[type]?.submission?.status !== "FINALIZED")
+      setSelected(
+        Object.fromEntries(mealList.map(meal => [meal.type, false])),
       )
-      setSelected({ LUNCH: false, AFTERNOON: false })
+      const firstContext = next[mealList[0]?.type] || Object.values(next)[0]
       // Điền sẵn: bản nháp đang dở, nếu không có thì sĩ số đăng ký (giả định đủ lớp).
-      const draft = open.map(type => next[type].submission).find(Boolean)
-      const registered = Number(next.LUNCH.class.registeredMealPortions || 0)
+      const draft = open.map(type => next[type]?.submission).find(Boolean)
+      const registered = Number(firstContext?.class?.registeredMealPortions || 0)
       // Bản nháp không ghi dòng 0 suất: nhóm không có dòng nào trong bản nháp nghĩa là đã nhập 0.
       const savedGroups = groupAllergyRows(
         draft?.dailyAllergyPortions || [],
@@ -112,7 +153,7 @@ function DailyMealConfirm() {
         0,
       )
       const classGroups = groupAllergyRows(
-        next.LUNCH.class.classAllergies || [],
+        firstContext?.class?.classAllergies || [],
       )
       // Ô chính là suất thường: tổng của bản nháp trừ phần suất dị ứng; chưa có nháp thì đủ suất thường
       // (sĩ số đăng ký trừ tổng số em dị ứng của lớp, các em này không ăn suất thường).
@@ -146,22 +187,24 @@ function DailyMealConfirm() {
     } finally {
       setLoading(false)
     }
-  }, [isWeekend, today])
+  }, [isWeekend, today, mealsLoading, mealsError, mealList])
 
   useEffect(() => {
     load()
   }, [load])
 
-  const klass = contexts?.LUNCH?.class
+  const klass = contexts
+    ? (contexts[mealList[0]?.type]?.class || Object.values(contexts)[0]?.class)
+    : null
   const registered = Number(klass?.registeredMealPortions || 0)
   const allergies = klass?.classAllergies || []
   const submissions = Object.fromEntries(
-    MEALS.map(meal => [meal.type, contexts?.[meal.type]?.submission || null]),
+    mealList.map(meal => [meal.type, contexts?.[meal.type]?.submission || null]),
   )
-  const sentMeals = MEALS.filter(
+  const sentMeals = mealList.filter(
     meal => submissions[meal.type]?.status === "FINALIZED",
   )
-  const openMeals = MEALS.filter(
+  const openMeals = mealList.filter(
     meal => submissions[meal.type]?.status !== "FINALIZED",
   )
   const chosen = openMeals.map(meal => meal.type).filter(type => selected[type])
@@ -303,7 +346,11 @@ function DailyMealConfirm() {
               <div className="meal-report__sent-head">
                 <CheckCircle2 size={22} aria-hidden />
                 <strong>
-                  {openMeals.length ? "Đã gửi bếp" : "Đã gửi bếp cả hai bữa"}
+                  {openMeals.length
+                    ? "Đã gửi bếp"
+                    : mealList.length === 2
+                      ? "Đã gửi bếp cả hai bữa"
+                      : "Đã gửi bếp tất cả các bữa"}
                 </strong>
               </div>
               <ul>
@@ -491,7 +538,14 @@ function DailyMealConfirm() {
         </>
       )}
 
-      {!loading && <RecentDays items={history} today={today} />}
+      {!loading && (
+        <RecentDays
+          items={history}
+          today={today}
+          meals={meals}
+          activeMeals={activeMeals}
+        />
+      )}
 
       <Dialog
         open={confirmOpen}

@@ -20,10 +20,10 @@ import FoodSafetyIncidentService, {
   formatDateVi,
   getFilesError,
   isUuid,
-  MEAL_TYPE_LABELS,
   PRELIMINARY_ASSESSMENT,
   PRELIMINARY_ASSESSMENT_OPTIONS,
 } from "src/services/FoodSafetyIncidentService"
+import { mealLabel } from "src/utils/schoolMeals"
 import styles from "../FoodSafetyIncidents.module.scss"
 
 export function ForwardIncidentDialog({
@@ -593,7 +593,7 @@ export function AddAllocationsDialog({
                       {item.className || item.mealAllocationId.slice(0, 8)}
                       {item.mealDate ? ` · ${formatDateVi(item.mealDate)}` : ""}
                       {item.mealType
-                        ? ` · ${MEAL_TYPE_LABELS[item.mealType] || item.mealType}`
+                        ? ` · ${mealLabel(item.mealType, [], item.mealName)}`
                         : ""}
                     </span>
                   ))}
@@ -635,7 +635,7 @@ export function AddAllocationsDialog({
                             ? ` · ${formatDateVi(item.mealDate)}`
                             : ""}
                           {item.mealType
-                            ? ` · ${MEAL_TYPE_LABELS[item.mealType] || item.mealType}`
+                            ? ` · ${mealLabel(item.mealType, [], item.mealName)}`
                             : ""}
                         </span>
                       </label>

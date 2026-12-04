@@ -24,15 +24,16 @@ import {
 import notice from "src/components/Notice"
 import { ROLES } from "src/constants/roles"
 import { StoreContext } from "src/contexts"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
 import ROUTER from "src/router/ROUTER"
 import AuthorityComplaintService from "src/services/AuthorityComplaintService"
 import ComplaintService from "src/services/ComplaintService"
+import { mealLabel } from "src/utils/schoolMeals"
 import ComplaintDrawer from "./component/ComplaintDrawer"
 import {
   complaintTypes,
   formatMealDate,
   formatTimestamp,
-  mealLabels,
 } from "./labels"
 import styles from "./MealComplaints.module.scss"
 
@@ -46,6 +47,7 @@ export default function MealComplaints() {
 
   const { userStore } = useContext(StoreContext) || {}
   const isTeacher = userStore?.user?.role === ROLES.HOMEROOM_TEACHER
+  const { meals: schoolMeals } = useSchoolMeals()
 
   // List state
   const [page, setPage] = useState(1)
@@ -183,7 +185,7 @@ export default function MealComplaints() {
 
   if (isDetailView) {
     const mealText = detailTicket?.meal
-      ? `${mealLabels[detailTicket.meal.mealType] || detailTicket.meal.mealType || ""} · ${formatMealDate(detailTicket.meal.mealDate)}`
+      ? `${mealLabel(detailTicket.meal.mealType, schoolMeals, detailTicket.meal.mealName)} · ${formatMealDate(detailTicket.meal.mealDate)}`
       : "—"
 
     const metaItems = detailTicket
@@ -492,7 +494,11 @@ export default function MealComplaints() {
                             {!isTeacher && item.meal?.className
                               ? `${item.meal.className} · `
                               : ""}
-                            {mealLabels[item.meal?.mealType] || "—"}
+                            {mealLabel(
+                              item.meal?.mealType,
+                              schoolMeals,
+                              item.meal?.mealName,
+                            ) || "—"}
                           </div>
                           <span className={styles.subLine}>
                             {formatMealDate(item.meal?.mealDate)} ·{" "}
@@ -570,7 +576,11 @@ export default function MealComplaints() {
                       {!isTeacher && item.meal?.className
                         ? `${item.meal.className} · `
                         : ""}
-                      {mealLabels[item.meal?.mealType]} ·{" "}
+                      {mealLabel(
+                        item.meal?.mealType,
+                        schoolMeals,
+                        item.meal?.mealName,
+                      )} ·{" "}
                       {formatMealDate(item.meal?.mealDate)}
                     </div>
                     <div className={styles.mobileMeta}>

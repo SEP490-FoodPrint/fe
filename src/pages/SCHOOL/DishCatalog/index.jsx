@@ -1,4 +1,8 @@
+import { NO_DATA_TEXT } from "src/constants/ui"
+import { findMeasurementUnit } from "src/utils/measurementUnits"
 import useMeasurementUnits from "src/hooks/useMeasurementUnits"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import InlineError from "src/components/InlineError"
 import { formatSmallQuantity, smallQuantity } from "src/utils/quantity"
 import React, { useState, useMemo, useCallback, useEffect } from "react"
@@ -23,17 +27,21 @@ import {
   dishCategoryKey,
   groupDishesByCategory,
   DISH_MEAL_TYPES,
-  dishMealTypeLabel,
+  dishMealLabel,
+  dishSchoolMealCodes,
 } from "src/services/DishService"
 import IngredientPickerModal from "src/pages/SCHOOL/MenuPlanning/component/IngredientPickerModal"
 import DishCategoryModal from "./component/DishCategoryModal"
 import GradeRecipeFields, {
-  DISH_STANDARD_UNITS,
   gradePortionPayload,
-  standardQuantityIssue,
-  validQuantity,
   validRecipeLines,
 } from "./component/GradeRecipeFields"
+import {
+  standardQuantityIssue,
+  toSmallestUnit,
+  uniformRecipeUnit,
+  validQuantity,
+} from "./component/dishStandardRules"
 import MenuService from "src/services/MenuService"
 import { dishSeasoningOptions } from "src/lib/dishIngredientOptions"
 import styles from "./index.module.scss"
@@ -97,50 +105,14 @@ const EMPTY_FORM = {
   mealType: "",
   // Mốc chuẩn của món: định lượng nguyên liệu/gia vị được nhập cho đúng mốc này.
   standardQuantity: "",
-  standardUnit: "g",
-}
-
-export function toSmallestUnit(quantity, unit) {
-  if (quantity == null || quantity === "")
-    return { quantity: "", unit: unit || "g" }
-  const u = (unit || "g").trim().toLowerCase()
-  const val = Number(quantity)
-  if (isNaN(val)) return { quantity, unit: unit || "g" }
-  if (u === "kg") {
-    return {
-      quantity: Number((val * 1000).toFixed(3)).toString(),
-      unit: "g",
-    }
-  }
-  if (u === "l" || u === "lít" || u === "lit") {
-    return {
-      quantity: Number((val * 1000).toFixed(3)).toString(),
-      unit: "ml",
-    }
-  }
-  return { quantity, unit: unit || "g" }
-}
-
-/**
- * Đơn vị chung của mọi nguyên liệu và gia vị (đã quy về đơn vị nhỏ nhất: kg → g, l → ml).
- * Chỉ trả về khi đơn vị chung đó dùng được cho mốc chuẩn (g/ml); ngược lại trả về null.
- */
-export function uniformRecipeUnit(items) {
-  if (!items.length) return null
-  const units = items.map(item =>
-    toSmallestUnit(1, item.unit || "g").unit.trim().toLowerCase(),
-  )
-  const [first] = units
-  return units.every(unit => unit === first) &&
-    DISH_STANDARD_UNITS.includes(first)
-    ? first
-    : null
+  standardUnit: "",
 }
 
 const PAGE_SIZE = 8
 
 export default function DishCatalogPage() {
   const unitCatalog = useMeasurementUnits()
+  const { meals: schoolMeals, activeMeals } = useSchoolMeals()
   const [catalog, setCatalog] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
@@ -256,23 +228,34 @@ export default function DishCatalogPage() {
   // Danh sách gia vị kho dùng cho món này (kèm định lượng từng gia vị)
   const [selectedSeasonings, setSelectedSeasonings] = useState([])
 
-  // Mọi nguyên liệu và gia vị cùng 1 đơn vị (g hoặc ml) → mốc chuẩn của món cố định
+  // Mọi nguyên liệu và gia vị cùng một đơn vị đang dùng → mốc chuẩn của món cố định
   // bằng tổng định lượng các dòng, đúng đơn vị đó, và không cho sửa tay.
   const lockedStandard = useMemo(() => {
     const items = [...selectedIngredients, ...selectedSeasonings]
-    const unit = uniformRecipeUnit(items)
-    if (!unit) return null
+    if (unitCatalog.loading || unitCatalog.error) return null
+    const unit = uniformRecipeUnit(items, unitCatalog.units)
+    if (!unit || findMeasurementUnit(unitCatalog.units, unit)?.status !== "ACTIVE") return null
     const total = items.reduce((sum, item) => {
       const value = Number(toSmallestUnit(item.portionQty, item.unit || "g").quantity)
       return sum + (Number.isFinite(value) ? value : 0)
     }, 0)
     const rounded = Math.round(total * 1000) / 1000
     return { quantity: rounded > 0 ? String(rounded) : "", unit }
-  }, [selectedIngredients, selectedSeasonings])
+  }, [selectedIngredients, selectedSeasonings, unitCatalog.units, unitCatalog.loading, unitCatalog.error])
   const standardQuantity = lockedStandard
     ? lockedStandard.quantity
     : form.standardQuantity
-  const standardUnit = lockedStandard ? lockedStandard.unit : form.standardUnit
+  const savedUnit = editingDish?.standardUnit
+  const savedStandardUnit = savedUnit
+    ? findMeasurementUnit(unitCatalog.units, savedUnit)?.symbol ?? savedUnit
+    : ""
+  const hasActiveGram = unitCatalog.units.some(unit => unit.symbol === "g" && unit.status === "ACTIVE")
+  const selectedStandardUnit = form.standardUnit || (!editingDish && hasActiveGram ? "g" : "")
+  const standardUnitValue = lockedStandard?.unit ?? selectedStandardUnit
+  const standardUnitRecord = standardUnitValue
+    ? findMeasurementUnit(unitCatalog.units, standardUnitValue)
+    : undefined
+  const standardUnit = standardUnitRecord?.symbol ?? standardUnitValue
 
   // Danh sách ID nguyên liệu để đồng bộ với IngredientPickerModal
   const selectedIngredientIds = useMemo(
@@ -290,7 +273,7 @@ export default function DishCatalogPage() {
       list = list.filter(d => dishCategoryKey(d) === activeCat)
     }
     if (mealFilter !== "ALL") {
-      list = list.filter(d => d.mealType === mealFilter)
+      list = list.filter(d => dishSchoolMealCodes(d).includes(mealFilter))
     }
     if (supplierFilter !== "ALL") {
       list = list.filter(
@@ -371,7 +354,7 @@ export default function DishCatalogPage() {
       category: dish.category || "",
       mealType: dish.mealType || "",
       standardQuantity: dish.standardQuantity ?? "",
-      standardUnit: dish.standardUnit || "g",
+      standardUnit: dish.standardUnit ?? "",
     })
 
     // Công thức luôn là định lượng trong mốc chuẩn của món.
@@ -552,10 +535,20 @@ export default function DishCatalogPage() {
       )
       return
     }
+    if (unitCatalog.loading || unitCatalog.error) {
+      setCatalogError(unitCatalog.error || "Đang tải danh mục đơn vị.")
+      return
+    }
+    if (standardUnit && standardUnitRecord?.status !== "ACTIVE" && standardUnit !== savedStandardUnit) {
+      setCatalogError("Chọn đơn vị mốc chuẩn đang dùng trong danh mục.")
+      return
+    }
     const standardIssue = standardQuantityIssue(
       recipeLines,
       standardQuantity,
       standardUnit,
+      standardUnitRecord?.group,
+      unitCatalog.units,
     )
     if (standardIssue) {
       setCatalogError(standardIssue)
@@ -700,9 +693,15 @@ export default function DishCatalogPage() {
           aria-label="Lọc theo bữa ăn"
         >
           <option value="ALL">Tất cả bữa ăn</option>
-          {DISH_MEAL_TYPES.map(m => (
-            <option key={m.key} value={m.key}>
-              {m.label}
+          {orderMealCodes(
+            [
+              ...activeMeals.map(m => m.code),
+              ...catalog.flatMap(d => dishSchoolMealCodes(d)),
+            ],
+            schoolMeals,
+          ).map(code => (
+            <option key={code} value={code}>
+              {mealLabel(code, schoolMeals)}
             </option>
           ))}
         </select>
@@ -784,7 +783,7 @@ export default function DishCatalogPage() {
                       <span
                         className={`${styles.mealBadge} ${dish.mealType === "LUNCH" ? styles.mealLunch : dish.mealType === "AFTERNOON" ? styles.mealAfter : styles.mealBoth}`}
                       >
-                        {dishMealTypeLabel(dish.mealType)}
+                        {dishMealLabel(dish, schoolMeals)}
                       </span>
                     </td>
                     <td>
@@ -1351,6 +1350,12 @@ export default function DishCatalogPage() {
                     }}
                     standardQuantity={standardQuantity}
                     standardUnit={standardUnit}
+                    standardUnitGroup={standardUnitRecord?.group}
+                    savedStandardUnit={savedStandardUnit}
+                    units={unitCatalog.units}
+                    unitLoading={unitCatalog.loading}
+                    unitError={unitCatalog.error}
+                    retryUnits={unitCatalog.retry}
                     standardLocked={Boolean(lockedStandard)}
                     onStandardChange={patch => {
                       setForm(prev => ({ ...prev, ...patch }))
@@ -1471,7 +1476,7 @@ export default function DishCatalogPage() {
                         <span
                           className={`${styles.mealBadge} ${viewingDish.mealType === "LUNCH" ? styles.mealLunch : viewingDish.mealType === "AFTERNOON" ? styles.mealAfter : styles.mealBoth}`}
                         >
-                          {dishMealTypeLabel(viewingDish.mealType)}
+                          {dishMealLabel(viewingDish, schoolMeals)}
                         </span>
                         <span
                           className={`${styles.catBadge} ${getCategoryBadgeClass(
@@ -1526,10 +1531,9 @@ export default function DishCatalogPage() {
                       <>
                         <span>{portionLabel}</span>
                         <strong>
-                          {formatSmallQuantity(
-                            portionQuantity,
-                            viewingDish.standardUnit,
-                          )}
+                          {viewingDish.standardUnit
+                            ? formatSmallQuantity(portionQuantity, viewingDish.standardUnit)
+                            : NO_DATA_TEXT}
                         </strong>
                       </>
                     ) : (

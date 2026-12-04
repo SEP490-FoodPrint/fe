@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, Share2, Check, AlertCircle } from "lucide-react"
 import styles from "./index.module.scss"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
 import TraceabilityService from "src/services/TraceabilityService"
 
 import TraceabilityHero from "./component/TraceabilityHero"
@@ -27,6 +28,7 @@ export default function MealTraceability() {
   const [traceData, setTraceData] = useState(null)
   const [error, setError] = useState(null)
   const [toastMsg, setToastMsg] = useState("")
+  const { meals: schoolMeals } = useSchoolMeals()
 
   const showToast = msg => {
     setToastMsg(msg)
@@ -110,8 +112,8 @@ export default function MealTraceability() {
   )
 
   const blockchainSteps = useMemo(
-    () => buildBlockchainSteps(traceData, activeDish),
-    [traceData, activeDish],
+    () => buildBlockchainSteps(traceData, activeDish, schoolMeals),
+    [traceData, activeDish, schoolMeals],
   )
 
   const handleShare = () => {
@@ -202,7 +204,11 @@ export default function MealTraceability() {
         </div>
 
         {/* 1. Giới thiệu chung: trường, khối, ngày, bữa, món đang xem */}
-        <TraceabilityHero data={traceData} activeDish={activeDish} />
+        <TraceabilityHero
+          data={traceData}
+          activeDish={activeDish}
+          schoolMeals={schoolMeals}
+        />
 
         {/* 2. Hành trình blockchain 5 chặng (gộp NCC xuất hàng 2 đợt & nguồn gốc nguyên liệu) */}
         <TraceabilityBlockchainCard
