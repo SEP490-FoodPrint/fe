@@ -3,6 +3,20 @@
  */
 
 /**
+ * Tổng lượng khả dụng của các lô AVAILABLE/RELEASED, làm tròn 3 chữ số thập phân
+ * (cộng số thực trong JS có sai số, ví dụ 3.3 + 5.6 = 8.899999999999999).
+ */
+function sumAvailableStock(lots = []) {
+  const sum = lots.reduce((acc, l) => {
+    if (l.status === "AVAILABLE" || l.status === "RELEASED") {
+      return acc + (Number(l.availableQuantity) || 0)
+    }
+    return acc
+  }, 0)
+  return Number(sum.toFixed(3))
+}
+
+/**
  * Kiểm tra xem một mặt hàng có phải là Đồ lưu kho (DRY_STOCK) hay không.
  * Loại trừ tuyệt đối các mặt hàng tươi sống (thịt, cá, tôm, rau, củ, quả, trứng...).
  */
@@ -159,12 +173,7 @@ export const buildWarehouseInventory = (
       []
 
     // Tính tổng số lượng khả dụng từ các lô đang ACTIVE/AVAILABLE
-    const currentStock = matchingLots.reduce((sum, l) => {
-      if (l.status === "AVAILABLE" || l.status === "RELEASED") {
-        return sum + (Number(l.availableQuantity) || 0)
-      }
-      return sum
-    }, 0)
+    const currentStock = sumAvailableStock(matchingLots)
 
     const unit = ing.defaultUnit || ing.unit || "kg"
     const safetyStock = Number(ing.safetyStock) > 0 ? Number(ing.safetyStock) : getDefaultSafetyStock(unit, ing.name)
@@ -223,12 +232,7 @@ export const buildWarehouseInventory = (
     if (lot.ingredientId && !processedIngredientIds.has(lot.ingredientId)) {
       processedIngredientIds.add(lot.ingredientId)
       const matchingLots = dryLots.filter(l => l.ingredientId === lot.ingredientId)
-      const currentStock = matchingLots.reduce((sum, l) => {
-        if (l.status === "AVAILABLE" || l.status === "RELEASED") {
-          return sum + (Number(l.availableQuantity) || 0)
-        }
-        return sum
-      }, 0)
+      const currentStock = sumAvailableStock(matchingLots)
 
       const matchingSupIds = new Set()
       if (lot.supplierId) matchingSupIds.add(lot.supplierId)
