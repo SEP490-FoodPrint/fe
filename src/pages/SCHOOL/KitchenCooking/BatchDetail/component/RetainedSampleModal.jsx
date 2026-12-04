@@ -16,6 +16,7 @@ import {
   Check,
   ChevronDown,
 } from "lucide-react";
+import MealOverdueBanner from "src/components/MealOverdueBanner";
 import styles from "./RetainedSampleModal.module.scss";
 
 /**
@@ -204,6 +205,7 @@ export default function RetainedSampleModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className={styles.form}>
+          <MealOverdueBanner step={4} />
 
           {/* Phần A: Tóm tắt thông tin lô chế biến (Không có Lô cha) */}
           <div className={styles.section}>

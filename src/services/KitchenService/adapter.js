@@ -100,7 +100,7 @@ export function localDateISO(date = new Date()) {
 export function buildPlanBatchPayload(selectedDish, selectedMeal = "") {
   const fallbackMeal =
     selectedMeal && String(selectedMeal).toLowerCase() !== "all" ? selectedMeal : "";
-  const mealType = String(selectedDish?.mealType || fallbackMeal || "LUNCH")
+  const mealType = String(selectedDish?.mealType || fallbackMeal)
     .trim()
     .toUpperCase();
   return {

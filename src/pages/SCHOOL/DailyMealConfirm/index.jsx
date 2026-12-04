@@ -1,3 +1,4 @@
+import MealOverdueBanner from "src/components/MealOverdueBanner";
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import {
@@ -300,6 +301,7 @@ function DailyMealConfirm() {
   return (
     <div className="meal-report">
       {header}
+      <MealOverdueBanner step={5} />
 
       {loading && (
         <div className="meal-report__loading" role="status">

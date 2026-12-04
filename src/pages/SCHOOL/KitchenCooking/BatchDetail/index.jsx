@@ -1,3 +1,4 @@
+import MealOverdueBanner from "src/components/MealOverdueBanner";
 import React, { useState, useEffect, useCallback, useContext } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import FoodPrintLoading from "src/components/FoodPrintLoading";
@@ -16,7 +17,7 @@ import notice from "src/components/Notice";
 import KitchenService from "src/services/KitchenService";
 import useSchoolMeals from "src/hooks/useSchoolMeals";
 import { isSealedError } from "src/services/BlockchainProofService/seal";
-import { adaptBatchDetail, canRecordBatchSample } from "src/services/KitchenService/adapter";
+import { adaptBatchDetail, canRecordBatchSample, isCookingStarted } from "src/services/KitchenService/adapter";
 import BatchDetailHeader from "./component/BatchDetailHeader";
 import BatchDishesCard from "./component/BatchDishesCard";
 import BatchAdditionalInfo from "./component/BatchAdditionalInfo";
@@ -46,14 +47,21 @@ export default function KitchenBatchDetail() {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isSampleOpen, setIsSampleOpen] = useState(false);
 
-  // Giờ bữa ăn BGH cấu hình: ngoài khung giờ của bữa thì không xử lý lô bữa đó
-  const [mealTimes, setMealTimes] = useState(null);
+  const [scheduledMeals, setScheduledMeals] = useState([]);
+  const [dayProgress, setDayProgress] = useState(null);
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     const controller = new AbortController();
-    KitchenService.getContext({ signal: controller.signal })
-      .then((context) => setMealTimes({ lunch: context.lunchTime || "", afternoon: context.afternoonMealTime || "" }))
-      .catch(() => setMealTimes(null));
+    KitchenService.getContext({ signal: controller.signal, forceRefresh: true })
+      .then((context) => {
+        if (!controller.signal.aborted && Array.isArray(context.meals)) setScheduledMeals(context.meals);
+      })
+      .catch(() => {});
+    KitchenService.getDayProgress({ signal: controller.signal })
+      .then((progress) => {
+        if (!controller.signal.aborted) setDayProgress(progress);
+      })
+      .catch(() => {});
     const timer = setInterval(() => setClock(Date.now()), 60000);
     return () => {
       controller.abort();
@@ -70,6 +78,8 @@ export default function KitchenBatchDetail() {
         const rawBatch = await KitchenService.getBatchDetail(id, { signal });
         const adapted = adaptBatchDetail(rawBatch, meals);
         adapted.mealTypeCode = rawBatch?.mealType || "";
+        adapted.serviceDate = rawBatch.MenuDay?.menuDate?.slice(0, 10);
+        adapted.cookingStarted = isCookingStarted(rawBatch);
         setBatchData(adapted);
 
         // Tải thông tin mẫu lưu nếu mẻ đã hoàn thành
@@ -106,8 +116,21 @@ export default function KitchenBatchDetail() {
     return () => controller.abort();
   }, [fetchBatch]);
 
-  // Xử lý tạo lô chế biến (Chuyển sang CONFIRMED)
+  const getStartBlock = (now) => {
+    if (!batchData) return "";
+    const dayMealCodes = dayProgress && dayProgress.date === batchData.serviceDate
+      ? dayProgress.menus.flatMap((menu) => menu.meals.map((meal) => meal.mealType))
+      : [];
+    return mealWindowBlock(batchData.mealTypeCode, scheduledMeals, now, dayMealCodes, batchData.serviceDate);
+  };
+
+  // Xác nhận và bắt đầu nấu mẻ chưa nấu.
   const handleConfirmBatch = async () => {
+    const reason = getStartBlock(new Date());
+    if (reason) {
+      notice({ msg: reason, isSuccess: false });
+      return;
+    }
     setActionLoading(true);
     try {
       await KitchenService.confirmBatch(id);
@@ -233,8 +256,9 @@ export default function KitchenBatchDetail() {
   const isDraft = batchData.status === "DRAFT" || batchData.status === "UNCONFIRMED";
   const isConfirmed = batchData.status === "CONFIRMED";
   const isCompleted = batchData.status === "COMPLETED";
-  const mealBlock = isDraft || isConfirmed ? mealWindowBlock(batchData.mealTypeCode, mealTimes, new Date(clock)) : "";
-  const actionLocked = weekendLocked || Boolean(mealBlock);
+  const canStart = isDraft || (isConfirmed && !batchData.cookingStarted);
+  const canComplete = isConfirmed && batchData.cookingStarted;
+  const mealBlock = canStart ? getStartBlock(new Date(clock)) : "";
   const actionTitle = weekendLocked ? WEEKEND_LOCK_MESSAGE : mealBlock || undefined;
   const totalDishes = batchData.dishes?.length || 1;
   const sampledCount = batchData.retainedFoodSamples?.length || (sampleData ? 1 : 0);
@@ -245,17 +269,12 @@ export default function KitchenBatchDetail() {
   return (
     <div className={styles.batchDetailPage}>
       <div className={styles.container}>
+        <MealOverdueBanner key={id} step={isCompleted ? 4 : 3} />
         {/* 1. Header Trang & Thao tác chính */}
         <BatchDetailHeader
           batchData={{
             ...batchData,
-            // Giờ phục vụ của bữa theo cấu hình trường (BGH), không để cứng.
-            servingTime:
-              (batchData.mealTypeCode === "LUNCH"
-                ? mealTimes?.lunch
-                : batchData.mealTypeCode === "AFTERNOON"
-                  ? mealTimes?.afternoon
-                  : null) || null,
+            servingTime: scheduledMeals.find((meal) => meal.code === batchData.mealTypeCode)?.servingStart ?? null,
           }}
           onOpenConfirmModal={() => setIsConfirmOpen(true)}
           onCompleteBatch={handleCompleteBatch}
@@ -326,12 +345,12 @@ export default function KitchenBatchDetail() {
       {/* 4. Thanh thao tác nhanh cố định trên Mobile (< 768px) */}
       <div className={styles.mobileStickyBar}>
         <div className={styles.mobileBarInner}>
-          {isDraft && (
+          {canStart && (
             <button
               type="button"
               className={styles.mobilePrimaryBtn}
               onClick={() => setIsConfirmOpen(true)}
-              disabled={actionLoading || actionLocked}
+              disabled={actionLoading || weekendLocked || Boolean(mealBlock)}
               title={actionTitle}
             >
               <CheckCircle2 size={18} />
@@ -339,13 +358,13 @@ export default function KitchenBatchDetail() {
             </button>
           )}
 
-          {isConfirmed && (
+          {canComplete && (
             <button
               type="button"
               className={styles.mobilePrimaryBtn}
               onClick={handleCompleteBatch}
-              disabled={actionLoading || actionLocked}
-              title={actionTitle}
+              disabled={actionLoading || weekendLocked}
+              title={weekendLocked ? WEEKEND_LOCK_MESSAGE : undefined}
             >
               <CookingPot size={18} />
               <span>{actionLoading ? "Đang ghi nhận…" : "Ghi nhận nấu xong"}</span>

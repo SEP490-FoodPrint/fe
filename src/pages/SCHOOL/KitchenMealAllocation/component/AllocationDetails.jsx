@@ -67,7 +67,6 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
     ],
     meals,
   );
-  const effectiveMealTypes = mealTypes.length > 0 ? mealTypes : ["LUNCH", "AFTERNOON"];
   const labelOf = (code) => {
     const distName = data?.mealDistribution?.find((entry) => entry.mealType === code)?.mealName;
     return resolveMealLabel(code, meals, distName || "");
@@ -76,7 +75,7 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
     const text = labelOf(code);
     return text && text !== code ? text.toLowerCase() : text;
   };
-  const visibleMeals = meal ? [meal] : effectiveMealTypes;
+  const visibleMeals = meal ? [meal] : mealTypes;
   const visibleDemands = (distribution?.demands || []).filter((demand) => visibleMeals.includes(demand.mealType));
 
   const batchesById = new Map(
@@ -213,7 +212,7 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
             }
           }}
         >
-          {effectiveMealTypes.map((type) => (
+          {mealTypes.map((type) => (
             <ToggleButton key={type} value={type}>{labelOf(type)}</ToggleButton>
           ))}
         </ToggleButtonGroup>

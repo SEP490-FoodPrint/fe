@@ -1,4 +1,6 @@
-import { hasMealWindow, mealByTime, mealWindowBlock } from "src/utils/mealWindow";
+import MealOverdueBanner from "src/components/MealOverdueBanner";
+import { mealByTime, mealWindowBlock } from "src/utils/mealWindow";
+import { vietnamToday } from "src/utils/lotDates";
 import { formatLargeQuantity } from "src/utils/quantity"
 import useConfirmAction from "./component/useConfirmAction";
 import { batchDisplayName } from "./batchLabel";
@@ -32,12 +34,13 @@ function CreateBatchPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [pendingDishes, setPendingDishes] = useState([]);
+  const [dayMealCodes, setDayMealCodes] = useState([]);
   const [batches, setBatches] = useState([]);
   const [mealRequirements, setMealRequirements] = useState({});
   const [hasApprovedMenu, setHasApprovedMenu] = useState(false);
   // Khối chưa có thực đơn được duyệt hôm nay (khi các khối khác đã có): báo riêng để bếp không tưởng mất dữ liệu.
   const [unapprovedGrades, setUnapprovedGrades] = useState([]);
-  const [selectedMeal, setSelectedMeal] = useState(() => mealByTime(null).toUpperCase());
+  const [selectedMeal, setSelectedMeal] = useState(null);
   const manualMealRef = useRef(false);
   const [menuOptions, setMenuOptions] = useState([]);
   // Tiến độ hôm nay của mọi khối để cảnh báo khối/bữa chưa nấu xong
@@ -52,29 +55,25 @@ function CreateBatchPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [submittingId, setSubmittingId] = useState(null);
   const [actionLoadingId, setActionLoadingId] = useState(null);
-  // Giờ phục vụ bữa trưa / bữa xế theo cấu hình BGH của trường
-  const [mealTimes, setMealTimes] = useState(null);
+  const [scheduledMeals, setScheduledMeals] = useState([]);
   useEffect(() => {
     const controller = new AbortController();
-    KitchenService.getContext({ signal: controller.signal })
-      .then((context) => setMealTimes({ lunch: context.lunchTime || "", afternoon: context.afternoonMealTime || "" }))
-      .catch(() => setMealTimes(null));
+    KitchenService.getContext({ signal: controller.signal, forceRefresh: true })
+      .then((context) => {
+        if (!controller.signal.aborted && Array.isArray(context.meals)) setScheduledMeals(context.meals);
+      })
+      .catch(() => {});
     return () => controller.abort();
   }, []);
-  // Tự chọn bữa theo khung giờ, kiểm tra lại mỗi phút. Trường đã cấu hình giờ bữa trưa thì
-  // chỉ hiện bữa đang trong khung giờ; chưa cấu hình thì người dùng được tự chọn bữa.
-  const hasExtraMeals = activeMeals.some((m) => m.code !== "LUNCH" && m.code !== "AFTERNOON");
-  const mealLocked = hasMealWindow(mealTimes) && !hasExtraMeals;
   useEffect(() => {
     const apply = () => {
-      if (mealLocked || !manualMealRef.current) setSelectedMeal(mealByTime(mealTimes).toUpperCase());
+      if (!manualMealRef.current) setSelectedMeal(mealByTime(scheduledMeals));
     };
     apply();
     const timer = setInterval(apply, 60000);
     return () => clearInterval(timer);
-  }, [mealTimes, mealLocked]);
+  }, [scheduledMeals]);
   const handleSelectMeal = (value) => {
-    if (mealLocked) return;
     manualMealRef.current = true;
     setSelectedMeal(value);
   };
@@ -82,7 +81,7 @@ function CreateBatchPage() {
   const { confirm: confirmAction, element: confirmElement } = useConfirmAction();
   // Chặn theo khung giờ bữa (BE cũng chặn): báo ngay thay vì gửi yêu cầu.
   const mealBlocked = (item) => {
-    const reason = mealWindowBlock(item?.mealType, mealTimes);
+    const reason = mealWindowBlock(item?.mealType, scheduledMeals, new Date(), dayMealCodes);
     if (reason) notice({ msg: reason, isSuccess: false });
     return Boolean(reason);
   };
@@ -95,7 +94,6 @@ function CreateBatchPage() {
       onConfirm: () => handleStartCooking(dish),
     });
   const askCompleteCooking = (batch) =>
-    !mealBlocked(batch) &&
     confirmAction({
       title: "Xác nhận nấu xong?",
       message: `"${batchDisplayName(batch)}" sẽ chuyển sang Đã nấu xong.`,
@@ -113,9 +111,7 @@ function CreateBatchPage() {
     setLoading(true);
     setLoadError("");
     try {
-      const today = new Date();
-      const pad = (n) => String(n).padStart(2, "0");
-      const todayISO = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+      const todayISO = vietnamToday();
 
       const [scheduleRes, batchesRes] = await Promise.all([
         MenuService.getWeekSchedule(todayISO, {}),
@@ -288,6 +284,7 @@ function CreateBatchPage() {
       // Cùng một món ở nhiều khối gộp thành một thẻ, cộng suất.
       const pending = mergePendingByDish(split.pending);
       const kitchenBatches = split.batches;
+      setDayMealCodes([...new Set(allTodayDishes.map((dish) => dish.mealType))]);
       setPendingDishes(pending);
       setMealRequirements(demandByMeal);
       setBatches(kitchenBatches);
@@ -295,6 +292,7 @@ function CreateBatchPage() {
     } catch (err) {
       console.warn("Lỗi tải tiến độ chế biến hôm nay:", err);
       if (!signal?.aborted) {
+        setDayMealCodes([]);
         setPendingDishes([]);
         setMealRequirements({});
         setHasApprovedMenu(false);
@@ -346,7 +344,7 @@ function CreateBatchPage() {
   // Nút "Nấu" / kéo món sang Đang nấu: lô do hệ thống lập sẵn theo đợt giao (không lập lô thủ công).
   // Tải lại tiến độ; món đã có lô chính thức sẽ nằm ở cột Đang nấu, chưa có thì báo lý do chờ.
   const handleStartCooking = async (dish) => {
-    if (!dish || submittingId) return;
+    if (!dish || submittingId || mealBlocked(dish)) return;
     if (dish.unfinalizedClasses?.length) {
       notice({ msg: "Các lớp chưa chốt suất ăn, chưa thể nấu.", isSuccess: false });
       return;
@@ -465,6 +463,7 @@ function CreateBatchPage() {
   return (
     <div className={styles.createBatchContainer}>
       <div className={styles.formContainer}>
+        <MealOverdueBanner step={3} />
         {/* Header Bar với tiêu đề Tiến độ chế biến */}
         <CreateBatchHeader
           title="Tiến độ chế biến"
@@ -513,10 +512,9 @@ function CreateBatchPage() {
             activeMeals={activeMeals}
             selectedMeal={selectedMeal}
             onSelectMeal={handleSelectMeal}
-            mealLocked={mealLocked}
             onOpenDetail={handleOpenDetail}
             onStartCooking={askStartCooking}
-            mealTimes={mealTimes}
+            scheduledMeals={scheduledMeals}
             dayProgress={dayProgress}
             unapprovedGrades={unapprovedGrades}
             onNotify={(msg) => notice({ msg, isSuccess: false })}

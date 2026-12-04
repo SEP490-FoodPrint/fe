@@ -283,7 +283,7 @@ const KitchenService = {
 
   async planBatch(payload = {}) {
     const { dishId, menuDayId } = payload;
-    const mealType = String(payload.mealType || "LUNCH").trim().toUpperCase();
+    const mealType = String(payload.mealType ?? "").trim().toUpperCase();
     if (!isUuid(menuDayId) || !mealType) {
       throw new Error("Ngày thực đơn hoặc ca ăn không hợp lệ.");
     }

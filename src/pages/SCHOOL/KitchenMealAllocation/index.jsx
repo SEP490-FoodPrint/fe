@@ -1,3 +1,4 @@
+import MealOverdueBanner from "src/components/MealOverdueBanner";
 import { sumAllocationPortions } from "src/utils/allocationDecimal"
 import { allocationRows, hasAllocationChanges } from "src/utils/allocationDraft"
 import {
@@ -20,7 +21,6 @@ import { Archive, ClipboardCheck } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import notice from "src/components/Notice"
 import { mealByTime } from "src/utils/mealWindow"
-import KitchenService from "src/services/KitchenService"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
 import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import useConfirmAction from "../KitchenCooking/CreateBatch/component/useConfirmAction"
@@ -252,15 +252,12 @@ function hasGradeCapacity(batch) {
 export default function KitchenMealAllocation() {
   const [params, setParams] = useSearchParams()
   const activeTab = params.get("tab") === "details" ? "details" : "allocation"
-  const { meals, activeMeals } = useSchoolMeals()
+  const { meals, activeMeals, loading: mealsLoading, error: mealsError, retry: retryMeals } = useSchoolMeals()
   const [data, setData] = useState(null)
-  const [meal, setMeal] = useState(() => mealByTime(null).toUpperCase())
+  const [meal, setMeal] = useState(null)
   const manualMealRef = React.useRef(false)
-  const [mealTimes, setMealTimes] = useState(null)
   // Mặc định xem bữa theo khung giờ của trường.
-  const [scheduledMeal, setScheduledMeal] = useState(() =>
-    mealByTime(null).toUpperCase(),
-  )
+  const [scheduledMeal, setScheduledMeal] = useState(null)
   const [selectedDetailsMeal, setSelectedDetailsMeal] = useState(null)
   const detailsMeal = selectedDetailsMeal ?? scheduledMeal
   const { confirm, element: confirmElement } = useConfirmAction()
@@ -276,26 +273,23 @@ export default function KitchenMealAllocation() {
 
   const dirtyDraft = Object.keys(draft).length > 0
   useEffect(() => {
-    const controller = new AbortController()
-    KitchenService.getContext({ signal: controller.signal })
-      .then(context => {
-        if (!controller.signal.aborted)
-          setMealTimes({ lunch: context.lunchTime })
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [])
-  useEffect(() => {
     const apply = () => {
-      setScheduledMeal(mealByTime(mealTimes).toUpperCase())
+      const current = mealByTime(activeMeals)
+      setScheduledMeal(current)
       if (!dirtyDraft && !saving && !manualMealRef.current)
-        setMeal(mealByTime(mealTimes).toUpperCase())
+        setMeal(current)
     }
     apply()
     const timer = setInterval(apply, 60000)
     return () => clearInterval(timer)
-  }, [mealTimes, dirtyDraft, saving])
+  }, [activeMeals, dirtyDraft, saving])
   useEffect(() => {
+    if (activeTab === "allocation" && !meal) {
+      setData(null)
+      setLoadError("")
+      setLoading(false)
+      return
+    }
     const controller = new AbortController()
     async function load() {
       setLoading(true)
@@ -710,8 +704,9 @@ export default function KitchenMealAllocation() {
     <section
       className="kitchen-meal-allocation"
       aria-labelledby="meal-allocation-heading"
-      aria-busy={loading || saving}
+      aria-busy={loading || mealsLoading || saving}
     >
+      <MealOverdueBanner step={5} />
       <header className="kitchen-meal-allocation__header">
         <div className="kitchen-meal-allocation__title">
           <span className="kitchen-meal-allocation__icon">
@@ -784,7 +779,15 @@ export default function KitchenMealAllocation() {
         />
       </Tabs>
 
-      {loading && <LinearProgress aria-label="Đang tải phân bổ" />}
+      {(loading || mealsLoading) && <LinearProgress aria-label="Đang tải phân bổ" />}
+      {!mealsLoading && mealsError && (
+        <Alert severity="error" action={<Button onClick={retryMeals}>Thử lại</Button>}>
+          {mealsError}
+        </Alert>
+      )}
+      {!mealsLoading && !mealsError && !activeMeals.length && (
+        <Alert severity="info">Chưa có bữa ăn đang hoạt động.</Alert>
+      )}
       {loadError && (
         <Alert
           severity="error"
@@ -815,7 +818,7 @@ export default function KitchenMealAllocation() {
                 select
                 size="small"
                 label="Bữa ăn"
-                value={meal}
+                value={meal ?? ""}
                 disabled={saving}
                 onChange={event => {
                   const nextMeal = event.target.value

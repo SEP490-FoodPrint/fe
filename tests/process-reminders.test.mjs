@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { AxiosError } from "axios";
 import { createServer } from "vite";
+import viteConfig from "../vite.config.js";
 import {
   MAX_MINUTES_BEFORE,
   MESSAGES,
@@ -51,8 +52,8 @@ const apiData = {
       ],
     },
     {
-      process: "LUNCH",
-      label: "Ăn trưa",
+      process: "MEAL",
+      label: "Bữa ăn",
       rolesConfigurable: true,
       reminders: [],
       roleCodes: ["SCHOOL_KITCHEN_STAFF", "SCHOOL_MANAGEMENT_BOARD"],
@@ -199,7 +200,9 @@ test("dựng payload PUT: phút nguyên, giữ thứ tự dòng, bỏ vai trò t
 });
 
 test("chuẩn hoá dữ liệu API, người nhận và trạng thái gửi", () => {
-  const [supply, receipt, lunch] = normalizeProcesses(apiData);
+  const [supply, receipt, meal] = normalizeProcesses(apiData);
+  assert.equal(meal.process, "MEAL");
+  assert.equal(meal.label, "Bữa ăn");
   assert.deepEqual(supply.reminders, [
     { minutesBefore: 1440, isActive: false },
     { minutesBefore: 30, isActive: true },
@@ -214,13 +217,13 @@ test("chuẩn hoá dữ liệu API, người nhận và trạng thái gửi", ()
     labels: [SUPPLIER_RECIPIENT_LABEL],
     isDefault: false,
   });
-  assert.deepEqual(describeRecipients(lunch), {
+  assert.deepEqual(describeRecipients(meal), {
     type: "SCHOOL",
     labels: ["Nhân viên Bếp / Bếp trưởng", "Ban Giám Hiệu"],
     isDefault: false,
   });
   assert.equal(reminderStatus(supply), "ON");
-  assert.equal(reminderStatus(lunch), "NONE");
+  assert.equal(reminderStatus(meal), "NONE");
   assert.equal(
     reminderStatus({ reminders: [{ minutesBefore: 5, isActive: false }] }),
     "ALL_OFF",
@@ -322,7 +325,9 @@ const savedWindow = globalThis.window;
 
 before(async () => {
   server = await createServer({
-    cacheDir: "/tmp/foodprint-process-reminders-tests-vite",
+    ...viteConfig,
+    configFile: false,
+    plugins: [],
     server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true, entries: [] },
     appType: "custom",
@@ -365,7 +370,7 @@ test("service list() gọi GET /process-reminders và trả data của envelope"
 
 test("service update() gửi PUT body nguyên vẹn, kèm CSRF và trả danh sách mới", async () => {
   const body = {
-    process: "LUNCH",
+    process: "MEAL",
     reminders: [{ minutesBefore: 30, isActive: true }],
     roleCodes: ["SCHOOL_KITCHEN_STAFF"],
   };

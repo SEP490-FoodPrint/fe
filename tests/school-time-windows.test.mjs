@@ -38,15 +38,15 @@ test("dựng form từ GET: ô trống là chuỗi rỗng, chỉ thực đơn gi
       {
         MENU_SUBMISSION: { dayOfWeek: 5, time: "16:00" },
         SUPPLY_REQUEST_BATCH_1: { dayOfWeek: 3, time: "06:30" },
-        LUNCH: { time: "10:45" },
+        MEAL_ATTENDANCE: { time: "10:45" },
       },
       30,
     ),
   )
   assert.deepEqual(form.windows.MENU_SUBMISSION, { dayOfWeek: "5", time: "16:00" })
   assert.deepEqual(form.windows.SUPPLY_REQUEST_BATCH_1, { dayOfWeek: "", time: "06:30" })
-  assert.deepEqual(form.windows.LUNCH, { dayOfWeek: "", time: "10:45" })
-  assert.deepEqual(form.windows.AFTERNOON_MEAL, { dayOfWeek: "", time: "" })
+  assert.deepEqual(form.windows.MEAL_ATTENDANCE, { dayOfWeek: "", time: "10:45" })
+  assert.deepEqual(form.windows.DELIVERY_RECEIPT_BATCH_2, { dayOfWeek: "", time: "" })
   assert.equal(form.dryStockMinShelfDays, "30")
 
   const empty = toForm(null)
@@ -55,22 +55,33 @@ test("dựng form từ GET: ô trống là chuỗi rỗng, chỉ thực đơn gi
 })
 
 test("nhãn ưu tiên label từ API, thiếu thì dùng nhãn mặc định", () => {
-  const labels = labelsFrom({ windows: [{ process: "LUNCH", label: "Bữa trưa" }, { process: "X", label: "Lạ" }] })
-  assert.equal(labels.LUNCH, "Bữa trưa")
-  assert.equal(labels.AFTERNOON_MEAL, "Ăn bữa xế")
-  assert.equal(labels.X, undefined)
+  const labels = labelsFrom({
+    windows: [{ process: "MEAL_ATTENDANCE", label: "Chốt điểm danh" }, { process: "LUNCH", label: "Cũ" }],
+  })
+  assert.equal(labels.MEAL_ATTENDANCE, "Chốt điểm danh")
+  assert.equal(labels.SUPPLY_REQUEST_BATCH_1, "Tạo yêu cầu nhập hàng đợt 1")
+  assert.equal(labels.LUNCH, undefined)
 })
 
-test("payload đủ 8 quy trình đúng thứ tự, chỉ thực đơn gửi dayOfWeek, ô trống gửi null", () => {
+test("payload đúng 6 quy trình, chỉ thực đơn gửi dayOfWeek, ô trống gửi null", () => {
   let form = toForm(null)
   form = withWindow(form, "MENU_SUBMISSION", { dayOfWeek: "6", time: "20:00" })
   form = withWindow(form, "DELIVERY_RECEIPT_BATCH_2", { time: "09:15" })
+  form = withWindow(form, "LUNCH", { time: "11:00" })
+  form = withWindow(form, "AFTERNOON_MEAL", { time: "14:30" })
   form = { ...form, dryStockMinShelfDays: " 14 " }
   const payload = buildPayload(form)
 
   assert.deepEqual(
     payload.windows.map(item => item.process),
-    SCHOOL_PROCESSES,
+    [
+      "MENU_SUBMISSION",
+      "SUPPLY_REQUEST_BATCH_1",
+      "DELIVERY_RECEIPT_BATCH_1",
+      "MEAL_ATTENDANCE",
+      "SUPPLY_REQUEST_BATCH_2",
+      "DELIVERY_RECEIPT_BATCH_2",
+    ],
   )
   assert.deepEqual(payload.windows[0], { process: "MENU_SUBMISSION", dayOfWeek: 6, time: "20:00" })
   assert.deepEqual(payload.windows[5], { process: "DELIVERY_RECEIPT_BATCH_2", time: "09:15" })
@@ -108,18 +119,6 @@ test("thực đơn không được đặt đúng 23:59 Chủ nhật", () => {
   }
 })
 
-test("bữa xế phải sau bữa trưa khi cả hai có giá trị", () => {
-  const base = toForm(null)
-  const both = (lunch, afternoon) =>
-    validateForm(withWindow(withWindow(base, "LUNCH", { time: lunch }), "AFTERNOON_MEAL", { time: afternoon }))
-  const key = fieldKey("AFTERNOON_MEAL", "time")
-  assert.deepEqual(both("11:00", "11:00"), { [key]: MESSAGES.mealOrder })
-  assert.deepEqual(both("14:00", "11:00"), { [key]: MESSAGES.mealOrder })
-  assert.deepEqual(both("11:00", "14:30"), {})
-  assert.deepEqual(both("", "14:30"), {})
-  assert.deepEqual(both("11:00", ""), {})
-})
-
 test("giờ phải dạng HH:mm", () => {
   const base = toForm(null)
   const key = fieldKey("MEAL_ATTENDANCE", "time")
@@ -144,18 +143,18 @@ test("số ngày hạn dùng: trống hoặc số nguyên 1–365", () => {
 })
 
 test("trạng thái thay đổi và badge theo khối", () => {
-  const saved = toForm(response({ LUNCH: { time: "10:45" } }))
+  const saved = toForm(response({ DELIVERY_RECEIPT_BATCH_1: { time: "10:45" } }))
   assert.equal(isFormChanged(saved, saved), false)
   assert.equal(hasAnyConfigured(saved), true)
   assert.equal(hasAnyConfigured(toForm(null)), false)
   assert.equal(hasAnyConfigured({ ...toForm(null), dryStockMinShelfDays: "10" }), true)
 
-  assert.equal(sectionStatus(["LUNCH", "AFTERNOON_MEAL"], saved, saved), "saved")
+  assert.equal(sectionStatus(["DELIVERY_RECEIPT_BATCH_1", "DELIVERY_RECEIPT_BATCH_2"], saved, saved), "saved")
   assert.equal(sectionStatus(["MEAL_ATTENDANCE"], saved, saved), "empty")
   const edited = withWindow(saved, "MEAL_ATTENDANCE", { time: "07:45" })
   assert.equal(isFormChanged(edited, saved), true)
   assert.equal(sectionStatus(["MEAL_ATTENDANCE"], edited, saved), "changed")
-  assert.equal(sectionStatus(["LUNCH", "AFTERNOON_MEAL"], edited, saved), "saved")
+  assert.equal(sectionStatus(["DELIVERY_RECEIPT_BATCH_1", "DELIVERY_RECEIPT_BATCH_2"], edited, saved), "saved")
 
   assert.equal(shelfDaysStatus(saved, saved), "empty")
   assert.equal(shelfDaysStatus({ ...saved, dryStockMinShelfDays: "10" }, saved), "changed")
@@ -165,14 +164,14 @@ test("trạng thái thay đổi và badge theo khối", () => {
 
 test("lỗi 400 của backend được gắn về đúng ô theo vị trí quy trình", () => {
   const fields = serverFieldErrors([
-    { field: "windows.7.time", message: "Giờ ăn trưa phải trước giờ ăn bữa xế" },
+    { field: "windows.5.time", message: "Giờ nhận hàng không hợp lệ" },
     { field: "windows.0.dayOfWeek", message: "Mốc tạo thực đơn cần chọn cả thứ và giờ, hoặc để trống cả hai" },
     { field: "dryStockMinShelfDays", message: "Hạn dùng tối thiểu phải là số nguyên từ 1 đến 365 ngày" },
     { field: "windows.99.time", message: "Bỏ qua" },
     { field: "body", message: "Bỏ qua" },
   ])
   assert.deepEqual(fields, {
-    [fieldKey("AFTERNOON_MEAL", "time")]: "Giờ ăn trưa phải trước giờ ăn bữa xế",
+    [fieldKey("DELIVERY_RECEIPT_BATCH_2", "time")]: "Giờ nhận hàng không hợp lệ",
     [fieldKey("MENU_SUBMISSION", "dayOfWeek")]: "Mốc tạo thực đơn cần chọn cả thứ và giờ, hoặc để trống cả hai",
     dryStockMinShelfDays: "Hạn dùng tối thiểu phải là số nguyên từ 1 đến 365 ngày",
   })
@@ -186,13 +185,13 @@ test("thông báo lỗi lưu ưu tiên lỗi cụ thể đầu tiên, rồi mess
       data: {
         success: false,
         message: "Thông tin chưa đúng. Kiểm tra lại.",
-        error: { fields: [{ field: "windows.7.time", message: "Giờ ăn trưa phải trước giờ ăn bữa xế" }] },
+        error: { fields: [{ field: "windows.5.time", message: "Giờ nhận hàng không hợp lệ" }] },
       },
     },
   }
   assert.deepEqual(parseSaveError(validation, "Lỗi"), {
-    message: "Giờ ăn trưa phải trước giờ ăn bữa xế",
-    fields: { [fieldKey("AFTERNOON_MEAL", "time")]: "Giờ ăn trưa phải trước giờ ăn bữa xế" },
+    message: "Giờ nhận hàng không hợp lệ",
+    fields: { [fieldKey("DELIVERY_RECEIPT_BATCH_2", "time")]: "Giờ nhận hàng không hợp lệ" },
   })
 
   const forbidden = { response: { status: 403, data: { message: "Chỉ Ban Giám hiệu được cấu hình mốc thời gian quy trình" } } }

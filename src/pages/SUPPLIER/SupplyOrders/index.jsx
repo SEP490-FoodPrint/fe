@@ -1,3 +1,4 @@
+import MealOverdueBanner from "src/components/MealOverdueBanner";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import ROUTER from "src/router/ROUTER"
@@ -401,33 +402,37 @@ function SupplyOrders() {
 
   if (isDetailView) {
     return (
-      <OrderDetailView
-        order={detailOrder}
-        replacesDelivery={replacesDelivery}
-        createdDelivery={createdDelivery}
-        pendingDispatchDelivery={pendingDispatchDelivery}
-        fulfillmentStage={fulfillmentStage}
-        loading={loadingDetail}
-        error={detailError}
-        accepting={accepting}
-        acceptError={acceptError}
-        onRetry={refreshCurrent}
-        onAcceptOrder={handleAcceptOrder}
-        onChangeFulfillmentStage={handleChangeFulfillmentStage}
-        onSubmitDelivery={handleSubmitDelivery}
-        onDraftChange={rotateDeliveryKey}
-        sampleDelivery={sampleDelivery}
-        sampleBusy={sampleBusy}
-        sampleError={sampleError}
-        onReloadSample={handleReloadSample}
-        onConfirmTopUp={handleConfirmTopUp}
-        onDispatchSample={handleDispatchSample}
-      />
+      <>
+        <MealOverdueBanner key={id} step={1} />
+        <OrderDetailView
+          order={detailOrder}
+          replacesDelivery={replacesDelivery}
+          createdDelivery={createdDelivery}
+          pendingDispatchDelivery={pendingDispatchDelivery}
+          fulfillmentStage={fulfillmentStage}
+          loading={loadingDetail}
+          error={detailError}
+          accepting={accepting}
+          acceptError={acceptError}
+          onRetry={refreshCurrent}
+          onAcceptOrder={handleAcceptOrder}
+          onChangeFulfillmentStage={handleChangeFulfillmentStage}
+          onSubmitDelivery={handleSubmitDelivery}
+          onDraftChange={rotateDeliveryKey}
+          sampleDelivery={sampleDelivery}
+          sampleBusy={sampleBusy}
+          sampleError={sampleError}
+          onReloadSample={handleReloadSample}
+          onConfirmTopUp={handleConfirmTopUp}
+          onDispatchSample={handleDispatchSample}
+        />
+      </>
     )
   }
 
   return (
     <div className={styles.supplyOrdersPage}>
+      <MealOverdueBanner step={1} />
       <header className={styles.pageHeader}>
         <div className={styles.headingGroup}>
           <h1 className={styles.pageTitle}>Đơn hàng từ nhà trường</h1>

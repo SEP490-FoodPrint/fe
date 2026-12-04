@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react"
-import { Alert, Button, Divider, InputAdornment, MenuItem, Paper, Skeleton, TextField } from "@mui/material"
+import { Alert, Button, Divider, InputAdornment, Link, MenuItem, Paper, Skeleton, TextField } from "@mui/material"
+import { Link as RouterLink } from "react-router-dom"
+import ROUTER from "src/router/ROUTER"
 import {
   AlertCircle,
   CalendarClock,
@@ -8,7 +10,6 @@ import {
   PackageCheck,
   RotateCcw,
   Truck,
-  Utensils,
 } from "lucide-react"
 import notice from "src/components/Notice"
 import SchoolTimeWindowService from "src/services/SchoolTimeWindowService"
@@ -143,6 +144,10 @@ function MealServingTimes() {
           Các mốc dưới đây chỉ dùng để gửi email nhắc trước giờ, không mở hay chặn thao tác nào. Để trống mốc nào thì
           không nhắc mốc đó. Mốc hằng ngày chỉ nhắc vào ngày học từ Thứ Hai đến Thứ Sáu.
         </p>
+        <p className="meal-times-page__intro">
+          Giờ phát và giờ kết thúc của từng bữa được thiết lập tại trang Bữa ăn.{" "}
+          <Link component={RouterLink} to={ROUTER.SCHOOL_MEALS}>Cấu hình giờ bữa ăn</Link>
+        </p>
       </header>
 
       {loading && <Skeleton variant="rounded" height={480} />}
@@ -197,17 +202,6 @@ function MealServingTimes() {
             status={sectionStatus(SECTION_PROCESSES.attendance, form, saved)}
           >
             {SECTION_PROCESSES.attendance.map(process => timeField(process))}
-          </TimeWindowSection>
-
-          <Divider className="meal-times-page__divider" />
-
-          <TimeWindowSection
-            icon={Utensils}
-            title="Bữa ăn"
-            status={sectionStatus(SECTION_PROCESSES.meals, form, saved)}
-            note="Giờ ăn trưa còn dùng để chia ca bếp: sau giờ này bếp chỉ xử lý lô bữa xế."
-          >
-            {SECTION_PROCESSES.meals.map(process => timeField(process))}
           </TimeWindowSection>
 
           <Divider className="meal-times-page__divider" />
