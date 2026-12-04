@@ -1,6 +1,7 @@
 import React from "react"
 import { Button, InputAdornment, Paper, TextField } from "@mui/material"
 import { AlertTriangle, RotateCcw } from "lucide-react"
+import { NO_DATA_TEXT } from "src/constants/ui"
 import { SAMPLE_FIELDS, belowMinimum, isValidAmount } from "./samplePolicyConfig"
 import styles from "./SamplePolicyForm.module.scss"
 
@@ -18,7 +19,7 @@ function SamplePolicyForm({ form, saved, saving, onChange, onReset, onSubmit }) 
   return (
     <Paper component="form" variant="outlined" className={styles.card} onSubmit={submit} noValidate>
       <div className={styles.fields}>
-        {SAMPLE_FIELDS.map(({ name, label, unit, minimum }) => {
+        {SAMPLE_FIELDS.map(({ name, label, unit, minimum, recommendation }) => {
           const invalid = !isValidAmount(form[name])
           return (
             <div key={name} className={styles.field}>
@@ -26,9 +27,12 @@ function SamplePolicyForm({ form, saved, saving, onChange, onReset, onSubmit }) 
                 fullWidth
                 label={label}
                 value={form[name]}
+                placeholder={NO_DATA_TEXT}
                 disabled={saving}
                 error={invalid}
-                helperText={invalid ? "Nhập số lớn hơn 0, tối đa 3 chữ số thập phân" : undefined}
+                helperText={invalid
+                  ? "Nhập số lớn hơn 0, tối đa 3 chữ số thập phân"
+                  : recommendation ? `Mức khuyến nghị ${minimum} ${unit}` : undefined}
                 onChange={event => onChange(name, event.target.value)}
                 slotProps={{
                   htmlInput: { inputMode: "decimal", autoComplete: "off" },
@@ -38,7 +42,9 @@ function SamplePolicyForm({ form, saved, saving, onChange, onReset, onSubmit }) 
               {belowMinimum(form[name], minimum) && (
                 <p className={styles.warning} role="status">
                   <AlertTriangle size={16} aria-hidden="true" />
-                  <span>{`Thấp hơn mức tối thiểu ${minimum} ${unit} theo QĐ 1246/QĐ-BYT. Bạn vẫn có thể lưu.`}</span>
+                  <span>{recommendation
+                    ? `Thấp hơn mức khuyến nghị ${minimum} ${unit}. Bạn vẫn có thể lưu.`
+                    : `Thấp hơn mức tối thiểu ${minimum} ${unit} theo QĐ 1246/QĐ-BYT. Bạn vẫn có thể lưu.`}</span>
                 </p>
               )}
             </div>

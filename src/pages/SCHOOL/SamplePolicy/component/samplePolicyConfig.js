@@ -1,6 +1,13 @@
 export const SAMPLE_FIELDS = [
   { name: "sampleGrams", label: "Lượng mẫu cho món tính theo gam", unit: "g", minimum: 100 },
   { name: "sampleMilliliters", label: "Lượng mẫu cho món tính theo mililít", unit: "ml", minimum: 150 },
+  {
+    name: "sampleCountUnits",
+    label: "Lượng mẫu cho món tính theo đơn vị đếm",
+    unit: "đơn vị",
+    minimum: 1,
+    recommendation: true,
+  },
 ]
 
 // Người dùng có thể gõ dấu phẩy thập phân; backend nhận dấu chấm.

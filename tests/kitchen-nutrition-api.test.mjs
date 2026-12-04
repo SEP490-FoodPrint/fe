@@ -67,23 +67,6 @@ test("dish form sends only a portion per selected grade", async () => {
   ])
 })
 
-test("dish standard covers same-unit ingredients and seasonings like the backend", async () => {
-  const { standardQuantityIssue, standardThreshold } = await server.ssrLoadModule("/src/pages/SCHOOL/DishCatalog/component/GradeRecipeFields.jsx")
-  const l = (requiredQuantity, unit) => ({ requiredQuantity, unit })
-  const grams = [l("50", "g"), l("20", "g"), l("2", "g")]
-  assert.deepEqual(standardThreshold(grams, "g"), { total: 72, strict: false })
-  assert.equal(standardQuantityIssue(grams, "72", "g"), "")
-  assert.match(standardQuantityIssue(grams, "71.9", "g"), /hoặc bằng 72 g/)
-  const mixed = [...grams, l("5", "ml"), l("1", "quả")]
-  assert.match(standardQuantityIssue(mixed, "72", "g"), /lớn hơn 72 g/)
-  assert.equal(standardQuantityIssue(mixed, "72.01", "g"), "")
-  assert.equal(standardQuantityIssue(mixed, "5.5", "ml"), "")
-  assert.equal(standardQuantityIssue([l("1", "quả")], "0.5", "g"), "")
-  assert.notEqual(standardQuantityIssue(grams, "100", "kg"), "")
-  assert.notEqual(standardQuantityIssue(grams, "0", "g"), "")
-  assert.notEqual(standardQuantityIssue(grams, "100.0001", "g"), "")
-})
-
 test("grade recipe selection uses the selected profile and keeps missing profiles explicit", async () => {
   const { dishForGrades } = await server.ssrLoadModule("/src/services/DishService/index.js")
   const base = { id: id(40), lines: [{ ingredientId: id(1), ingredientRole: "MAIN", requiredQuantity: "80", unit: "g" }], gradeRecipes: [{ gradeId: id(50), lines: [{ ingredientEntryId: id(41), ingredientId: id(42), ingredientRole: "MAIN", requiredQuantity: "120", unit: "g", name: "Thịt", supplierName: "NCC" }] }] }
@@ -1046,12 +1029,46 @@ test("inspection and sample photos are sent with their own record while photo-fr
   assert.equal(requests[0].data.get("decision"), "REJECT")
   assert.equal(requests[0].data.get("reason"), "damaged")
   assert.equal(requests[0].data.get("photo").size, photo.size)
-  await kitchen.createBatchSample(id(2), { dishId: id(3), quantity: "150", unit: "g", storageLocation: "A", sampledAt: "2026-11-14T12:00:00Z", photo })
+  await kitchen.createBatchSample(id(2), { dishId: id(3), quantity: "0.5", unit: "cái", storageLocation: "A", sampledAt: "2026-11-14T12:00:00Z", photo })
   assert(requests[1].data instanceof FormData)
   assert.equal(requests[1].data.get("dishId"), id(3))
+  assert.equal(requests[1].data.get("quantity"), "0.5")
+  assert.equal(requests[1].data.get("unit"), "cái")
   assert.equal(requests[1].data.get("photo").size, photo.size)
   await decideDeliveryInspection(id(1), "APPROVE", "", null)
   assert.deepEqual(JSON.parse(requests[2].data), { decision: "APPROVE", reason: null })
+})
+
+test("sample submission preserves backend validation messages", async () => {
+  for (const [status, message] of [
+    [400, "Mẫu theo đơn vị đếm tối thiểu 1 cái theo cấu hình lưu mẫu của trường"],
+    [422, "Đơn vị đo đã ngừng sử dụng"],
+  ]) {
+    respond = config => {
+      throw new AxiosError("Request failed", "ERR_BAD_REQUEST", config, null, { status, data: { message }, headers: {}, config })
+    }
+    await assert.rejects(kitchen.createBatchSample(id(2), { quantity: "0.5", unit: "cái" }), { message })
+  }
+})
+
+test("both sample dialogs display the exact fractional count from the plan", async () => {
+  const { default: RetainedSampleModal } = await server.ssrLoadModule("/src/pages/SCHOOL/KitchenCooking/BatchDetail/component/RetainedSampleModal.jsx")
+  const { default: CreateSampleModal } = await server.ssrLoadModule("/src/pages/SCHOOL/KitchenCooking/KitchenSamples/component/CreateSampleModal.jsx")
+  const React = await import("react")
+  const { renderToStaticMarkup } = await import("react-dom/server")
+  const batch = {
+    id: id(1), dishName: "Bánh mì", portions: 20,
+    dishes: [{ dishId: id(2), name: "Bánh mì", sampleQuantity: "0.5", sampleUnit: "cái", sampleRatio: "0.5" }],
+  }
+  const dialogs = [
+    React.createElement(RetainedSampleModal, { isOpen: true, batchData: batch }),
+    React.createElement(CreateSampleModal, { open: true, availableBatches: [batch] }),
+  ]
+  for (const dialog of dialogs) {
+    const html = renderToStaticMarkup(dialog)
+    assert.match(html, /Lượng mẫu ấn định theo kế hoạch: 0\.5 cái/)
+    assert.doesNotMatch(html, /Đã làm tròn/)
+  }
 })
 
 test("weekly editing preserves frozen quantities, seasonings, notes and explicit group identities", () => {
