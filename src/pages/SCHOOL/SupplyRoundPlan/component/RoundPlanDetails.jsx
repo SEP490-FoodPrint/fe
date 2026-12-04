@@ -6,7 +6,6 @@ import {
   Alert,
   Button,
   Chip,
-  Paper
 } from "@mui/material"
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore"
 import styles from "./RoundPlanDetails.module.scss"
@@ -132,7 +131,7 @@ function CompensationPanel({ round }) {
   if (!fresh.length && !stock.length && !leftovers.length) return null
   const combine = round.cookingMode === "COMBINE_LOTS"
   return (
-    <Paper component="section" variant="outlined" className={styles.panel}>
+    <section className={styles.panel}>
       <h2>{combine ? "Phần lưu mẫu đặt ở Đợt 2" : "Phần lưu mẫu cần bù ở Đợt 2"}</h2>
       {fresh.length > 0 && (
         <ul className={styles.list}>
@@ -182,7 +181,7 @@ function CompensationPanel({ round }) {
           </ul>
         </>
       )}
-    </Paper>
+    </section>
   )
 }
 
@@ -215,7 +214,7 @@ export default function RoundPlanDetails({ round, working, actionable = true, on
 
   return (
     <>
-      <Paper component="section" variant="outlined" className={styles.panel}>
+      <section className={styles.panel}>
         <h2>Kế hoạch theo món</h2>
         {round.batchNo === 1 && (
           <p className={styles.note}>
@@ -276,9 +275,9 @@ export default function RoundPlanDetails({ round, working, actionable = true, on
             )
           })}
         </ul>
-      </Paper>
+      </section>
       {round.deliveries.length > 0 && (
-        <Paper component="section" variant="outlined" className={styles.panel}>
+        <section className={styles.panel}>
           <h2>Chuyến giao của nhà cung cấp</h2>
           <ul className={styles.list}>
             {round.deliveries.map((delivery) => (
@@ -291,7 +290,7 @@ export default function RoundPlanDetails({ round, working, actionable = true, on
               </li>
             ))}
           </ul>
-        </Paper>
+        </section>
       )}
       <CompensationPanel round={round} />
       <SampleGroups

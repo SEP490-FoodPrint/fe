@@ -270,6 +270,8 @@ const TrackingService = {
         let anyArrived = false
         let allApproved = true
         let anyConfirmed = false
+        let anyRejected = false
+        let cancelledCount = 0
 
         const entries = Array.from(supplierMap.values())
         if (entries.length === 0) {
@@ -301,7 +303,9 @@ const TrackingService = {
             const d = entry.deliveryItem
             anyConfirmed = true
             if (d.status === "IN_TRANSIT") anyInTransit = true
-            if (d.status === "ARRIVED" || d.status === "INSPECTING") anyArrived = true
+            if (["ARRIVED", "INSPECTING", "PENDING_APPROVAL"].includes(d.status)) anyArrived = true
+            if (d.status === "REJECTED") anyRejected = true
+            if (["CANCELLED", "CANCELLED_MEAL"].includes(d.status)) cancelledCount++
             if (
               d.status !== "APPROVED" &&
               d.status !== "RECEIVED" &&
@@ -340,6 +344,10 @@ const TrackingService = {
             }
           } else {
             allApproved = false
+            // Chưa có chuyến giao: lấy trạng thái từ yêu cầu nhập (NCC đã nhận đơn / đã hủy)
+            const sStatus = String(entry.supplyItem?.status || "").toUpperCase()
+            if (["ACCEPTED", "CONFIRMED", "IN_PROGRESS"].includes(sStatus)) anyConfirmed = true
+            if (sStatus === "CANCELLED") cancelledCount++
             transportsBySupplier[sName] = {
               supplierId: entry.id,
               supplierName: sName,
@@ -358,9 +366,15 @@ const TrackingService = {
         let masterStatus = "CREATED"
         let masterStatusLabel = "Chờ NCC xác nhận"
 
-        if (allApproved && entries.length > 0) {
+        if (entries.length > 0 && cancelledCount === entries.length) {
+          masterStatus = "CANCELLED"
+          masterStatusLabel = "Đã hủy"
+        } else if (allApproved && entries.length > 0) {
           masterStatus = "COMPLETED"
           masterStatusLabel = "Đã hoàn tất"
+        } else if (anyRejected) {
+          masterStatus = "REJECTED"
+          masterStatusLabel = "Bị từ chối"
         } else if (anyArrived) {
           masterStatus = "ARRIVED"
           masterStatusLabel = "Đã tới trường (Chờ kiểm duyệt)"

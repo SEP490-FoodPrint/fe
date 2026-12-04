@@ -12,14 +12,11 @@ import {
   Box,
   Tabs,
   Tab,
-  Paper,
   Chip,
-  TextField,
-  MenuItem,
   Button,
   Typography,
 } from "@mui/material"
-import { Package, ClipboardList, RotateCcw, Plus } from "lucide-react"
+import { Package, ClipboardList, RotateCcw } from "lucide-react"
 import notice from "src/components/Notice"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import WarehouseService from "src/services/WarehouseService"
@@ -41,7 +38,39 @@ import StockAlertPanel, {
   roundUpQuantity,
 } from "src/components/StockAlertPanel"
 import { matchesDryStockKind } from "src/lib/ingredientHandling"
+import { InlineSelect, ToolbarRow } from "src/components/ListToolbar"
 import styles from "./index.module.scss"
+
+const ORDER_TIME_OPTIONS = [
+  { value: "today_forward", label: "Sắp tới" },
+  { value: "all", label: "Tất cả các ngày" },
+  { value: "past", label: "Đã qua" },
+]
+
+const ORDER_STATUS_OPTIONS = [
+  { value: "all", label: "Tất cả" },
+  { value: "CREATED", label: "Chờ NCC xác nhận" },
+  { value: "ACCEPTED", label: "NCC đã xác nhận" },
+  { value: "IN_TRANSIT", label: "Đang giao" },
+  { value: "ARRIVED", label: "Đã tới trường (chờ kiểm duyệt)" },
+  { value: "COMPLETED", label: "Đã hoàn tất (đã nhập kho)" },
+  { value: "REJECTED", label: "Bị từ chối tiếp nhận" },
+  { value: "CANCELLED", label: "Đã hủy" },
+]
+
+// Nhóm trạng thái tổng của đơn (TrackingService) ứng với từng lựa chọn lọc
+const ORDER_STATUS_GROUPS = {
+  CREATED: ["CREATED", "PENDING", "SENT", "DRAFT"],
+  ACCEPTED: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"],
+  IN_TRANSIT: ["IN_TRANSIT"],
+  ARRIVED: ["ARRIVED", "INSPECTING", "PENDING_APPROVAL"],
+  COMPLETED: ["COMPLETED", "RECEIVED", "APPROVED"],
+  REJECTED: ["REJECTED"],
+  CANCELLED: ["CANCELLED", "CANCELLED_MEAL"],
+}
+
+// Tỉ lệ tồn / ngưỡng an toàn; không đặt ngưỡng thì coi như đủ
+const stockRatio = it => (it.safetyStock > 0 ? it.currentStock / it.safetyStock : 1)
 
 const PAGE_SIZE = 10
 
@@ -161,18 +190,12 @@ export default function WarehouseManage() {
   // Thống kê nhanh cho StatsRail (Tổng, Báo động < 30%, Cần nhập 30% - 50%, Đủ an toàn >= 50%)
   const stats = useMemo(() => {
     const total = inventory.length
-    const criticalLowCount = inventory.filter(
-      it => it.safetyStock > 0 && it.currentStock / it.safetyStock < 0.3,
-    ).length
+    // Cùng cách tính với bộ lọc để số trên nút khớp số dòng hiện ra
+    const criticalLowCount = inventory.filter(it => stockRatio(it) < 0.3).length
     const warningCount = inventory.filter(
-      it =>
-        it.safetyStock > 0 &&
-        it.currentStock / it.safetyStock >= 0.3 &&
-        it.currentStock / it.safetyStock < 0.5,
+      it => stockRatio(it) >= 0.3 && stockRatio(it) < 0.5,
     ).length
-    const safeStockCount = inventory.filter(
-      it => it.safetyStock > 0 && it.currentStock / it.safetyStock >= 0.5,
-    ).length
+    const safeStockCount = inventory.filter(it => stockRatio(it) >= 0.5).length
 
     return {
       total,
@@ -224,9 +247,9 @@ export default function WarehouseManage() {
       const kw = filters.search.trim().toLowerCase()
       const matchSearch =
         !kw ||
-        it.name.toLowerCase().includes(kw) ||
-        it.code.toLowerCase().includes(kw) ||
-        it.supplierName.toLowerCase().includes(kw)
+        String(it.name || "").toLowerCase().includes(kw) ||
+        String(it.code || "").toLowerCase().includes(kw) ||
+        String(it.supplierName || "").toLowerCase().includes(kw)
 
       const matchCategory =
         filters.category === "all" || it.category === filters.category
@@ -239,7 +262,7 @@ export default function WarehouseManage() {
         (Array.isArray(it.availableSupplierIds) &&
           it.availableSupplierIds.includes(filters.supplierId))
 
-      const ratio = it.safetyStock > 0 ? it.currentStock / it.safetyStock : 1
+      const ratio = stockRatio(it)
 
       let matchStatus = true
       if (filters.status === "CRITICAL_LOW") {
@@ -286,26 +309,7 @@ export default function WarehouseManage() {
 
       const matchStatus =
         orderFilters.status === "all" ||
-        item.status === orderFilters.status ||
-        item.rawStatus === orderFilters.status ||
-        (orderFilters.status === "CREATED" &&
-          (item.status === "CREATED" ||
-            item.status === "PENDING" ||
-            item.rawStatus === "CREATED" ||
-            item.rawStatus === "PENDING")) ||
-        (orderFilters.status === "ACCEPTED" &&
-          (item.status === "ACCEPTED" ||
-            item.status === "CONFIRMED" ||
-            item.rawStatus === "ACCEPTED" ||
-            item.rawStatus === "CONFIRMED")) ||
-        (orderFilters.status === "IN_TRANSIT" &&
-          (item.status === "IN_TRANSIT" ||
-            item.rawStatus === "IN_TRANSIT" ||
-            item.rawStatus === "IN_PROGRESS")) ||
-        (orderFilters.status === "COMPLETED" &&
-          (item.status === "COMPLETED" ||
-            item.status === "RECEIVED" ||
-            item.rawStatus === "RECEIVED"))
+        (ORDER_STATUS_GROUPS[orderFilters.status] || [orderFilters.status]).includes(item.status)
 
       return matchStatus
     })
@@ -490,8 +494,8 @@ export default function WarehouseManage() {
       {/* Sub-view 1: Giao diện chính gồm 2 Tab (Danh sách nguyên liệu khô & Đơn hàng) */}
       {subView === "list" && (
         <>
-          {/* Header */}
-          <WarehouseHeader />
+          {/* Tiêu đề + nút yêu cầu nhập (dùng chung cho cả 2 tab) */}
+          <WarehouseHeader onOpenCreate={() => handleOpenCreate(null)} />
 
           {/* Cảnh báo đồ lưu kho cần nhập thêm cho thực đơn đã duyệt */}
           <StockAlertPanel
@@ -500,7 +504,7 @@ export default function WarehouseManage() {
           />
 
           {/* Thanh chuyển 2 Tab */}
-          <Paper elevation={0} className={styles.tabsContainer}>
+          <Box className={styles.tabsContainer}>
             <Tabs
               value={activeTab}
               onChange={handleTabChange}
@@ -552,25 +556,28 @@ export default function WarehouseManage() {
                 className={styles.tabItem}
               />
             </Tabs>
-          </Paper>
+          </Box>
 
           {/* Nội dung Tab 1: Danh sách nguyên liệu khô */}
           {activeTab === "inventory" && (
             <>
-              {/* Thẻ thống kê 4 nhóm: Tổng, Dưới an toàn, An toàn, Chờ giao */}
-              <WarehouseStatsRail
-                stats={stats}
-                activeFilter={activeRailFilter}
-                onFilterChange={handleFilterStat}
-              />
-
-              {/* Bộ lọc & Tìm kiếm + Nút Lập phiếu nhập đồ lưu kho */}
-              <WarehouseFilterStrip
-                filters={filters}
-                categories={categories}
-                suppliers={allInventorySuppliers}
-                onFilterChange={handleFilterChange}
-                onOpenCreate={() => handleOpenCreate(null)}
+              {/* Một hàng lọc: mức tồn (kèm số) bên trái; tìm kiếm, loại, nhóm, NCC bên phải */}
+              <ToolbarRow
+                left={
+                  <WarehouseStatsRail
+                    stats={stats}
+                    activeFilter={activeRailFilter}
+                    onFilterChange={handleFilterStat}
+                  />
+                }
+                right={
+                  <WarehouseFilterStrip
+                    filters={filters}
+                    categories={categories}
+                    suppliers={allInventorySuppliers}
+                    onFilterChange={handleFilterChange}
+                  />
+                }
               />
 
               {/* Bảng Dữ liệu Tồn kho hoặc Loading */}
@@ -621,83 +628,45 @@ export default function WarehouseManage() {
           {activeTab === "orders" && (
             <>
               {/* Bộ lọc đơn hàng đồ lưu kho */}
-              <Box className={styles.orderFilterBar}>
-                <Box className={styles.orderFilterInputs}>
-                  <TextField
-                    select
-                    size="small"
-                    label="Thời gian giao"
-                    value={orderFilters.timeScope || "today_forward"}
-                    onChange={e =>
-                      setOrderFilters(prev => ({
-                        ...prev,
-                        timeScope: e.target.value,
-                      }))
-                    }
-                    className={styles.orderSelectInput}
-                  >
-                    <MenuItem value="today_forward">Sắp tới</MenuItem>
-                    <MenuItem value="all">Tất cả các ngày</MenuItem>
-                    <MenuItem value="past">Đã qua</MenuItem>
-                  </TextField>
-
-                  <TextField
-                    select
-                    size="small"
-                    label="Trạng thái tiến trình"
-                    value={orderFilters.status}
-                    onChange={e =>
-                      setOrderFilters(prev => ({
-                        ...prev,
-                        status: e.target.value,
-                      }))
-                    }
-                    className={styles.orderSelectInput}
-                  >
-                    <MenuItem value="all">Tất cả trạng thái</MenuItem>
-                    <MenuItem value="CREATED">Chờ NCC xác nhận</MenuItem>
-                    <MenuItem value="ACCEPTED">NCC đã xác nhận</MenuItem>
-                    <MenuItem value="IN_TRANSIT">Đang giao</MenuItem>
-                    <MenuItem value="ARRIVED">
-                      Đã tới trường (Chờ kiểm duyệt)
-                    </MenuItem>
-                    <MenuItem value="COMPLETED">
-                      Đã hoàn tất (Đã nhập kho)
-                    </MenuItem>
-                    <MenuItem value="REJECTED">Bị từ chối tiếp nhận</MenuItem>
-                  </TextField>
-
-                  {(orderFilters.timeScope !== "today_forward" ||
-                    orderFilters.status !== "all") && (
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      startIcon={<RotateCcw size={16} />}
-                      onClick={() =>
-                        setOrderFilters({
-                          timeScope: "today_forward",
-                          status: "all",
-                        })
+              <ToolbarRow
+                left={
+                  <>
+                    <InlineSelect
+                      name="Thời gian"
+                      value={orderFilters.timeScope || "today_forward"}
+                      options={ORDER_TIME_OPTIONS}
+                      onChange={value =>
+                        setOrderFilters(prev => ({ ...prev, timeScope: value }))
                       }
-                      className={styles.resetBtn}
-                    >
-                      Đặt lại
-                    </Button>
-                  )}
-                </Box>
-
-                <Button
-                  variant="contained"
-                  startIcon={<Plus size={18} />}
-                  onClick={() => {
-                    setActiveTab("inventory")
-                    handleOpenCreate(null)
-                  }}
-                  className={styles.createOrderBtn}
-                >
-                  Yêu cầu nhập đồ lưu kho
-                </Button>
-              </Box>
+                    />
+                    <InlineSelect
+                      name="Tiến trình"
+                      value={orderFilters.status}
+                      options={ORDER_STATUS_OPTIONS}
+                      onChange={value =>
+                        setOrderFilters(prev => ({ ...prev, status: value }))
+                      }
+                      minWidth={200}
+                    />
+                    {(orderFilters.timeScope !== "today_forward" ||
+                      orderFilters.status !== "all") && (
+                      <Button
+                        size="small"
+                        startIcon={<RotateCcw size={14} />}
+                        onClick={() =>
+                          setOrderFilters({
+                            timeScope: "today_forward",
+                            status: "all",
+                          })
+                        }
+                        className={styles.resetBtn}
+                      >
+                        Đặt lại
+                      </Button>
+                    )}
+                  </>
+                }
+              />
 
               {/* Bảng danh sách đơn hàng đồ lưu kho */}
               <TrackingTable

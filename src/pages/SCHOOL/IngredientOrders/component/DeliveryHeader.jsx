@@ -1,21 +1,29 @@
 import React from "react"
-import { Box, Typography } from "@mui/material"
-import { Truck } from "lucide-react"
-import styles from "./DeliveryHeader.module.scss"
+import PropTypes from "prop-types"
+import { Button } from "@mui/material"
+import { PlusCircle, Truck } from "lucide-react"
+import { PageTitleBar } from "src/components/ListToolbar"
 
-export default function DeliveryHeader() {
+/**
+ * Tiêu đề màn Đồ tươi kèm nút tạo yêu cầu Đợt 1 (theo tuần).
+ * Đợt 2 tạo từ dòng phiếu Đợt 1 trong bảng sau khi Đợt 1 nhận đủ hàng.
+ */
+export default function DeliveryHeader({ onOpenWeekly }) {
   return (
-    <Box className={styles.headerContainer}>
-      <Box className={styles.titleGroup}>
-        <Box className={styles.iconBadge}>
-          <Truck size={24} />
-        </Box>
-        <Box>
-          <Typography variant="h5" className={styles.pageTitle}>
-            Yêu Cầu Nhập Hàng
-          </Typography>
-        </Box>
-      </Box>
-    </Box>
+    <PageTitleBar
+      icon={<Truck size={20} />}
+      title="Yêu Cầu Nhập Hàng"
+      actions={
+        onOpenWeekly && (
+          <Button variant="contained" disableElevation startIcon={<PlusCircle size={16} />} onClick={onOpenWeekly}>
+            Tạo yêu cầu nhập hàng Đợt 1
+          </Button>
+        )
+      }
+    />
   )
+}
+
+DeliveryHeader.propTypes = {
+  onOpenWeekly: PropTypes.func,
 }
