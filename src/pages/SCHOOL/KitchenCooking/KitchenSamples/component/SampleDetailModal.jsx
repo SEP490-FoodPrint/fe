@@ -1,5 +1,5 @@
 import InlineError from "src/components/InlineError"
-import { formatSmallQuantity } from "src/utils/quantity"
+import { formatSampleQuantity } from "src/utils/sampleRules"
 import React, { useEffect, useState } from "react"
 import KitchenService from "src/services/KitchenService"
 import PropTypes from "prop-types"
@@ -231,7 +231,7 @@ export default function SampleDetailModal({
             <div className={styles.infoItem}>
               <span className={styles.infoLabel}>Bữa ăn</span>
               <span className={styles.infoValue}>
-                {sample.mealLabel || (sample.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa")}
+                {sample.mealLabel || sample.mealType || "—"}
               </span>
             </div>
 
@@ -243,7 +243,7 @@ export default function SampleDetailModal({
             <div className={styles.infoItem}>
               <span className={styles.infoLabel}>Lượng mẫu lưu</span>
               <span className={styles.infoValueBold}>
-                {formatSmallQuantity(sample.quantity, sample.unit || "g")}
+                {formatSampleQuantity(sample.quantity, sample.unit)}
               </span>
             </div>
 
@@ -378,7 +378,7 @@ export default function SampleDetailModal({
             >
               <span>Thời điểm lưu: {sampledDisplay.time} · {sampledDisplay.date}</span>
               {sample.storageLocation && <span> · Vị trí: {sample.storageLocation}</span>}
-              {sample.quantity && <span> · Lượng mẫu: {sample.quantity} {sample.unit || "g"}</span>}
+              {sample.quantity && <span> · Lượng mẫu: {formatSampleQuantity(sample.quantity, sample.unit)}</span>}
             </div>
           </div>
         </div>

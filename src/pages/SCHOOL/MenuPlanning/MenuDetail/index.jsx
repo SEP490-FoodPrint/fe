@@ -4,6 +4,7 @@ import FoodPrintLoading from "src/components/FoodPrintLoading"
 import styles from "./index.module.scss"
 import ROUTER from "src/router/ROUTER"
 import MenuService from "src/services/MenuService"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
 import useMenuRevisionReview from "src/services/MenuService/useMenuRevisionReview"
 import { parseDateVNToISO, menuWeekMeals, adaptBackendMenuDetailToView } from "src/services/MenuService/adapter"
 import { academicWeekSearch } from "src/services/MenuService/academicWeekView"
@@ -23,6 +24,7 @@ export default function MenuDetail() {
 
   const [menu, setMenu] = useState(null)
   const [rawWeeklyMenu, setRawWeeklyMenu] = useState(null)
+  const { meals: schoolMeals, activeMeals } = useSchoolMeals()
   const revisionRequested = rawWeeklyMenu?.status === "REVISION_REQUIRED"
   const { review, loading: reviewLoading, error: reviewError, retry: retryReview } =
     useMenuRevisionReview(rawWeeklyMenu?.id, revisionRequested)
@@ -102,12 +104,16 @@ export default function MenuDetail() {
   const dayMeals = useMemo(() => {
     if (!menu) return null
     if (rawWeeklyMenu) {
-      const days = menuWeekMeals(rawWeeklyMenu)
+      const days = menuWeekMeals(rawWeeklyMenu, schoolMeals)
       const dateISO = menu.rawDate || (menu.date && parseDateVNToISO(menu.date))
       const found = days.find((d) => d.date === dateISO || d.menuDayId === menu.menuDayId)
       if (found) {
+        const mealEntries = Object.fromEntries(
+          Object.entries(found.meals || {}).map(([code, m]) => [code, m?.dishes || []]),
+        )
         return {
           ...found,
+          ...mealEntries,
           LUNCH: found.meals?.LUNCH?.dishes || [],
           AFTERNOON: found.meals?.AFTERNOON?.dishes || [],
           seasonings: Array.isArray(found.seasonings) ? found.seasonings : [],
@@ -115,8 +121,7 @@ export default function MenuDetail() {
         }
       }
     }
-    // Fallback nếu không có rawWeeklyMenu
-    const isLunch = menu.mealType !== "AFTERNOON"
+    const mealCode = menu.mealType || "LUNCH"
     const currentDishes = (menu.dishes || []).map((d) => ({
       id: d.dishId || d.id,
       dishId: d.dishId || d.id,
@@ -128,15 +133,17 @@ export default function MenuDetail() {
     }))
     const currentSeasonings = Array.isArray(menu.seasonings) ? menu.seasonings : []
     return {
-      LUNCH: isLunch ? currentDishes : [],
-      AFTERNOON: !isLunch ? currentDishes : [],
+      LUNCH: [],
+      AFTERNOON: [],
+      [mealCode]: currentDishes,
       seasonings: currentSeasonings,
       seasoningsByMeal: {
-        LUNCH: isLunch ? currentSeasonings : [],
-        AFTERNOON: !isLunch ? currentSeasonings : [],
+        LUNCH: [],
+        AFTERNOON: [],
+        [mealCode]: currentSeasonings,
       },
     }
-  }, [menu, rawWeeklyMenu])
+  }, [menu, rawWeeklyMenu, schoolMeals])
 
   // Lưu chỉnh sửa từ Popup trực tiếp lên Backend
   const handleSaveDay = async (updatedDay) => {
@@ -214,6 +221,7 @@ export default function MenuDetail() {
         <MenuDetailHeader
           menu={menu}
           menuId={id}
+          schoolMeals={schoolMeals}
           onEdit={() => setIsEditModalOpen(true)}
           onSubmitApproval={() => setIsConfirmSubmitOpen(true)}
           onOpenTrace={() => setTraceTarget({ dishId: null, dishName: "" })}
@@ -254,6 +262,8 @@ export default function MenuDetail() {
           dayData={dayData}
           dayMenu={dayMeals}
           initialMealType={menu.mealType || "LUNCH"}
+          schoolMeals={schoolMeals}
+          activeMeals={activeMeals}
           onSaveDay={handleSaveDay}
           revisionRequested={revisionRequested}
           revisionReview={review}
@@ -270,6 +280,8 @@ export default function MenuDetail() {
         onClose={() => setTraceTarget(null)}
         menuDate={menu.rawDate || parseDateVNToISO(menu.date)}
         mealType={menu.mealType}
+        mealName={menu.mealName || menu.mealTypeLabel}
+        schoolMeals={schoolMeals}
         gradeIds={menu.gradeIds}
         dishId={traceTarget?.dishId}
         dishName={traceTarget?.dishName}
@@ -284,10 +296,12 @@ export default function MenuDetail() {
           name: menu.name,
           date: menu.date,
           mealType: menu.mealType,
+          mealName: menu.mealName || menu.mealTypeLabel,
           targetScope: menu.targetScope,
           portionCount: menu.portionCount,
           notes: menu.feedback,
         }}
+        schoolMeals={schoolMeals}
         dishesCount={menu.dishes?.length || 0}
         selectedAllergyOption="OPTION_2"
         conflictCount={menu.hasAllergyMenu ? 12 : 0}

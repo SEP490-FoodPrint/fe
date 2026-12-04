@@ -1,6 +1,7 @@
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 import { dayTintStyle } from "src/utils/dayTint"
 import { isPastMenuDay } from "src/utils/menuDays"
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import {
   Utensils,
   Coffee,
@@ -18,11 +19,25 @@ import styles from "./CreateMenuWeeklyGrid.module.scss"
 export default function CreateMenuWeeklyGrid({
   schoolDays = [],
   weeklyMeals = {},
+  schoolMeals = [],
+  activeMeals = [],
   onOpenDayModal,
   readOnly = false,
 }) {
   // Thu/mở cả hàng để giữ các tiêu đề thẳng nhau và thu gọn hết khoảng trống.
   const [collapsedMeals, setCollapsedMeals] = useState({})
+
+  const displayMealCodes = useMemo(() => {
+    const dataCodes = Object.values(weeklyMeals).flatMap((day) => [
+      ...(day?.mealOrder || []),
+      ...Object.keys(day?.meals || {}),
+    ])
+    const codes = orderMealCodes(
+      [...activeMeals.map((m) => m.code), ...dataCodes],
+      schoolMeals,
+    )
+    return codes.length ? codes : ["LUNCH", "AFTERNOON"]
+  }, [activeMeals, weeklyMeals, schoolMeals])
 
   const toggleCollapse = (mealType) => {
     setCollapsedMeals((prev) => ({
@@ -45,7 +60,7 @@ export default function CreateMenuWeeklyGrid({
           const seasonings = dayMeals.seasoningsByMeal
             ? (() => {
                 const map = new Map()
-                for (const mealType of ["LUNCH", "AFTERNOON"]) {
+                for (const mealType of displayMealCodes) {
                   for (const s of dayMeals.seasoningsByMeal[mealType] || []) {
                     const key = s.ingredientEntryId || s.name || s.id
                     if (!map.has(key)) {
@@ -68,6 +83,7 @@ export default function CreateMenuWeeklyGrid({
 
           const hasLunch = lunchDishes.length > 0
           const hasAfternoon = afternoonDishes.length > 0
+          const hasAnyDishes = displayMealCodes.some((code) => Array.isArray(dayMeals[code]) && dayMeals[code].length > 0)
           const hasSeasonings = seasonings.length > 0
 
           // Tiến độ ngày: Chuẩn hóa theo đúng yêu cầu
@@ -100,9 +116,6 @@ export default function CreateMenuWeeklyGrid({
           }
 
           const ProgressIcon = progress?.IconComponent
-
-          const isLunchCollapsed = !!collapsedMeals.LUNCH
-          const isAfternoonCollapsed = !!collapsedMeals.AFTERNOON
           const isSeasoningCollapsed = !!collapsedMeals.SEASONINGS
 
           return (
@@ -130,7 +143,7 @@ export default function CreateMenuWeeklyGrid({
                         REVISION_REQUESTED: "BGH yêu cầu chỉnh sửa",
                       }
                       const status = [dayMeals.approvalStatus, dayMeals.weeklyStatus].find(value => statusText[value])
-                      const editable = hasLunch || hasAfternoon || hasSeasonings
+                      const editable = hasAnyDishes || hasSeasonings
                       const title = editable
                         ? status
                           ? `Sửa thực đơn ${sd.dayLabel} (${statusText[status]})`
@@ -140,7 +153,7 @@ export default function CreateMenuWeeklyGrid({
                         <button
                           type="button"
                           className={styles.dayAddBtn}
-                          onClick={() => openDay("LUNCH")}
+                          onClick={() => openDay(displayMealCodes[0] || "LUNCH")}
                           title={title}
                           aria-label={editable ? "Sửa thực đơn ngày" : "Thêm thực đơn ngày"}
                         >
@@ -181,193 +194,102 @@ export default function CreateMenuWeeklyGrid({
                   </div>
                 ) : (
                   <div className={styles.dayMealsBody}>
-                    {/* ========================================================
-                        KHỐI BỮA TRƯA: BANNER CÓ MŨI TÊN SỔ LÊN / SỔ XUỐNG
-                        ======================================================== */}
-                  <div className={styles.mealBlock}>
-                    <div
-                      className={styles.lunchBanner}
-                      onClick={() => toggleCollapse("LUNCH")}
-                      title={isLunchCollapsed ? "Mở rộng bữa trưa cả tuần" : "Thu gọn bữa trưa cả tuần"}
-                    >
-                      <div className={styles.bannerLeft}>
-                        <Utensils size={13} className={styles.lunchIcon} />
-                        <span className={styles.lunchTitle}>BỮA TRƯA</span>
-                        {hasLunch && (
-                          <span className={styles.mealCountBadge}>
-                            ({lunchDishes.length})
-                          </span>
-                        )}
-                      </div>
+                    {displayMealCodes.map((mealCode) => {
+                      const dishes = Array.isArray(dayMeals[mealCode]) ? dayMeals[mealCode] : []
+                      const hasDishes = dishes.length > 0
+                      const isCollapsed = !!collapsedMeals[mealCode]
+                      const isLunch = mealCode === "LUNCH"
+                      const MealIcon = isLunch ? Utensils : Coffee
+                      const label = mealLabel(mealCode, schoolMeals, dayMeals.mealNames?.[mealCode])
 
-                      <div className={styles.bannerActions}>
-                        <button
-                          type="button"
-                          className={styles.collapseToggleBtn}
-                          aria-expanded={!isLunchCollapsed}
-                          aria-label={
-                            isLunchCollapsed ? "Mở rộng bữa trưa cả tuần" : "Thu gọn bữa trưa cả tuần"
-                          }
-                        >
-                          {isLunchCollapsed ? (
-                            <ChevronDown size={14} />
-                          ) : (
-                            <ChevronUp size={14} />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    {!isLunchCollapsed && (
-                      <div className={styles.collapsibleContent}>
-                        {hasLunch ? (
-                          <div className={styles.dishesListLunch}>
-                            {lunchDishes.map((dish, idx) => {
-                              const dishKey = dish.dishId || dish.id
-                              const sub =
-                                dish.substituteDish ||
-                                dayMeals.substitutesByMeal?.LUNCH?.[dishKey] ||
-                                (dayMeals.substituteDish?.substituteForDishId === dishKey
-                                  ? dayMeals.substituteDish
-                                  : null)
-
-                              return (
-                                <div
-                                  key={dishKey || idx}
-                                  className={styles.lunchDishRow}
-                                  onClick={() =>
-                                    openDay("LUNCH")
-                                  }
-                                  title={`Món: ${dish.name} — Bấm để chỉnh sửa`}
-                                >
-                                  <div className={styles.dishCol}>
-                                    <div className={styles.dishLeftWrap}>
-                                      <span className={styles.dishDotLunch} />
-                                      <span className={styles.dishName}>
-                                        {dish.name}
-                                      </span>
-                                    </div>
-                                    {sub && (
-                                      <div className={styles.substituteDishNote}>
-                                        ({sub.name})
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              )
-                            })}
-                          </div>
-                        ) : (
+                      return (
+                        <div key={mealCode} className={styles.mealBlock}>
                           <div
-                            className={styles.emptySingleMealBox}
-                            onClick={() =>
-                              openDay("LUNCH")
-                            }
-                            title="Bấm để thêm món trưa"
+                            className={isLunch ? styles.lunchBanner : styles.afternoonBanner}
+                            onClick={() => toggleCollapse(mealCode)}
+                            title={isCollapsed ? `Mở rộng ${label.toLowerCase()} cả tuần` : `Thu gọn ${label.toLowerCase()} cả tuần`}
                           >
-                            <span className={styles.emptyMealText}>
-                              Chưa có món trưa
-                            </span>
+                            <div className={styles.bannerLeft}>
+                              <MealIcon size={13} className={isLunch ? styles.lunchIcon : styles.afternoonIcon} />
+                              <span className={isLunch ? styles.lunchTitle : styles.afternoonTitle}>{label}</span>
+                              {hasDishes && (
+                                <span className={styles.mealCountBadge}>
+                                  ({dishes.length})
+                                </span>
+                              )}
+                            </div>
+
+                            <div className={styles.bannerActions}>
+                              <button
+                                type="button"
+                                className={styles.collapseToggleBtn}
+                                aria-expanded={!isCollapsed}
+                                aria-label={
+                                  isCollapsed ? `Mở rộng ${label.toLowerCase()} cả tuần` : `Thu gọn ${label.toLowerCase()} cả tuần`
+                                }
+                              >
+                                {isCollapsed ? (
+                                  <ChevronDown size={14} />
+                                ) : (
+                                  <ChevronUp size={14} />
+                                )}
+                              </button>
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
 
-                  {/* ========================================================
-                      KHỐI BỮA XẾ: BANNER CÓ MŨI TÊN SỔ LÊN / SỔ XUỐNG
-                      ======================================================== */}
-                  <div className={styles.mealBlock}>
-                    <div
-                      className={styles.afternoonBanner}
-                      onClick={() => toggleCollapse("AFTERNOON")}
-                      title={isAfternoonCollapsed ? "Mở rộng bữa xế cả tuần" : "Thu gọn bữa xế cả tuần"}
-                    >
-                      <div className={styles.bannerLeft}>
-                        <Coffee size={13} className={styles.afternoonIcon} />
-                        <span className={styles.afternoonTitle}>BỮA XẾ</span>
-                        {hasAfternoon && (
-                          <span className={styles.mealCountBadge}>
-                            ({afternoonDishes.length})
-                          </span>
-                        )}
-                      </div>
+                          {!isCollapsed && (
+                            <div className={styles.collapsibleContent}>
+                              {hasDishes ? (
+                                <div className={isLunch ? styles.dishesListLunch : styles.dishesListAfternoon}>
+                                  {dishes.map((dish, idx) => {
+                                    const dishKey = dish.dishId || dish.id
+                                    const sub =
+                                      dish.substituteDish ||
+                                      dayMeals.substitutesByMeal?.[mealCode]?.[dishKey] ||
+                                      (dayMeals.substituteDish?.substituteForDishId === dishKey
+                                        ? dayMeals.substituteDish
+                                        : null)
 
-                      <div className={styles.bannerActions}>
-                        <button
-                          type="button"
-                          className={styles.collapseToggleBtn}
-                          aria-expanded={!isAfternoonCollapsed}
-                          aria-label={
-                            isAfternoonCollapsed
-                              ? "Mở rộng bữa xế cả tuần"
-                              : "Thu gọn bữa xế cả tuần"
-                          }
-                        >
-                          {isAfternoonCollapsed ? (
-                            <ChevronDown size={14} />
-                          ) : (
-                            <ChevronUp size={14} />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    {!isAfternoonCollapsed && (
-                      <div className={styles.collapsibleContent}>
-                        {hasAfternoon ? (
-                          <div className={styles.dishesListAfternoon}>
-                            {afternoonDishes.map((dish, idx) => {
-                              const dishKey = dish.dishId || dish.id
-                              const sub =
-                                dish.substituteDish ||
-                                dayMeals.substitutesByMeal?.AFTERNOON?.[dishKey] ||
-                                (dayMeals.substituteDish?.substituteForDishId === dishKey
-                                  ? dayMeals.substituteDish
-                                  : null)
-
-                              return (
-                                <div
-                                  key={dishKey || idx}
-                                  className={styles.afternoonDishRow}
-                                  onClick={() =>
-                                    openDay("AFTERNOON")
-                                  }
-                                  title={`Món: ${dish.name} — Bấm để chỉnh sửa`}
-                                >
-                                  <div className={styles.dishCol}>
-                                    <div className={styles.dishLeftWrap}>
-                                      <span className={styles.dishDotAfternoon} />
-                                      <span className={styles.dishName}>
-                                        {dish.name}
-                                      </span>
-                                    </div>
-                                    {sub && (
-                                      <div className={styles.substituteDishNote}>
-                                        ({sub.name})
+                                    return (
+                                      <div
+                                        key={dishKey || idx}
+                                        className={isLunch ? styles.lunchDishRow : styles.afternoonDishRow}
+                                        onClick={() => openDay(mealCode)}
+                                        title={`Món: ${dish.name} — Bấm để chỉnh sửa`}
+                                      >
+                                        <div className={styles.dishCol}>
+                                          <div className={styles.dishLeftWrap}>
+                                            <span className={isLunch ? styles.dishDotLunch : styles.dishDotAfternoon} />
+                                            <span className={styles.dishName}>
+                                              {dish.name}
+                                            </span>
+                                          </div>
+                                          {sub && (
+                                            <div className={styles.substituteDishNote}>
+                                              ({sub.name})
+                                            </div>
+                                          )}
+                                        </div>
                                       </div>
-                                    )}
-                                  </div>
+                                    )
+                                  })}
                                 </div>
-                              )
-                            })}
-                          </div>
-                        ) : (
-                          <div
-                            className={styles.emptySingleMealBoxSm}
-                            onClick={() =>
-                              openDay("AFTERNOON")
-                            }
-                            title="Bấm để thêm món xế"
-                          >
-                            <span className={styles.emptyMealText}>
-                              Chưa có món xế
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                              ) : (
+                                <div
+                                  className={isLunch ? styles.emptySingleMealBox : styles.emptySingleMealBoxSm}
+                                  onClick={() => openDay(mealCode)}
+                                  title={`Bấm để thêm món (${label})`}
+                                >
+                                  <span className={styles.emptyMealText}>
+                                    Chưa có món ({label})
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
 
                   {/* ========================================================
                       KHỐI GIA VỊ: BANNER CÓ MŨI TÊN SỔ LÊN / SỔ XUỐNG

@@ -1,9 +1,11 @@
 import { isMenuEditable } from "../menuEditable"
+import { mealLabel } from "src/utils/schoolMeals"
 import React from "react"
 import styles from "./MenuListTable.module.scss"
 
 export default function MenuListTable({
   menus = [],
+  schoolMeals = [],
   onViewDetail,
   onEditMenu
 }) {
@@ -94,7 +96,7 @@ export default function MenuListTable({
 
                 {/* 3. Bữa ăn */}
                 <td className={`${styles.td} ${styles.nowrap}`}>
-                  <span className={styles.mealBadge}>{menu.mealTypeLabel}</span>
+                  <span className={styles.mealBadge}>{mealLabel(menu.mealType, schoolMeals, menu.mealName || menu.mealTypeLabel)}</span>
                 </td>
 
                 {/* 4. Phương án dị ứng */}

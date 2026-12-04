@@ -1,3 +1,5 @@
+import { mealLabel as resolveMealLabel } from "src/utils/schoolMeals";
+
 export const COOKING_MODES = {
   COMBINE_LOTS: "Nấu chung",
   SEPARATE_BY_LOT: "Nấu riêng theo lô",
@@ -95,6 +97,19 @@ export function localDateISO(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+export function buildPlanBatchPayload(selectedDish, selectedMeal = "") {
+  const fallbackMeal =
+    selectedMeal && String(selectedMeal).toLowerCase() !== "all" ? selectedMeal : "";
+  const mealType = String(selectedDish?.mealType || fallbackMeal || "LUNCH")
+    .trim()
+    .toUpperCase();
+  return {
+    dishId: selectedDish?.dishId || selectedDish?.id,
+    menuDayId: selectedDish?.menuDayId,
+    mealType,
+  };
+}
+
 export function batchQuery(filters = {}) {
   const query = {
     page: Number(filters.page) || 1,
@@ -122,9 +137,10 @@ export function batchQuery(filters = {}) {
     query.hasSample = String(filters.hasSample);
   }
   if (filters.mealType) {
-    if (!["LUNCH", "AFTERNOON"].includes(filters.mealType))
+    const mealType = String(filters.mealType).trim();
+    if (!mealType)
       throw new Error("Bữa ăn không hợp lệ.");
-    query.mealType = filters.mealType;
+    query.mealType = mealType;
   }
   if (filters.cookingModeApplied) {
     if (!COOKING_MODES[filters.cookingModeApplied])
@@ -144,7 +160,7 @@ export function schoolClock(value) {
   return String(value).match(/(?:^|T)(\d{2}:\d{2})/)?.[1] || "";
 }
 
-export function adaptCookingBatch(batch) {
+export function adaptCookingBatch(batch, meals = []) {
   const rawDate =
     typeof batch.MenuDay?.menuDate === "string"
       ? batch.MenuDay.menuDate.slice(0, 10)
@@ -152,9 +168,9 @@ export function adaptCookingBatch(batch) {
   const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
     ? rawDate.split("-").reverse().join("/")
     : "Chưa có ngày";
-  const mealLabel =
-    { LUNCH: "Bữa trưa", AFTERNOON: "Bữa xế" }[batch.mealType] ||
-    "Chưa có bữa ăn";
+  const mealLabel = batch.mealType
+    ? resolveMealLabel(batch.mealType, meals, batch.mealName || "")
+    : "Chưa có bữa ăn";
 
   const batchGroupId = batch.batchGroupId || batch.BatchGroup?.id || null;
   const batchGroupCode = batch.BatchGroup?.batchCode || "";
@@ -274,7 +290,7 @@ export function adaptCookingBatch(batch) {
   };
 }
 
-export function adaptBatchDetail(batch) {
+export function adaptBatchDetail(batch, meals = []) {
   if (!batch) return null;
   const rawDate =
     typeof batch.MenuDay?.menuDate === "string"
@@ -283,10 +299,9 @@ export function adaptBatchDetail(batch) {
   const menuDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
     ? rawDate.split("-").reverse().join("/")
     : "Chưa có ngày";
-  const mealType =
-    { LUNCH: "Bữa trưa", AFTERNOON: "Bữa xế" }[batch.mealType] ||
-    batch.mealType ||
-    "Bữa trưa";
+  const mealType = batch.mealType
+    ? resolveMealLabel(batch.mealType, meals, batch.mealName || "")
+    : "Chưa có bữa ăn";
   const method =
     batch.cookingModeApplied === "SEPARATE_BY_LOT" ? "SEPARATE" : "COMMON";
 

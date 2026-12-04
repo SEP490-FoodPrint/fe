@@ -4,10 +4,12 @@ import { Button, Card, Skeleton, Typography } from "@mui/material"
 import { ArrowRight } from "lucide-react"
 import ROUTER from "src/router/ROUTER"
 import MealAllocationService from "src/services/MealAllocationService"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
 import { adaptRecentAllocations } from "src/services/MealAllocationService/adapter"
 import styles from "./RecentMealAllocations.module.scss"
 
 function RecentMealAllocations() {
+  const { meals } = useSchoolMeals()
   const [state, setState] = useState({ loading: true, error: false, items: [] })
   const [attempt, setAttempt] = useState(0)
 
@@ -22,7 +24,7 @@ function RecentMealAllocations() {
           setState({
             loading: false,
             error: false,
-            items: adaptRecentAllocations(res),
+            items: adaptRecentAllocations(res, meals),
           })
       })
       .catch(() => {
@@ -33,7 +35,7 @@ function RecentMealAllocations() {
       active = false
       controller.abort()
     }
-  }, [attempt])
+  }, [attempt, meals])
 
   const { loading, error, items } = state
 

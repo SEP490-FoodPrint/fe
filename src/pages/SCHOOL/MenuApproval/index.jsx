@@ -17,6 +17,7 @@ import { menuScopeLabel } from "src/utils/approvalWeek"
 import { printMenuPdf } from "src/utils/menuPdf"
 import SchoolService from "src/services/SchoolService"
 import { StoreContext } from "src/contexts"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
 import "./style.scss"
 
 const EMPTY_WEEK = {
@@ -60,6 +61,7 @@ function MenuApproval() {
   const submitLock = useRef(false)
   const { userStore } = useContext(StoreContext) || {}
   const currentUser = userStore?.user
+  const { meals: schoolMeals } = useSchoolMeals()
   const schoolInfo = useRef(null)
   const [exporting, setExporting] = useState(false)
 
@@ -206,7 +208,7 @@ function MenuApproval() {
         name: currentUser?.schoolName || "",
         ...(schoolInfo.current || {}),
       }
-      await printMenuPdf({ school, week, menus: visibleMenus })
+      await printMenuPdf({ school, week, menus: visibleMenus, schoolMeals })
     } catch {
       notice({
         msg: "Không thể xuất PDF thực đơn. Vui lòng thử lại.",
@@ -244,6 +246,7 @@ function MenuApproval() {
           <GradeMenuCard
             key={menu.id}
             menu={menu}
+            schoolMeals={schoolMeals}
             position={index + 1}
             total={visibleMenus.length}
             submitting={submittingId === menu.id}

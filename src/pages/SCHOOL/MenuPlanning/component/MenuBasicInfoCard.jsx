@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo, useRef } from "react";
 import { TextField } from "@mui/material";
 import styles from "./MenuBasicInfoCard.module.scss";
 import MenuService from "src/services/MenuService";
+import { mealLabel } from "src/utils/schoolMeals";
 import {
   getSchoolWeekScheduleFromDate,
   parseDateVNToISO,
@@ -12,6 +13,7 @@ export default function MenuBasicInfoCard({
   formState,
   onChangeField,
   readOnly = false,
+  schoolMeals = [],
 }) {
   const [mealTimes, setMealTimes] = useState({ lunch: null, afternoon: null });
   const [weekSchedule, setWeekSchedule] = useState(null);
@@ -130,8 +132,11 @@ export default function MenuBasicInfoCard({
     // Tự động cập nhật tên thực đơn nếu chưa nhập hoặc tên đang theo mẫu mặc định
     if (!formState.name || formState.name.startsWith("Thực đơn T")) {
       const newWeekInfo = getSchoolWeekScheduleFromDate(formatted);
-      const mealName =
-        formState.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa";
+      const mealName = mealLabel(
+        formState.mealType,
+        schoolMeals,
+        formState.mealName,
+      );
       onChangeField(
         "name",
         `Thực đơn ${newWeekInfo.dayIndexLabel || "T2"} (${formatted}) - ${mealName}`,
@@ -161,8 +166,11 @@ export default function MenuBasicInfoCard({
   const handleSelectDayPill = (day) => {
     onChangeField("date", day.dateVN);
     if (!formState.name || formState.name.startsWith("Thực đơn T")) {
-      const mealName =
-        formState.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa";
+      const mealName = mealLabel(
+        formState.mealType,
+        schoolMeals,
+        formState.mealName,
+      );
       onChangeField(
         "name",
         `Thực đơn ${day.dayIndexLabel} (${day.dateVN}) - ${mealName}`,

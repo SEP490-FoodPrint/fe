@@ -347,3 +347,41 @@
   border: 1px solid var(--border-default, #dce5e0) !important;
   font-weight: 500 !important;
 }
+
+// ===== Giao diện gọn =====
+.hint {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background-color: #f0f9ff;
+  color: #075985;
+  font-size: 0.8125rem;
+}
+
+.transportTable {
+  min-width: 760px;
+}
+
+.itemsGrid {
+  table-layout: fixed;
+  min-width: 820px;
+}
+
+.specCell {
+  color: var(--text-secondary, #64748b);
+  font-size: 0.8125rem !important;
+}
+
+.qrBtn {
+  color: #0a8066;
+
+  &:hover {
+    background-color: #e8f5f1;
+  }
+}
+
+.noteText {
+  color: var(--text-primary, #0f172a);
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+}

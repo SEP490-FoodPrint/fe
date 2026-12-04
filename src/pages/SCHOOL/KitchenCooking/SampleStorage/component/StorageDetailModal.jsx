@@ -6,7 +6,7 @@ import SampleStorageService from "src/services/SampleStorageService";
 import notice from "src/components/Notice";
 import { storageEditBlock } from "../storageEditLock";
 import InlineError from "src/components/InlineError";
-import { formatSmallQuantity } from "src/utils/quantity";
+import { formatSampleQuantity } from "src/utils/sampleRules";
 import styles from "./StorageDetailModal.module.scss";
 
 const STATUS = {
@@ -156,7 +156,7 @@ export default function StorageDetailModal({ unitId, isOpen, onClose, onEdit }) 
                           </td>
                           <td>{sample.storageLocation || "—"}</td>
                           <td className={styles.right}>
-                            {sample.quantity ? formatSmallQuantity(sample.quantity, sample.unit || "g") : "—"}
+                            {formatSampleQuantity(sample.quantity, sample.unit)}
                           </td>
                         </tr>
                       ))}

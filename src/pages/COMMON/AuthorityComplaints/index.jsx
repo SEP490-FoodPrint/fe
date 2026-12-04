@@ -28,8 +28,8 @@ import AuthorityComplaintService from "src/services/AuthorityComplaintService"
 import {
   complaintTypes,
   formatMealDate,
-  mealLabels,
 } from "src/pages/SCHOOL/MealComplaints/labels"
+import { mealLabel } from "src/utils/schoolMeals"
 import { EvidenceAttachmentList } from "src/components/EvidenceFiles"
 import styles from "./AuthorityComplaints.module.scss"
 
@@ -52,7 +52,7 @@ function OriginalMealComplaintCard({ origin }) {
   const mealText = origin.meal
     ? [
         origin.meal.className,
-        mealLabels[origin.meal.mealType] || origin.meal.mealType,
+        mealLabel(origin.meal.mealType, [], origin.meal.mealName),
         formatMealDate(origin.meal.mealDate),
       ]
         .filter(Boolean)

@@ -10,7 +10,7 @@ import "./style.scss"
 
 const errorMessage = (failure, fallback) => failure?.response?.data?.message || fallback
 
-const toForm = policy => Object.fromEntries(SAMPLE_FIELDS.map(({ name }) => [name, policy[name]]))
+const toForm = policy => Object.fromEntries(SAMPLE_FIELDS.map(({ name }) => [name, policy[name] ?? ""]))
 
 function SamplePolicy() {
   const [saved, setSaved] = useState(null)
@@ -58,8 +58,7 @@ function SamplePolicy() {
       <header>
         <h1>Lưu mẫu thực phẩm</h1>
         <p>
-          Lượng mẫu lưu cho mỗi món trong mỗi mẻ. Món tính theo gam dùng mức gam, món tính theo mililít dùng mức
-          mililít. Mẻ đã lập giữ lượng mẫu cũ.
+          Lượng mẫu cho mỗi món trong mỗi mẻ, theo đơn vị mốc chuẩn của món. Mẻ đã lập giữ lượng mẫu cũ.
         </p>
       </header>
 

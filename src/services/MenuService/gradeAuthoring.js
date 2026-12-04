@@ -3,8 +3,11 @@ import { menuContentKey } from "./listGrades"
 import { menuAppliesToGrade, menuScopeLabel } from "./scope"
 
 export function scheduleCards(schedule) {
-  return (schedule.days || []).flatMap((day) =>
-    ["LUNCH", "AFTERNOON"].flatMap((mealType) => {
+  return (schedule.days || []).flatMap((day) => {
+    const mealTypes = Array.isArray(day.mealOrder) && day.mealOrder.length
+      ? day.mealOrder
+      : Object.keys(day.meals || {});
+    return mealTypes.flatMap((mealType) => {
       const meal = day.meals?.[mealType]
       if (!meal?.dishes?.length) return []
       return [
@@ -18,8 +21,8 @@ export function scheduleCards(schedule) {
           portionGroups: day.portionGroupsByMeal?.[mealType] || [],
         },
       ]
-    }),
-  )
+    })
+  })
 }
 
 export async function loadGradeAuthoringWeek(date, gradeIds) {
@@ -96,7 +99,7 @@ export async function loadGradeAuthoringWeek(date, gradeIds) {
               [
                 gradeId,
                 Object.fromEntries(
-                  ["LUNCH", "AFTERNOON"].map((type) => [
+                  (stored.mealOrder || Object.keys(stored.meals || { LUNCH: {}, AFTERNOON: {} })).map((type) => [
                     type,
                     {
                       dishes: [

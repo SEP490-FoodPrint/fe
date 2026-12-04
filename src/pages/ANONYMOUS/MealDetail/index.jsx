@@ -14,6 +14,7 @@ import { UtensilsCrossed } from "lucide-react";
 
 import SchoolService from "src/services/SchoolService";
 import {
+  getDailyMenuMeals,
   getPublicMealData,
   isPublicMealError,
   pickDefaultGradeId,
@@ -301,9 +302,11 @@ function MealDetail() {
     return result;
   }, [weekStartDateObj, weeklyMenu?.days]);
 
-  // Chuẩn bị món theo từng bữa. Dữ liệu mẫu bổ sung chi tiết theo tên món.
-  const lunchDishes = useMemo(() => (Array.isArray(dailyMenu?.lunch?.dishes) ? dailyMenu.lunch.dishes : []).map(normalizePublicDish), [dailyMenu]);
-  const snackDishes = useMemo(() => (Array.isArray(dailyMenu?.snack?.dishes) ? dailyMenu.snack.dishes : []).map(normalizePublicDish), [dailyMenu]);
+  // Chuẩn bị món theo từng bữa (ưu tiên `dailyMenu.meals` theo thứ tự BE trả).
+  const mealSections = useMemo(
+    () => getDailyMenuMeals(dailyMenu, normalizePublicDish),
+    [dailyMenu],
+  );
 
   const handleOpenDishModal = (dish, mealType, traceDish) => {
     if (!dish) return;
@@ -330,8 +333,9 @@ function MealDetail() {
     );
   };
 
-  const hasMenuContent = Boolean(
-    lunchDishes.length > 0 || snackDishes.length > 0,
+  const hasMenuContent = useMemo(
+    () => mealSections.some((meal) => meal.dishes.length > 0),
+    [mealSections],
   );
   const selectedWeekObj = useMemo(
     () =>
@@ -379,7 +383,7 @@ function MealDetail() {
               onSelectBlock={handleSelectBlock}
             />
 
-            {/* 2. Thực đơn bữa ăn học đường: hiển thị đồng thời Bữa trưa và Bữa xế */}
+            {/* 2. Thực đơn bữa ăn học đường */}
             <section className="mealDishesSection">
               <div className="contentContainer">
                 {!hasMenuContent ? (
@@ -431,8 +435,7 @@ function MealDetail() {
                 ) : (
                   <div className="tableLayoutWrapper">
                     <MealDishesTable
-                      lunchDishes={lunchDishes}
-                      snackDishes={snackDishes}
+                      meals={mealSections}
                       onOpenDishModal={handleOpenDishModal}
                     />
                   </div>

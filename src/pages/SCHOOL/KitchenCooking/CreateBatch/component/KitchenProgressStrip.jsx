@@ -6,12 +6,8 @@ import {
   progressMenuLabel,
   PROGRESS_STATUS_TEXT,
 } from "src/utils/kitchenProgress";
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals";
 import styles from "./KitchenProgressStrip.module.scss";
-
-const MEALS = [
-  { type: "LUNCH", key: "lunch", label: "Bữa trưa", timeKey: "lunch" },
-  { type: "AFTERNOON", key: "afternoon", label: "Bữa xế", timeKey: "afternoon" },
-];
 
 const STATUS_CLASS = {
   NOT_STARTED: "chipIdle",
@@ -24,7 +20,7 @@ const STATUS_CLASS = {
  * Dải tiến độ chế biến hôm nay của mọi khối, theo từng bữa, kèm cảnh báo theo giờ ăn.
  * Bấm chip để chuyển bảng sang đúng khối và bữa.
  */
-export default function KitchenProgressStrip({ progress, mealTimes, selectedMeal, onlyCurrent = false, alertsOnly = false, activeMenuId, onPick, now: fixedNow }) {
+export default function KitchenProgressStrip({ progress, mealTimes, meals = [], selectedMeal, onlyCurrent = false, alertsOnly = false, activeMenuId, onPick, now: fixedNow }) {
   const [tick, setTick] = useState(() => Date.now());
   useEffect(() => {
     if (fixedNow !== undefined) return undefined;
@@ -34,9 +30,20 @@ export default function KitchenProgressStrip({ progress, mealTimes, selectedMeal
   const now = fixedNow ?? tick;
   const menus = progress?.menus || [];
   if (!menus.some((menu) => menu.meals?.length)) return null;
-  const alerts = kitchenProgressAlerts(progress, mealTimes, now);
+  const alerts = kitchenProgressAlerts(progress, mealTimes, now, meals);
   // Chỉ hiện cảnh báo theo giờ ăn; không còn các ô chọn khối.
   if (alertsOnly && !alerts.length) return null;
+
+  const mealCodes = orderMealCodes(
+    menus.flatMap((menu) => (menu.meals || []).map((item) => item.mealType)),
+    meals,
+  );
+  const mealRows = mealCodes.map((code) => ({
+    type: code,
+    key: code,
+    label: mealLabel(code, meals),
+    timeKey: code === "LUNCH" ? "lunch" : code === "AFTERNOON" ? "afternoon" : null,
+  }));
 
   return (
     <section className={styles.strip} aria-label="Tiến độ chế biến các khối hôm nay">
@@ -50,19 +57,19 @@ export default function KitchenProgressStrip({ progress, mealTimes, selectedMeal
           ))}
         </ul>
       )}
-      {!alertsOnly && MEALS.map((meal) => {
+      {!alertsOnly && mealRows.map((meal) => {
         const entries = menus.flatMap((menu) => {
           const found = menu.meals?.find((item) => item.mealType === meal.type);
           return found ? [{ menu, meal: found }] : [];
         });
         if (!entries.length) return null;
-        const current = selectedMeal === meal.key;
+        const current = String(selectedMeal || "").toUpperCase() === meal.type;
         if (onlyCurrent && !current) return null;
         return (
           <div key={meal.type} className={`${styles.row} ${current ? styles.rowCurrent : styles.rowCompact}`}>
             <span className={styles.rowTitle}>
               {meal.label}
-              {mealTimes?.[meal.timeKey] ? ` · ${mealTimes[meal.timeKey]}` : ""}
+              {meal.timeKey && mealTimes?.[meal.timeKey] ? ` · ${mealTimes[meal.timeKey]}` : ""}
             </span>
             <div className={styles.chips}>
               {entries.map(({ menu, meal: item }) => {
@@ -97,6 +104,7 @@ export default function KitchenProgressStrip({ progress, mealTimes, selectedMeal
 KitchenProgressStrip.propTypes = {
   progress: PropTypes.object,
   mealTimes: PropTypes.object,
+  meals: PropTypes.arrayOf(PropTypes.object),
   selectedMeal: PropTypes.string,
   onlyCurrent: PropTypes.bool,
   alertsOnly: PropTypes.bool,

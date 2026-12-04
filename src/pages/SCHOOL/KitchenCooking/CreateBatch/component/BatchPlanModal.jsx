@@ -4,9 +4,10 @@ import { formatSmallQuantity } from "src/utils/quantity"
 import React, { useEffect, useState } from "react";
 import { Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
 import KitchenService from "src/services/KitchenService";
+import { mealLabel } from "src/utils/schoolMeals";
 import styles from "./BatchPlanModal.module.scss";
 
-export default function BatchPlanModal({ open, onClose, dish, onConfirm, submitting = false }) {
+export default function BatchPlanModal({ open, onClose, dish, meals = [], onConfirm, submitting = false }) {
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -34,7 +35,7 @@ export default function BatchPlanModal({ open, onClose, dish, onConfirm, submitt
   return <Dialog open={Boolean(open)} onClose={submitting ? undefined : onClose} fullWidth maxWidth="md" aria-labelledby="batch-plan-title">
     <DialogTitle id="batch-plan-title">Phương án phân lô chế biến</DialogTitle>
     <DialogContent dividers>
-      <p>Phương án cho toàn bộ {String(dish?.mealType).toUpperCase() === "AFTERNOON" ? "bữa xế" : "bữa trưa"}. Xác nhận tạo lô sẽ chuyển các lô sang đang nấu.</p>
+      <p>Phương án cho toàn bộ {(mealLabel(String(dish?.mealType || "").toUpperCase(), meals, dish?.mealName) || "bữa ăn").toLowerCase()}. Xác nhận tạo lô sẽ chuyển các lô sang đang nấu.</p>
       {loading && <p role="status">Đang tính phương án từ tồn kho...</p>}
       <InlineError messages={error} />
       {!loading && !plan && <button type="button" onClick={() => setRevision((n) => n + 1)}>Tải lại phương án</button>}

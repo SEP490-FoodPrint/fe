@@ -11,6 +11,7 @@ import {
 } from "lucide-react"
 import ROUTER from "src/router/ROUTER"
 import KitchenService from "src/services/KitchenService"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
 import {
   adaptCookingBatch,
   canRecordBatchSample,
@@ -44,10 +45,10 @@ const GROUPS = [
   },
 ]
 
-function toTasks(items) {
+function toTasks(items, meals = []) {
   return GROUPS.flatMap(group =>
     items.filter(group.match).map(batch => {
-      const view = adaptCookingBatch(batch)
+      const view = adaptCookingBatch(batch, meals)
       return {
         id: batch.id,
         group,
@@ -60,6 +61,7 @@ function toTasks(items) {
 }
 
 function PendingTasksSection() {
+  const { meals } = useSchoolMeals()
   const [state, setState] = useState({ loading: true, error: false, tasks: [] })
   const [attempt, setAttempt] = useState(0)
   const [filter, setFilter] = useState("")
@@ -79,7 +81,7 @@ function PendingTasksSection() {
           setState({
             loading: false,
             error: false,
-            tasks: toTasks(res.items || []),
+            tasks: toTasks(res.items || [], meals),
           })
       })
       .catch(() => {
@@ -90,7 +92,7 @@ function PendingTasksSection() {
       active = false
       controller.abort()
     }
-  }, [attempt])
+  }, [attempt, meals])
 
   const { loading, error, tasks } = state
   const filtered = filter

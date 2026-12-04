@@ -94,6 +94,7 @@ const CookingMode = lazy(() => import("src/pages/SCHOOL/CookingMode"))
 const KitchenWasteRates = lazy(() => import("src/pages/SCHOOL/KitchenWasteRates"))
 const SamplePolicy = lazy(() => import("src/pages/SCHOOL/SamplePolicy"))
 const SupplyRoundPlan = lazy(() => import("src/pages/SCHOOL/SupplyRoundPlan"))
+const SchoolMeals = lazy(() => import("src/pages/SCHOOL/SchoolMeals"))
 const MealServingTimes = lazy(() => import("src/pages/SCHOOL/MealServingTimes"))
 const AcademicYearConfiguration = lazy(() => import("src/pages/SCHOOL/AcademicYearConfiguration"))
 const MealTraceability = lazy(() => import("src/pages/SCHOOL/MealTraceability"))
@@ -435,6 +436,7 @@ const routes = [
               { path: ROUTER.SCHOOL_CLASS_ASSIGNMENT, element: <LazyWrapper><ClassAssignment /></LazyWrapper> },
               { path: ROUTER.SCHOOL_GRADES, element: <LazyWrapper><SchoolGrades /></LazyWrapper> },
               { path: ROUTER.SCHOOL_COOKING_MODE, element: <LazyWrapper><CookingMode /></LazyWrapper> },
+              { path: ROUTER.SCHOOL_MEALS, element: <LazyWrapper><SchoolMeals /></LazyWrapper> },
               { path: ROUTER.SCHOOL_MEAL_TIMES, element: <LazyWrapper><MealServingTimes /></LazyWrapper> },
               { path: ROUTER.SCHOOL_SAMPLE_POLICY, element: <LazyWrapper><SamplePolicy /></LazyWrapper> },
               { path: ROUTER.SCHOOL_ACADEMIC_YEARS, element: <LazyWrapper><AcademicYearConfiguration /></LazyWrapper> },

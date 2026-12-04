@@ -432,6 +432,7 @@ const IngredientOrderService = {
             fetchAllPages("/ingredients"),
             http
               .get("/v1/daily-meal-portions", {
+                // BE bắt buộc mealType ở /v1/daily-meal-portions; mã "LUNCH" là mã cố định của bữa mặc định dùng để lấy sĩ số lớp toàn trường (không phải nhãn hiển thị).
                 params: { date: queryDate, mealType: "LUNCH" },
                 notifyOnError: false,
                 skipAuthRedirect: true,
@@ -718,8 +719,8 @@ const IngredientOrderService = {
                     base.setUTCDate(base.getUTCDate() + offset);
                     return { date: base.toISOString().slice(0, 10) };
                   }),
-            mealType: "LUNCH",
-            mealTypeLabel: "Bữa trưa",
+            mealType: params?.mealType || m.mealType || "",
+            mealTypeLabel: m.mealName || "",
             targetScope,
             gradeNames,
             isSchoolWide: Boolean(m.isSchoolWide),
@@ -1105,6 +1106,8 @@ const IngredientOrderService = {
         let anyArrived = false;
         let allApproved = true;
         let anyConfirmed = false;
+        let anyRejected = false;
+        let cancelledCount = 0;
 
         const entries = Array.from(groupSupplierMap.values());
         if (entries.length === 0) {
@@ -1146,8 +1149,11 @@ const IngredientOrderService = {
             const d = entry.deliveryItem;
             anyConfirmed = true;
             if (d.status === "IN_TRANSIT") anyInTransit = true;
-            if (d.status === "ARRIVED" || d.status === "INSPECTING")
+            if (["ARRIVED", "INSPECTING", "PENDING_APPROVAL"].includes(d.status))
               anyArrived = true;
+            if (d.status === "REJECTED") anyRejected = true;
+            if (["CANCELLED", "CANCELLED_MEAL"].includes(d.status))
+              cancelledCount++;
             if (
               d.status !== "APPROVED" &&
               d.status !== "RECEIVED" &&
@@ -1199,7 +1205,13 @@ const IngredientOrderService = {
             const normalizedSupStatus =
               rawSupStatus === "ACCEPTED" || rawSupStatus === "CONFIRMED"
                 ? "CONFIRMED"
-                : "CREATED";
+                : rawSupStatus === "CANCELLED"
+                  ? "CANCELLED"
+                  : "CREATED";
+            // Chưa có chuyến giao: lấy trạng thái từ yêu cầu nhập (NCC đã nhận đơn / đã hủy)
+            if (["ACCEPTED", "CONFIRMED", "IN_PROGRESS"].includes(rawSupStatus))
+              anyConfirmed = true;
+            if (rawSupStatus === "CANCELLED") cancelledCount++;
 
             transportsBySupplier[sName] = {
               supplierId: entry.id,
@@ -1219,9 +1231,15 @@ const IngredientOrderService = {
         let masterStatus = "CREATED";
         let masterStatusLabel = "Chờ NCC xác nhận";
 
-        if (allApproved && entries.length > 0) {
+        if (entries.length > 0 && cancelledCount === entries.length) {
+          masterStatus = "CANCELLED";
+          masterStatusLabel = "Đã hủy";
+        } else if (allApproved && entries.length > 0) {
           masterStatus = "APPROVED";
           masterStatusLabel = "4/4 Đã duyệt & Bàn giao bếp";
+        } else if (anyRejected) {
+          masterStatus = "REJECTED";
+          masterStatusLabel = "Bị từ chối / Giao lại";
         } else if (anyArrived) {
           masterStatus = "INSPECTING";
           masterStatusLabel = "Đang kiểm tra 4 bên";

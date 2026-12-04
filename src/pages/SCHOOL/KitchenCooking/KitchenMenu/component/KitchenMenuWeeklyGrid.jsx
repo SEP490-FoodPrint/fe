@@ -6,6 +6,7 @@ import nv from "src/pages/SCHOOL/MenuPlanning/component/MenuListWeeklyVerticalVi
 export default function KitchenMenuWeeklyGrid({
   schoolDays = [],
   mealTypeFilter = "ALL",
+  mealOptions = [],
   todayISO = "",
 }) {
   // Mobile active day tab: 'ALL' or dayOfWeek (1..5)
@@ -70,7 +71,10 @@ export default function KitchenMenuWeeklyGrid({
         {/* Dùng chung lưới của màn Dinh dưỡng: các hàng (đầu ngày, bữa trưa, bữa xế) thẳng hàng giữa 5 ngày */}
         <div
           className={nv.weeklyGrid}
-          style={{ "--menu-grid-rows": mealTypeFilter === "ALL" ? 3 : 2 }}
+          style={{
+            "--menu-grid-rows":
+              mealTypeFilter === "ALL" ? mealOptions.length + 1 : 2,
+          }}
         >
           {schoolDays.map((day) => {
             const isToday = day.dateISO === todayISO
@@ -89,6 +93,7 @@ export default function KitchenMenuWeeklyGrid({
                   dayData={day}
                   isToday={isToday}
                   mealTypeFilter={mealTypeFilter}
+                  mealOptions={mealOptions}
                 />
               </div>
             )

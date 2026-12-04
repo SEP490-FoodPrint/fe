@@ -2,6 +2,8 @@
 // rồi mở hộp thoại in của trình duyệt (chọn "Lưu dưới dạng PDF"). Chữ trong PDF là văn bản thật,
 // hiển thị đúng tiếng Việt, không cần thư viện tạo PDF.
 
+import { mealLabel, orderMealCodes } from "./schoolMeals.js"
+
 const escapeHtml = (value) =>
   String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -76,10 +78,37 @@ const dishList = (dishes) =>
         .join("")}</ul>`
     : `<span class="empty">—</span>`
 
-function menuPage({ menu, school, week }) {
+function dayMealsForPdf(day, schoolMeals = []) {
+  if (Array.isArray(day?.meals)) {
+    const ordered = orderMealCodes(day.meals.map((m) => m?.mealType), schoolMeals)
+    return ordered.map((code) => {
+      const entry = day.meals.find((m) => m?.mealType === code) || {}
+      return {
+        mealType: code,
+        label: mealLabel(code, schoolMeals, entry.mealName),
+        dishes: entry.dishes || [],
+      }
+    })
+  }
+  const items = [{ mealType: "LUNCH", label: mealLabel("LUNCH", schoolMeals), dishes: day?.lunch || [] }]
+  if (day?.snack !== undefined) {
+    items.push({ mealType: "AFTERNOON", label: mealLabel("AFTERNOON", schoolMeals), dishes: day.snack || [] })
+  }
+  return items
+}
+
+function menuPage({ menu, school, week, schoolMeals = [] }) {
   const status = STATUS[menu.status] || STATUS.PENDING_APPROVAL
   const days = menu.days || []
-  const hasSnack = days.some((day) => day.snack?.length)
+  const mealColumns = days.map((day) => dayMealsForPdf(day, schoolMeals))
+  const orderedMealCodes = orderMealCodes(
+    mealColumns.flatMap((items) =>
+      items.filter((item) => item.dishes?.length || item.mealType === "LUNCH").map((item) => item.mealType),
+    ),
+    schoolMeals,
+  )
+  const mealCount = Math.max(orderedMealCodes.length, 1)
+  const hasSnack = mealCount > 1
   const totalPortions = days.reduce((sum, day) => sum + (Number(day.portions) || 0), 0)
   const weekTitle = week.weekNumber ? `Tuần ${week.weekNumber}` : "Thực đơn tuần"
   const range = week.weekStartDate ? `${formatPdfDate(week.weekStartDate)} – ${formatPdfDate(week.weekEndDate)}` : ""
@@ -88,25 +117,33 @@ function menuPage({ menu, school, week }) {
     : `<div class="logo logo-fallback">${escapeHtml(initials(school.name))}</div>`
   const contact = [school.address, school.phone && `ĐT: ${school.phone}`, school.email].filter(Boolean)
   const dayCards = days
-    .map((day) => {
+    .map((day, dayIndex) => {
       const label = pdfDayLabel(day.date)
       const weekday = day.shortLabel || label.weekday
+      const dayItems = mealColumns[dayIndex] || []
+      const bandsHtml = orderedMealCodes
+        .map((code) => {
+          const item = dayItems.find((entry) => entry.mealType === code) || {
+            mealType: code,
+            label: mealLabel(code, schoolMeals),
+            dishes: [],
+          }
+          const bandClass = code === "LUNCH" ? "meal-lunch" : "meal-snack"
+          return `<div class="meal-band ${bandClass}">${escapeHtml(item.label)}</div><div class="meal-body">${dishList(item.dishes)}</div>`
+        })
+        .join("")
       return `
       <article class="day">
         <div class="day-head">
           <div class="weekday">${escapeHtml(weekday)}</div>
           <div class="date">${escapeHtml(label.date)}</div>
         </div>
-        <div class="meal-band meal-lunch">Bữa trưa</div>
-        <div class="meal-body">${dishList(day.lunch)}</div>
-        ${
-          hasSnack
-            ? `<div class="meal-band meal-snack">Bữa xế</div><div class="meal-body">${dishList(day.snack)}</div>`
-            : ""
-        }
+        ${bandsHtml}
       </article>`
     })
     .join("")
+
+  const gridTemplateRows = `auto ${orderedMealCodes.map(() => "auto auto").join(" ")}`
 
   return `
   <section class="page">
@@ -133,7 +170,7 @@ function menuPage({ menu, school, week }) {
       <div><span>Tổng số suất</span><strong>${totalPortions.toLocaleString("vi-VN")} suất</strong></div>
     </div>
 
-    <div class="days ${hasSnack ? "with-snack" : ""}" style="grid-template-columns: repeat(${Math.max(days.length, 1)}, 1fr)">${dayCards}</div>
+    <div class="days ${hasSnack ? "with-snack" : ""}" style="grid-template-columns: repeat(${Math.max(days.length, 1)}, 1fr); grid-template-rows: ${gridTemplateRows}">${dayCards}</div>
 
     <footer class="signs">
       <div>
@@ -227,14 +264,14 @@ export const scopeStyles = (css, scope = SCOPE) =>
 const STYLES = scopeStyles(RAW_STYLES)
 
 /** Phần thân để in: các trang thực đơn trong khung .fp-menu-pdf. */
-export function buildMenuPdfBody({ school = {}, week = {}, menus = [] }) {
-  return `<div class="fp-menu-pdf">${menus.map((menu) => menuPage({ menu, school, week })).join("")}</div>`
+export function buildMenuPdfBody({ school = {}, week = {}, menus = [], schoolMeals = [] }) {
+  return `<div class="fp-menu-pdf">${menus.map((menu) => menuPage({ menu, school, week, schoolMeals })).join("")}</div>`
 }
 
 /** Tài liệu HTML hoàn chỉnh (xem thử / kiểm thử). */
-export function buildMenuPdfHtml({ school = {}, week = {}, menus = [] }) {
+export function buildMenuPdfHtml({ school = {}, week = {}, menus = [], schoolMeals = [] }) {
   const title = menuPdfTitle(week)
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>${escapeHtml(title)}</title><style>${PAGE_RULE}${STYLES}</style></head><body style="margin:0">${buildMenuPdfBody({ school, week, menus })}</body></html>`
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><title>${escapeHtml(title)}</title><style>${PAGE_RULE}${STYLES}</style></head><body style="margin:0">${buildMenuPdfBody({ school, week, menus, schoolMeals })}</body></html>`
 }
 
 /** Tên file PDF gợi ý: "Thuc-don-tuan-12_23-11-2026" */
@@ -249,11 +286,11 @@ export function menuPdfTitle(week = {}) {
  * lề giấy 0 để trình duyệt không in ngày giờ / tên file / đường dẫn. Tên tài liệu dùng làm tên file PDF.
  * Chờ ảnh logo tải tối đa 3 giây.
  */
-export function printMenuPdf({ school = {}, week = {}, menus = [] }) {
+export function printMenuPdf({ school = {}, week = {}, menus = [], schoolMeals = [] }) {
   const root = document.createElement("div")
   root.className = "fp-menu-pdf-root"
   root.setAttribute("aria-hidden", "true")
-  root.innerHTML = buildMenuPdfBody({ school, week, menus })
+  root.innerHTML = buildMenuPdfBody({ school, week, menus, schoolMeals })
   const style = document.createElement("style")
   style.textContent = `
     ${PAGE_RULE}

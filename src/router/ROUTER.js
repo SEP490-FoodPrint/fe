@@ -122,6 +122,7 @@ const ROUTER = {
   SCHOOL_CLASS_ASSIGNMENT: "/school/class-assignment",   // BGH phân công GVCN
   SCHOOL_GRADES: "/school/grades",
   SCHOOL_COOKING_MODE: "/school/cooking-mode",             // BGH cấu hình chế độ nấu
+  SCHOOL_MEALS: "/school/meals",
   SCHOOL_MEAL_TIMES: "/school/meal-serving-times",          // BGH cấu hình giờ phục vụ
   SCHOOL_SAMPLE_POLICY: "/school/sample-policy",            // BGH cấu hình lượng lưu mẫu
   SCHOOL_SUPPLY_ROUND_PLAN: "/school/supply-round-plan",

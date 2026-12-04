@@ -1,18 +1,17 @@
 import React, { useRef } from "react";
-import { Alert } from "@mui/material";
+import { Alert, Button } from "@mui/material";
 import { Plus, Trash2 } from "lucide-react";
 import dishStyles from "../index.module.scss";
 
-/** Đơn vị được phép cho mốc chuẩn của món. */
-export const DISH_STANDARD_UNITS = ["g", "ml"];
+import { NO_DATA_TEXT } from "src/constants/ui";
+import { standardThreshold, standardQuantityIssue, validQuantity } from "./dishStandardRules";
 
-const QUANTITY_PATTERN = /^(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?$/;
-
-/** Số dương, tối đa 3 chữ số thập phân (khớp validation BE). */
-export function validQuantity(value) {
-  const text = String(value ?? "").trim();
-  return QUANTITY_PATTERN.test(text) && Number(text) > 0;
-}
+const UNIT_GROUPS = {
+  MASS: "Khối lượng",
+  VOLUME: "Thể tích",
+  COUNT: "Đếm",
+  OTHER: "Khác",
+};
 
 /** Lỗi đầu tiên của công thức, hoặc chuỗi rỗng khi hợp lệ. */
 export function recipeLinesIssue(lines) {
@@ -32,42 +31,6 @@ export function validRecipeLines(lines) {
   return !recipeLinesIssue(lines);
 }
 
-const normalizeUnit = (unit) => String(unit || "").trim().toLowerCase();
-
-/** Làm tròn 3 chữ số để tránh sai số dấu phẩy động khi cộng. */
-const round3 = (value) => Math.round(value * 1000) / 1000;
-
-/**
- * Ngưỡng mốc chuẩn (khớp FR-004 ở BE). S = tổng mọi dòng (nguyên liệu chính và gia vị)
- * cùng đơn vị mốc chuẩn, không quy đổi đơn vị.
- * Trả về { total, strict } hoặc null khi không có dòng cùng đơn vị (chỉ cần > 0).
- */
-export function standardThreshold(lines, standardUnit) {
-  const unit = normalizeUnit(standardUnit);
-  const same = lines.filter((line) => normalizeUnit(line.unit) === unit);
-  if (!same.length) return null;
-  const total = round3(
-    same.reduce((sum, line) => sum + (Number(line.requiredQuantity) || 0), 0),
-  );
-  return { total, strict: same.length !== lines.length };
-}
-
-/** Thông báo lỗi của mốc chuẩn, hoặc "" nếu hợp lệ. */
-export function standardQuantityIssue(lines, standardQuantity, standardUnit) {
-  if (!DISH_STANDARD_UNITS.includes(normalizeUnit(standardUnit)))
-    return "Mốc chuẩn chỉ dùng g hoặc ml.";
-  if (!validQuantity(standardQuantity))
-    return "Mốc chuẩn phải dương, tối đa 3 chữ số thập phân.";
-  const threshold = standardThreshold(lines, standardUnit);
-  if (!threshold) return "";
-  const value = Number(standardQuantity);
-  if (threshold.strict ? value > threshold.total : value >= threshold.total)
-    return "";
-  return threshold.strict
-    ? `Mốc chuẩn phải lớn hơn ${threshold.total} ${standardUnit} (tổng nguyên liệu và gia vị cùng đơn vị, món còn nguyên liệu dùng đơn vị khác).`
-    : `Mốc chuẩn phải lớn hơn hoặc bằng ${threshold.total} ${standardUnit} (tổng nguyên liệu và gia vị cùng đơn vị).`;
-}
-
 /** Payload khẩu phần theo khối gửi lên BE. */
 export function gradePortionPayload(profiles) {
   return profiles.map(({ gradeId, portionQuantity }) => ({
@@ -85,6 +48,12 @@ export default function GradeRecipeFields({
   standardQuantity,
   standardUnit,
   standardLocked = false,
+  standardUnitGroup,
+  savedStandardUnit,
+  units,
+  unitLoading,
+  unitError,
+  retryUnits,
   onStandardChange,
   lines = [],
   savedProfiles = [],
@@ -92,11 +61,14 @@ export default function GradeRecipeFields({
 }) {
   const rowSeq = useRef(0);
   const nextRowKey = () => `grade-row-${++rowSeq.current}`;
-  const threshold = standardThreshold(lines, standardUnit);
+  const activeUnits = units.filter(unit => unit.status === "ACTIVE");
+  const showSavedUnit = savedStandardUnit &&
+    !activeUnits.some(unit => unit.symbol === savedStandardUnit);
+  const threshold = standardThreshold(lines, standardUnit, standardUnitGroup, units);
   const standardIssue =
-    String(standardQuantity ?? "").trim() === ""
+    !standardUnit || String(standardQuantity ?? "").trim() === ""
       ? ""
-      : standardQuantityIssue(lines, standardQuantity, standardUnit);
+      : standardQuantityIssue(lines, standardQuantity, standardUnit, standardUnitGroup, units);
   const gradeName = (gradeId) =>
     grades.find((grade) => grade.id === gradeId)?.name || "Khối";
   const savedPortion = (gradeId) =>
@@ -150,13 +122,13 @@ export default function GradeRecipeFields({
       <div className={dishStyles.formDishInfoRow}>
         <div>
           <label className={dishStyles.formLabel} htmlFor="dish-standard-qty">
-            Khối lượng mốc chuẩn
+            Lượng mốc chuẩn
           </label>
           <input
             id="dish-standard-qty"
             type="number"
-            min="0"
-            step="0.01"
+            min="0.001"
+            step="0.001"
             inputMode="decimal"
             className={dishStyles.formInput}
             placeholder="Ví dụ: 100"
@@ -177,26 +149,45 @@ export default function GradeRecipeFields({
             id="dish-standard-unit"
             className={dishStyles.formSelect}
             value={standardUnit}
-            disabled={disabled || standardLocked}
+            disabled={disabled || standardLocked || unitLoading || Boolean(unitError)}
             onChange={(event) =>
               onStandardChange({ standardUnit: event.target.value })
             }
           >
-            {DISH_STANDARD_UNITS.map((unit) => (
-              <option key={unit} value={unit}>
-                {unit}
-              </option>
-            ))}
+            <option value="" disabled>Chọn đơn vị</option>
+            {showSavedUnit && (
+              <option value={savedStandardUnit}>{savedStandardUnit} · đã ngừng dùng</option>
+            )}
+            {!unitLoading && !unitError && Object.entries(UNIT_GROUPS).map(([group, label]) => {
+              const options = activeUnits.filter(unit => unit.group === group);
+              if (!options.length) return null;
+              return (
+                <optgroup key={group} label={label}>
+                  {options.map(unit => (
+                    <option key={unit.id} value={unit.symbol}>{unit.symbol}</option>
+                  ))}
+                </optgroup>
+              );
+            })}
           </select>
         </div>
       </div>
-      <span className={dishStyles.sectionHint}>
-        {standardLocked
-          ? `Mọi nguyên liệu và gia vị cùng dùng ${standardUnit} nên mốc chuẩn tự lấy bằng tổng định lượng (${standardQuantity || 0} ${standardUnit}).`
-          : threshold
-          ? `Tổng nguyên liệu và gia vị dùng ${standardUnit}: ${threshold.total} ${standardUnit}. Mốc chuẩn phải ${threshold.strict ? "lớn hơn" : "lớn hơn hoặc bằng"} ${threshold.total} ${standardUnit}.`
-          : `Chưa có nguyên liệu nào dùng ${standardUnit}; mốc chuẩn chỉ cần lớn hơn 0.`}
-      </span>
+      {unitLoading && <span role="status">Đang tải danh mục đơn vị…</span>}
+      {unitError && (
+        <Alert severity="error" action={<Button onClick={retryUnits}>Thử lại</Button>}>
+          {unitError}
+        </Alert>
+      )}
+      {!unitLoading && !unitError && !activeUnits.length && <span>{NO_DATA_TEXT}</span>}
+      {standardUnit && !unitLoading && !unitError && (
+        <span className={dishStyles.sectionHint}>
+          {standardLocked
+            ? "Mốc chuẩn tự lấy bằng tổng định lượng vì mọi dòng cùng đơn vị."
+            : threshold
+            ? `Mốc chuẩn phải ${threshold.comparison} ${threshold.total} ${standardUnit} (tổng nguyên liệu và gia vị cùng đơn vị).`
+            : `Chưa có dòng nào dùng ${standardUnit}. Mốc chuẩn chỉ cần lớn hơn 0.`}
+        </span>
+      )}
       {standardIssue && <Alert severity="warning">{standardIssue}</Alert>}
 
       <div className={dishStyles.sectionHeaderRow}>
@@ -205,9 +196,8 @@ export default function GradeRecipeFields({
             Khẩu phần theo khối <span className={dishStyles.required}>*</span>
           </label>
           <span className={dishStyles.sectionHint}>
-            Mỗi dòng chọn 1 khối và nhập khối lượng 1 suất ({standardUnit});
-            định lượng nguyên liệu g/ml được tính theo tỉ lệ với mốc chuẩn, đơn
-            vị đếm (quả, hộp…) giữ nguyên
+            Mỗi dòng chọn một khối và nhập khẩu phần cho một suất.
+            Định lượng của mọi nguyên liệu và gia vị được tính theo tỉ lệ khẩu phần so với mốc chuẩn.
           </span>
         </div>
       </div>
@@ -219,7 +209,7 @@ export default function GradeRecipeFields({
         <div className={dishStyles.gradePortionList}>
           <div className={dishStyles.gradePortionHead} aria-hidden="true">
             <span>Khối</span>
-            <span>Khẩu phần ({standardUnit}/suất)</span>
+            <span>Khẩu phần{standardUnit && ` (${standardUnit}/suất)`}</span>
             <span />
           </div>
           {rows.map((row, index) => {
@@ -259,8 +249,8 @@ export default function GradeRecipeFields({
                 </select>
                 <input
                   type="number"
-                  min="0"
-                  step="0.01"
+                  min="0.001"
+                  step="0.001"
                   inputMode="decimal"
                   aria-label={`Khẩu phần ${row.gradeId ? gradeName(row.gradeId) : `dòng ${index + 1}`}`}
                   className={dishStyles.formInput}
