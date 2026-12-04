@@ -12,6 +12,7 @@ import CatalogTable from "./component/CatalogTable"
 import CatalogPagination from "./component/CatalogPagination"
 
 import StockAlertPanel from "src/components/StockAlertPanel"
+import { ToolbarRow } from "src/components/ListToolbar"
 import styles from "./index.module.scss"
 
 const PAGE_SIZE = 10
@@ -69,12 +70,13 @@ export default function IngredientCatalog() {
 
   // Lọc dữ liệu
   const filteredCatalog = useMemo(() => {
+    const kw = filters.search.trim().toLowerCase()
     return catalog.filter(it => {
       const matchSearch =
-        !filters.search ||
-        it.name.toLowerCase().includes(filters.search.toLowerCase()) ||
-        it.category.toLowerCase().includes(filters.search.toLowerCase()) ||
-        it.supplierName.toLowerCase().includes(filters.search.toLowerCase())
+        !kw ||
+        String(it.name || "").toLowerCase().includes(kw) ||
+        String(it.category || "").toLowerCase().includes(kw) ||
+        String(it.supplierName || "").toLowerCase().includes(kw)
 
       const matchHandling = matchesHandlingFilter(it, filters.handlingType)
 
@@ -105,24 +107,29 @@ export default function IngredientCatalog() {
 
   return (
     <Box className={styles.pageContainer}>
-      {/* 1. Header */}
-      <CatalogHeader />
+      {/* 1. Tiêu đề */}
+      <CatalogHeader suppliersCount={stats.suppliersCount || 0} />
 
       {/* Cảnh báo đồ lưu kho cần nhập thêm */}
       <StockAlertPanel />
 
-      {/* 2. Thẻ thống kê 4 nhóm */}
-      <CatalogStatsRail
-        stats={stats}
-        activeFilter={filters.handlingType}
-        onFilterHandlingType={val => handleFilterChange("handlingType", val)}
-      />
-
-      {/* 3. Bộ lọc & Tìm kiếm */}
-      <CatalogFilterStrip
-        filters={filters}
-        onFilterChange={handleFilterChange}
-        suppliers={suppliers}
+      {/* 2. Một hàng lọc: phân loại kho (kèm số) bên trái; tìm kiếm, NCC bên phải */}
+      <ToolbarRow
+        divider
+        left={
+          <CatalogStatsRail
+            stats={stats}
+            activeFilter={filters.handlingType}
+            onFilterHandlingType={val => handleFilterChange("handlingType", val)}
+          />
+        }
+        right={
+          <CatalogFilterStrip
+            filters={filters}
+            onFilterChange={handleFilterChange}
+            suppliers={suppliers}
+          />
+        }
       />
 
       {!loading && <InlineError messages={loadError} onRetry={fetchData} />}

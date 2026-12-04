@@ -1,66 +1,37 @@
 import React from "react"
 import PropTypes from "prop-types"
-import { Box, TextField, MenuItem, InputAdornment } from "@mui/material"
+import { InputAdornment, TextField } from "@mui/material"
 import { Search } from "lucide-react"
-import styles from "./CatalogFilterStrip.module.scss"
+import { InlineSelect, listToolbarStyles } from "src/components/ListToolbar"
 
-export default function CatalogFilterStrip({
-  filters,
-  onFilterChange,
-  suppliers = [],
-}) {
+/** Tìm kiếm và lọc NCC (phân loại kho lọc bằng các nút ở CatalogStatsRail). */
+export default function CatalogFilterStrip({ filters, onFilterChange, suppliers = [] }) {
   return (
-    <Box className={styles.filterBar}>
-      <Box className={styles.filterInputs}>
-        <TextField
-          size="small"
-          placeholder="Tìm theo tên nguyên liệu, danh mục hoặc nhà cung cấp..."
-          value={filters.search}
-          onChange={e => onFilterChange("search", e.target.value)}
-          className={styles.searchInput}
-          slotProps={{
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Search size={18} className={styles.searchIcon} />
-                </InputAdornment>
-              ),
-            },
-          }}
-        />
-
-        <TextField
-          select
-          size="small"
-          label="Phân loại kho"
-          value={filters.handlingType}
-          onChange={e => onFilterChange("handlingType", e.target.value)}
-          className={styles.selectInput}
-        >
-          <MenuItem value="all">Tất cả phân loại</MenuItem>
-          <MenuItem value="DIRECT_USE">Tươi sống (Dùng trong ngày)</MenuItem>
-          <MenuItem value="DRY_STOCK">Kho khô (Lưu kho dài ngày)</MenuItem>
-          <MenuItem value="DRY_STOCK:DRY_GOODS">Kho khô – Đồ khô</MenuItem>
-          <MenuItem value="DRY_STOCK:SEASONING">Kho khô – Gia vị</MenuItem>
-        </TextField>
-
-        <TextField
-          select
-          size="small"
-          label="Nhà cung cấp"
-          value={filters.supplierId}
-          onChange={e => onFilterChange("supplierId", e.target.value)}
-          className={styles.selectInput}
-        >
-          <MenuItem value="all">Tất cả nhà cung cấp</MenuItem>
-          {suppliers.map(sup => (
-            <MenuItem key={sup.id} value={sup.id}>
-              {sup.name}
-            </MenuItem>
-          ))}
-        </TextField>
-      </Box>
-    </Box>
+    <>
+      <TextField
+        size="small"
+        placeholder="Tìm nguyên liệu, danh mục, NCC..."
+        value={filters.search}
+        onChange={e => onFilterChange("search", e.target.value)}
+        className={listToolbarStyles.search}
+        slotProps={{
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <Search size={16} color="#94a3b8" />
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+      <InlineSelect
+        name="NCC"
+        value={filters.supplierId || "all"}
+        options={[{ value: "all", label: "Tất cả" }, ...suppliers.map(sup => ({ value: sup.id, label: sup.name }))]}
+        onChange={value => onFilterChange("supplierId", value)}
+        minWidth={160}
+      />
+    </>
   )
 }
 

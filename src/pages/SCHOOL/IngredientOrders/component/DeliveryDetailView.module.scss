@@ -583,3 +583,121 @@
     background-color: #f8fafc;
   }
 }
+
+// ===== Giao diện gọn (dùng chung kiểu với ListToolbar) =====
+
+// Dòng thông tin dưới tiêu đề: Đợt · Ngày giao · Áp dụng
+.metaLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 2px;
+  padding-left: 52px;
+  color: var(--text-secondary, #64748b);
+  font-size: 0.875rem;
+
+  strong {
+    color: var(--text-primary, #0f172a);
+    font-weight: 600;
+  }
+}
+
+.batch1Tag,
+.batch2Tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.batch1Tag {
+  background-color: #e6f4ea;
+  color: #1e7e34;
+}
+
+.batch2Tag {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.cleanTable {
+  :global(.MuiTableCell-root) {
+    padding: 12px 14px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 0.875rem;
+    vertical-align: middle;
+  }
+
+  :global(.MuiTableCell-head) {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    background-color: #f8fafc;
+    border-bottom: 1px solid var(--border-color, #e2e8f0);
+    color: var(--text-secondary, #64748b);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  :global(.MuiTableBody-root .MuiTableRow-root:last-child .MuiTableCell-root) {
+    border-bottom: none;
+  }
+}
+
+.itemsGrid {
+  table-layout: fixed;
+  min-width: 860px;
+}
+
+.strongCell {
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+  overflow-wrap: anywhere;
+}
+
+.mutedCell {
+  color: #94a3b8;
+}
+
+.qtyCell {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.statusLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dotOk {
+  background-color: #16a34a;
+}
+
+.dotBad {
+  background-color: #dc2626;
+}
+
+.dotWait {
+  background-color: #f59e0b;
+}
+
+.qrBtn {
+  text-transform: none;
+  font-weight: 600;
+  color: #059669;
+  border-radius: 999px;
+  padding: 2px 10px;
+
+  &:hover {
+    background-color: #f0fdf4;
+  }
+}

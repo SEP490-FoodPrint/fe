@@ -29,6 +29,29 @@ import {
 } from "lucide-react"
 import styles from "./DeliveryTable.module.scss"
 
+// Nhãn tiếng Việt cho mọi trạng thái phiếu/chuyến giao (không hiện mã tiếng Anh)
+const STATUS_VI = {
+  DRAFT: "Chờ NCC xác nhận",
+  SENT: "Chờ NCC xác nhận",
+  PENDING: "Chờ NCC xác nhận",
+  CREATED: "Chờ NCC xác nhận",
+  ACCEPTED: "NCC đã xác nhận",
+  CONFIRMED: "NCC đã xác nhận",
+  IN_PROGRESS: "NCC đã xác nhận",
+  PREPARING: "NCC đang chuẩn bị",
+  IN_TRANSIT: "Đang giao",
+  ARRIVED: "Đã tới trường",
+  INSPECTING: "Đang kiểm tra",
+  PENDING_APPROVAL: "Đang kiểm tra",
+  APPROVED: "Đã duyệt",
+  RECEIVED: "Đã nhận hàng",
+  COMPLETED: "Đã hoàn tất",
+  REJECTED: "Bị từ chối",
+  CANCELLED: "Đã hủy",
+  CANCELLED_MEAL: "Đã hủy bữa",
+}
+
+
 // Helper format ngày theo chuẩn Việt Nam DD/MM/YYYY
 const formatDateVN = (dateInput) => {
   if (!dateInput) return "";
@@ -207,7 +230,16 @@ export default function DeliveryTable({
             />
           )
         }
-        return <Chip label={item.statusLabel || item.status} size="small" />
+        return (
+          <Chip
+            label={
+              item.statusLabel ||
+              STATUS_VI[String(item.status || "").toUpperCase()] ||
+              "Chưa rõ trạng thái"
+            }
+            size="small"
+          />
+        )
       }
     }
   }

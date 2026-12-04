@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Alert, Button, MenuItem, Skeleton, TextField } from "@mui/material"
+import { Alert, Button, Skeleton, TextField } from "@mui/material"
+import { PackagePlus } from "lucide-react"
+import { FilterPills, PageTitleBar, ToolbarRow, listToolbarStyles } from "src/components/ListToolbar"
 import SupplyRoundService from "src/services/SupplyRoundService"
 import notice from "src/components/Notice"
 import RoundPlanDetails from "./component/RoundPlanDetails"
@@ -104,14 +106,33 @@ export default function SupplyRoundPlan() {
   const current = round?.date === date && String(round.batchNo) === batchNo ? round : null
   return (
     <section className="supply-round-plan">
-      <h1>Bổ sung nguyên liệu lưu mẫu</h1>
-      <div className="supply-round-plan__filters">
-        <TextField type="date" label="Ngày giao" size="small" value={date} disabled={Boolean(working)} onChange={event => setDate(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-        <TextField select label="Đợt giao" size="small" value={batchNo} disabled={Boolean(working)} onChange={event => setBatchNo(event.target.value)}>
-          <MenuItem value="1">Đợt 1</MenuItem>
-          <MenuItem value="2">Đợt 2</MenuItem>
-        </TextField>
-      </div>
+      <PageTitleBar icon={<PackagePlus size={20} />} title="Bổ sung nguyên liệu lưu mẫu" />
+      <ToolbarRow
+        divider
+        left={
+          <FilterPills
+            ariaLabel="Đợt giao"
+            value={batchNo}
+            onChange={value => !working && setBatchNo(value)}
+            items={[
+              { id: "1", label: "Đợt 1" },
+              { id: "2", label: "Đợt 2" },
+            ]}
+          />
+        }
+        right={
+          <TextField
+            type="date"
+            size="small"
+            value={date}
+            disabled={Boolean(working)}
+            onChange={event => event.target.value && setDate(event.target.value)}
+            className={listToolbarStyles.search}
+            sx={{ minWidth: 170 }}
+            slotProps={{ htmlInput: { "aria-label": "Ngày giao" } }}
+          />
+        }
+      />
       {!date && <Alert severity="info">Chọn ngày giao để xem kế hoạch.</Alert>}
       {date && loading && <Skeleton variant="rounded" height={160} />}
       {date && !loading && error && <Alert severity="error" action={<Button onClick={() => setReload(value => value + 1)}>Tải lại</Button>}>{error}</Alert>}

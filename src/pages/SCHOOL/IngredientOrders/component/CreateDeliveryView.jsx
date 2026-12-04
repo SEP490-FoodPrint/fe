@@ -51,8 +51,7 @@ import {
   Eye,
   X,
   ChevronDown,
-  ChevronUp,
-  Layers,
+  ChevronUp,
 } from "lucide-react";
 import IngredientOrderService from "src/services/IngredientOrderService";
 import MenuService from "src/services/MenuService";
@@ -60,6 +59,11 @@ import useSchoolMeals from "src/hooks/useSchoolMeals";
 import { mealLabel as resolveMealLabel, orderMealCodes } from "src/utils/schoolMeals";
 import FoodPrintLoading from "src/components/FoodPrintLoading";
 import notice from "src/components/Notice";
+import {
+  PageTitleBar,
+  Section,
+  listToolbarStyles as lt,
+} from "src/components/ListToolbar"
 import styles from "./CreateDeliveryView.module.scss";
 
 /**
@@ -265,7 +269,7 @@ export default function CreateDeliveryView({
   deliveries = [],
   initialDate,
   onBack,
-  onSubmitBatch1,
+  onOpenWeekly,
   onSubmitBatch2,
 }) {
   const { meals } = useSchoolMeals();
@@ -1195,107 +1199,6 @@ export default function CreateDeliveryView({
     );
   };
 
-  // Submit Đợt 1 (Chuyên biệt thực phẩm tươi sống trong ngày)
-  const handleSubmitBatch1 = async () => {
-    if (demandError) {
-      notice({ msg: demandError, isSuccess: false });
-      return;
-    }
-    if (dateError) {
-      notice({
-        msg: dateError,
-        isSuccess: false,
-      });
-      return;
-    }
-    if (!hasMenusInWeek || !activeMenus || activeMenus.length === 0) {
-      notice({
-        msg: "Tuần này chưa có thực đơn được duyệt.",
-        isSuccess: false,
-      });
-      return;
-    }
-    if (!isOrderAllowed) {
-      notice({
-        msg: `Còn ${menuCompleteness.missingGrades.length} khối chưa có thực đơn duyệt: ${shortList(menuCompleteness.missingGrades)}`,
-        isSuccess: false,
-      });
-      return;
-    }
-    // Nguyên liệu làm tròn xuống còn 0 không đặt ở Đợt 1; toàn bộ đã chuyển sang Đợt 2.
-    const batch1Items = itemsState.filter(
-      (it) => !(it.fromServerDemand && Number(it.batchQty) === 0),
-    );
-    if (batch1Items.length === 0) {
-      notice({
-        msg: "Chưa có nguyên liệu để đặt.",
-        isSuccess: false,
-      });
-      return;
-    }
-    const invalidItem = batch1Items.find(
-      (item) =>
-        quantityError(item.batchQty) ||
-        (mode === "BATCH_1" && quantityError(item.standardQtyInput)),
-    );
-    if (invalidItem) {
-      notice({
-        msg: `${invalidItem.name}: số lượng phải lớn hơn 0, tối đa 3 số lẻ`,
-        isSuccess: false,
-      });
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await onSubmitBatch1({
-        menuId: activeMenus[0].id,
-        menuIds: activeMenus.map((m) => m.id),
-        menus: activeMenus,
-        menusSummary: activeMenus.map((m) => ({
-          id: m.id,
-          name: m.name,
-          title: m.title,
-          targetScope: m.targetScope,
-          maxPortions: m.maxPortions,
-        })),
-        plannedPortions: totalBatch1Portions,
-        maxPortions: totalMaxPortions,
-        targetScope: activeMenus
-          .map((m) => m.targetScope)
-          .filter(Boolean)
-          .join(" & "),
-        orderDate,
-        note,
-        items: batch1Items.map((it) => ({
-          ingredientEntryId: it.ingredientEntryId || it.id,
-          ingredientId: it.ingredientId || it.id,
-          ingredientName: it.name,
-          handlingType: it.handlingType || "DIRECT_USE",
-          unit: it.unit,
-          qtyPerPortion: it.qtyPerPortion || 0,
-          standardQty: it.standardQty || 0,
-          orderedQty: it.batchQty,
-          supplierId: it.supplierId,
-          supplierName: it.supplierName,
-          isCustomized: it.isCustomized || false,
-          defaultQtyPerPortion: it.defaultQtyPerPortion,
-          breakdown: it.breakdown || null,
-        })),
-      });
-    } catch (error) {
-      // Ví dụ: nguyên liệu không có trong danh mục trường hoặc trùng tên nhiều NCC; không đơn nào được tạo.
-      notice({
-        msg:
-          error?.response?.data?.message ||
-          error?.message ||
-          "Không tạo được đơn đặt hàng.",
-        isSuccess: false,
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   // Submit Đợt 2
   const handleSubmitBatch2 = async () => {
     if (batch2NotNeeded) {
@@ -1392,32 +1295,27 @@ export default function CreateDeliveryView({
           {demandError}
         </Alert>
       )}
-      {/* 1. Header Navigation */}
-      <Box className={styles.navHeader}>
-        <Box className={styles.navLeft}>
-          <Button
-            startIcon={<ArrowLeft size={18} />}
-            onClick={onBack}
-            className={styles.backBtn}
-            variant="outlined"
-          >
-            Quay lại danh sách
-          </Button>
-
-          <Box className={styles.titleInfo}>
-            <Box className={styles.titleWithIcon}>
-              <Typography variant="h5" className={styles.mainTitle}>
-                {mode === "BATCH_1" && "Tạo Yêu Cầu Mua Hàng Đợt 1"}
-                {mode === "BATCH_2" && "Tạo Đơn Giao Hàng Đợt 2"}
-                {mode === "COMPLETED" && "Trạng Thái Đơn Hàng Theo Ngày"}
-              </Typography>
-            </Box>
-          </Box>
-        </Box>
-      </Box>
+      {/* 1. Tiêu đề */}
+      <PageTitleBar
+        before={
+          <Tooltip title="Quay lại danh sách">
+            <IconButton onClick={onBack} aria-label="Quay lại danh sách">
+              <ArrowLeft size={20} />
+            </IconButton>
+          </Tooltip>
+        }
+        icon={<Package size={20} />}
+        title={
+          mode === "BATCH_2"
+            ? "Tạo đơn Đợt 2"
+            : mode === "BATCH_1"
+              ? "Đợt 1 tạo theo tuần"
+              : "Trạng thái đơn theo ngày"
+        }
+      />
 
       {/* 2. Thanh thiết lập: Ngày giao · Thực đơn · Số suất Đợt 1 */}
-      <Paper className={styles.setupCard} elevation={0}>
+      <Box className={styles.setupCard}>
         <Box
           className={`${styles.setupGrid} ${mode === "BATCH_1" ? styles.setupGridWithStat : ""}`}
         >
@@ -1553,33 +1451,15 @@ export default function CreateDeliveryView({
             </Box>
           )}
         </Box>
-      </Paper>
+      </Box>
 
       {/* Cảnh báo khi tuần này chưa có thực đơn được duyệt từ bên Dinh dưỡng */}
       {!hasMenusInWeek && (
-        <Alert
-          severity="warning"
-          sx={{
-            my: 2,
-            borderRadius: 2.5,
-            border: "1px solid #fed7aa",
-            bgcolor: "#fffbeb",
-            "& .MuiAlert-message": { width: "100%" },
-          }}
-        >
-          <Typography
-            variant="subtitle2"
-            sx={{ fontWeight: 700, color: "#9a3412", mb: 0.5 }}
-          >
-            Tuần này chưa có thực đơn được phê duyệt!
-          </Typography>
-          <Typography variant="body2" sx={{ color: "#c2410c" }}>
-            Hệ thống không tìm thấy thực đơn đã duyệt (APPROVED) cho tuần từ{" "}
-            <strong>{formatDateVN(targetMonday)}</strong> đến{" "}
-            <strong>{formatDateVN(targetFriday)}</strong>. Vui lòng kiểm tra lại
-            với chuyên viên Dinh dưỡng hoặc BGH để phê duyệt thực đơn tuần trước
-            khi lập yêu cầu nhập hàng.
-          </Typography>
+        <Alert severity="warning">
+          <strong>Tuần này chưa có thực đơn được duyệt.</strong> Tuần{" "}
+          {formatDateVN(targetMonday)} – {formatDateVN(targetFriday)} chưa có thực
+          đơn đã phê duyệt. Liên hệ chuyên viên Dinh dưỡng hoặc BGH để duyệt thực
+          đơn trước khi lập yêu cầu nhập hàng.
         </Alert>
       )}
 
@@ -1649,258 +1529,32 @@ export default function CreateDeliveryView({
       )}
 
       {/* =====================================================================
-          CASE 1: TẠO ĐỢT 1 (CHƯA CÓ ĐỢT 1)
+          CASE 1: CHƯA CÓ ĐỢT 1 → ĐỢT 1 TẠO THEO TUẦN (specs/weekly-batch1-order)
           ===================================================================== */}
       {mode === "BATCH_1" && (
-        <>
-          {/* BẢNG 1: THỰC PHẨM TƯƠI SỐNG ĐỢT 1 (≈50% SUẤT) */}
-          <Paper className={styles.freshCard} elevation={0}>
-            <Box className={styles.freshHeader}>
-              <Typography variant="subtitle1" className={styles.freshTitle}>
-                A. Thực phẩm tươi sống Đợt 1
+        <Paper className={styles.completedCard} elevation={0}>
+          <Box className={styles.completedHeader}>
+            <AlertTriangle size={36} color="#d97706" />
+            <Box>
+              <Typography variant="h6" sx={{ color: "#b45309", fontWeight: 700 }}>
+                Ngày {formatDateVN(orderDate)} chưa có đơn Đợt 1
               </Typography>
-              <Typography variant="body2" className={styles.freshMeta}>
-                {isTableLoading
-                  ? "Đang tải..."
-                  : `${itemsState.length} mặt hàng · ${demandTotals ? demandTotals.batch1 : batch1Portions} suất (≈50% theo khối)`}
+              <Typography variant="body2" sx={{ color: "#475569", mt: 0.5 }}>
+                Đợt 1 đồ tươi tạo một lần cho cả tuần ngay khi thực đơn tuần được
+                duyệt. Mở &quot;Đợt 1 theo tuần&quot; để tạo yêu cầu và đặt giờ giao
+                từng ngày. Đợt 2 tạo ở đây sau khi Đợt 1 nhận đủ hàng.
               </Typography>
-            </Box>
-
-            <Box className={styles.freshTableWrap}>
-              <Table size="small" className={styles.freshTable}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Thực phẩm</TableCell>
-                    <TableCell align="right" className={styles.freshColRate}>
-                      Theo suất · Lẻ sang Đợt 2
-                    </TableCell>
-                    <TableCell align="right" className={styles.freshColQty}>
-                      Số lượng Đợt 1
-                    </TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {isTableLoading ? (
-                    <TableRow>
-                      <TableCell colSpan={3} align="center" sx={{ py: 6 }}>
-                        <Box className={styles.freshState}>
-                          <FoodPrintLoading size="large" />
-                          <Typography
-                            variant="body2"
-                            className={styles.freshStateText}
-                          >
-                            Đang tải danh mục nguyên liệu theo thực đơn...
-                          </Typography>
-                        </Box>
-                      </TableCell>
-                    </TableRow>
-                  ) : itemsState.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={3} align="center" sx={{ py: 6 }}>
-                        <Box className={styles.freshState}>
-                          <Package size={32} color="var(--text-muted)" />
-                          <Typography
-                            variant="body2"
-                            className={styles.freshStateText}
-                          >
-                            Không có nguyên liệu tươi sống nào cho ngày này.
-                          </Typography>
-                        </Box>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    itemsState.map((ing) => {
-                      const isDiscrete = isDiscreteUnit(ing.unit);
-                      const isMulti = Boolean(
-                        ing.breakdown && ing.breakdown.length > 1,
-                      );
-                      const isExpanded = Boolean(expandedRows[ing.id]);
-
-                      return (
-                        <React.Fragment key={ing.id}>
-                          <TableRow
-                            className={isExpanded ? styles.freshRowOpen : undefined}
-                          >
-                            <TableCell>
-                              <Typography
-                                variant="body2"
-                                className={styles.freshName}
-                              >
-                                {ing.name}
-                              </Typography>
-                              <Typography
-                                variant="caption"
-                                className={styles.freshSupplier}
-                              >
-                                {ing.supplierName}
-                              </Typography>
-                            </TableCell>
-
-                            <TableCell align="right">
-                              <Box>
-                                <Typography variant="body2">
-                                  {ing.computedQty ?? ing.standardQty}{" "}
-                                  {ing.unit}
-                                </Typography>
-                                {ing.carryToBatch2 > 0 && (
-                                  <Typography
-                                    variant="caption"
-                                    className={styles.carryText}
-                                  >
-                                    → Đợt 2: {ing.carryToBatch2} {ing.unit}
-                                  </Typography>
-                                )}
-                              </Box>
-                            </TableCell>
-
-                            {/* Số lượng Đợt 1 đã làm tròn xuống: chỉ hiển thị, không cho sửa */}
-                            <TableCell align="right">
-                              {Number(ing.standardQty) === 0 ? (
-                                <Typography
-                                  variant="caption"
-                                  className={styles.mutedNote}
-                                >
-                                  0 {ing.unit} · chuyển hết sang Đợt 2
-                                </Typography>
-                              ) : (
-                                <Typography
-                                  variant="subtitle2"
-                                  className={styles.readonlyQty}
-                                >
-                                  {ing.standardQty} {ing.unit}
-                                </Typography>
-                              )}
-                            </TableCell>
-                          </TableRow>
-
-                          {/* Chi tiết theo từng thực đơn / khối lớp của nguyên liệu dùng ở nhiều thực đơn */}
-                          {isExpanded && isMulti && (
-                            <TableRow className={styles.freshDetailRow}>
-                              <TableCell colSpan={3}>
-                                <ul className={styles.freshBreakdown}>
-                                  {ing.breakdown.map((b, bIdx) => (
-                                    <li key={bIdx}>
-                                      <span
-                                        className={styles.freshBreakdownName}
-                                      >
-                                        {b.targetScope || b.menuName}
-                                      </span>
-                                      <span
-                                        className={styles.freshBreakdownCalc}
-                                      >
-                                        {b.portions} suất ×{" "}
-                                        {formatPortionRate(
-                                          b.qtyPerPortion,
-                                          b.unit || ing.unit,
-                                        )}
-                                        /suất
-                                      </span>
-                                      <span
-                                        className={styles.freshBreakdownQty}
-                                      >
-                                        {b.calculatedQty}{" "}
-                                        {isDiscrete ? b.unit || ing.unit : "kg"}
-                                      </span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </TableCell>
-                            </TableRow>
-                          )}
-                        </React.Fragment>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </Box>
-          </Paper>
-
-          {/* Ghi chú & Footer Submit Đợt 1 */}
-          <Paper className={styles.noteCard} elevation={0}>
-            <TextField
-              label="Ghi chú đơn hàng Đợt 1 gửi Nhà cung cấp"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              multiline
-              rows={2}
-              fullWidth
-              size="small"
-              placeholder="Ghi chú về kiểm dịch, niêm phong xe lạnh..."
-            />
-          </Paper>
-
-          <Box className={styles.footerWrap}>
-            <Box className={styles.summaryBadges}>
-              <Chip
-                label={
-                  isTableLoading
-                    ? "Đang tải..."
-                    : `${itemsState.length} mặt hàng tươi sống (100% Đồ tươi Đợt 1)`
-                }
-                size="small"
-                className={styles.summaryFreshBadge}
-              />
-            </Box>
-
-            <Box className={styles.footerActions}>
-              <Button onClick={onBack} variant="outlined" color="inherit">
-                Hủy bỏ
-              </Button>
-              <Tooltip
-                title={
-                  dateError
-                    ? dateError
-                    : !hasMenusInWeek
-                      ? "Tuần này chưa có thực đơn được duyệt"
-                      : !isOrderAllowed
-                        ? `Nút bị khóa: Chưa đủ thực đơn toàn trường (Còn thiếu: ${menuCompleteness.missingGrades.join(", ")})`
-                        : itemsState.length === 0
-                          ? "Không có nguyên liệu tươi sống nào để tạo đơn"
-                          : ""
-                }
-              >
-                <span
-                  style={{
-                    cursor:
-                      Boolean(dateError) ||
-                      !hasMenusInWeek ||
-                      !isOrderAllowed ||
-                      itemsState.length === 0 ||
-                      isTableLoading
-                        ? "not-allowed"
-                        : "default",
-                    display: "inline-block",
-                  }}
-                >
-                  <Button
-                    onClick={handleSubmitBatch1}
-                    variant="contained"
-                    startIcon={
-                      submitting ? (
-                        <CircularProgress size={16} color="inherit" />
-                      ) : (
-                        <Send size={18} />
-                      )
-                    }
-                    disabled={
-                      submitting ||
-                      Boolean(dateError) ||
-                      !hasMenusInWeek ||
-                      !isOrderAllowed ||
-                      activeMenus.length === 0 ||
-                      itemsState.length === 0 ||
-                      isTableLoading
-                    }
-                    className={styles.submitBtn}
-                  >
-                    {submitting ? "Đang gửi..." : "Tạo"}
-                  </Button>
-                </span>
-              </Tooltip>
             </Box>
           </Box>
-        </>
+          <Box className={styles.completedActions}>
+            <Button variant="outlined" onClick={onBack}>
+              Quay lại danh sách phiếu
+            </Button>
+            <Button variant="contained" onClick={() => onOpenWeekly(orderDate)}>
+              Mở Đợt 1 theo tuần
+            </Button>
+          </Box>
+        </Paper>
       )}
 
       {/* =====================================================================
@@ -1908,307 +1562,139 @@ export default function CreateDeliveryView({
           ===================================================================== */}
       {mode === "BATCH_2" && (
         <>
-          {/* KHỐI ĐIỂM DANH & CHỐT SĨ SỐ GVCN (ĐIỀU KIỆN TIÊN QUYẾT ĐỂ CHỐT ĐỢT 2) */}
-          <Paper className={styles.attendanceCard} elevation={0}>
-            <Box className={styles.attendanceHeader}>
-              <Box className={styles.attendanceTitleGroup}>
-                <Users size={22} className={styles.attendanceIcon} />
-                <Box>
-                  <Typography
-                    variant="subtitle1"
-                    className={styles.attendanceHeading}
-                  >
-                    Sĩ Số Ăn Bán Trú Thực Tế Từ Giáo Viên Chủ Nhiệm (GVCN)
-                  </Typography>
-                </Box>
-              </Box>
-
+          {/* 2. Sĩ số Đợt 2: một dải 3 chỉ số, ghi chú ngắn bên dưới */}
+          <Section
+            title="Sĩ số Đợt 2"
+            extra={
               <Button
-                variant="outlined"
                 size="small"
                 startIcon={<Eye size={16} />}
                 onClick={() => setOpenClassDialog(true)}
-                sx={{ textTransform: "none", fontWeight: 600 }}
+                className={lt.textBtn}
               >
-                Xem danh sách các lớp (
-                {attendanceSummary?.finalizedClasses || 0}/
-                {attendanceSummary?.classes?.length || 0})
+                Danh sách lớp ({attendanceSummary?.finalizedClasses || 0}/
+                {attendanceSummary?.classes?.length || 0} đã chốt)
               </Button>
-            </Box>
-
-            <Box className={styles.attendanceBody}>
-              <Box className={styles.attendanceStatsRow}>
-                <Box className={styles.attendanceStatBox}>
-                  <Typography variant="caption" color="text.secondary">
-                    Sĩ số chốt từ GVCN:
-                  </Typography>
-                  <Typography
-                    variant="h5"
-                    sx={{
-                      fontWeight: 700,
-                      color: parsedAttendance > 0 ? "#15803d" : "#64748b",
-                      mt: 0.5,
-                    }}
-                  >
-                    {attendanceLoading ? (
-                      <Box
-                        sx={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 1,
-                        }}
-                      >
-                        <FoodPrintLoading size={18} />
-                        <Typography
-                          variant="body2"
-                          sx={{ color: "#64748b", fontWeight: 500 }}
-                        >
-                          Đang tải sĩ số...
-                        </Typography>
-                      </Box>
-                    ) : demandError ? (
-                      "—"
-                    ) : demandTotals ? (
-                      `${demandTotals.actualText} học sinh`
-                    ) : parsedAttendance > 0 ? (
-                      `${parsedAttendance} học sinh`
-                    ) : (
-                      "0 học sinh"
-                    )}
-                  </Typography>
-                </Box>
-
-                <Typography
-                  variant="h5"
-                  color="text.secondary"
-                  sx={{ alignSelf: "center" }}
-                >
-                  -
-                </Typography>
-
-                <Box className={styles.attendanceStatBox}>
-                  <Typography variant="caption" color="text.secondary">
-                    Mốc Đợt 1 đã lưu:
-                  </Typography>
-                  <Typography
-                    variant="h5"
-                    sx={{ fontWeight: 700, color: "#1976d2", mt: 0.5 }}
-                  >
-                    {demandError
-                      ? "—"
-                      : `${demandTotals ? demandTotals.batch1 : batch1Portions} suất`}
-                  </Typography>
-                </Box>
-
-                <Typography
-                  variant="h5"
-                  color="text.secondary"
-                  sx={{ alignSelf: "center" }}
-                >
-                  =
-                </Typography>
-
-                <Box
-                  className={`${styles.attendanceStatBox} ${styles.attendanceStatBoxHighlight}`}
-                >
-                  <Typography variant="caption" color="text.secondary">
-                    Cần giao thêm Đợt 2:
-                  </Typography>
-                  <Typography
-                    variant="h5"
-                    className={styles.resultPortions}
-                    sx={{ mt: 0.5 }}
-                  >
-                    {demandError
-                      ? "—"
-                      : demandTotals
-                        ? `${demandTotals.batchText} suất`
+            }
+          >
+            <Box className={styles.b2Strip}>
+              <Box className={styles.b2Stat}>
+                <span className={styles.b2Label}>Sĩ số GVCN chốt</span>
+                <span className={styles.b2Value}>
+                  {attendanceLoading ? (
+                    <span className={styles.b2Loading}>
+                      <FoodPrintLoading size={16} /> Đang tải...
+                    </span>
+                  ) : demandError ? (
+                    "—"
+                  ) : (
+                    <>
+                      {demandTotals
+                        ? demandTotals.actualText
                         : parsedAttendance > 0
-                          ? `${remainingPortions} suất`
-                          : "0 suất"}
-                  </Typography>
-                </Box>
+                          ? parsedAttendance
+                          : 0}{" "}
+                      <small>học sinh</small>
+                    </>
+                  )}
+                </span>
               </Box>
-              {demandTotals?.byMeal && (
-                <Typography variant="caption" className={styles.gradeNote}>
-                  Tính riêng từng bữa: {demandTotals.byMeal}
-                </Typography>
-              )}
-              {demandTotals && !demandSchoolWide && (
-                <Typography variant="caption" className={styles.gradeNote}>
-                  Tính riêng từng khối: {demandTotals.byGrade}
-                </Typography>
-              )}
-              {surplusByGrade.filter((g) => g.surplus > 0).length > 0 && (
-                <Box sx={{ mt: 1.5, display: "flex", flexDirection: "column", gap: 0.5 }}>
-                  {surplusByGrade
-                    .filter((g) => g.surplus > 0)
-                    .map((g) => (
-                      <Typography key={g.gradeId} variant="caption" color="success.main" sx={{ fontWeight: 600 }}>
-                        Khối {g.gradeName} đã đủ từ Đợt 1, thừa {g.surplus} suất
-                      </Typography>
-                    ))}
-                </Box>
-              )}
-              {shortages.length > 0 && (
-                <Alert severity="info" sx={{ mt: 1.5 }}>
-                  Nguyên liệu thiếu so với sĩ số thực tế:{" "}
-                  {shortages.map((s) => `${s.name} (${s.missing} ${s.unit})`).join(", ")}
-                </Alert>
-              )}
-              {batch2NotNeeded && (
-                <Alert severity="success" sx={{ mt: 1.5 }}>
-                  Đợt 2 không cần đặt — lượng đã đặt ở Đợt 1 đủ cho sĩ số thực tế của cả trường.
-                </Alert>
-              )}
-
-              {/* Chi tiết phân bổ theo từng khối khi là đa thực đơn */}
-              {isMultiMenu && (
-                <Box sx={{ mt: 2, pt: 1.5, borderTop: "1px dashed #cbd5e1" }}>
-                  <Box
-                    onClick={() => setShowGradeBalance((prev) => !prev)}
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      cursor: "pointer",
-                      py: 0.75,
-                      px: 1,
-                      borderRadius: 1.5,
-                      transition: "all 0.2s ease",
-                      bgcolor: showGradeBalance ? "#f1f5f9" : "transparent",
-                      "&:hover": {
-                        bgcolor: "#f1f5f9",
-                      },
-                    }}
-                  >
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          fontWeight: 700,
-                          color: "#334155",
-                          fontSize: "0.8125rem",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 0.5,
-                        }}
-                      >
-                        Chi tiết cân đối theo từng khối lớp:
-                      </Typography>
-                      <Chip
-                        label={`${menusPortionsMeta.length} khối`}
-                        size="small"
-                        sx={{
-                          height: 20,
-                          fontSize: "0.6875rem",
-                          fontWeight: 600,
-                          bgcolor: "#e2e8f0",
-                          color: "#475569",
-                        }}
-                      />
-                    </Box>
-
-                    <Button
-                      size="small"
-                      variant="text"
-                      endIcon={
-                        showGradeBalance ? (
-                          <ChevronUp size={16} />
-                        ) : (
-                          <ChevronDown size={16} />
-                        )
-                      }
-                      sx={{
-                        textTransform: "none",
-                        fontSize: "0.75rem",
-                        fontWeight: 600,
-                        color: "#2563eb",
-                        p: 0,
-                        minWidth: 0,
-                        "&:hover": {
-                          bgcolor: "transparent",
-                          textDecoration: "underline",
-                        },
-                      }}
-                    >
-                      {showGradeBalance ? "Thu gọn" : "Xem chi tiết"}
-                    </Button>
-                  </Box>
-
-                  <Collapse in={showGradeBalance} timeout="auto">
-                    <Box
-                      sx={{
-                        display: "grid",
-                        gridTemplateColumns:
-                          "repeat(auto-fit, minmax(260px, 1fr))",
-                        gap: 1.5,
-                        mt: 1.5,
-                      }}
-                    >
-                      {menusPortionsMeta.map((m) => {
-                        const info = remainingByMenu[m.id] || {
-                          actual: 0,
-                          remaining: 0,
-                        };
-                        return (
-                          <Paper
-                            key={m.id}
-                            variant="outlined"
-                            sx={{
-                              p: 1.5,
-                              borderRadius: 2,
-                              bgcolor: "#f8fafc",
-                              border: "1px solid #e2e8f0",
-                            }}
-                          >
-                            <Typography
-                              variant="subtitle2"
-                              sx={{ fontWeight: 700, color: "#0f172a" }}
-                            >
-                              {m.targetScope || m.name}
-                            </Typography>
-                            <Box
-                              sx={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                mt: 1,
-                              }}
-                            >
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                Sĩ số: <strong>{info.actual}</strong> /{" "}
-                                {info.maxPortions || m.maxPortions}
-                              </Typography>
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                Đợt 1: <strong>{m.batch1Portions}</strong>
-                              </Typography>
-                              <Chip
-                                label={`Đợt 2: +${info.remaining} suất`}
-                                size="small"
-                                color="warning"
-                                sx={{
-                                  fontWeight: 700,
-                                  height: 22,
-                                  fontSize: "0.75rem",
-                                }}
-                              />
-                            </Box>
-                          </Paper>
-                        );
-                      })}
-                    </Box>
-                  </Collapse>
-                </Box>
-              )}
+              <Box className={styles.b2Stat}>
+                <span className={styles.b2Label}>Đợt 1 đã đặt</span>
+                <span className={styles.b2Value}>
+                  {demandError ? "—" : demandTotals ? demandTotals.batch1 : batch1Portions}{" "}
+                  <small>suất</small>
+                </span>
+              </Box>
+              <Box className={`${styles.b2Stat} ${styles.b2StatMain}`}>
+                <span className={styles.b2Label}>Cần giao thêm Đợt 2</span>
+                <span className={styles.b2Value}>
+                  {demandError
+                    ? "—"
+                    : demandTotals
+                      ? demandTotals.batchText
+                      : parsedAttendance > 0
+                        ? remainingPortions
+                        : 0}{" "}
+                  <small>suất</small>
+                </span>
+              </Box>
             </Box>
-          </Paper>
+
+            {(demandTotals?.byMeal ||
+              (demandTotals && !demandSchoolWide) ||
+              surplusByGrade.some((g) => g.surplus > 0)) && (
+              <Box className={styles.b2Notes}>
+                {demandTotals?.byMeal && <span>Theo bữa: {demandTotals.byMeal}</span>}
+                {demandTotals && !demandSchoolWide && (
+                  <span>Theo khối: {demandTotals.byGrade}</span>
+                )}
+                {surplusByGrade
+                  .filter((g) => g.surplus > 0)
+                  .map((g) => (
+                    <span key={g.gradeId} className={styles.b2NoteOk}>
+                      Khối {g.gradeName} đã đủ từ Đợt 1 (thừa {g.surplus} suất)
+                    </span>
+                  ))}
+              </Box>
+            )}
+            {shortages.length > 0 && (
+              <Alert severity="info" sx={{ mt: 1.5 }}>
+                Nguyên liệu thiếu so với sĩ số thực tế:{" "}
+                {shortages.map((sh) => `${sh.name} (${sh.missing} ${sh.unit})`).join(", ")}
+              </Alert>
+            )}
+            {batch2NotNeeded && (
+              <Alert severity="success" sx={{ mt: 1.5 }}>
+                Đợt 2 không cần đặt: lượng Đợt 1 đã đủ cho sĩ số thực tế của cả trường.
+              </Alert>
+            )}
+
+            {/* Cân đối theo từng khối khi có nhiều thực đơn */}
+            {isMultiMenu && (
+              <Box className={styles.b2Grades}>
+                <Button
+                  size="small"
+                  onClick={() => setShowGradeBalance((prev) => !prev)}
+                  endIcon={showGradeBalance ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  className={lt.textBtn}
+                >
+                  Cân đối theo {menusPortionsMeta.length} khối
+                </Button>
+                <Collapse in={showGradeBalance} timeout="auto">
+                  <Box className={lt.tableWrap} sx={{ mt: 1 }}>
+                    <Table size="small" className={lt.dataTable}>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>Khối / thực đơn</TableCell>
+                          <TableCell align="right">Sĩ số</TableCell>
+                          <TableCell align="right">Đợt 1</TableCell>
+                          <TableCell align="right">Đợt 2 giao thêm</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {menusPortionsMeta.map((m) => {
+                          const info = remainingByMenu[m.id] || { actual: 0, remaining: 0 };
+                          return (
+                            <TableRow key={m.id}>
+                              <TableCell className={lt.strong}>{m.targetScope || m.name}</TableCell>
+                              <TableCell align="right" className={lt.num}>
+                                {info.actual} <span className={lt.muted}>/ {info.maxPortions || m.maxPortions}</span>
+                              </TableCell>
+                              <TableCell align="right" className={lt.num}>{m.batch1Portions}</TableCell>
+                              <TableCell align="right" className={`${lt.num} ${lt.strong}`}>
+                                +{info.remaining} suất
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </Box>
+                </Collapse>
+              </Box>
+            )}
+          </Section>
 
           {/* MÀN NỔI (DIALOG): CHI TIẾT ĐIỂM DANH BÁO CƠM TỪNG LỚP */}
           <Dialog
@@ -2414,371 +1900,108 @@ export default function CreateDeliveryView({
             </DialogActions>
           </Dialog>
 
-          {/* BẢNG NGUYÊN LIỆU TƯƠI SỐNG ĐỢT 2 (BÊ NGUYÊN TỪ ĐỢT 1, KHÔNG CÓ ĐỒ LƯU KHO) */}
-          <Paper className={styles.tableCard} elevation={0}>
-            <Box className={styles.tableCardHeader}>
-              <Box className={styles.tableTitleGroup}>
-                <Package size={18} className={styles.tableIcon} />
-                <Box>
-                  <Typography
-                    variant="subtitle1"
-                    className={styles.tableHeading}
-                  >
-                    Bảng Thực Phẩm Tươi Sống Đợt 2
-                  </Typography>
-                </Box>
-              </Box>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <Chip
-                  label={
-                    isTableLoading
-                      ? "Đang tải..."
-                      : `Đợt 2: ${itemsState.length} mặt hàng`
-                  }
-                  size="small"
-                  color={parsedAttendance > 0 ? "warning" : "default"}
-                />
-              </Box>
-            </Box>
-
-            <Box className={styles.tableWrapper}>
-              <Table size="small" className={styles.ingTable}>
+          {/* 3. Nguyên liệu tươi sống Đợt 2 (bê từ Đợt 1, không có đồ lưu kho) */}
+          <Section
+            title={isTableLoading ? "Nguyên liệu Đợt 2" : `Nguyên liệu Đợt 2 (${itemsState.length})`}
+          >
+            <Box className={lt.tableWrap}>
+              <Table size="small" className={`${lt.dataTable} ${styles.b2Table}`}>
+                <colgroup>
+                  <col style={{ width: "26%" }} />
+                  <col style={{ width: "15%" }} />
+                  <col style={{ width: "12%" }} />
+                  <col style={{ width: "13%" }} />
+                  <col style={{ width: "14%" }} />
+                  <col style={{ width: "20%" }} />
+                </colgroup>
                 <TableHead>
-                  <TableRow className={styles.tableHeaderRow}>
-                    <TableCell>Tên thực phẩm</TableCell>
-                    <TableCell
-                      align="right"
-                      className={styles.batch2Col}
-                      style={{ width: 160 }}
-                    >
-                      SL theo suất
-                      <br />(
-                      {demandError
-                        ? "—"
-                        : demandTotals
-                          ? demandTotals.batchText
-                          : remainingPortions}{" "}
-                      suất)
+                  <TableRow>
+                    <TableCell>Nguyên liệu</TableCell>
+                    <TableCell align="right">
+                      Theo suất ({demandError ? "—" : demandTotals ? demandTotals.batchText : remainingPortions})
                     </TableCell>
-                    <TableCell
-                      align="right"
-                      className={styles.batch2Col}
-                      style={{ width: 130 }}
-                    >
-                      Lẻ từ Đợt 1
-                    </TableCell>
-                    <TableCell
-                      align="right"
-                      className={styles.batch2Col}
-                      style={{ width: 130 }}
-                    >
-                      Bù lưu mẫu Đợt 1
-                    </TableCell>
-                    <TableCell
-                      align="right"
-                      className={styles.totalCol}
-                      style={{ width: 135 }}
-                    >
-                      Tổng Đợt 2
-                    </TableCell>
-                    <TableCell>Nhà cung cấp đối tác</TableCell>
+                    <TableCell align="right">Lẻ từ Đợt 1</TableCell>
+                    <TableCell align="right">Bù lưu mẫu</TableCell>
+                    <TableCell align="right">Tổng Đợt 2</TableCell>
+                    <TableCell>Nhà cung cấp</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {isTableLoading ? (
                     <TableRow>
-                      <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
-                        <Box
-                          sx={{
-                            display: "flex",
-                            flexDirection: "column",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 2,
-                            py: 2,
-                          }}
-                        >
+                      <TableCell colSpan={6} align="center" sx={{ py: 5 }}>
+                        <Box className={styles.b2Empty}>
                           <FoodPrintLoading size="large" />
-                          <Typography
-                            variant="body2"
-                            sx={{ color: "#64748b", fontWeight: 500 }}
-                          >
-                            Đang tải danh mục nguyên liệu giao thêm Đợt 2...
-                          </Typography>
+                          Đang tải nguyên liệu Đợt 2...
                         </Box>
                       </TableCell>
                     </TableRow>
                   ) : itemsState.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} align="center" sx={{ py: 6 }}>
-                        <Box
-                          sx={{
-                            display: "flex",
-                            flexDirection: "column",
-                            alignItems: "center",
-                            gap: 1,
-                          }}
-                        >
-                          <Package size={36} color="#94a3b8" />
-                          <Typography
-                            variant="body2"
-                            sx={{ color: "#64748b", fontWeight: 500 }}
-                          >
-                            Không có nguyên liệu nào cần giao thêm cho Đợt 2.
-                          </Typography>
+                      <TableCell colSpan={6} align="center" sx={{ py: 5 }}>
+                        <Box className={styles.b2Empty}>
+                          Không có nguyên liệu nào cần giao thêm cho Đợt 2.
                         </Box>
                       </TableCell>
                     </TableRow>
                   ) : (
                     itemsState.map((ing) => {
                       const isDiscrete = isDiscreteUnit(ing.unit);
-                      const isMulti = Boolean(
-                        ing.breakdown && ing.breakdown.length > 1,
-                      );
+                      const isMulti = Boolean(ing.breakdown && ing.breakdown.length > 1);
                       const isExpanded = Boolean(expandedRows[ing.id]);
-
                       return (
                         <React.Fragment key={ing.id}>
-                          <TableRow hover className={styles.tableRow}>
+                          <TableRow hover>
                             <TableCell>
-                              <Box
-                                sx={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: 1,
-                                  flexWrap: "wrap",
-                                }}
-                              >
-                                <Typography
-                                  variant="subtitle2"
-                                  className={styles.ingName}
+                              <span className={lt.strong}>{ing.name}</span>
+                              {isMulti && (
+                                <button
+                                  type="button"
+                                  className={styles.b2Expand}
+                                  onClick={() => toggleExpandRow(ing.id)}
                                 >
-                                  {ing.name}
-                                </Typography>
-                                {isMulti && (
-                                  <Box
-                                    sx={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: 0.5,
-                                    }}
-                                  >
-                                    <Chip
-                                      icon={<Layers size={12} />}
-                                      label={
-                                        ing.fromServerDemand
-                                          ? `${ing.breakdown?.length || 0} món × khối`
-                                          : `${ing.breakdown?.length || 2} thực đơn`
-                                      }
-                                      size="small"
-                                      onClick={() => toggleExpandRow(ing.id)}
-                                      sx={{
-                                        cursor: "pointer",
-                                        bgcolor: "#eff6ff",
-                                        color: "#1d4ed8",
-                                        fontWeight: 700,
-                                        fontSize: "0.75rem",
-                                        height: 22,
-                                        border: "1px solid #bfdbfe",
-                                        "&:hover": { bgcolor: "#dbeafe" },
-                                      }}
-                                    />
-                                    <Button
-                                      size="small"
-                                      variant="text"
-                                      onClick={() => toggleExpandRow(ing.id)}
-                                      sx={{
-                                        fontSize: "0.6875rem",
-                                        p: 0,
-                                        minWidth: 0,
-                                        textTransform: "none",
-                                        color: "#2563eb",
-                                        fontWeight: 600,
-                                      }}
-                                    >
-                                      {isExpanded ? "Thu gọn ▲" : "Xem thêm ▼"}
-                                    </Button>
-                                  </Box>
-                                )}
-                              </Box>
+                                  {ing.fromServerDemand
+                                    ? `${ing.breakdown?.length || 0} món × khối`
+                                    : `${ing.breakdown?.length || 2} thực đơn`}
+                                  {isExpanded ? " ▲" : " ▼"}
+                                </button>
+                              )}
                             </TableCell>
-
-                            {/* Cột 2: Số lượng theo suất Đợt 2 (KHÓA: Tự động tính theo Sĩ số bù, không cho sửa) */}
-                            <TableCell
-                              align="right"
-                              className={styles.batch2Cell}
-                            >
-                              <Typography
-                                variant="subtitle2"
-                                className={styles.batch2QtyText}
-                              >
-                                {ing.standardQty} {ing.unit}
-                              </Typography>
+                            <TableCell align="right" className={lt.num}>
+                              {ing.standardQty} <span className={lt.muted}>{ing.unit}</span>
                             </TableCell>
-
-                            {/* Phần lẻ Đợt 1 (đã làm tròn xuống) chuyển sang, cộng vào tổng Đợt 2 */}
-                            <TableCell
-                              align="right"
-                              className={styles.batch2Cell}
-                            >
-                              <Typography
-                                variant="subtitle2"
-                                className={
-                                  ing.carryQty > 0
-                                    ? styles.carryText
-                                    : styles.mutedNote
-                                }
-                              >
-                                {ing.carryQty > 0
-                                  ? `+${ing.carryQty} ${ing.unit}`
-                                  : "—"}
-                              </Typography>
+                            <TableCell align="right" className={`${lt.num} ${ing.carryQty > 0 ? styles.b2Plus : lt.muted}`}>
+                              {ing.carryQty > 0 ? `+${ing.carryQty}` : "—"}
                             </TableCell>
-
-                            {/* Phần bù lưu mẫu của Đợt 1, cộng vào tổng Đợt 2 */}
-                            <TableCell
-                              align="right"
-                              className={styles.batch2Cell}
-                            >
-                              <Typography
-                                variant="subtitle2"
-                                className={
-                                  ing.compensationQty > 0
-                                    ? styles.carryText
-                                    : styles.mutedNote
-                                }
-                              >
-                                {ing.compensationQty > 0
-                                  ? `+${ing.compensationQty} ${ing.unit}`
-                                  : "—"}
-                              </Typography>
+                            <TableCell align="right" className={`${lt.num} ${ing.compensationQty > 0 ? styles.b2Plus : lt.muted}`}>
+                              {ing.compensationQty > 0 ? `+${ing.compensationQty}` : "—"}
                             </TableCell>
-
-                            {/* Cột 3: Tổng SL Đợt 2 */}
-                            <TableCell
-                              align="right"
-                              className={styles.totalCell}
-                            >
-                              <Typography
-                                variant="subtitle2"
-                                className={styles.totalQtyText}
-                              >
-                                {ing.batchQty} {ing.unit}
-                              </Typography>
+                            <TableCell align="right" className={lt.num}>
+                              <span className={styles.b2Total}>{ing.batchQty}</span>{" "}
+                              <span className={lt.muted}>{ing.unit}</span>
                               {ing.isCountUnit &&
                                 ing.rawOrderQuantity != null &&
                                 ing.rawOrderQuantity !== ing.batchQty && (
-                                  <Typography
-                                    variant="caption"
-                                    display="block"
-                                    className={styles.mutedNote}
-                                  >
-                                    ({ing.rawOrderQuantity} {ing.unit} làm tròn lên)
-                                  </Typography>
+                                  <span className={styles.b2Sub}>làm tròn từ {ing.rawOrderQuantity}</span>
                                 )}
                             </TableCell>
-
-                            <TableCell>
-                              <Typography
-                                variant="body2"
-                                className={styles.supplierText}
-                              >
-                                {ing.supplierName}
-                              </Typography>
-                            </TableCell>
+                            <TableCell>{ing.supplierName}</TableCell>
                           </TableRow>
 
-                          {/* Dòng mở rộng phân rã chi tiết cho nguyên liệu đa thực đơn */}
+                          {/* Phân rã theo thực đơn / khối */}
                           {isExpanded && isMulti && (
-                            <TableRow sx={{ bgcolor: "#f8fafc" }}>
-                              <TableCell
-                                colSpan={6}
-                                sx={{
-                                  py: 1.25,
-                                  px: 3,
-                                  borderBottom: "1px solid #e2e8f0",
-                                }}
-                              >
-                                <Box
-                                  sx={{
-                                    p: 1.5,
-                                    bgcolor: "#ffffff",
-                                    borderRadius: 1.5,
-                                    border: "1px solid #e2e8f0",
-                                  }}
-                                >
-                                  <Typography
-                                    variant="caption"
-                                    sx={{
-                                      fontWeight: 700,
-                                      color: "#1e293b",
-                                      display: "flex",
-                                      alignItems: "center",
-                                      gap: 0.75,
-                                      mb: 1,
-                                    }}
-                                  >
-                                    <Layers size={14} color="#2563eb" /> Chi
-                                    tiết định lượng &amp; số lượng theo từng
-                                    thực đơn / khối lớp (Đợt 2):
-                                  </Typography>
-                                  <Box
-                                    sx={{
-                                      display: "flex",
-                                      gap: 2,
-                                      flexWrap: "wrap",
-                                    }}
-                                  >
-                                    {ing.breakdown.map((b, bIdx) => (
-                                      <Box
-                                        key={bIdx}
-                                        sx={{
-                                          bgcolor: "#f8fafc",
-                                          p: 1,
-                                          px: 1.5,
-                                          borderRadius: 1.25,
-                                          border: "1px solid #e2e8f0",
-                                          minWidth: 200,
-                                        }}
-                                      >
-                                        <Typography
-                                          variant="body2"
-                                          sx={{
-                                            fontWeight: 700,
-                                            color: "#0f172a",
-                                            fontSize: "0.8rem",
-                                          }}
-                                        >
-                                          {b.targetScope || b.menuName}
-                                        </Typography>
-                                        <Typography
-                                          variant="caption"
-                                          color="text.secondary"
-                                          sx={{ display: "block", mt: 0.25 }}
-                                        >
-                                          {b.portions} suất bù ×{" "}
-                                          {formatPortionRate(
-                                            b.qtyPerPortion,
-                                            b.unit || ing.unit,
-                                          )}
-                                          /suất
-                                        </Typography>
-                                        <Typography
-                                          variant="body2"
-                                          sx={{
-                                            fontWeight: 700,
-                                            color: "#2563eb",
-                                            mt: 0.5,
-                                          }}
-                                        >
-                                          = {b.calculatedQty}{" "}
-                                          {isDiscrete
-                                            ? b.unit || ing.unit
-                                            : "kg"}
-                                        </Typography>
-                                      </Box>
-                                    ))}
-                                  </Box>
+                            <TableRow>
+                              <TableCell colSpan={6} className={styles.b2BreakdownCell}>
+                                <Box className={styles.b2Breakdown}>
+                                  {ing.breakdown.map((b, bIdx) => (
+                                    <span key={bIdx}>
+                                      <strong>{b.targetScope || b.menuName}</strong>: {b.portions} suất ×{" "}
+                                      {formatPortionRate(b.qtyPerPortion, b.unit || ing.unit)}/suất ={" "}
+                                      <strong>
+                                        {b.calculatedQty} {isDiscrete ? b.unit || ing.unit : "kg"}
+                                      </strong>
+                                    </span>
+                                  ))}
                                 </Box>
                               </TableCell>
                             </TableRow>
@@ -2790,33 +2013,34 @@ export default function CreateDeliveryView({
                 </TableBody>
               </Table>
             </Box>
-          </Paper>
+          </Section>
 
-          {/* Ghi chú & Footer Submit Đợt 2 */}
-          <Paper className={styles.noteCard} elevation={0}>
+          {/* 4. Ghi chú gửi NCC */}
+          <Section title="Ghi chú gửi nhà cung cấp">
             <TextField
-              label="Ghi chú đơn giao hàng Đợt 2 gửi Nhà cung cấp"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               multiline
-              rows={2}
+              minRows={2}
               fullWidth
               size="small"
-              placeholder="Yêu cầu giao bù đúng giờ hẹn, kiểm tra niêm phong xe lạnh..."
+              placeholder="Ví dụ: giao đúng giờ hẹn, kiểm tra niêm phong xe lạnh..."
             />
-          </Paper>
+          </Section>
 
           <Box className={styles.footerWrap}>
-            <Box className={styles.summaryBadges}>
-              <Chip
-                label={
-                  isTableLoading
-                    ? "Đang tải..."
-                    : `${itemsState.length} mặt hàng (Đợt 2: ${demandError ? "—" : demandTotals ? demandTotals.batchText : remainingPortions} suất)`
-                }
-                size="small"
-                className={styles.summaryFreshBadge}
-              />
+            <Box className={styles.b2Summary}>
+              {isTableLoading ? (
+                "Đang tải..."
+              ) : (
+                <>
+                  <strong>{itemsState.length}</strong> mặt hàng · Đợt 2{" "}
+                  <strong>
+                    {demandError ? "—" : demandTotals ? demandTotals.batchText : remainingPortions}
+                  </strong>{" "}
+                  suất
+                </>
+              )}
             </Box>
 
             <Box className={styles.footerActions}>
@@ -2880,7 +2104,7 @@ export default function CreateDeliveryView({
                     }
                     className={styles.submitBtnBatch2}
                   >
-                    {submitting ? "Đang gửi..." : "Tạo"}
+                    {submitting ? "Đang gửi..." : "Tạo đơn Đợt 2"}
                   </Button>
                 </span>
               </Tooltip>
@@ -2897,6 +2121,6 @@ CreateDeliveryView.propTypes = {
   deliveries: PropTypes.array,
   initialDate: PropTypes.string,
   onBack: PropTypes.func.isRequired,
-  onSubmitBatch1: PropTypes.func.isRequired,
+  onOpenWeekly: PropTypes.func.isRequired,
   onSubmitBatch2: PropTypes.func.isRequired,
 };
