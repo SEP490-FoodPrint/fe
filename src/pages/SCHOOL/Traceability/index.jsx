@@ -10,6 +10,7 @@ import { AlertCircle, Check, UtensilsCrossed } from "lucide-react";
 import { StoreContext } from "src/contexts";
 import STORAGE, { getStorage } from "src/lib/storage";
 import FoodPrintLoading from "src/components/FoodPrintLoading";
+import useSchoolMeals from "src/hooks/useSchoolMeals";
 import SchoolService from "src/services/SchoolService";
 import SchoolGradeService from "src/services/SchoolGradeService";
 import TraceabilityService from "src/services/TraceabilityService";
@@ -25,6 +26,7 @@ import { buildBlockchainSteps } from "src/pages/SCHOOL/MealTraceability/componen
 import TraceabilityMenuSidebar, {
   formatDMY,
 } from "./component/TraceabilityMenuSidebar";
+import { firstDishOfMenu, menuHasDish } from "./dailyMenuMeals";
 import styles from "./index.module.scss";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -82,21 +84,6 @@ function fetchGradeTraceCached({ schoolCode, gradeId, date, mealType }) {
   return req;
 }
 
-function firstDishOfMenu(menu) {
-  const lunch = Array.isArray(menu?.lunch?.dishes) ? menu.lunch.dishes : [];
-  if (lunch.length > 0) return { mealType: "LUNCH", dishId: lunch[0].id };
-  const snack = Array.isArray(menu?.snack?.dishes) ? menu.snack.dishes : [];
-  if (snack.length > 0) return { mealType: "AFTERNOON", dishId: snack[0].id };
-  return { mealType: "", dishId: "" };
-}
-
-function menuHasDish(menu, mealType, dishId) {
-  if (!menu || !mealType || !dishId) return false;
-  const dishes =
-    mealType === "AFTERNOON" ? menu?.snack?.dishes : menu?.lunch?.dishes;
-  return Array.isArray(dishes) && dishes.some((d) => d.id === dishId);
-}
-
 /**
  * Màn truy xuất nguồn gốc dành cho Ban Giám Hiệu:
  * - Cột trái: Thực đơn hôm nay / theo ngày với bộ lọc ngày/tháng/năm & khối
@@ -148,6 +135,7 @@ export default function Traceability() {
   const [traceError, setTraceError] = useState(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
+  const { meals: schoolMeals } = useSchoolMeals();
 
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
@@ -292,7 +280,7 @@ export default function Traceability() {
       setSelection((prev) =>
         menuHasDish(cachedMenuEntry.menu, prev.mealType, prev.dishId)
           ? prev
-          : firstDishOfMenu(cachedMenuEntry.menu),
+          : firstDishOfMenu(cachedMenuEntry.menu, schoolMeals),
       );
       return undefined;
     }
@@ -300,13 +288,15 @@ export default function Traceability() {
     setLoadingMenu(true);
     setMenuError(false);
 
-    // Prefetch song song bữa trưa để giảm 1 vòng chờ mạng khi mở ngày mới (dùng chung in-flight cache)
-    fetchGradeTraceCached({
-      schoolCode,
-      gradeId: selectedGradeId,
-      date,
-      mealType: "LUNCH",
-    }).catch(() => {});
+    const prefetchMealType = selectedMealType || schoolMeals[0]?.code;
+    if (prefetchMealType) {
+      fetchGradeTraceCached({
+        schoolCode,
+        gradeId: selectedGradeId,
+        date,
+        mealType: prefetchMealType,
+      }).catch(() => {});
+    }
 
     SchoolService.getDailyMealMenu(schoolCode, date, selectedGradeId)
       .then((res) => {
@@ -322,7 +312,7 @@ export default function Traceability() {
         setSelection((prev) =>
           menuHasDish(menu, prev.mealType, prev.dishId)
             ? prev
-            : firstDishOfMenu(menu),
+            : firstDishOfMenu(menu, schoolMeals),
         );
       })
       .catch(() => {
@@ -444,8 +434,8 @@ export default function Traceability() {
   );
 
   const blockchainSteps = useMemo(
-    () => buildBlockchainSteps(traceData, activeDish),
-    [traceData, activeDish],
+    () => buildBlockchainSteps(traceData, activeDish, schoolMeals),
+    [traceData, activeDish, schoolMeals],
   );
 
   const hasSelectedDish = Boolean(selectedMealType && selectedDishId);
@@ -473,6 +463,7 @@ export default function Traceability() {
           selectedGradeId={selectedGradeId}
           onGradeChange={handleGradeChange}
           dailyMenu={dailyMenu}
+          schoolMeals={schoolMeals}
           loadingMenu={loadingMenu}
           menuError={menuError}
           selectedMealType={selectedMealType}
@@ -525,7 +516,11 @@ export default function Traceability() {
 
           {!schoolError && !isInitialLoading && traceData && (
             <div className={styles.traceStack}>
-              <TraceabilityHero data={traceData} activeDish={activeDish} />
+              <TraceabilityHero
+                data={traceData}
+                activeDish={activeDish}
+                schoolMeals={schoolMeals}
+              />
               <TraceabilityBlockchainCard
                 steps={blockchainSteps}
                 onNotify={showToast}

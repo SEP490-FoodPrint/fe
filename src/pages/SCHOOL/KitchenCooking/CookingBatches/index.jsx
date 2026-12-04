@@ -6,6 +6,8 @@ import ROUTER from "src/router/ROUTER";
 import STORAGE, { getStorage } from "src/lib/storage";
 import { StoreContext } from "src/contexts";
 import KitchenService from "src/services/KitchenService";
+import useSchoolMeals from "src/hooks/useSchoolMeals";
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals";
 import { loadKitchenGradeSchedules } from "src/services/MenuService/gradeSchedule";
 import { getDishBatchState } from "src/services/KitchenService/adapter";
 import {
@@ -26,6 +28,7 @@ import { isVietnamWeekend, WEEKEND_LOCK_MESSAGE } from "src/utils/weekend";
 
 export default function CookingBatches() {
   const navigate = useNavigate();
+  const { meals, activeMeals } = useSchoolMeals();
   const { userStore } = useContext(StoreContext) || {};
   const user = userStore?.user || getStorage(STORAGE.USER_INFO) || {};
   const schoolId = user.schoolId || user.orgId || user.school_id || "";
@@ -262,8 +265,10 @@ export default function CookingBatches() {
   const stats = statsState.key === statsKey ? statsState.value : null;
   const rows = useMemo(
     () =>
-      listState.key === queryKey ? listState.items.map(adaptCookingBatch) : [],
-    [listState, queryKey],
+      listState.key === queryKey
+        ? listState.items.map((item) => adaptCookingBatch(item, meals))
+        : [],
+    [listState, queryKey, meals],
   );
   const pagination =
     listState.key === queryKey && listState.pagination
@@ -273,9 +278,9 @@ export default function CookingBatches() {
   const canCreate = Boolean(COOKING_MODES[school?.cookingMode]);
   const isSeparateMode = school?.cookingMode === "SEPARATE_BY_LOT";
   const mealTimes = [
-    schoolClock(school?.lunchTime) && `Bữa trưa ${schoolClock(school.lunchTime)}`,
+    schoolClock(school?.lunchTime) && `${mealLabel("LUNCH", meals)} ${schoolClock(school.lunchTime)}`,
     schoolClock(school?.afternoonMealTime) &&
-    `Bữa xế ${schoolClock(school.afternoonMealTime)}`,
+    `${mealLabel("AFTERNOON", meals)} ${schoolClock(school.afternoonMealTime)}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -317,7 +322,11 @@ export default function CookingBatches() {
           const today = schedule?.days?.find((day) => day.date === todayISO);
           if (!today?.menuDayId || todayDayIds.has(today.menuDayId)) continue;
           todayDayIds.add(today.menuDayId);
-          for (const mealType of ["LUNCH", "AFTERNOON"]) {
+          const mealCodes = orderMealCodes(
+            [...Object.keys(today.meals || {}), ...activeMeals.map((m) => m.code)],
+            meals,
+          );
+          for (const mealType of mealCodes) {
             const dishes = today.meals?.[mealType]?.allDishes || today.meals?.[mealType]?.dishes || [];
             for (const dish of dishes) {
               total += 1;
@@ -340,7 +349,7 @@ export default function CookingBatches() {
     return () => {
       active = false;
     };
-  }, [refresh]);
+  }, [refresh, activeMeals, meals]);
 
   // Nhãn theo chế độ nấu của trường: nấu chung (gộp lô nguyên liệu) / nấu riêng theo lô
   const batchKind =
@@ -465,6 +474,7 @@ export default function CookingBatches() {
         }}
         academicYearOptions={availableAcademicYears}
         weeks={schoolWeeks}
+        mealOptions={activeMeals}
       />
 
       <CookingBatchesTable

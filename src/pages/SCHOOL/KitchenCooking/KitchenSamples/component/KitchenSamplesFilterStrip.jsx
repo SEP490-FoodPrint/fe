@@ -10,6 +10,7 @@ export default function KitchenSamplesFilterStrip({
   onStatusChange,
   mealTypeFilter = "ALL",
   onMealTypeChange,
+  mealOptions = [],
   weekFilter = "ALL",
   onWeekChange,
   weeks = [],
@@ -73,8 +74,11 @@ export default function KitchenSamplesFilterStrip({
             title="Lọc theo ca ăn"
           >
             <option value="ALL">Tất cả bữa ăn</option>
-            <option value="LUNCH">Bữa trưa</option>
-            <option value="AFTERNOON">Bữa xế</option>
+            {mealOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
           <ChevronDown size={14} className={styles.chevronIcon} />
         </div>
@@ -145,6 +149,12 @@ KitchenSamplesFilterStrip.propTypes = {
   onStatusChange: PropTypes.func.isRequired,
   mealTypeFilter: PropTypes.string,
   onMealTypeChange: PropTypes.func.isRequired,
+  mealOptions: PropTypes.arrayOf(
+    PropTypes.shape({
+      value: PropTypes.string.isRequired,
+      label: PropTypes.string.isRequired,
+    })
+  ),
   weekFilter: PropTypes.string,
   onWeekChange: PropTypes.func.isRequired,
   weeks: PropTypes.arrayOf(

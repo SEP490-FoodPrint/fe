@@ -181,7 +181,7 @@ export default function BatchDetailHeader({
           <Utensils size={14} className={styles.metaIcon} />
           <span className={styles.metaLabel}>Bữa ăn:</span>
           <strong className={styles.metaValue}>
-            {batchData?.mealType || "Bữa trưa"}
+            {batchData?.mealType || "—"}
             {batchData?.servingTime ? ` (${batchData.servingTime})` : ""}
           </strong>
         </div>

@@ -56,6 +56,8 @@ import {
 } from "lucide-react";
 import IngredientOrderService from "src/services/IngredientOrderService";
 import MenuService from "src/services/MenuService";
+import useSchoolMeals from "src/hooks/useSchoolMeals";
+import { mealLabel as resolveMealLabel, orderMealCodes } from "src/utils/schoolMeals";
 import FoodPrintLoading from "src/components/FoodPrintLoading";
 import notice from "src/components/Notice";
 import styles from "./CreateDeliveryView.module.scss";
@@ -266,6 +268,7 @@ export default function CreateDeliveryView({
   onSubmitBatch1,
   onSubmitBatch2,
 }) {
+  const { meals } = useSchoolMeals();
   const effectiveMenus = useMemo(() => {
     return Array.isArray(menus) ? menus : [];
   }, [menus]);
@@ -895,9 +898,14 @@ export default function CreateDeliveryView({
     if (!demandGrades.length) return null;
     const sum = (k) =>
       demandGrades.reduce((a, g) => a + (Number(g[k]) || 0), 0);
-    // Đợt 2 tính riêng từng bữa (trưa, xế) theo sĩ số GVCN chốt của bữa đó.
-    const mealLabel = { LUNCH: "Trưa", AFTERNOON: "Xế" };
-    const mealTotals = ["LUNCH", "AFTERNOON"]
+    // Đợt 2 tính riêng từng bữa theo sĩ số GVCN chốt của bữa đó.
+    const getMealName = (mealType, fallbackName = "") =>
+      resolveMealLabel(mealType, meals, fallbackName);
+    const mealCodes = orderMealCodes(
+      demandGrades.flatMap((g) => (g.meals || []).map((m) => m.mealType)),
+      meals,
+    );
+    const mealTotals = mealCodes
       .map((mealType) => {
         const rows = demandGrades.flatMap((g) =>
           (g.meals || [])
@@ -907,7 +915,7 @@ export default function CreateDeliveryView({
         if (!rows.length) return null;
         return {
           mealType,
-          label: mealLabel[mealType],
+          label: getMealName(mealType, rows[0]?.mealName),
           actual: rows.reduce((a, r) => a + (Number(r.actualPortions) || 0), 0),
           batch1: rows.reduce((a, r) => a + r.batch1, 0),
           batch: rows.reduce((a, r) => a + (Number(r.batchPortions) || 0), 0),
@@ -940,7 +948,7 @@ export default function CreateDeliveryView({
               ? `${g.gradeName}: ${g.meals
                   .map(
                     (m) =>
-                      `${mealLabel[m.mealType]} ${m.actualPortions} − ${g.batch1Portions} = ${m.batchPortions}`,
+                      `${getMealName(m.mealType, m.mealName)} ${m.actualPortions} − ${g.batch1Portions} = ${m.batchPortions}`,
                   )
                   .join(", ")}`
               : `${g.gradeName}: ${g.actualPortions} − ${g.batch1Portions} = ${g.batchPortions}`
@@ -948,7 +956,7 @@ export default function CreateDeliveryView({
         )
         .join(" · "),
     };
-  }, [demandGrades, mode]);
+  }, [demandGrades, mode, meals]);
   useEffect(() => {
     let cancelled = false;
     setItemsLoading(true);

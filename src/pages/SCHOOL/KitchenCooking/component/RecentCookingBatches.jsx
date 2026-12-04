@@ -4,10 +4,12 @@ import { Button, Card, Skeleton, Typography } from "@mui/material"
 import { ArrowRight } from "lucide-react"
 import ROUTER from "src/router/ROUTER"
 import KitchenService from "src/services/KitchenService"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
 import { adaptCookingBatch } from "src/services/KitchenService/adapter"
 import styles from "./RecentCookingBatches.module.scss"
 
 function RecentCookingBatches() {
+  const { meals } = useSchoolMeals()
   const [state, setState] = useState({ loading: true, error: false, items: [] })
   const [attempt, setAttempt] = useState(0)
 
@@ -25,7 +27,7 @@ function RecentCookingBatches() {
           setState({
             loading: false,
             error: false,
-            items: (res.items || []).map(adaptCookingBatch),
+            items: (res.items || []).map(item => adaptCookingBatch(item, meals)),
           })
       })
       .catch(() => {
@@ -36,7 +38,7 @@ function RecentCookingBatches() {
       active = false
       controller.abort()
     }
-  }, [attempt])
+  }, [attempt, meals])
 
   const { loading, error, items } = state
 

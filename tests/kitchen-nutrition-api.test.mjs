@@ -928,10 +928,15 @@ test("menu PDF has school logo, title, week info, one page per menu and escapes 
     approval: { approver: "Hiệu trưởng", reviewedAt: "09:00 20/11/26", note: "" },
     medicalReview: { note: "" },
   })
+  const schoolMeals = [
+    { code: "LUNCH", name: "Bữa trưa", sortOrder: 1 },
+    { code: "AFTERNOON", name: "Bữa xế", sortOrder: 2 },
+  ]
   const html = buildMenuPdfHtml({
     school: { name: "Trường Tiểu học FoodPrint", logoUrl: "https://cdn.example/logo.png", address: "Cầu Giấy" },
     week,
     menus: [menu("a", [{ id: "g1", name: "Khối 1–3" }], "APPROVED"), menu("b", [], "PENDING_APPROVAL")],
+    schoolMeals,
   })
   assert.equal((html.match(/<section class="page">/g) || []).length, 2)
   assert.match(html, /<img class="logo" src="https:\/\/cdn\.example\/logo\.png"/)
@@ -956,7 +961,7 @@ test("menu PDF has school logo, title, week info, one page per menu and escapes 
   assert.match(html, /<article class="day">[\s\S]*Thứ Hai[\s\S]*23\/11[\s\S]*Bữa trưa<\/div>/)
   assert.doesNotMatch(html, /day-portions|class="desc"/)
   assert.doesNotMatch(html, /Nhà cung cấp|Ý kiến|Xuất từ FoodPrint|Tổng suất dự kiến/)
-  const noLogo = buildMenuPdfHtml({ school: { name: "Trường Tiểu học Cầu Giấy" }, week, menus: [menu("c", [], "APPROVED")] })
+  const noLogo = buildMenuPdfHtml({ school: { name: "Trường Tiểu học Cầu Giấy" }, week, menus: [menu("c", [], "APPROVED")], schoolMeals })
   assert.match(noLogo, /logo-fallback">CG</)
 })
 
@@ -996,28 +1001,32 @@ test("kitchen progress warns per grade by meal time: 90 min yellow, 30 min red, 
     ],
   }
   const mealTimes = { lunch: "11:00", afternoon: "14:30" }
+  const configuredMeals = [
+    { code: "LUNCH", name: "Bữa trưa", sortOrder: 1 },
+    { code: "AFTERNOON", name: "Bữa xế", sortOrder: 2 },
+  ]
   const at = (clock) => Date.parse(`2026-11-23T${clock}:00+07:00`)
-  const levels = (clock) => kitchenProgressAlerts(progress, mealTimes, at(clock)).map((alert) => [alert.menuId, alert.mealType, alert.level])
+  const levels = (clock) => kitchenProgressAlerts(progress, mealTimes, at(clock), configuredMeals).map((alert) => [alert.menuId, alert.mealType, alert.level])
   // Sớm hơn 90 phút: chỉ nhắc lưu mẫu
   assert.deepEqual(levels("09:00"), [["m1", "AFTERNOON", "sample"]])
   assert.deepEqual(levels("09:45"), [["m2", "LUNCH", "warning"], ["m1", "AFTERNOON", "sample"]])
   assert.deepEqual(levels("10:30"), [["m2", "LUNCH", "danger"], ["m1", "AFTERNOON", "sample"]])
-  const overdue = kitchenProgressAlerts(progress, mealTimes, at("11:05"))
+  const overdue = kitchenProgressAlerts(progress, mealTimes, at("11:05"), configuredMeals)
   assert.equal(overdue[0].level, "danger")
   assert.match(overdue[0].text, /Quá giờ ăn bữa trưa \(11:00\): Khối 4–5 chưa bắt đầu nấu \(Cơm\)/)
   assert.match(overdue[1].text, /Khối 1–3 · bữa xế: 1 món đã nấu xong nhưng chưa lưu đủ mẫu 24h \(Sữa chua\)/)
   // Chưa cấu hình giờ ăn: không cảnh báo theo giờ
-  assert.deepEqual(kitchenProgressAlerts(progress, {}, at("11:05")).map((alert) => alert.level), ["sample"])
+  assert.deepEqual(kitchenProgressAlerts(progress, {}, at("11:05"), configuredMeals).map((alert) => alert.level), ["sample"])
 
   const React = await import("react")
   const { renderToStaticMarkup } = await import("react-dom/server")
   const { default: Strip } = await server.ssrLoadModule("/src/pages/SCHOOL/KitchenCooking/CreateBatch/component/KitchenProgressStrip.jsx")
-  const html = renderToStaticMarkup(React.createElement(Strip, { progress, mealTimes, selectedMeal: "lunch", activeMenuId: "m2", now: at("10:30") }))
+  const html = renderToStaticMarkup(React.createElement(Strip, { progress, mealTimes, meals: configuredMeals, selectedMeal: "lunch", activeMenuId: "m2", now: at("10:30") }))
   assert.match(html, /Bữa trưa · 11:00/)
   assert.match(html, /Khối 4–5<\/span><span[^>]*>Chưa nấu/)
   assert.match(html, /aria-pressed="true"[^>]*><span[^>]*>Khối 4–5/)
   assert.match(html, /role="alert"/)
-  assert.equal(renderToStaticMarkup(React.createElement(Strip, { progress: { menus: [] }, mealTimes })), "")
+  assert.equal(renderToStaticMarkup(React.createElement(Strip, { progress: { menus: [] }, mealTimes, meals: configuredMeals })), "")
 })
 
 test("inspection and sample photos are sent with their own record while photo-free requests stay JSON", async () => {
@@ -1671,7 +1680,10 @@ test("recent meal allocations component adapts real backend distribution demands
     },
   }
 
-  const items = adaptRecentAllocations(sampleData)
+  const items = adaptRecentAllocations(sampleData, [
+    { code: "LUNCH", name: "Bữa trưa", sortOrder: 1 },
+    { code: "AFTERNOON", name: "Bữa xế", sortOrder: 2 },
+  ])
   assert.equal(items.length, 3)
   assert.equal(items[0].target, "Lớp 1A")
   assert.equal(items[0].timeTag, "Bữa trưa")

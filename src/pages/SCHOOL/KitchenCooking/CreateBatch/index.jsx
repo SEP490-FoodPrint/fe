@@ -12,6 +12,8 @@ import notice from "src/components/Notice";
 import ROUTER from "src/router/ROUTER";
 import MenuService from "src/services/MenuService";
 import KitchenService from "src/services/KitchenService";
+import useSchoolMeals from "src/hooks/useSchoolMeals";
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals";
 import { adaptBatchDetail, batchMenuDayIds } from "src/services/KitchenService/adapter";
 import CreateBatchHeader from "./component/CreateBatchHeader";
 import CreateBatchKanban from "./component/CreateBatchKanban";
@@ -26,6 +28,7 @@ import styles from "./index.module.scss";
  */
 function CreateBatchPage() {
   const navigate = useNavigate();
+  const { meals, activeMeals } = useSchoolMeals();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [pendingDishes, setPendingDishes] = useState([]);
@@ -34,7 +37,7 @@ function CreateBatchPage() {
   const [hasApprovedMenu, setHasApprovedMenu] = useState(false);
   // Khối chưa có thực đơn được duyệt hôm nay (khi các khối khác đã có): báo riêng để bếp không tưởng mất dữ liệu.
   const [unapprovedGrades, setUnapprovedGrades] = useState([]);
-  const [selectedMeal, setSelectedMeal] = useState(() => mealByTime(null));
+  const [selectedMeal, setSelectedMeal] = useState(() => mealByTime(null).toUpperCase());
   const manualMealRef = useRef(false);
   const [menuOptions, setMenuOptions] = useState([]);
   // Tiến độ hôm nay của mọi khối để cảnh báo khối/bữa chưa nấu xong
@@ -60,15 +63,16 @@ function CreateBatchPage() {
   }, []);
   // Tự chọn bữa theo khung giờ, kiểm tra lại mỗi phút. Trường đã cấu hình giờ bữa trưa thì
   // chỉ hiện bữa đang trong khung giờ; chưa cấu hình thì người dùng được tự chọn bữa.
+  const hasExtraMeals = activeMeals.some((m) => m.code !== "LUNCH" && m.code !== "AFTERNOON");
+  const mealLocked = hasMealWindow(mealTimes) && !hasExtraMeals;
   useEffect(() => {
     const apply = () => {
-      if (hasMealWindow(mealTimes) || !manualMealRef.current) setSelectedMeal(mealByTime(mealTimes));
+      if (mealLocked || !manualMealRef.current) setSelectedMeal(mealByTime(mealTimes).toUpperCase());
     };
     apply();
     const timer = setInterval(apply, 60000);
     return () => clearInterval(timer);
-  }, [mealTimes]);
-  const mealLocked = hasMealWindow(mealTimes);
+  }, [mealTimes, mealLocked]);
   const handleSelectMeal = (value) => {
     if (mealLocked) return;
     manualMealRef.current = true;
@@ -175,9 +179,13 @@ function CreateBatchPage() {
       };
 
       for (const { day } of approvedDays) {
+        const dayMealCodes = orderMealCodes(
+          [...Object.keys(day.meals || {}), ...activeMeals.map((m) => m.code)],
+          meals,
+        );
         const demandOfDay = {};
         await Promise.all(
-          ["LUNCH", "AFTERNOON"]
+          dayMealCodes
             .filter((type) => (day.meals[type]?.allDishes || day.meals[type]?.dishes || []).length)
             .map(async (type) => {
               demandOfDay[type] = await MenuService.getMealRequirements(day.menuDayId, type);
@@ -185,14 +193,15 @@ function CreateBatchPage() {
         );
         Object.entries(demandOfDay).forEach(([type, demand]) => addDemand(type, demand));
 
-        [["LUNCH", "lunch", "Bữa trưa"], ["AFTERNOON", "afternoon", "Bữa xế"]].forEach(([type, key, mealName]) => {
+        dayMealCodes.forEach((type) => {
+          const mealName = mealLabel(type, meals);
           const dishes = day.meals[type]?.allDishes || day.meals[type]?.dishes || [];
           dishes.forEach((d, idx) => {
             allTodayDishes.push({
-              id: `${day.menuDayId}-${d.id || d.dishId || `dish-${key}-${idx}`}`,
+              id: `${day.menuDayId}-${d.id || d.dishId || `dish-${type}-${idx}`}`,
               dishId: d.dishId || d.id,
               menuDayId: day.menuDayId,
-              mealType: key,
+              mealType: type,
               mealName,
               name: d.name,
               portionStandard: demandOfDay[type]?.dishPortions?.[d.dishId || d.id] ?? 0,
@@ -220,8 +229,8 @@ function CreateBatchPage() {
           ? b.dishes.map((d) => d.name).filter(Boolean).join(", ")
           : (b.Dish?.name || b.dishName || "");
 
-        const mealType = String(b.mealType || "").toLowerCase() === "afternoon" ? "afternoon" : "lunch";
-        const mealName = mealType === "afternoon" ? "Bữa xế" : "Bữa trưa";
+        const mealType = String(b.mealType || "").trim().toUpperCase();
+        const mealName = mealLabel(mealType, meals, b.mealName);
         const matchedDish = allTodayDishes.find(
           (d) => batchDishIds.some((id) => id === d.dishId || id === d.id) && d.mealType === mealType && batchMenuDayIds(b).includes(d.menuDayId)
         );
@@ -296,7 +305,7 @@ function CreateBatchPage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [meals, activeMeals]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -422,7 +431,7 @@ function CreateBatchPage() {
       try {
         const fullDetail = await KitchenService.getBatchDetail(item.id);
         if (fullDetail) {
-          const adapted = adaptBatchDetail(fullDetail);
+          const adapted = adaptBatchDetail(fullDetail, meals);
           setSelectedItem((prev) =>
             prev?.id === item.id
               ? {
@@ -500,6 +509,8 @@ function CreateBatchPage() {
             pendingDishes={pendingDishes}
             batches={batches}
             mealRequirements={mealRequirements}
+            meals={meals}
+            activeMeals={activeMeals}
             selectedMeal={selectedMeal}
             onSelectMeal={handleSelectMeal}
             mealLocked={mealLocked}
@@ -524,6 +535,7 @@ function CreateBatchPage() {
           open={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           item={selectedItem}
+          meals={meals}
           onConfirmCreate={askStartCooking}
           onCompleteCooking={askCompleteCooking}
           onOpenSampleModal={handleOpenSampleModal}

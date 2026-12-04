@@ -2,6 +2,8 @@ import React, { useState, useMemo, useEffect, useRef } from "react";
 import { Alert, Button, Typography } from "@mui/material";
 import { NO_DATA_TEXT } from "src/constants/ui";
 import useMeasurementUnits from "src/hooks/useMeasurementUnits";
+import useSchoolMeals from "src/hooks/useSchoolMeals";
+import { mealLabel } from "src/utils/schoolMeals";
 import PhotoPicker from "src/components/PhotoPicker";
 import PropTypes from "prop-types";
 import { minimumSampleQuantity, sampleQuantityError, sampleUnitOptions, selectedSampleUnit } from "src/utils/sampleRules";
@@ -28,6 +30,7 @@ export default function CreateSampleModal({
 }) {
   // 1. State form
   const [selectedBatchId, setSelectedBatchId] = useState("");
+  const { meals } = useSchoolMeals();
   const unitCatalog = useMeasurementUnits();
   const [selectedDishId, setSelectedDishId] = useState("");
   const [sampledAt, setSampledAt] = useState(() => {
@@ -236,9 +239,10 @@ export default function CreateSampleModal({
                     <option key={b.id} value={b.id}>
                       {b.dishName}
                       {b.batchNumber ? ` (Lô ${b.batchNumber})` : ""} —{" "}
-                      {b.mealLabel ||
-                        (b.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa")}{" "}
-                      • {Number(b.portions || 0).toLocaleString("vi-VN")} suất
+                      {mealLabel(b.mealType, meals, b.mealName || b.mealLabel) || "—"}{" "}
+                      {b.portions
+                        ? `• ${Number(b.portions).toLocaleString("vi-VN")} suất`
+                        : ""}
                     </option>
                   ))}
                 </select>
@@ -273,11 +277,14 @@ export default function CreateSampleModal({
                 <div className={styles.batchSummaryRow}>
                   <span className={styles.summaryLabel}>Bữa ăn & Số suất:</span>
                   <span className={styles.summaryValue}>
-                    {activeBatch.mealLabel ||
-                      (activeBatch.mealType === "AFTERNOON"
-                        ? "Bữa xế"
-                        : "Bữa trưa")}{" "}
-                    • {activeBatch.portions || 420} suất ăn
+                    {mealLabel(
+                      activeBatch.mealType,
+                      meals,
+                      activeBatch.mealName || activeBatch.mealLabel,
+                    ) || "—"}
+                    {activeBatch.portions
+                      ? ` • ${Number(activeBatch.portions).toLocaleString("vi-VN")} suất ăn`
+                      : ""}
                   </span>
                 </div>
               </div>

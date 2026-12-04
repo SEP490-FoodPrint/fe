@@ -1,6 +1,7 @@
 import React from "react";
 import PropTypes from "prop-types";
 import { ChevronRight } from "lucide-react";
+import { mealLabel } from "src/utils/schoolMeals";
 import styles from "./MealDishesTable.module.scss";
 
 const cleanPortion = (value) =>
@@ -130,44 +131,64 @@ function MealPanel({
 MealPanel.propTypes = {
   title: PropTypes.string.isRequired,
   dishes: PropTypes.array.isRequired,
-  mealType: PropTypes.oneOf(["LUNCH", "AFTERNOON"]).isRequired,
+  mealType: PropTypes.string.isRequired,
   variant: PropTypes.oneOf(["lunch", "afternoon"]).isRequired,
   emptyText: PropTypes.string.isRequired,
   onOpenDishModal: PropTypes.func.isRequired,
 };
 
 function MealDishesTable({
+  meals,
   lunchDishes,
   snackDishes,
   onOpenDishModal,
 }) {
+  const resolvedMeals =
+    Array.isArray(meals) && meals.length > 0
+      ? meals
+      : [
+          {
+            mealType: "LUNCH",
+            label: mealLabel("LUNCH", []),
+            dishes: lunchDishes || [],
+          },
+          {
+            mealType: "AFTERNOON",
+            label: mealLabel("AFTERNOON", []),
+            dishes: snackDishes || [],
+          },
+        ];
+
   return (
     <div className={styles.cardContainer}>
-      {/* Hiển thị đồng thời cả Bữa trưa & Bữa xế */}
       <div className={styles.mealsGrid}>
-        <MealPanel
-          title="Bữa trưa"
-          dishes={lunchDishes}
-          mealType="LUNCH"
-          variant="lunch"
-          emptyText="Chưa có món cho bữa trưa."
-          onOpenDishModal={onOpenDishModal}
-        />
-
-        <MealPanel
-          title="Bữa xế"
-          dishes={snackDishes}
-          mealType="AFTERNOON"
-          variant="afternoon"
-          emptyText="Chưa có món cho bữa xế."
-          onOpenDishModal={onOpenDishModal}
-        />
+        {resolvedMeals.map((meal) => {
+          const isLunch = meal.mealType === "LUNCH";
+          return (
+            <MealPanel
+              key={meal.mealType}
+              title={meal.label}
+              dishes={meal.dishes || []}
+              mealType={meal.mealType}
+              variant={isLunch ? "lunch" : "afternoon"}
+              emptyText="Chưa có món cho bữa này."
+              onOpenDishModal={onOpenDishModal}
+            />
+          );
+        })}
       </div>
     </div>
   );
 }
 
 MealDishesTable.propTypes = {
+  meals: PropTypes.arrayOf(
+    PropTypes.shape({
+      mealType: PropTypes.string.isRequired,
+      label: PropTypes.string.isRequired,
+      dishes: PropTypes.array,
+    }),
+  ),
   lunchDishes: PropTypes.arrayOf(
     PropTypes.shape({
       id: PropTypes.string.isRequired,
@@ -190,6 +211,7 @@ MealDishesTable.propTypes = {
 };
 
 MealDishesTable.defaultProps = {
+  meals: [],
   lunchDishes: [],
   snackDishes: [],
 };

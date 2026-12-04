@@ -1,7 +1,8 @@
 import React from "react"
+import { mealLabel } from "src/utils/schoolMeals"
 import styles from "./MenuDetailBasicInfo.module.scss"
 
-export default function MenuDetailBasicInfo({ menu }) {
+export default function MenuDetailBasicInfo({ menu, schoolMeals = [] }) {
   if (!menu) return null
 
   return (
@@ -13,7 +14,7 @@ export default function MenuDetailBasicInfo({ menu }) {
           <span className="material-symbols-outlined text-[18px] text-[#0a8066]">calendar_today</span>
           <strong className={styles.val}>{menu.date}</strong>
           <span className={styles.mealChip}>
-            {menu.mealType === "AFTERNOON" ? "Bữa xế" : "Bữa trưa"}
+            {mealLabel(menu.mealType, schoolMeals, menu.mealName || menu.mealTypeLabel)}
           </span>
         </div>
       </div>

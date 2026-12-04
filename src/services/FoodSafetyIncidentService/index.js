@@ -215,14 +215,6 @@ export const INSPECTION_STATUS_META = {
   COMPLETED: { label: "Có kết quả", tone: "success" },
 }
 
-export const MEAL_TYPE_LABELS = {
-  BREAKFAST: "Bữa sáng",
-  LUNCH: "Bữa trưa",
-  AFTERNOON: "Bữa xế",
-  SNACK: "Bữa phụ",
-  DINNER: "Bữa tối",
-}
-
 export function getIncidentStatusMeta(status) {
   return (
     INCIDENT_STATUS_META[status] || {
@@ -627,6 +619,7 @@ export async function listDistributedAllocations(signal) {
         className: item.className || item.name || "Lớp học",
         mealDate: item.mealDate || payload.date || null,
         mealType: item.mealType || null,
+        mealName: item.mealName || null,
         status: status || "DISTRIBUTED",
       })
     }

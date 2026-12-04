@@ -20,12 +20,13 @@ import {
   TicketDetailView,
   TicketStatusBadge,
 } from "src/components/ComplaintThread"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
 import ROUTER from "src/router/ROUTER"
 import ComplaintService from "src/services/ComplaintService"
+import { mealLabel } from "src/utils/schoolMeals"
 import {
   complaintTypes,
   formatMealDate,
-  mealLabels,
 } from "src/pages/SCHOOL/MealComplaints/labels"
 import styles from "./MealFeedback.module.scss"
 
@@ -36,6 +37,7 @@ function MealFeedback() {
   const { id } = useParams()
   const navigate = useNavigate()
   const isDetailView = Boolean(id)
+  const { meals: schoolMeals } = useSchoolMeals()
 
   // List state
   const [page, setPage] = useState(1)
@@ -162,7 +164,7 @@ function MealFeedback() {
 
   if (isDetailView) {
     const mealSummary = detailTicket?.meal
-      ? `${detailTicket.meal.className || ""} · ${mealLabels[detailTicket.meal.mealType] || ""} · ${formatMealDate(detailTicket.meal.mealDate)}`
+      ? `${detailTicket.meal.className || ""} · ${mealLabel(detailTicket.meal.mealType, schoolMeals, detailTicket.meal.mealName)} · ${formatMealDate(detailTicket.meal.mealDate)}`
       : "—"
 
     const metaItems = detailTicket
@@ -425,7 +427,12 @@ function MealFeedback() {
                           <span className={styles.subLine}>
                             {row.meal?.className || "—"} ·{" "}
                             {formatMealDate(row.meal?.mealDate)} ·{" "}
-                            {mealLabels[row.meal?.mealType] || "—"} ·{" "}
+                            {mealLabel(
+                              row.meal?.mealType,
+                              schoolMeals,
+                              row.meal?.mealName,
+                            ) || "—"}{" "}
+                            ·{" "}
                             {complaintTypes[row.complaintType] ||
                               row.complaintType}
                           </span>
@@ -491,7 +498,11 @@ function MealFeedback() {
                     <div className={styles.mobileMeta}>
                       {row.meal?.className} ·{" "}
                       {formatMealDate(row.meal?.mealDate)} ·{" "}
-                      {mealLabels[row.meal?.mealType]}
+                      {mealLabel(
+                        row.meal?.mealType,
+                        schoolMeals,
+                        row.meal?.mealName,
+                      )}
                     </div>
                     <div className={styles.mobileMeta}>
                       Người gửi: {row.submitter?.fullName || "—"} ·{" "}

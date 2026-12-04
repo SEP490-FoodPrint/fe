@@ -1,6 +1,8 @@
 import { NO_DATA_TEXT } from "src/constants/ui"
 import { findMeasurementUnit } from "src/utils/measurementUnits"
 import useMeasurementUnits from "src/hooks/useMeasurementUnits"
+import useSchoolMeals from "src/hooks/useSchoolMeals"
+import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import InlineError from "src/components/InlineError"
 import { formatSmallQuantity, smallQuantity } from "src/utils/quantity"
 import React, { useState, useMemo, useCallback, useEffect } from "react"
@@ -25,7 +27,8 @@ import {
   dishCategoryKey,
   groupDishesByCategory,
   DISH_MEAL_TYPES,
-  dishMealTypeLabel,
+  dishMealLabel,
+  dishSchoolMealCodes,
 } from "src/services/DishService"
 import IngredientPickerModal from "src/pages/SCHOOL/MenuPlanning/component/IngredientPickerModal"
 import DishCategoryModal from "./component/DishCategoryModal"
@@ -109,6 +112,7 @@ const PAGE_SIZE = 8
 
 export default function DishCatalogPage() {
   const unitCatalog = useMeasurementUnits()
+  const { meals: schoolMeals, activeMeals } = useSchoolMeals()
   const [catalog, setCatalog] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
@@ -269,7 +273,7 @@ export default function DishCatalogPage() {
       list = list.filter(d => dishCategoryKey(d) === activeCat)
     }
     if (mealFilter !== "ALL") {
-      list = list.filter(d => d.mealType === mealFilter)
+      list = list.filter(d => dishSchoolMealCodes(d).includes(mealFilter))
     }
     if (supplierFilter !== "ALL") {
       list = list.filter(
@@ -689,9 +693,15 @@ export default function DishCatalogPage() {
           aria-label="Lọc theo bữa ăn"
         >
           <option value="ALL">Tất cả bữa ăn</option>
-          {DISH_MEAL_TYPES.map(m => (
-            <option key={m.key} value={m.key}>
-              {m.label}
+          {orderMealCodes(
+            [
+              ...activeMeals.map(m => m.code),
+              ...catalog.flatMap(d => dishSchoolMealCodes(d)),
+            ],
+            schoolMeals,
+          ).map(code => (
+            <option key={code} value={code}>
+              {mealLabel(code, schoolMeals)}
             </option>
           ))}
         </select>
@@ -773,7 +783,7 @@ export default function DishCatalogPage() {
                       <span
                         className={`${styles.mealBadge} ${dish.mealType === "LUNCH" ? styles.mealLunch : dish.mealType === "AFTERNOON" ? styles.mealAfter : styles.mealBoth}`}
                       >
-                        {dishMealTypeLabel(dish.mealType)}
+                        {dishMealLabel(dish, schoolMeals)}
                       </span>
                     </td>
                     <td>
@@ -1466,7 +1476,7 @@ export default function DishCatalogPage() {
                         <span
                           className={`${styles.mealBadge} ${viewingDish.mealType === "LUNCH" ? styles.mealLunch : viewingDish.mealType === "AFTERNOON" ? styles.mealAfter : styles.mealBoth}`}
                         >
-                          {dishMealTypeLabel(viewingDish.mealType)}
+                          {dishMealLabel(viewingDish, schoolMeals)}
                         </span>
                         <span
                           className={`${styles.catBadge} ${getCategoryBadgeClass(

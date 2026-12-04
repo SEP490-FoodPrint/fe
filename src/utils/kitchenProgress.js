@@ -1,3 +1,5 @@
+import { mealLabel } from "src/utils/schoolMeals"
+
 // Cảnh báo tiến độ chế biến theo khối và khung giờ ăn (giờ Việt Nam).
 // - Còn ≤ 90 phút đến giờ ăn mà khối chưa nấu xong: cảnh báo vàng.
 // - Còn ≤ 30 phút hoặc đã quá giờ ăn: cảnh báo đỏ.
@@ -5,7 +7,6 @@
 export const WARN_BEFORE_MINUTES = 90
 export const DANGER_BEFORE_MINUTES = 30
 
-const MEAL_NAME = { LUNCH: "bữa trưa", AFTERNOON: "bữa xế" }
 const LEVEL_ORDER = { danger: 0, warning: 1, sample: 2 }
 
 export const vietnamMinutes = (now = Date.now()) => {
@@ -37,18 +38,26 @@ const dishList = (names) => (names.length ? ` (${names.slice(0, 3).join(", ")}${
  * Danh sách cảnh báo hiện trên màn tiến độ chế biến, nặng nhất trước.
  * mealTimes: { lunch: "HH:MM", afternoon: "HH:MM" } theo cấu hình BGH.
  */
-export function kitchenProgressAlerts(progress, mealTimes, now = Date.now()) {
+export function kitchenProgressAlerts(progress, mealTimes, now = Date.now(), meals = []) {
   const current = vietnamMinutes(now)
   const alerts = []
   for (const menu of progress?.menus || []) {
     const label = progressMenuLabel(menu)
     for (const meal of menu.meals || []) {
       if (meal.status === "DONE") continue
-      const mealName = MEAL_NAME[meal.mealType] || "bữa ăn"
+      const resolvedName = mealLabel(meal.mealType, meals, meal.mealName)
+      const mealName = resolvedName
+        ? (resolvedName !== meal.mealType ? resolvedName.toLowerCase() : resolvedName)
+        : "bữa ăn"
       const base = { menuId: menu.menuId, mealType: meal.mealType }
       const unfinished = meal.notStarted + meal.cooking
       if (unfinished > 0) {
-        const time = mealTimes?.[meal.mealType === "LUNCH" ? "lunch" : "afternoon"]
+        const time =
+          meal.mealType === "LUNCH"
+            ? mealTimes?.lunch
+            : meal.mealType === "AFTERNOON"
+              ? mealTimes?.afternoon
+              : null
         const mealAt = clockMinutes(time)
         if (mealAt !== null) {
           const left = mealAt - current

@@ -29,10 +29,10 @@ import {
   getIncidentStatusMeta,
   INCIDENT_SOURCE_LABELS,
   INCIDENT_STATUS,
-  MEAL_TYPE_LABELS,
   PRELIMINARY_ASSESSMENT_LABELS,
   receiveReport,
 } from "src/services/FoodSafetyIncidentService"
+import { mealLabel } from "src/utils/schoolMeals"
 import SupplierEnforcementService, {
   getActionTypeMeta,
   getDecisionStatusMeta,
@@ -595,7 +595,9 @@ function IncidentDetailView({
                         {formatDateVi(alloc.mealDate)}
                       </td>
                       <td>
-                        {MEAL_TYPE_LABELS[alloc.mealType] || alloc.mealType || "—"}
+                        {alloc.mealType
+                          ? mealLabel(alloc.mealType, [], alloc.mealName)
+                          : "—"}
                       </td>
                       <td>{alloc.status || "—"}</td>
                       <td className={styles.monoText}>

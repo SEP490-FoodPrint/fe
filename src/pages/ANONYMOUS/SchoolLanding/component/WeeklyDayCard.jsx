@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { Coffee, Utensils } from "lucide-react";
 import { NO_DATA_TEXT } from "src/constants/ui";
+import { getWeeklyDayMeals } from "src/utils/publicMeal";
 import styles from "./WeeklyDayCard.module.scss";
 // Dùng chung giao diện thẻ ngày với màn Danh sách thực đơn của nhân viên dinh dưỡng
 import nv from "src/pages/SCHOOL/MenuPlanning/component/MenuListWeeklyVerticalView.module.scss";
@@ -19,28 +20,8 @@ function WeeklyDayCard({ day, schoolCode, activeGroupId }) {
   const isToday = Boolean(day.isToday);
   const statusLabel = day.statusLabel || (isToday ? "Hôm nay" : "Sắp diễn ra");
 
-  // Món theo bữa; món thay thế dị ứng hiển thị ngay dưới món gốc (giống màn Dinh dưỡng)
-  const allDishes = Array.isArray(day.dishes) ? day.dishes : [];
-  const mealDishes = (mealType) => {
-    const rows = allDishes.filter((dish) => dish.mealType === mealType);
-    return rows
-      .filter((dish) => !dish.substituteForDishId)
-      .map((dish) => {
-        const substitutes = rows.filter((sub) => sub.substituteForDishId === dish.id);
-        // Backend (main) còn trả món thay thế dạng alternativeDish ngay trên món gốc
-        if (dish.alternativeDish && !substitutes.some((sub) => sub.id === dish.alternativeDish.id))
-          substitutes.push(dish.alternativeDish);
-        return { ...dish, substitutes };
-      });
-  };
-  const lunchDishes = allDishes.length
-    ? mealDishes("LUNCH")
-    : (day.lunchDishes || []).map((dish) => ({
-        name: typeof dish === "string" ? dish : dish?.name,
-        substitutes: typeof dish === "object" && dish?.alternativeDish ? [dish.alternativeDish] : [],
-      }));
-  const afternoonDishes = allDishes.length ? mealDishes("AFTERNOON") : [];
-  const snackSummary = !allDishes.length && day.snackSummary ? day.snackSummary : "";
+  // Món theo bữa theo thứ tự BE trả (`day.meals`), fallback dữ liệu 2 bữa cũ nếu thiếu `meals`
+  const mealSections = getWeeklyDayMeals(day);
 
   // Truyền ngày và slug khối qua URL để MealDetail mở đúng thực đơn từ thẻ tuần.
   const queryParams = new URLSearchParams();
@@ -143,37 +124,29 @@ function WeeklyDayCard({ day, schoolCode, activeGroupId }) {
       </div>
 
       <div className={styles.body}>
-        {/* Bữa trưa */}
-        <div className={nv.mealBlock}>
-          <div className={nv.lunchBanner}>
-            <div className={nv.bannerLeft}>
-              <Utensils size={13} className={nv.lunchIcon} />
-              <span className={nv.lunchTitle}>BỮA TRƯA</span>
+        {mealSections.map((meal) => {
+          const isLunch = meal.mealType === "LUNCH";
+          const Icon = isLunch ? Utensils : Coffee;
+          return (
+            <div key={meal.mealType} className={nv.mealBlock}>
+              <div className={isLunch ? nv.lunchBanner : nv.afternoonBanner}>
+                <div className={nv.bannerLeft}>
+                  <Icon size={13} className={isLunch ? nv.lunchIcon : nv.afternoonIcon} />
+                  <span className={isLunch ? nv.lunchTitle : nv.afternoonTitle}>
+                    {meal.label}
+                  </span>
+                </div>
+              </div>
+              {meal.dishes.length > 0 ? (
+                renderDishes(meal.dishes, isLunch)
+              ) : (
+                <div className={isLunch ? nv.emptySingleMealBox : nv.emptySingleMealBoxSm}>
+                  <span className={nv.emptyMealText}>Chưa có món ăn</span>
+                </div>
+              )}
             </div>
-          </div>
-          {lunchDishes.length > 0 ? renderDishes(lunchDishes, true) : (
-            <div className={nv.emptySingleMealBox}>
-              <span className={nv.emptyMealText}>Chưa có thực đơn trưa</span>
-            </div>
-          )}
-        </div>
-
-        {/* Bữa xế */}
-        <div className={nv.mealBlock}>
-          <div className={nv.afternoonBanner}>
-            <div className={nv.bannerLeft}>
-              <Coffee size={13} className={nv.afternoonIcon} />
-              <span className={nv.afternoonTitle}>BỮA XẾ</span>
-            </div>
-          </div>
-          {afternoonDishes.length > 0 ? renderDishes(afternoonDishes, false) : snackSummary ? (
-            renderDishes([{ name: snackSummary, substitutes: [] }], false)
-          ) : (
-            <div className={nv.emptySingleMealBoxSm}>
-              <span className={nv.emptyMealText}>Chưa có thực đơn xế</span>
-            </div>
-          )}
-        </div>
+          );
+        })}
       </div>
     </Link>
   );
@@ -190,6 +163,7 @@ WeeklyDayCard.propTypes = {
     lunchDishes: PropTypes.array,
     snackSummary: PropTypes.string,
     dishes: PropTypes.array,
+    meals: PropTypes.array,
   }),
   schoolCode: PropTypes.string,
   activeGroupId: PropTypes.string,

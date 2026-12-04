@@ -35,8 +35,8 @@ export function gradeTracePath({
   const query = new URLSearchParams({
     gradeId,
     date: isoDate,
-    mealType: mealType || "LUNCH",
   });
+  if (mealType) query.set("mealType", mealType);
   if (dishId) query.set("dishId", dishId);
   return `${basePath}?${query.toString()}`;
 }
