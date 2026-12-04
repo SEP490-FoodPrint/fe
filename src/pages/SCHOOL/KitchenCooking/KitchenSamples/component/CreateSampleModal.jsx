@@ -1,7 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
+import { Alert, Button, Typography } from "@mui/material";
+import { NO_DATA_TEXT } from "src/constants/ui";
+import useMeasurementUnits from "src/hooks/useMeasurementUnits";
 import PhotoPicker from "src/components/PhotoPicker";
 import PropTypes from "prop-types";
-import { minimumSampleQuantity, sampleQuantityError } from "src/utils/sampleRules";
+import { minimumSampleQuantity, sampleQuantityError, sampleUnitOptions, selectedSampleUnit } from "src/utils/sampleRules";
 import StorageUnitField, { storageUnitBlockReason, storageCompartmentBlockReason } from "./StorageUnitField";
 import {
   X,
@@ -25,6 +28,7 @@ export default function CreateSampleModal({
 }) {
   // 1. State form
   const [selectedBatchId, setSelectedBatchId] = useState("");
+  const unitCatalog = useMeasurementUnits();
   const [selectedDishId, setSelectedDishId] = useState("");
   const [sampledAt, setSampledAt] = useState(() => {
     const d = new Date();
@@ -87,7 +91,10 @@ export default function CreateSampleModal({
   const hasPlannedSample =
     selectedDish?.sampleQuantity != null && selectedDish?.sampleUnit != null;
   const plannedQuantity = hasPlannedSample ? String(selectedDish.sampleQuantity) : quantity;
-  const plannedUnit = hasPlannedSample ? selectedDish.sampleUnit : unit;
+  const catalogReady = !unitCatalog.loading && !unitCatalog.error;
+  const options = catalogReady ? sampleUnitOptions(unitCatalog.units) : [];
+  const manualUnit = selectedSampleUnit(options, unit);
+  const plannedUnit = hasPlannedSample ? selectedDish.sampleUnit : manualUnit?.symbol ?? "";
 
   // Khi activeBatch thay đổi, tự động chọn món ăn hợp lệ
   useEffect(() => {
@@ -109,7 +116,7 @@ export default function CreateSampleModal({
     const found = availableBatches.find((b) => b.id === batchId);
     if (found) {
       if (found.defaultQuantity) setQuantity(found.defaultQuantity);
-      if (found.defaultUnit) setUnit(found.defaultUnit);
+      setUnit(found.defaultUnit || "g");
     }
   };
 
@@ -148,7 +155,7 @@ export default function CreateSampleModal({
     }
 
     if (!hasPlannedSample) {
-      const quantityError = sampleQuantityError(quantity, unit);
+      const quantityError = sampleQuantityError(quantity, plannedUnit, manualUnit?.group);
       if (quantityError) {
         setErrorMsg(quantityError);
         return;
@@ -169,7 +176,7 @@ export default function CreateSampleModal({
       sampledAt: new Date(sampledAt).toISOString(),
       ...(hasPlannedSample
         ? {}
-        : { quantity: String(Number(quantity)), unit: unit || "g" }),
+        : { quantity: String(Number(quantity)), unit: plannedUnit }),
       storageUnitId,
       storageLocation: storagePosition,
       photo,
@@ -335,7 +342,7 @@ export default function CreateSampleModal({
                 />
               </div>
 
-              {/* 2. Khối lượng mẫu */}
+              {/* 2. Lượng mẫu */}
               <div className={styles.formGroupFull}>
                 <label className={styles.fieldLabel} htmlFor="sample-qty">
                   Lượng mẫu lưu
@@ -345,7 +352,8 @@ export default function CreateSampleModal({
                     id="sample-qty"
                     type="number"
                     min={hasPlannedSample ? undefined : minimumSampleQuantity(plannedUnit)}
-                    step="any"
+                    step="0.001"
+                    inputMode="decimal"
                     placeholder="150"
                     className={styles.textInput}
                     value={plannedQuantity}
@@ -354,21 +362,43 @@ export default function CreateSampleModal({
                     readOnly={hasPlannedSample}
                   />
                   <select
+                    aria-label="Đơn vị mẫu lưu"
                     className={styles.unitSelect}
                     value={plannedUnit}
                     onChange={(e) => setUnit(e.target.value)}
-                    disabled={submitting || hasPlannedSample}
+                    disabled={submitting || hasPlannedSample || !options.length}
                   >
-                    <option value="g">gam (g)</option>
-                    <option value="ml">mililit (ml)</option>
+                    {hasPlannedSample ? (
+                      <option value={plannedUnit}>{plannedUnit}</option>
+                    ) : (
+                      <>
+                        <option value="" disabled>Chọn đơn vị</option>
+                        {options.map(option => (
+                          <option key={option.id} value={option.symbol}>
+                            {option.symbol}
+                          </option>
+                        ))}
+                      </>
+                    )}
                   </select>
                 </div>
                 {hasPlannedSample && (
-                  <span className={styles.fieldHint} style={{ marginTop: 4, display: "block" }}>
-                    {selectedDish.sampleRatio && Number(selectedDish.sampleRatio) !== 1
-                      ? `Đã làm tròn theo đơn vị đếm, lượng mẫu ${selectedDish.sampleQuantity} ${selectedDish.sampleUnit}`
-                      : `Lượng mẫu ấn định theo kế hoạch: ${selectedDish.sampleQuantity} ${selectedDish.sampleUnit}`}
-                  </span>
+                  <Typography variant="caption" color="text.secondary">
+                    Lượng mẫu ấn định theo kế hoạch: {plannedQuantity} {plannedUnit}
+                  </Typography>
+                )}
+                {!hasPlannedSample && unitCatalog.loading && (
+                  <Typography variant="caption" color="text.secondary" role="status">
+                    Đang tải danh mục đơn vị…
+                  </Typography>
+                )}
+                {!hasPlannedSample && unitCatalog.error && (
+                  <Alert severity="error" action={<Button onClick={unitCatalog.retry}>Thử lại</Button>}>
+                    {unitCatalog.error}
+                  </Alert>
+                )}
+                {!hasPlannedSample && catalogReady && !options.length && (
+                  <Typography variant="caption" color="text.secondary">{NO_DATA_TEXT}</Typography>
                 )}
               </div>
               {/* 3. Tủ lưu mẫu (bắt buộc) và ngăn trong tủ */}
@@ -439,7 +469,7 @@ export default function CreateSampleModal({
             <button
               type="submit"
               className={styles.submitBtn}
-              disabled={submitting || !selectedBatchId}
+              disabled={submitting || !selectedBatchId || (!hasPlannedSample && !options.length)}
             >
               <Check size={16} />
               <span>

@@ -1,6 +1,6 @@
 import { isVietnamWeekend, WEEKEND_LOCK_MESSAGE } from "src/utils/weekend";
 import { formatLargeQuantity, formatLargeQuantityText } from "src/utils/quantity"
-import { formatSmallQuantity, formatSmallQuantityText } from "src/utils/quantity"
+import { formatSampleQuantity } from "src/utils/sampleRules"
 import { batchSampleProgress, isCookingStarted } from "src/services/KitchenService/adapter";
 import React, { useMemo, useState, useEffect } from "react";
 import KitchenService from "src/services/KitchenService";
@@ -266,7 +266,7 @@ export default function CreateBatchDetailModal({
                         </div>
                         <div>
                           <dt>Lượng mẫu</dt>
-                          <dd>{s.quantity ? formatSmallQuantity(s.quantity, s.unit || "g") : "—"}</dd>
+                          <dd>{formatSampleQuantity(s.quantity, s.unit)}</dd>
                         </div>
                         <div className={styles.locationItem}>
                           <dt>Vị trí tủ lưu</dt>
@@ -297,7 +297,7 @@ export default function CreateBatchDetailModal({
                                 dishName,
                                 sampledAt: formatDateTime(s.sampledAt),
                                 location: s.storageLocation || s.storageUnitName,
-                                quantity: s.quantity ? formatSmallQuantity(s.quantity, s.unit || "g") : null,
+                                quantity: s.quantity ? formatSampleQuantity(s.quantity, s.unit) : null,
                               })
                             }
                             title="Bấm để xem ảnh phóng to"
