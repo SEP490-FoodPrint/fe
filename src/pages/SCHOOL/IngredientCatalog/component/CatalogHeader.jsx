@@ -1,21 +1,26 @@
 import React from "react"
-import { Box, Typography } from "@mui/material"
+import PropTypes from "prop-types"
+import { Typography } from "@mui/material"
 import { BookOpen } from "lucide-react"
-import styles from "./CatalogHeader.module.scss"
+import { PageTitleBar } from "src/components/ListToolbar"
 
-export default function CatalogHeader() {
+/** Tiêu đề màn Danh mục nguyên liệu, kèm số NCC đối tác bên phải. */
+export default function CatalogHeader({ suppliersCount }) {
   return (
-    <Box className={styles.headerContainer}>
-      <Box className={styles.titleGroup}>
-        <Box className={styles.iconBadge}>
-          <BookOpen size={24} />
-        </Box>
-        <Box>
-          <Typography variant="h5" className={styles.pageTitle}>
-            Danh Mục Nguyên Liệu
+    <PageTitleBar
+      icon={<BookOpen size={20} />}
+      title="Danh Mục Nguyên Liệu"
+      actions={
+        suppliersCount !== undefined && (
+          <Typography variant="body2" sx={{ color: "#64748b" }}>
+            <strong style={{ color: "#0f172a" }}>{suppliersCount}</strong> nhà cung cấp đối tác
           </Typography>
-        </Box>
-      </Box>
-    </Box>
+        )
+      }
+    />
   )
+}
+
+CatalogHeader.propTypes = {
+  suppliersCount: PropTypes.number,
 }

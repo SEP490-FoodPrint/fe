@@ -1,21 +1,26 @@
 import React from "react"
-import { Box, Typography } from "@mui/material"
-import { Warehouse } from "lucide-react"
-import styles from "./WarehouseHeader.module.scss"
+import PropTypes from "prop-types"
+import { Button } from "@mui/material"
+import { PlusCircle, Warehouse } from "lucide-react"
+import { PageTitleBar } from "src/components/ListToolbar"
 
-export default function WarehouseHeader() {
+/** Tiêu đề màn Đồ lưu kho kèm nút yêu cầu nhập (dùng chung cho cả 2 tab). */
+export default function WarehouseHeader({ onOpenCreate }) {
   return (
-    <Box className={styles.headerContainer}>
-      <Box className={styles.titleGroup}>
-        <Box className={styles.iconBadge}>
-          <Warehouse size={24} />
-        </Box>
-        <Box>
-          <Typography variant="h5" className={styles.pageTitle}>
-            Quản Lý Đồ Lưu Kho
-          </Typography>
-        </Box>
-      </Box>
-    </Box>
+    <PageTitleBar
+      icon={<Warehouse size={20} />}
+      title="Quản Lý Đồ Lưu Kho"
+      actions={
+        onOpenCreate && (
+          <Button variant="contained" disableElevation startIcon={<PlusCircle size={16} />} onClick={onOpenCreate}>
+            Tạo yêu cầu nhập đồ lưu kho
+          </Button>
+        )
+      }
+    />
   )
+}
+
+WarehouseHeader.propTypes = {
+  onOpenCreate: PropTypes.func,
 }

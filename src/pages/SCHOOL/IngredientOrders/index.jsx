@@ -4,7 +4,7 @@ import FoodPrintLoading from "src/components/FoodPrintLoading"
 import notice from "src/components/Notice"
 import IngredientOrderService from "src/services/IngredientOrderService"
 import SupplyRoundService from "src/services/SupplyRoundService"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import ROUTER from "src/router/ROUTER"
 
 import DeliveryHeader from "./component/DeliveryHeader"
@@ -13,12 +13,17 @@ import DeliveryFilterStrip from "./component/DeliveryFilterStrip"
 import DeliveryTable from "./component/DeliveryTable"
 import DeliveryDetailView from "./component/DeliveryDetailView"
 import CreateDeliveryView from "./component/CreateDeliveryView"
+import WeeklyBatch1View from "./component/WeeklyBatch1View"
 import OrderPagination from "./component/OrderPagination"
 
 import StockAlertPanel from "src/components/StockAlertPanel"
+import { ToolbarRow } from "src/components/ListToolbar"
 import styles from "./index.module.scss"
 
 const PAGE_SIZE = 10
+
+// Trạng thái tổng coi là đã duyệt xong, hàng vào bếp
+const DONE_STATUSES = ["APPROVED", "COMPLETED", "RECEIVED"]
 
 const getTodayStr = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -31,6 +36,9 @@ const getTodayStr = () =>
 export default function IngredientOrders() {
   const todayStr = useMemo(() => getTodayStr(), [])
   const navigate = useNavigate()
+  // Link trong email "thực đơn tuần đã duyệt" mở thẳng màn Đợt 1 theo tuần.
+  const [searchParams] = useSearchParams()
+  const linkedWeekStart = searchParams.get("weekStart")
   // Chế độ nấu của trường: chỉ nấu riêng mới có bước kho xác nhận lưu mẫu ở Đợt 2.
   const [cookingMode, setCookingMode] = useState(null)
   useEffect(() => {
@@ -103,8 +111,11 @@ export default function IngredientOrders() {
   const [loading, setLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
 
-  // Sub-view: "list" (mặc định) | "create" | "detail"
-  const [deliverySubView, setDeliverySubView] = useState("list")
+  // Sub-view: "list" (mặc định) | "create" | "detail" | "weekly"
+  const [deliverySubView, setDeliverySubView] = useState(() =>
+    /^\d{4}-\d{2}-\d{2}$/.test(linkedWeekStart || "") ? "weekly" : "list",
+  )
+  const [weeklyDate, setWeeklyDate] = useState(() => linkedWeekStart || null)
   const [selectedDelivery, setSelectedDelivery] = useState(null)
 
   // Ngày được chọn khi mở màn hình Tạo đơn (để tự động nhận diện Đợt 1 / Đợt 2)
@@ -158,12 +169,7 @@ export default function IngredientOrders() {
       total: freshOnly.length,
       batch1Count: freshOnly.filter(d => d.batchType === "BATCH_1").length,
       batch2Count: freshOnly.filter(d => d.batchType === "BATCH_2").length,
-      completedCount: freshOnly.filter(
-        d =>
-          d.status === "COMPLETED" ||
-          d.status === "RECEIVED" ||
-          d.status === "APPROVED"
-      ).length,
+      completedCount: freshOnly.filter(d => DONE_STATUSES.includes(d.status)).length,
     }
   }, [deliveries, deliveryFilters.timeScope, todayStr])
 
@@ -181,7 +187,7 @@ export default function IngredientOrders() {
         if (delivDate && delivDate >= todayStr) return false
       }
 
-      const kw = deliveryFilters.search.toLowerCase()
+      const kw = deliveryFilters.search.trim().toLowerCase()
       const matchSearch =
         !kw ||
         d.deliveryNo?.toLowerCase().includes(kw) ||
@@ -197,11 +203,16 @@ export default function IngredientOrders() {
       } else if (deliveryFilters.batchType === "WAITING_ATTENDANCE") {
         matchBatch = d.status === "WAITING_ATTENDANCE"
       } else if (deliveryFilters.batchType === "COMPLETED") {
-        matchBatch = d.status === "COMPLETED"
+        matchBatch = DONE_STATUSES.includes(d.status)
       }
 
       const matchStatus =
-        deliveryFilters.status === "all" || d.status === deliveryFilters.status
+        deliveryFilters.status === "all" ||
+        (deliveryFilters.status === "APPROVED"
+          ? DONE_STATUSES.includes(d.status)
+          : deliveryFilters.status === "INSPECTING"
+            ? ["INSPECTING", "ARRIVED", "PENDING_APPROVAL"].includes(d.status)
+            : d.status === deliveryFilters.status)
 
       return matchSearch && matchBatch && matchStatus
     })
@@ -244,15 +255,6 @@ export default function IngredientOrders() {
   // Handlers cho bộ lọc
   const handleDeliveryFilterChange = (field, value) => {
     setDeliveryFilters(prev => ({ ...prev, [field]: value }))
-  }
-
-  const handleResetDeliveryFilters = () => {
-    setDeliveryFilters({
-      search: "",
-      batchType: "all",
-      status: "all",
-      timeScope: "today_forward",
-    })
     setPage(1)
   }
 
@@ -285,20 +287,15 @@ export default function IngredientOrders() {
     setSelectedDelivery(null)
   }
 
-  // 1. TẠO ĐƠN MUA HÀNG ĐỢT 1
-  const handleCreateBatch1Order = async orderData => {
-    const res = await IngredientOrderService.createBatch1Order(orderData)
-    if (res?.success) {
-      const refreshed = await IngredientOrderService.getDeliveries()
-      if (Array.isArray(refreshed?.items)) setDeliveries(refreshed.items)
-      setDeliverySubView("list")
-
-      notice({
-        msg: "Đã tạo đơn Đợt 1. Đợt 2 tạo sau khi chốt sĩ số.",
-        isSuccess: true,
-      })
-    }
+  // 1. ĐỢT 1 TẠO THEO TUẦN (specs/weekly-batch1-order)
+  const openWeekly = date => {
+    setWeeklyDate(date || null)
+    setDeliverySubView("weekly")
   }
+  const refreshDeliveries = useCallback(async () => {
+    const refreshed = await IngredientOrderService.getDeliveries()
+    if (Array.isArray(refreshed?.items)) setDeliveries(refreshed.items)
+  }, [])
 
   // 2. TẠO ĐƠN GIAO HÀNG ĐỢT 2 (THEO SĨ SỐ GVCN)
   const handleCreateBatch2Order = async orderData => {
@@ -329,28 +326,28 @@ export default function IngredientOrders() {
       {/* Sub-view 1: Bảng Danh sách Phiếu giao nhận (Mặc định) */}
       {deliverySubView === "list" && (
         <>
-          {/* Header */}
-          <DeliveryHeader />
+          {/* Tiêu đề + nút tạo yêu cầu */}
+          <DeliveryHeader onOpenWeekly={() => openWeekly(null)} />
 
           {/* Đồ lưu kho thiếu từ hôm nay / ngày mai */}
           <StockAlertPanel levels={["URGENT"]} />
 
-          {/* Thẻ thống kê Phiếu giao nhận (Chia 2 đợt & Nghiệm thu 4 bên) */}
-          <DeliveryStatsRail
-            stats={deliveryStats}
-            activeBatchFilter={deliveryFilters.batchType}
-            onFilterBatchType={val => handleDeliveryFilterChange("batchType", val)}
-          />
-
-          {/* Bộ lọc & Tìm kiếm + Nút Tạo yêu cầu mua hàng */}
-          <DeliveryFilterStrip
-            filters={deliveryFilters}
-            onFilterChange={handleDeliveryFilterChange}
-            onResetFilters={handleResetDeliveryFilters}
-            onOpenCreate={() => {
-              setCreateTargetDate(todayStr)
-              setDeliverySubView("create")
-            }}
+          {/* Một hàng lọc: đợt (kèm số phiếu) bên trái, thời gian/trạng thái bên phải */}
+          <ToolbarRow
+            divider
+            left={
+              <DeliveryStatsRail
+                stats={deliveryStats}
+                activeBatchFilter={deliveryFilters.batchType}
+                onFilterBatchType={val => handleDeliveryFilterChange("batchType", val)}
+              />
+            }
+            right={
+              <DeliveryFilterStrip
+                filters={deliveryFilters}
+                onFilterChange={handleDeliveryFilterChange}
+              />
+            }
           />
 
           {/* Bảng Phiếu giao nhận hoặc Loading Spinner */}
@@ -406,8 +403,18 @@ export default function IngredientOrders() {
           deliveries={deliveries}
           initialDate={createTargetDate}
           onBack={handleBackToList}
-          onSubmitBatch1={handleCreateBatch1Order}
+          onOpenWeekly={openWeekly}
           onSubmitBatch2={handleCreateBatch2Order}
+        />
+      )}
+
+      {/* Sub-view: Yêu cầu nhập hàng Đợt 1 theo tuần */}
+      {deliverySubView === "weekly" && (
+        <WeeklyBatch1View
+          initialDate={weeklyDate || undefined}
+          todayStr={todayStr}
+          onBack={handleBackToList}
+          onCreated={refreshDeliveries}
         />
       )}
 

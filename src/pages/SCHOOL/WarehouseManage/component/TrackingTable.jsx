@@ -20,6 +20,29 @@ import {
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import styles from "./TrackingTable.module.scss"
 
+// Nhãn tiếng Việt cho mọi trạng thái phiếu/chuyến giao (không hiện mã tiếng Anh)
+const STATUS_VI = {
+  DRAFT: "Chờ NCC xác nhận",
+  SENT: "Chờ NCC xác nhận",
+  PENDING: "Chờ NCC xác nhận",
+  CREATED: "Chờ NCC xác nhận",
+  ACCEPTED: "NCC đã xác nhận",
+  CONFIRMED: "NCC đã xác nhận",
+  IN_PROGRESS: "NCC đã xác nhận",
+  PREPARING: "NCC đang chuẩn bị",
+  IN_TRANSIT: "Đang giao",
+  ARRIVED: "Đã tới trường",
+  INSPECTING: "Đang kiểm tra",
+  PENDING_APPROVAL: "Đang kiểm tra",
+  APPROVED: "Đã duyệt",
+  RECEIVED: "Đã nhận hàng",
+  COMPLETED: "Đã hoàn tất",
+  REJECTED: "Bị từ chối",
+  CANCELLED: "Đã hủy",
+  CANCELLED_MEAL: "Đã hủy bữa",
+}
+
+
 export default function TrackingTable({ orders = [], onViewDetail, loading = false }) {
   const getStatusBadge = status => {
     const raw = String(status || "").toUpperCase()
@@ -58,6 +81,8 @@ export default function TrackingTable({ orders = [], onViewDetail, loading = fal
           />
         )
       case "ARRIVED":
+      case "INSPECTING":
+      case "PENDING_APPROVAL":
         return (
           <Chip
             label="Đã tới trường (Chờ kiểm duyệt)"
@@ -67,6 +92,7 @@ export default function TrackingTable({ orders = [], onViewDetail, loading = fal
         )
       case "COMPLETED":
       case "RECEIVED":
+      case "APPROVED":
         return (
           <Chip
             label="Đã hoàn tất"
@@ -90,7 +116,12 @@ export default function TrackingTable({ orders = [], onViewDetail, loading = fal
           />
         )
       default:
-        return <Chip size="small" label={status} />
+        return (
+          <Chip
+            size="small"
+            label={STATUS_VI[String(status || "").toUpperCase()] || "Chưa rõ trạng thái"}
+          />
+        )
     }
   }
 

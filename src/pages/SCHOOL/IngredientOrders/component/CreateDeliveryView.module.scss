@@ -1366,3 +1366,173 @@
   margin-top: var(--space-2);
   color: var(--text-secondary);
 }
+
+// ===== Giao diện gọn Đợt 2 =====
+// Thanh thiết lập (ngày, thực đơn) không còn là khung riêng
+.setupCard {
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.b2Strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  background-color: #fff;
+  overflow: hidden;
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.b2Stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 20px;
+  min-width: 0;
+
+  & + & {
+    border-left: 1px solid #f1f5f9;
+  }
+
+  @media (max-width: 640px) {
+    & + & {
+      border-left: none;
+      border-top: 1px solid #f1f5f9;
+    }
+  }
+}
+
+.b2StatMain {
+  background-color: #fff7ed;
+
+  .b2Value {
+    color: #c2410c;
+  }
+}
+
+.b2Label {
+  color: var(--text-secondary, #64748b);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.b2Value {
+  color: var(--text-primary, #0f172a);
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+
+  small {
+    color: #94a3b8;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+}
+
+.b2Loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.b2Notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 10px;
+  color: var(--text-secondary, #64748b);
+  font-size: 0.8125rem;
+}
+
+.b2NoteOk {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.b2Grades {
+  margin-top: 12px;
+}
+
+.b2Table {
+  table-layout: fixed;
+  min-width: 860px;
+}
+
+.b2Expand {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: none;
+  border-radius: 999px;
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background-color: #dbeafe;
+  }
+}
+
+.b2Plus {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.b2Total {
+  font-weight: 700;
+  color: #c2410c;
+}
+
+.b2Sub {
+  display: block;
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
+.b2BreakdownCell {
+  background-color: #f8fafc;
+}
+
+.b2Breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  padding-left: 4px;
+  color: var(--text-secondary, #64748b);
+  font-size: 0.8125rem;
+
+  strong {
+    color: var(--text-primary, #0f172a);
+    font-weight: 600;
+  }
+}
+
+.b2Empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #64748b;
+  font-size: 0.875rem;
+}
+
+.b2Summary {
+  color: var(--text-secondary, #64748b);
+  font-size: 0.875rem;
+
+  strong {
+    color: var(--text-primary, #0f172a);
+  }
+}

@@ -5,28 +5,34 @@ import PropTypes from "prop-types";
 import {
   Box,
   Typography,
-  Chip,
   Button,
   TextField,
-  MenuItem,
   Table,
   TableHead,
   TableRow,
   TableCell,
   TableBody,
-  Paper,
   Checkbox,
   CircularProgress,
+  IconButton,
+  InputAdornment,
+  Tooltip,
 } from "@mui/material"
+import { ArrowLeft, Send, Warehouse } from "lucide-react"
 import {
-  ArrowLeft,
-  Send,
-  Package,
-} from "lucide-react"
+  FilterPills,
+  PageTitleBar,
+  Section,
+  ToolbarRow,
+  listToolbarStyles,
+} from "src/components/ListToolbar"
 import notice from "src/components/Notice"
-import DryStockKindChip from "src/components/DryStockKindChip"
 import { matchesDryStockKind } from "src/lib/ingredientHandling"
+import WarehousePagination from "./WarehousePagination"
 import styles from "./CreateDryOrderView.module.scss"
+
+const KIND_LABELS = { DRY_GOODS: "Đồ khô", SEASONING: "Gia vị" }
+const PAGE_SIZE = 10
 
 // Helper format ngày theo chuẩn Việt Nam DD/MM/YYYY
 const formatDateVN = (dateInput) => {
@@ -83,6 +89,9 @@ export default function CreateDryOrderView({
   const deliveryTime = "08:00"
   const [note, setNote] = useState("Giao tại kho khô, kiểm tra kỹ tem niêm phong và bao bì đóng gói.")
   const [orderQtys, setOrderQtys] = useState({})
+  // Mặt hàng chọn sẵn lúc mở màn: đứng đầu bảng. Tick thêm không đổi thứ tự (tránh dòng nhảy trang).
+  const [pinnedIds, setPinnedIds] = useState(() => new Set())
+  const [page, setPage] = useState(1)
   const [itemSuppliers, setItemSuppliers] = useState({})
   const [submitting, setSubmitting] = useState(false)
   // Lọc danh sách theo loại Gia vị / Đồ khô; chỉ ẩn dòng, không bỏ chọn
@@ -213,6 +222,7 @@ export default function CreateDryOrderView({
         if (quantity > 0) initial[it.id] = Math.max(1, quantity)
       })
       setOrderQtys(initial)
+      setPinnedIds(new Set(Object.keys(initial)))
       return
     }
     if (initialSelectedItem) {
@@ -222,6 +232,7 @@ export default function CreateDryOrderView({
           Number(initialSelectedItem.safetyStock) || 1,
         ),
       });
+      setPinnedIds(new Set([initialSelectedItem.id]));
     } else {
       const initial = {};
       inventoryItems
@@ -230,6 +241,7 @@ export default function CreateDryOrderView({
           initial[it.id] = Math.max(0.001, Number(it.safetyStock) || 1);
         });
       setOrderQtys(initial);
+      setPinnedIds(new Set(Object.keys(initial)));
     }
   }, [initialSelectedItem, initialQuantities, inventoryItems]);
 
@@ -258,17 +270,28 @@ export default function CreateDryOrderView({
     }));
   };
 
-  // Mặt hàng đã chọn lên đầu bảng, giữ nguyên thứ tự gốc trong từng nhóm
+  // Mặt hàng chọn sẵn lên đầu bảng, giữ nguyên thứ tự gốc trong từng nhóm
   const sortedItems = useMemo(() => {
-    const selected = [];
+    const pinned = [];
     const rest = [];
     inventoryItems
       .filter((item) => matchesDryStockKind(item, kindFilter))
-      .forEach((item) =>
-        (Object.hasOwn(orderQtys, item.id) ? selected : rest).push(item),
-      );
-    return [...selected, ...rest];
-  }, [inventoryItems, orderQtys, kindFilter]);
+      .forEach((item) => (pinnedIds.has(item.id) ? pinned : rest).push(item));
+    return [...pinned, ...rest];
+  }, [inventoryItems, pinnedIds, kindFilter]);
+
+  // Phân trang 10 dòng; đổi loại lọc thì về trang 1.
+  const totalPages = Math.max(1, Math.ceil(sortedItems.length / PAGE_SIZE));
+  useEffect(() => {
+    setPage(1);
+  }, [kindFilter]);
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+  const pageItems = useMemo(
+    () => sortedItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [sortedItems, page],
+  );
 
   const selectedCount = useMemo(() => {
     return Object.keys(orderQtys).length;
@@ -393,323 +416,223 @@ export default function CreateDryOrderView({
 
   return (
     <Box className={styles.container}>
-      {/* 1. Header & Nút Quay lại */}
-      <Box className={styles.header}>
-        <Button
-          onClick={onBack}
-          startIcon={<ArrowLeft size={18} />}
-          variant="outlined"
-          color="inherit"
-          disabled={submitting}
-          className={styles.backBtn}
-        >
-          Quay lại danh sách kho
-        </Button>
+      {/* 1. Tiêu đề + quay lại */}
+      <PageTitleBar
+        before={
+          <Tooltip title="Quay lại danh sách kho">
+            <span>
+              <IconButton onClick={onBack} disabled={submitting} aria-label="Quay lại danh sách kho">
+                <ArrowLeft size={20} />
+              </IconButton>
+            </span>
+          </Tooltip>
+        }
+        icon={<Warehouse size={20} />}
+        title="Tạo Yêu Cầu Nhập Đồ Lưu Kho"
+      />
 
-        <Box className={styles.headerText}>
-          <Typography variant="h5" className={styles.title}>
-            Tạo Yêu Cầu Nhập Đồ Lưu Kho
-          </Typography>
-        </Box>
-      </Box>
-
-      {/* 2. Card Thông tin Ngày giao hàng dự kiến & Ghi chú (Mục 1) */}
-      <Paper className={styles.formCard} elevation={0}>
-        <Typography variant="subtitle1" className={styles.sectionTitle}>
-          1. Ngày giao hàng dự kiến &amp; Ghi chú
-        </Typography>
-
-        <Box className={styles.formGrid}>
-          <Box className={styles.dateRow}>
+      {/* 2. Một hàng: lọc loại (trái), ngày giao dự kiến (phải) */}
+      <ToolbarRow
+        divider
+        left={
+          <FilterPills
+            ariaLabel="Loại lưu kho"
+            value={kindFilter}
+            onChange={setKindFilter}
+            items={[
+              { id: "all", label: "Tất cả" },
+              { id: "DRY_GOODS", label: "Đồ khô" },
+              { id: "SEASONING", label: "Gia vị" },
+            ]}
+          />
+        }
+        right={
+          <Box className={styles.dateField}>
+            <span className={styles.dateLabel}>Ngày giao dự kiến</span>
             <TextField
-              label="Ngày giao dự kiến"
               type="date"
               value={deliveryDate}
               onChange={(e) => setDeliveryDate(e.target.value)}
               size="small"
               error={Boolean(dateError)}
               helperText={dateError}
+              className={listToolbarStyles.search}
+              sx={{ minWidth: 170 }}
               slotProps={{
-                inputLabel: { shrink: true },
-                htmlInput: { min: getTodayStr() },
+                htmlInput: { min: getTodayStr(), "aria-label": "Ngày giao dự kiến" },
               }}
-              sx={{ minWidth: 260 }}
             />
           </Box>
+        }
+      />
 
-          <TextField
-            label="Ghi chú giao nhận cho thủ kho / bảo vệ"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            multiline
-            rows={2}
-            size="small"
-            fullWidth
-            placeholder="Ví dụ: Xe giao vào cổng phụ, liên hệ thủ kho tiếp nhận..."
-          />
-        </Box>
-      </Paper>
-
-      {/* 3. Card Chọn danh sách nguyên liệu nhập (Mục 2 - Hiện tất cả nguyên liệu + Cột NCC có select) */}
-      <Paper className={styles.formCard} elevation={0}>
-        <Box className={styles.tableHeaderBar}>
-          <Typography variant="subtitle1" className={styles.sectionTitle}>
-            2. Danh sách gạo &amp; gia vị cần nhập ({selectedCount} món đã chọn)
-          </Typography>
-          <TextField
-            select
-            size="small"
-            label="Loại lưu kho"
-            value={kindFilter}
-            onChange={(e) => setKindFilter(e.target.value)}
-            className={styles.kindFilter}
-          >
-            <MenuItem value="all">Tất cả loại</MenuItem>
-            <MenuItem value="DRY_GOODS">Đồ khô</MenuItem>
-            <MenuItem value="SEASONING">Gia vị</MenuItem>
-          </TextField>
-        </Box>
-
-        <Box className={styles.tableWrap}>
-          <Table size="small">
-            <TableHead className={styles.tableHead}>
+      {/* 3. Bảng nguyên liệu (hiện tất cả, tick để chọn) */}
+      <Box className={styles.tableWrap}>
+        <Table size="small" className={styles.table}>
+          <colgroup>
+            <col style={{ width: 52 }} />
+            <col style={{ width: "26%" }} />
+            <col style={{ width: "17%" }} />
+            <col style={{ width: "19%" }} />
+            <col style={{ width: "10%" }} />
+            <col style={{ width: 150 }} />
+            <col style={{ width: "12%" }} />
+          </colgroup>
+          <TableHead className={styles.tableHead}>
+            <TableRow>
+              <TableCell padding="checkbox" />
+              <TableCell>Nguyên liệu</TableCell>
+              <TableCell>Tồn kho / an toàn</TableCell>
+              <TableCell>Nhà cung cấp</TableCell>
+              <TableCell align="right">Đơn giá</TableCell>
+              <TableCell align="right">Số lượng nhập</TableCell>
+              <TableCell align="right">Thành tiền</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {inventoryItems.length === 0 || sortedItems.length === 0 ? (
               <TableRow>
-                <TableCell padding="checkbox">Chọn</TableCell>
-                <TableCell style={{ minWidth: 200 }}>
-                  Tên &amp; Loại nguyên liệu
-                </TableCell>
-                <TableCell align="center" style={{ minWidth: 150 }}>
-                  Tồn kho / Mức an toàn
-                </TableCell>
-                <TableCell align="center" style={{ width: 140 }}>
-                  Số lượng nhập
-                </TableCell>
-                <TableCell style={{ minWidth: 240 }}>
-                  Nhà cung cấp (NCC)
-                </TableCell>
-                <TableCell align="right" style={{ minWidth: 100 }}>
-                  Đơn giá
-                </TableCell>
-                <TableCell align="right" style={{ minWidth: 120 }}>
-                  Thành tiền
+                <TableCell colSpan={7} align="center" sx={{ py: 5, color: "#64748b" }}>
+                  {inventoryItems.length === 0
+                    ? "Không có mặt hàng đồ lưu kho nào trong kho."
+                    : "Không có mặt hàng thuộc loại đã chọn."}
                 </TableCell>
               </TableRow>
-            </TableHead>
-            <TableBody>
-              {inventoryItems.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
-                    <Typography variant="body2" color="text.secondary">
-                      Không có mặt hàng đồ lưu kho nào trong kho.
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              ) : sortedItems.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
-                    <Typography variant="body2" color="text.secondary">
-                      Không có mặt hàng thuộc loại đã chọn.
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                sortedItems.map((item) => {
-                  const isSelected = Object.hasOwn(orderQtys, item.id);
-                  const qty = orderQtys[item.id] ?? 0;
-                  // Cùng mốc với "Quản lý đồ lưu kho": < 30% đỏ, 30% - < 50% vàng, ≥ 50% xanh.
-                  const safety = Number(item.safetyStock) || 1;
-                  const current = Number(item.currentStock) || 0;
-                  const stockPct = Math.round((current / safety) * 100);
-                  const isCritical = stockPct < 30;
-                  const isWarning = stockPct >= 30 && stockPct < 50;
-                  const lineTotal = (item.unitPrice || 0) * qty;
-                  const matchedSup =
-                    allSuppliers.find((s) =>
-                      isSupplierAvailableForItem(s, item),
-                    ) || allSuppliers.find((s) => s.id === item.supplierId);
-                  const supplierDisplayName =
-                    item.supplierName ||
-                    matchedSup?.name ||
-                    "Nhà cung cấp đối tác";
-                  const supplierPhone = item.supplierPhone || matchedSup?.phone;
+            ) : (
+              pageItems.map((item) => {
+                const isSelected = Object.hasOwn(orderQtys, item.id);
+                const qty = orderQtys[item.id] ?? 0;
+                // Cùng mốc với "Quản lý đồ lưu kho": < 30% đỏ, 30% - < 50% vàng, ≥ 50% xanh.
+                const safety = Number(item.safetyStock) || 1;
+                const current = Number(item.currentStock) || 0;
+                const stockPct = Math.round((current / safety) * 100);
+                const level = stockPct < 30 ? "critical" : stockPct < 50 ? "warning" : "ok";
+                const lineTotal = (item.unitPrice || 0) * qty;
+                const matchedSup =
+                  allSuppliers.find((s) => isSupplierAvailableForItem(s, item)) ||
+                  allSuppliers.find((s) => s.id === item.supplierId);
+                const supplierDisplayName =
+                  item.supplierName || matchedSup?.name || "Nhà cung cấp đối tác";
+                const supplierPhone = item.supplierPhone || matchedSup?.phone;
+                const meta = [KIND_LABELS[item.dryStockKind], item.category]
+                  .filter(Boolean)
+                  .join(" · ");
 
-                  return (
-                    <TableRow
-                      key={item.id}
-                      hover
-                      selected={isSelected}
-                      className={isSelected ? styles.selectedRow : ""}
-                    >
-                      <TableCell padding="checkbox">
-                        <Checkbox
-                          size="small"
-                          checked={isSelected}
-                          onChange={() => handleToggleItem(item)}
-                          color="primary"
+                return (
+                  <TableRow
+                    key={item.id}
+                    hover
+                    className={isSelected ? styles.selectedRow : styles.idleRow}
+                  >
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        size="small"
+                        checked={isSelected}
+                        onChange={() => handleToggleItem(item)}
+                        color="primary"
+                        slotProps={{ input: { "aria-label": `Chọn ${item.name}` } }}
+                      />
+                    </TableCell>
+
+                    <TableCell>
+                      <div className={styles.itemName}>{item.name}</div>
+                      {meta && <div className={styles.itemMeta}>{meta}</div>}
+                    </TableCell>
+
+                    <TableCell>
+                      <div className={styles.stockLine}>
+                        <span className={`${styles.stockDot} ${styles[level]}`} aria-hidden="true" />
+                        <span className={styles.stockText}>
+                          {item.currentStock} / {item.safetyStock}{" "}
+                          <span className={styles.muted}>{item.unit}</span>
+                        </span>
+                      </div>
+                      <div className={styles.stockBar} aria-label={`Tồn ${stockPct}% mức an toàn`}>
+                        <span
+                          className={`${styles.stockFill} ${styles[level]}`}
+                          style={{ width: `${Math.min(100, Math.max(4, stockPct))}%` }}
                         />
-                      </TableCell>
+                      </div>
+                    </TableCell>
 
-                      <TableCell>
-                        <Typography
-                          variant="subtitle2"
-                          className={styles.tableItemName}
-                        >
-                          {item.name}
-                        </Typography>
-                        {(item.category || item.dryStockKind) && (
-                          <Box className={styles.tableItemMeta}>
-                            <DryStockKindChip
-                              kind={item.dryStockKind}
-                              className={styles.kindChip}
-                            />
-                            {item.category && (
-                              <Chip
-                                label={item.category}
-                                size="small"
-                                className={styles.catChip}
-                              />
-                            )}
-                          </Box>
-                        )}
-                      </TableCell>
+                    <TableCell>
+                      <div className={styles.supplierName}>{supplierDisplayName}</div>
+                      {supplierPhone && <div className={styles.itemMeta}>{supplierPhone}</div>}
+                    </TableCell>
 
-                      <TableCell align="center">
-                        <Typography
-                          variant="body2"
-                          className={
-                            isCritical
-                              ? styles.lowStockAlert
-                              : isWarning
-                                ? styles.warningStock
-                                : styles.normalStock
-                          }
-                        >
-                          {item.currentStock} / {item.safetyStock} {item.unit}
-                        </Typography>
-                        {isCritical ? (
-                          <Chip
-                            label="Dưới 30%"
-                            size="small"
-                            className={styles.miniAlertRed}
-                          />
-                        ) : isWarning ? (
-                          <Chip
-                            label="Dưới 50%"
-                            size="small"
-                            className={styles.miniAlertYellow}
-                          />
-                        ) : (
-                          <Chip
-                            label="Đủ dùng"
-                            size="small"
-                            className={styles.miniAlertGreen}
-                          />
-                        )}
-                      </TableCell>
+                    <TableCell align="right" className={styles.muted}>
+                      {item.unitPrice.toLocaleString("vi-VN")} đ
+                    </TableCell>
 
-                      <TableCell align="center">
-                        <Box className={styles.qtyInputWrap}>
-                          <TextField
-                            type="number"
-                            size="small"
-                            value={qty}
-                            error={isSelected && Boolean(quantityError(qty))}
-                            helperText={<QuantityError value={qty} validate={isSelected} />}
-                            onChange={(e) =>
-                              handleQtyChange(item.id, e.target.value)
-                            }
-                            disabled={!isSelected}
-                            slotProps={{
-                              htmlInput: {
-                                min: 0.001,
-                                step: "any",
-                                style: {
-                                  textAlign: "center",
-                                  padding: "4px 8px",
-                                },
-                              },
-                            }}
-                            className={styles.qtyField}
-                          />
-                          <span className={styles.unitText}>{item.unit}</span>
-                        </Box>
-                      </TableCell>
+                    <TableCell align="right">
+                      <TextField
+                        type="number"
+                        size="small"
+                        value={qty}
+                        error={isSelected && Boolean(quantityError(qty))}
+                        helperText={<QuantityError value={qty} validate={isSelected} />}
+                        onChange={(e) => handleQtyChange(item.id, e.target.value)}
+                        disabled={!isSelected}
+                        className={styles.qtyField}
+                        slotProps={{
+                          input: {
+                            endAdornment: (
+                              <InputAdornment position="end">
+                                <span className={styles.muted}>{item.unit}</span>
+                              </InputAdornment>
+                            ),
+                          },
+                          htmlInput: { min: 0.001, step: "any", "aria-label": `Số lượng ${item.name}` },
+                        }}
+                      />
+                    </TableCell>
 
-                      {/* Cột Nhà cung cấp: Hiện luôn NCC nào đang có món hàng đó */}
-                      <TableCell>
-                        <Typography
-                          variant="body2"
-                          sx={{
-                            fontWeight: 600,
-                            color: isSelected ? "#0f172a" : "#64748b",
-                            fontSize: "0.8125rem",
-                          }}
-                        >
-                          {supplierDisplayName}
-                        </Typography>
-                        {supplierPhone && (
-                          <Typography
-                            variant="caption"
-                            sx={{
-                              color: "#64748b",
-                              display: "block",
-                              fontSize: "0.7rem",
-                            }}
-                          >
-                            Hotline: {supplierPhone}
-                          </Typography>
-                        )}
-                      </TableCell>
+                    <TableCell align="right" className={isSelected ? styles.lineTotal : styles.muted}>
+                      {isSelected ? `${lineTotal.toLocaleString("vi-VN")} đ` : "—"}
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </Box>
+      <WarehousePagination
+        page={page}
+        count={totalPages}
+        totalItems={sortedItems.length}
+        pageSize={PAGE_SIZE}
+        onPageChange={setPage}
+      />
 
-                      <TableCell align="right">
-                        <Typography variant="body2">
-                          {item.unitPrice.toLocaleString("vi-VN")} đ
-                        </Typography>
-                      </TableCell>
+      {/* 4. Ghi chú */}
+      <Section title="Ghi chú cho thủ kho / bảo vệ">
+        <TextField
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          multiline
+          minRows={2}
+          fullWidth
+          placeholder="Ví dụ: Xe giao vào cổng phụ, liên hệ thủ kho tiếp nhận..."
+          className={styles.noteField}
+        />
+      </Section>
 
-                      <TableCell align="right">
-                        <Typography
-                          variant="subtitle2"
-                          className={styles.lineTotal}
-                        >
-                          {isSelected
-                            ? `${lineTotal.toLocaleString("vi-VN")} đ`
-                            : "—"}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        </Box>
-      </Paper>
-
-      {/* 4. Footer Summary & Action Buttons */}
+      {/* 5. Thanh tổng kết + nút (dính đáy màn) */}
       <Box className={styles.footerWrap}>
-        <Box className={styles.summaryBadges}>
-          <Chip
-            icon={<Package size={16} />}
-            label={`${selectedCount} mặt hàng gạo & gia vị`}
-            color="primary"
-            variant="outlined"
-            className={styles.countBadge}
-          />
+        <Typography variant="body2" className={styles.summaryText}>
+          <strong>{selectedCount}</strong> mặt hàng
           {selectedSuppliersCount > 0 && (
-            <Chip
-              label={`${selectedSuppliersCount} Nhà cung cấp`}
-              color="default"
-              variant="outlined"
-              size="small"
-              sx={{ fontWeight: 600 }}
-            />
+            <>
+              {" · "}
+              <strong>{selectedSuppliersCount}</strong> nhà cung cấp
+            </>
           )}
-          <Typography variant="subtitle1" className={styles.totalText}>
-            Tổng tiền ước tính:{" "}
-            <strong>{totalEstimatedAmount.toLocaleString("vi-VN")} đ</strong>
-          </Typography>
-        </Box>
+          {" · "}Tổng ước tính{" "}
+          <strong className={styles.totalAmount}>
+            {totalEstimatedAmount.toLocaleString("vi-VN")} đ
+          </strong>
+        </Typography>
 
         <Box className={styles.footerActions}>
           <Button
@@ -735,7 +658,7 @@ export default function CreateDryOrderView({
             disabled={selectedCount === 0 || submitting || Boolean(dateError) || !deliveryDate}
             className={styles.submitBtn}
           >
-            {submitting ? "Đang gửi..." : "Tạo"}
+            {submitting ? "Đang gửi..." : "Tạo yêu cầu"}
           </Button>
         </Box>
       </Box>

@@ -5,15 +5,33 @@
 
   h2 {
     margin: 0;
-    color: var(--text-primary);
-    font-size: var(--text-lg);
-    font-weight: var(--font-semibold);
+    color: var(--text-primary, #0f172a);
+    font-size: 1rem;
+    font-weight: 700;
   }
 }
 
-.panel {
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
+// Mỗi phần: tiêu đề nhỏ + danh sách trong khung viền mảnh (không bóng).
+.panel > .list,
+.section :global(.MuiAccordion-root) {
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  background: var(--card-bg, #ffffff);
+  box-shadow: none;
+}
+
+.panel > .list {
+  padding: 0 16px;
+}
+
+.section :global(.MuiAccordion-root) {
+  &::before {
+    display: none;
+  }
+
+  & + :global(.MuiAccordion-root) {
+    margin-top: 8px;
+  }
 }
 
 .list {

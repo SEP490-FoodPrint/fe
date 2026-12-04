@@ -11,9 +11,7 @@ import {
   TableHead,
   TableRow,
   TableCell,
-  TableBody,
-  Divider,
-  Alert,
+  TableBody,
   Tooltip,
   Dialog,
   DialogTitle,
@@ -22,19 +20,19 @@ import {
   IconButton,
 } from "@mui/material"
 import {
-  ArrowLeft,
-  Phone,
-  Truck,
-  Thermometer,
-  MapPin,
-  Calendar,
-  QrCode,
-  Clock,
+  ArrowLeft,
+  Truck,
+  QrCode,
   Maximize2,
   Copy,
   Check,
   X,
 } from "lucide-react"
+import {
+  PageTitleBar,
+  Section,
+  listToolbarStyles as lt,
+} from "src/components/ListToolbar"
 import styles from "./TrackingDetailView.module.scss"
 
 // Helper format thông tin Phương tiện vận chuyển
@@ -187,83 +185,21 @@ export default function TrackingDetailView({ item, inventoryItems = [], onBack }
   }
 
   // Render badge trạng thái riêng của từng Nhà cung cấp
+  // Trạng thái NCC: chấm màu + chữ ngắn
   const renderSupplierStatusBadge = (status) => {
     const raw = String(status || "").toUpperCase()
-    if (
-      raw === "CREATED" ||
-      raw === "PENDING" ||
-      raw === "SENT" ||
-      raw === "DRAFT" ||
-      raw === "IN_PROGRESS"
-    ) {
-      return (
-        <Chip
-          label="Chờ NCC xác nhận"
-          size="small"
-          className={styles.statusPending}
-        />
-      )
+    const map = {
+      ACCEPTED: ["NCC đã xác nhận", lt.statusInfo],
+      CONFIRMED: ["NCC đã xác nhận", lt.statusInfo],
+      IN_TRANSIT: ["Đang giao", lt.statusWarn],
+      ARRIVED: ["Đã tới trường", lt.statusWarn],
+      COMPLETED: ["Đã hoàn tất", lt.statusOk],
+      RECEIVED: ["Đã hoàn tất", lt.statusOk],
+      REJECTED: ["Bị từ chối", lt.statusBad],
+      CANCELLED: ["Đã hủy", ""],
     }
-
-    switch (status) {
-      case "ACCEPTED":
-      case "CONFIRMED":
-        return (
-          <Chip
-            label="NCC đã xác nhận"
-            size="small"
-            className={styles.statusAccepted}
-          />
-        )
-      case "IN_TRANSIT":
-        return (
-          <Chip
-            label="Đang giao"
-            size="small"
-            className={styles.statusInTransit}
-          />
-        )
-      case "ARRIVED":
-        return (
-          <Chip
-            label="Đã tới trường (Chờ kiểm duyệt)"
-            size="small"
-            className={styles.statusArrived}
-          />
-        )
-      case "COMPLETED":
-      case "RECEIVED":
-        return (
-          <Chip
-            label="Đã hoàn tất"
-            size="small"
-            className={styles.statusCompleted}
-          />
-        )
-      case "REJECTED":
-        return (
-          <Chip
-            label="Bị từ chối"
-            size="small"
-            color="error"
-          />
-        )
-      case "CANCELLED":
-        return (
-          <Chip
-            label="Đã hủy"
-            size="small"
-          />
-        )
-      default:
-        return (
-          <Chip
-            label={status || "Chờ NCC xác nhận"}
-            size="small"
-            className={styles.statusPending}
-          />
-        )
-    }
+    const [label, tone] = map[raw] || ["Chờ NCC xác nhận", ""]
+    return <span className={`${lt.status} ${tone}`}>{label}</span>
   }
 
   // State cho Popup Modal hiển thị nhãn QR dán bao bì nguyên liệu (giống NCC)
@@ -410,25 +346,29 @@ export default function TrackingDetailView({ item, inventoryItems = [], onBack }
 
   return (
     <Box className={styles.container}>
-      {/* 1. Header & Nút Quay lại */}
-      <Box className={styles.header}>
-        <Button
-          onClick={onBack}
-          startIcon={<ArrowLeft size={18} />}
-          variant="outlined"
-          color="inherit"
-          className={styles.backBtn}
-        >
-          Quay lại danh sách theo dõi
-        </Button>
-
-        <Box className={styles.headerTextGroup}>
-          <Box className={styles.titleRow}>
-            <Typography variant="h5" className={styles.title}>
-              Mã nhập hàng: {item.deliveryNo || item.orderNo}
-            </Typography>
+      {/* 1. Tiêu đề */}
+      <Box>
+        <PageTitleBar
+          before={
+            <Tooltip title="Quay lại danh sách theo dõi">
+              <IconButton onClick={onBack} aria-label="Quay lại danh sách theo dõi">
+                <ArrowLeft size={20} />
+              </IconButton>
+            </Tooltip>
+          }
+          icon={<Truck size={20} />}
+          title={`Đơn ${item.deliveryNo || item.orderNo}`}
+        />
+        {item.deliverySchedule && (
+          <Box className={lt.metaLine}>
+            <span>
+              Lịch giao <strong>{item.deliverySchedule}</strong>
+            </span>
+            <span>
+              {supplierCount} nhà cung cấp · {(item.items || item.deliveryItems || []).length} mặt hàng
+            </span>
           </Box>
-        </Box>
+        )}
       </Box>
 
       {/* 2. Tiến trình đơn hàng (Đơn giản hóa, tinh gọn)
@@ -456,208 +396,94 @@ export default function TrackingDetailView({ item, inventoryItems = [], onBack }
         </Box>
       </Paper> */}
 
-      {/* 3. Khối thông tin Vận chuyển & Xe của từng Nhà cung cấp (Mỗi NCC hiện 1 ô) */}
-      <Box className={styles.sectionWrapper}>
-        <Box className={styles.sectionTitleRow}>
-          <Box className={styles.cardHeaderIcon}>
-            <Truck size={20} />
-          </Box>
-          <Typography variant="subtitle1" className={styles.cardTitle}>
-            Thông Tin Vận Chuyển ({supplierCount} Nhà cung cấp)
-          </Typography>
-        </Box>
-
+      {/* 3. Vận chuyển: mỗi NCC một dòng */}
+      <Section title="Vận chuyển">
         {isPendingOverall && (
-          <Alert severity="info" sx={{ mb: 1.5, borderRadius: 2 }}>
-            Đơn hàng đang chờ Nhà cung cấp tiếp nhận và phân công xe giao. Thông tin biển số xe sẽ được cập nhật ngay khi NCC xác nhận đơn.
-          </Alert>
+          <Box className={styles.hint}>
+            Đơn đang chờ nhà cung cấp tiếp nhận và phân công xe. Biển số xe sẽ cập nhật khi NCC xác nhận đơn.
+          </Box>
         )}
-
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 2.5,
-          }}
-        >
-          {supplierEntries.map(([sName, sItems], idx) => {
-            const transport = getSupplierTransportInfo(sName, idx)
-            return (
-              <Paper
-                key={idx}
-                className={styles.card}
-                elevation={0}
-                sx={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 2,
-                  p: 2.5,
-                  borderRadius: 3,
-                  border: "1px solid var(--border-default, #dce5e0)",
-                }}
-              >
-                {/* Header NCC & Badge Xe */}
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: 1.25,
-                  }}
-                >
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-                    <Truck size={20} color="var(--color-primary, #0a8066)" />
-                    <Typography
-                      variant="subtitle1"
-                      sx={{
-                        fontWeight: 750,
-                        color: "var(--text-primary, #1d2b26)",
-                        fontSize: "1rem",
-                      }}
-                    >
-                      {supplierCount > 1 ? `${idx + 1}. ${sName}` : sName}
-                    </Typography>
-                  </Box>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    {renderSupplierStatusBadge(transport.status)}
-                    <Chip
-                      label={`${sItems.length} mặt hàng`}
-                      size="small"
-                      color="primary"
-                      variant="outlined"
-                      sx={{ fontWeight: 600, fontSize: "0.75rem" }}
-                    />
-                  </Box>
-                </Box>
-                <Divider className={styles.cardDivider} />
-
-                {/* Thông tin vận chuyển của chuyến xe */}
-                <Box
-                  sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 1.25,
-                    minWidth: 0,
-                  }}
-                >
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-                    <Truck size={16} color="#64748b" style={{ flexShrink: 0 }} />
-                    <Typography
-                      variant="body2"
-                      sx={{ minWidth: { sm: 165 }, flexShrink: 0, color: "#64748b", fontWeight: 500 }}
-                    >
-                      Phương tiện vận chuyển:
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600, color: "#1e293b" }}>
-                      {formatVehicle(transport.vehicle)}
-                    </Typography>
-                  </Box>
-
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-                    <Calendar size={16} color="#64748b" style={{ flexShrink: 0 }} />
-                    <Typography
-                      variant="body2"
-                      sx={{ minWidth: { sm: 165 }, flexShrink: 0, color: "#64748b", fontWeight: 500 }}
-                    >
-                      Thời gian dự kiến:
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600, color: "#1e293b" }}>
-                      {transport.expectedTime}
-                    </Typography>
-                  </Box>
-
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-                    <Clock size={16} color="#64748b" style={{ flexShrink: 0 }} />
-                    <Typography
-                      variant="body2"
-                      sx={{ minWidth: { sm: 165 }, flexShrink: 0, color: "#64748b", fontWeight: 500 }}
-                    >
-                      Ghi chú:
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600, color: "#1e293b" }}>
-                      {formatVehicle(transport.vehicle) === "Chưa phân công (Chờ NCC điều xe)"
-                        ? "Chưa có ghi chú"
-                        : (transport.note || displayNote || "Chưa có ghi chú")}
-                    </Typography>
-                  </Box>
-                </Box>
-              </Paper>
-            )
-          })}
-        </Box>
-      </Box>
-
-      {/* 4. Danh sách nguyên liệu bàn giao */}
-      <Paper className={styles.card} elevation={0}>
-        <Typography variant="subtitle1" className={styles.cardTitle}>
-          Danh mục nguyên liệu ({item.items?.length || 0} mặt hàng)
-        </Typography>
-
-        <Box className={styles.itemsTableWrapper}>
-          <Table size="small">
+        <Box className={lt.tableWrap}>
+          <Table size="small" className={`${lt.dataTable} ${styles.transportTable}`}>
             <TableHead>
-              <TableRow className={styles.itemHeadRow}>
-                <TableCell className={styles.itemTh}>Tên Nguyên Liệu</TableCell>
-                <TableCell className={styles.itemTh}>Nhà Cung Cấp (NCC)</TableCell>
-                <TableCell className={styles.itemTh} align="right">Số Lượng</TableCell>
-                <TableCell className={styles.itemTh}>Đơn Vị</TableCell>
-                <TableCell className={styles.itemTh}>Quy Cách / Tiêu Chuẩn</TableCell>
-                <TableCell className={styles.itemTh} align="center">QR bao bì</TableCell>
+              <TableRow>
+                <TableCell>Nhà cung cấp</TableCell>
+                <TableCell>Trạng thái</TableCell>
+                <TableCell>Phương tiện</TableCell>
+                <TableCell>Dự kiến đến</TableCell>
+                <TableCell>Ghi chú</TableCell>
+                <TableCell align="right">Mặt hàng</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {(item.items || item.deliveryItems || [])?.map((it, idx) => (
-                <TableRow key={idx}>
-                  <TableCell className={styles.itemTdName}>{it.name || it.ingredientName}</TableCell>
-                  <TableCell className={styles.itemTd}>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: 600,
-                        color: "var(--text-primary, #1d2b26)",
-                        fontSize: "0.8125rem",
-                      }}
-                    >
-                      {getItemSupplierName(it)}
-                    </Typography>
+              {supplierEntries.map(([sName, sItems], idx) => {
+                const transport = getSupplierTransportInfo(sName, idx)
+                const vehicle = formatVehicle(transport.vehicle)
+                const unassigned = vehicle === "Chưa phân công (Chờ NCC điều xe)"
+                return (
+                  <TableRow key={sName}>
+                    <TableCell className={lt.strong}>{sName}</TableCell>
+                    <TableCell>{renderSupplierStatusBadge(transport.status)}</TableCell>
+                    <TableCell className={unassigned ? lt.muted : ""}>
+                      {unassigned ? "Chờ NCC điều xe" : vehicle}
+                    </TableCell>
+                    <TableCell>{transport.expectedTime}</TableCell>
+                    <TableCell className={lt.muted}>
+                      {unassigned ? "—" : transport.note || displayNote || "—"}
+                    </TableCell>
+                    <TableCell align="right" className={lt.num}>{sItems.length}</TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </Box>
+      </Section>
+
+      {/* 4. Mặt hàng */}
+      <Section title={`Mặt hàng (${(item.items || item.deliveryItems || []).length})`}>
+        <Box className={lt.tableWrap}>
+          <Table size="small" className={`${lt.dataTable} ${styles.itemsGrid}`}>
+            <colgroup>
+              <col style={{ width: "24%" }} />
+              <col style={{ width: "22%" }} />
+              <col style={{ width: "14%" }} />
+              <col style={{ width: "28%" }} />
+              <col style={{ width: "12%" }} />
+            </colgroup>
+            <TableHead>
+              <TableRow>
+                <TableCell>Nguyên liệu</TableCell>
+                <TableCell>Nhà cung cấp</TableCell>
+                <TableCell align="right">Số lượng</TableCell>
+                <TableCell>Quy cách / tiêu chuẩn</TableCell>
+                <TableCell align="right">QR bao bì</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {(item.items || item.deliveryItems || []).map((it, idx) => (
+                <TableRow key={idx} hover>
+                  <TableCell className={lt.strong}>{it.name || it.ingredientName}</TableCell>
+                  <TableCell>{getItemSupplierName(it)}</TableCell>
+                  <TableCell align="right" className={lt.num}>
+                    <strong>{it.qty ?? it.quantity ?? it.requestedQuantity ?? 0}</strong>{" "}
+                    <span className={lt.muted}>{it.unit || "kg"}</span>
                   </TableCell>
-                  <TableCell className={styles.itemTdQty} align="right">
-                    {it.qty ?? it.quantity ?? it.requestedQuantity ?? 0}
+                  <TableCell className={styles.specCell}>
+                    {it.spec || it.note || "Bao bì nguyên đai nguyên kiện, hạn sử dụng rõ ràng"}
                   </TableCell>
-                  <TableCell className={styles.itemTd}>{it.unit || "kg"}</TableCell>
-                  <TableCell className={styles.itemTdSpec}>{it.spec || it.note || "Bao bì nguyên đai nguyên kiện, hạn sử dụng rõ ràng"}</TableCell>
-                  <TableCell align="center">
+                  <TableCell align="right">
                     {isVehicleDispatched(it, idx) ? (
                       <Button
-                        variant="outlined"
                         size="small"
                         onClick={() => handleOpenItemQrModal(it)}
-                        startIcon={<QrCode size={15} color="#0a8066" />}
-                        sx={{
-                          borderColor: "#cbd5e1",
-                          bgcolor: "#ffffff",
-                          color: "#0a8066",
-                          textTransform: "none",
-                          fontSize: "0.8rem",
-                          fontWeight: 600,
-                          borderRadius: 1.5,
-                          py: 0.5,
-                          px: 1.25,
-                          boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
-                          "&:hover": {
-                            borderColor: "#0a8066",
-                            bgcolor: "#e8f5f1",
-                            color: "#08604d",
-                          },
-                        }}
+                        startIcon={<QrCode size={15} />}
+                        className={`${lt.textBtn} ${styles.qrBtn}`}
                       >
                         Xem QR
                       </Button>
                     ) : (
-                      <Typography variant="body2" sx={{ color: "#94a3b8", fontSize: "0.85rem" }}>
-                        —
-                      </Typography>
+                      <span className={lt.muted}>—</span>
                     )}
                   </TableCell>
                 </TableRow>
@@ -665,21 +491,13 @@ export default function TrackingDetailView({ item, inventoryItems = [], onBack }
             </TableBody>
           </Table>
         </Box>
+      </Section>
 
-        {item.note && (
-          <>
-            <Divider className={styles.cardDivider} />
-            <Box className={styles.noteBox}>
-              <Typography variant="caption" className={styles.noteTitle}>
-                Ghi chú:
-              </Typography>
-              <Typography variant="body2" className={styles.noteText}>
-                {item.note}
-              </Typography>
-            </Box>
-          </>
-        )}
-      </Paper>
+      {item.note && (
+        <Section title="Ghi chú">
+          <Box className={styles.noteText}>{item.note}</Box>
+        </Section>
+      )}
 
       {/* Modal hiển thị Nhãn QR dán bao bì nguyên liệu (Giống NCC) */}
       <Dialog

@@ -2,268 +2,188 @@ import React from "react"
 import PropTypes from "prop-types"
 import {
   Box,
-  Typography,
-  Chip,
   Button,
-  Paper,
+  IconButton,
   Table,
   TableHead,
   TableRow,
   TableCell,
   TableBody,
-  TableContainer,
-  Alert,
+  Tooltip,
 } from "@mui/material"
-import {
-  ArrowLeft,
-  Plus,
-  Boxes,
-} from "lucide-react"
+import { ArrowLeft, Plus, Boxes } from "lucide-react"
 import DryStockKindChip from "src/components/DryStockKindChip"
+import {
+  PageTitleBar,
+  Section,
+  listToolbarStyles as lt,
+} from "src/components/ListToolbar"
 import styles from "./WarehouseDetailView.module.scss"
 import { daysUntilExpiry, expiryTone, formatLotDate } from "src/utils/lotExpiry"
 
-
-// Nhãn trạng thái lô. BE trả EXPIRED cho lô còn hàng nhưng đã quá hạn dùng (không tính vào tồn khả dụng).
-const LOT_STATUS_CHIP = {
-  AVAILABLE: { label: "Khả dụng", color: "success" },
-  EXPIRED: { label: "Hết hạn", color: "error" },
-  DEPLETED: { label: "Đã dùng hết", color: "default" },
-  BLOCKED: { label: "Chờ kiểm tra", color: "warning" },
-  DISPOSED: { label: "Đã hủy", color: "default" },
+// Trạng thái lô. BE trả EXPIRED cho lô còn hàng nhưng đã quá hạn dùng (không tính vào tồn khả dụng).
+const LOT_STATUS = {
+  AVAILABLE: { label: "Khả dụng", tone: "ok" },
+  EXPIRED: { label: "Hết hạn", tone: "bad" },
+  DEPLETED: { label: "Đã dùng hết", tone: "" },
+  BLOCKED: { label: "Chờ kiểm tra", tone: "warn" },
+  DISPOSED: { label: "Đã hủy", tone: "" },
 }
-function lotStatusChip(lot) {
+function lotStatus(lot) {
   if (lot.status === "AVAILABLE") {
     const daysLeft = daysUntilExpiry(lot.expiryDate)
-    if (expiryTone(daysLeft) === "near") return { label: `Sắp hết hạn (còn ${daysLeft} ngày)`, color: "warning" }
+    if (expiryTone(daysLeft) === "near") return { label: `Sắp hết hạn (còn ${daysLeft} ngày)`, tone: "warn" }
   }
-  return LOT_STATUS_CHIP[lot.status] || { label: lot.status || "—", color: "default" }
+  return LOT_STATUS[lot.status] || { label: lot.status || "—", tone: "" }
+}
+
+const TONE_CLASS = { ok: lt.statusOk, warn: lt.statusWarn, bad: lt.statusBad }
+const statusClass = (tone) => `${lt.status} ${TONE_CLASS[tone] || ""}`
+
+// Mức tồn so với ngưỡng an toàn
+function stockLevel(item) {
+  const safety = Number(item.safetyStock) || 1
+  const current = Number(item.currentStock) || 0
+  const pct = Math.round((current / safety) * 100)
+  if (pct < 30) return { label: "Báo động — cần nhập gấp", tone: "bad", pct }
+  if (pct < 50) return { label: "Dưới 50% — cần nhập", tone: "warn", pct }
+  return { label: "Đủ an toàn", tone: "ok", pct }
 }
 
 export default function WarehouseDetailView({ item, onBack, onQuickOrder }) {
   if (!item) return null
+  const level = stockLevel(item)
+  const lots = item.lots || []
 
   return (
     <Box className={styles.container}>
-      {/* 1. Header & Nút Quay lại */}
-      <Box className={styles.header}>
-        <Button
-          onClick={onBack}
-          startIcon={<ArrowLeft size={18} />}
-          variant="outlined"
-          color="inherit"
-          className={styles.backBtn}
-        >
-          Quay lại danh sách kho
-        </Button>
-
-        <Box className={styles.headerText}>
-          <Typography variant="h5" className={styles.title}>
-            Chi Tiết Mặt Hàng: {item.name}
-          </Typography>
-          <Typography variant="body2" className={styles.subtitle}>
-            Mã mặt hàng: {item.code} — Nhóm hàng: {item.category}
-          </Typography>
+      {/* 1. Tiêu đề */}
+      <Box>
+        <PageTitleBar
+          before={
+            <Tooltip title="Quay lại danh sách kho">
+              <IconButton onClick={onBack} aria-label="Quay lại danh sách kho">
+                <ArrowLeft size={20} />
+              </IconButton>
+            </Tooltip>
+          }
+          icon={<Boxes size={20} />}
+          title={item.name}
+          actions={
+            onQuickOrder && (
+              <Button
+                variant="contained"
+                disableElevation
+                startIcon={<Plus size={16} />}
+                onClick={() => onQuickOrder(item)}
+              >
+                Lập phiếu nhập thêm
+              </Button>
+            )
+          }
+        />
+        <Box className={lt.metaLine}>
+          <DryStockKindChip kind={item.dryStockKind} />
+          {item.code && (
+            <span>
+              Mã <strong>{item.code}</strong>
+            </span>
+          )}
+          {item.category && (
+            <span>
+              Nhóm <strong>{item.category}</strong>
+            </span>
+          )}
+          {item.supplierName && (
+            <span>
+              NCC <strong>{item.supplierName}</strong>
+            </span>
+          )}
         </Box>
       </Box>
 
-      {/* 2. Chi tiết Mặt hàng Tồn kho */}
-      <Box className={styles.contentGrid}>
-        <Paper className={styles.card} elevation={0}>
-          <Box className={styles.cardHeaderWithAction}>
-            <Typography variant="subtitle1" className={styles.cardTitle}>
-              Thông tin tồn kho &amp; Định mức an toàn
-            </Typography>
-            {onQuickOrder && (
-              <Button
-                variant="contained"
-                color="primary"
-                size="small"
-                startIcon={<Plus size={16} />}
-                onClick={() => onQuickOrder(item)}
-                className={styles.quickOrderBtn}
-              >
-                Lập phiếu nhập thêm món này
-              </Button>
-            )}
-          </Box>
+      {/* 2. Số liệu tồn kho: một dải chỉ số, không khung lồng nhau */}
+      <Box className={styles.statStrip}>
+        <Box className={styles.stat}>
+          <span className={styles.statLabel}>Tồn kho hiện tại</span>
+          <span className={`${styles.statValue} ${styles[`tone_${level.tone}`]}`}>
+            {item.currentStock} <small>{item.unit}</small>
+          </span>
+          <span className={statusClass(level.tone)}>{level.label}</span>
+        </Box>
+        <Box className={styles.stat}>
+          <span className={styles.statLabel}>Ngưỡng an toàn</span>
+          <span className={styles.statValue}>
+            {item.safetyStock} <small>{item.unit}</small>
+          </span>
+          <span className={lt.muted}>Đang đạt {level.pct}%</span>
+        </Box>
+        <Box className={styles.stat}>
+          <span className={styles.statLabel}>Sức chứa tối đa</span>
+          <span className={styles.statValue}>
+            {item.maxCapacity ?? "—"} <small>{item.unit}</small>
+          </span>
+        </Box>
+        <Box className={styles.stat}>
+          <span className={styles.statLabel}>Đơn giá tham khảo</span>
+          <span className={styles.statValue}>
+            {item.unitPrice != null ? item.unitPrice.toLocaleString("vi-VN") : "—"}{" "}
+            <small>đ/{item.unit}</small>
+          </span>
+        </Box>
+      </Box>
 
-          <Box className={styles.infoRowGrid}>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Tên nguyên liệu:</span>
-              <span className={styles.nameWithKind}>
-                <span className={styles.valueBold}>{item.name}</span>
-                <DryStockKindChip kind={item.dryStockKind} />
-              </span>
-            </Box>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Mã quản lý:</span>
-              <span className={styles.value}>{item.code}</span>
-            </Box>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Nhóm hàng:</span>
-              <Chip label={item.category} size="small" />
-            </Box>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Tồn kho hiện tại:</span>
-              <span
-                className={
-                  item.currentStock < item.safetyStock
-                    ? styles.stockLow
-                    : styles.stockNormal
-                }
-              >
-                {item.currentStock} {item.unit}
-              </span>
-            </Box>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Ngưỡng an toàn tối thiểu:</span>
-              <span className={styles.value}>{item.safetyStock} {item.unit}</span>
-            </Box>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Trạng thái định mức:</span>
-              {(() => {
-                const safety = Number(item.safetyStock) || 1
-                const current = Number(item.currentStock) || 0
-                const pct = Math.round((current / safety) * 100)
-                if (pct < 30) {
+      {/* 3. Lô hàng trong kho */}
+      <Section title={`Lô hàng trong kho (${lots.length})`}>
+        {lots.length > 0 ? (
+          <Box className={lt.tableWrap}>
+            <Table size="small" className={`${lt.dataTable} ${styles.lotTable}`}>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Mã lô</TableCell>
+                  <TableCell>Ngày sản xuất</TableCell>
+                  <TableCell>Hạn sử dụng</TableCell>
+                  <TableCell align="right">Số lượng nhập</TableCell>
+                  <TableCell align="right">Tồn khả dụng</TableCell>
+                  <TableCell>Mã phiếu giao</TableCell>
+                  <TableCell>Trạng thái</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {lots.map((lot) => {
+                  const st = lotStatus(lot)
                   return (
-                    <Chip
-                      label="Báo động (< 30%) - Cần nhập gấp"
-                      size="small"
-                      style={{
-                        width: "fit-content",
-                        backgroundColor: "#fee2e2",
-                        color: "#b91c1c",
-                        fontWeight: 700,
-                        border: "1px solid #fca5a5",
-                      }}
-                    />
-                  )
-                }
-                if (pct < 50) {
-                  return (
-                    <Chip
-                      label="Dưới 50% - Cần nhập hàng"
-                      size="small"
-                      style={{
-                        width: "fit-content",
-                        backgroundColor: "#fef3c7",
-                        color: "#b45309",
-                        fontWeight: 700,
-                        border: "1px solid #fde68a",
-                      }}
-                    />
-                  )
-                }
-                return (
-                  <Chip
-                    label="Đủ an toàn"
-                    size="small"
-                    style={{
-                      width: "fit-content",
-                      backgroundColor: "#ecfdf5",
-                      color: "#047857",
-                      fontWeight: 700,
-                      border: "1px solid #a7f3d0",
-                    }}
-                  />
-                )
-              })()}
-            </Box>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Sức chứa kho tối đa:</span>
-              <span className={styles.value}>{item.maxCapacity} {item.unit}</span>
-            </Box>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Đơn vị tính:</span>
-              <span className={styles.valueBold}>{item.unit}</span>
-            </Box>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Đơn giá tham khảo:</span>
-              <span className={styles.value}>
-                {item.unitPrice?.toLocaleString("vi-VN")} đ/{item.unit}
-              </span>
-            </Box>
-          </Box>
-        </Paper>
-
-        <Paper className={styles.card} elevation={0}>
-          <Typography variant="subtitle1" className={styles.cardTitle}>
-            Nhà cung cấp đối tác
-          </Typography>
-
-          <Box className={styles.infoRowGrid}>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Nhà cung cấp phụ trách:</span>
-              <span className={styles.valueBold}>{item.supplierName}</span>
-            </Box>
-            <Box className={styles.infoField}>
-              <span className={styles.label}>Chế độ giao nhận:</span>
-              <span className={styles.value}>Linh hoạt theo thỏa thuận và lịch nhận kho của trường</span>
-            </Box>
-          </Box>
-        </Paper>
-
-        <Paper className={styles.card} elevation={0} sx={{ gridColumn: "1 / -1", mt: 1 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
-            <Boxes size={20} color="#15803d" />
-            <Typography variant="subtitle1" className={styles.cardTitle}>
-              Danh sách lô hàng thực tế trong kho ({item.lots?.length || 0} lô)
-            </Typography>
-          </Box>
-
-          {item.lots && item.lots.length > 0 ? (
-            <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
-              <Table size="small">
-                <TableHead sx={{ backgroundColor: "#f8fafc" }}>
-                  <TableRow>
-                    <TableCell sx={{ fontWeight: 600 }}>Mã lô</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Ngày sản xuất</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Hạn sử dụng</TableCell>
-                    <TableCell align="center" sx={{ fontWeight: 600 }}>Số lượng nhập</TableCell>
-                    <TableCell align="center" sx={{ fontWeight: 600 }}>Tồn khả dụng</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>Mã phiếu giao</TableCell>
-                    <TableCell align="center" sx={{ fontWeight: 600 }}>Trạng thái</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {item.lots.map(lot => (
                     <TableRow key={lot.id} hover>
-                      <TableCell sx={{ fontWeight: 600, color: "#1e293b" }}>{lot.lotCode}</TableCell>
+                      <TableCell className={lt.strong}>{lot.lotCode}</TableCell>
                       <TableCell>{formatLotDate(lot.manufactureDate)}</TableCell>
                       <TableCell>{formatLotDate(lot.expiryDate)}</TableCell>
-                      <TableCell align="center">{lot.receivedQuantity} {item.unit}</TableCell>
-                      <TableCell
-                        align="center"
-                        sx={{
-                          fontWeight: 700,
-                          color: lot.availableQuantity > 0 ? "#15803d" : "#94a3b8",
-                        }}
-                      >
-                        {lot.availableQuantity} {item.unit}
+                      <TableCell align="right" className={lt.num}>
+                        {lot.receivedQuantity} <span className={lt.muted}>{item.unit}</span>
                       </TableCell>
-                      <TableCell>{lot.deliveryNo || "—"}</TableCell>
-                      <TableCell align="center">
-                        <Chip
-                          label={lotStatusChip(lot).label}
-                          size="small"
-                          color={lotStatusChip(lot).color}
-                          sx={{ height: 22, fontSize: 11 }}
-                        />
+                      <TableCell
+                        align="right"
+                        className={`${lt.num} ${lot.availableQuantity > 0 ? lt.strong : lt.muted}`}
+                      >
+                        {lot.availableQuantity} <span className={lt.muted}>{item.unit}</span>
+                      </TableCell>
+                      <TableCell className={lot.deliveryNo ? "" : lt.muted}>
+                        {lot.deliveryNo || "—"}
+                      </TableCell>
+                      <TableCell>
+                        <span className={statusClass(st.tone)}>{st.label}</span>
                       </TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          ) : (
-            <Alert severity="info" sx={{ borderRadius: 2 }}>
-              Hiện tại chưa có lô hàng thực tế nào của mặt hàng này được nhập vào kho. Hãy lập phiếu nhập hàng để bổ sung tồn kho.
-            </Alert>
-          )}
-        </Paper>
-      </Box>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </Box>
+        ) : (
+          <Box className={styles.empty}>
+            Chưa có lô hàng nào của mặt hàng này trong kho. Lập phiếu nhập để bổ sung tồn kho.
+          </Box>
+        )}
+      </Section>
     </Box>
   )
 }

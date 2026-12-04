@@ -18,6 +18,7 @@ import SupplierOrderService, {
 import OrderDetailView from "./component/OrderDetailView"
 import OrderFilterBar from "./component/OrderFilterBar"
 import OrderListView from "./component/OrderListView"
+import WeeklyOrdersPanel from "./component/WeeklyOrdersPanel"
 import styles from "./SupplyOrders.module.scss"
 
 const DEFAULT_PAGE_SIZE = 20
@@ -445,6 +446,8 @@ function SupplyOrders() {
           Làm mới
         </Button>
       </header>
+
+      <WeeklyOrdersPanel reloadTick={reloadTick} />
 
       <section className={styles.surface} aria-label="Danh sách đơn hàng cung ứng">
         <OrderFilterBar
