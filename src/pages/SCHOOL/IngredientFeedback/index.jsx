@@ -25,6 +25,8 @@ import SupplierComplaintService, {
   formatIngredientIssueType,
 } from "src/services/SupplierComplaintService"
 import CreateIngredientFeedbackDialog from "./component/CreateIngredientFeedbackDialog"
+import { PackageSearch } from "lucide-react"
+import { PageTitleBar } from "src/components/ListToolbar"
 import styles from "./IngredientFeedback.module.scss"
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4]
@@ -201,17 +203,20 @@ export default function IngredientFeedback() {
 
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <h1>Phản ánh chất lượng nguyên liệu</h1>
-        <Button
-          variant="contained"
-          className={styles.createBtn}
-          startIcon={<AddIcon />}
-          onClick={() => setShowCreate(true)}
-        >
-          Gửi phản ánh nguyên liệu
-        </Button>
-      </header>
+      <PageTitleBar
+        icon={<PackageSearch size={20} />}
+        title="Phản ánh chất lượng nguyên liệu"
+        actions={
+          <Button
+            variant="contained"
+            disableElevation
+            startIcon={<AddIcon />}
+            onClick={() => setShowCreate(true)}
+          >
+            Gửi phản ánh nguyên liệu
+          </Button>
+        }
+      />
 
       <section
         className={styles.surface}

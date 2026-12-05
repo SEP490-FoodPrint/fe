@@ -1,9 +1,9 @@
 import React from "react"
 import PropTypes from "prop-types"
 import { Button } from "@mui/material"
-import { FileDown } from "lucide-react"
+import { ClipboardCheck, FileDown } from "lucide-react"
+import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import { formatDate } from "src/utils/approvalWeek"
-import styles from "./MenuApprovalHeader.module.scss"
 
 // Tiêu đề trang theo tuần đang xem: "Duyệt thực đơn tuần X (dd/mm/yyyy – dd/mm/yyyy)"
 const pageTitle = ({ weekNumber, weekStartDate, weekEndDate }) => {
@@ -14,23 +14,12 @@ const pageTitle = ({ weekNumber, weekStartDate, weekEndDate }) => {
 
 function MenuApprovalHeader({ week, pendingCount, totalCount, onPrint, exporting = false }) {
   return (
-    <header className={styles.header}>
-      <div>
-        <nav className={styles.breadcrumb} aria-label="Đường dẫn trang">
-          <span>Ban Giám hiệu</span>
-          <span>/</span>
-          <strong>Phê duyệt thực đơn</strong>
-        </nav>
-        <h1 className={styles.title}>{pageTitle(week)}</h1>
-        {totalCount > 0 && (
-          <p className={styles.subtitle}>
-            {totalCount} thực đơn · {pendingCount > 0 ? `${pendingCount} chờ phê duyệt` : "đã xử lý hết"}
-          </p>
-        )}
-      </div>
-
-      {totalCount > 0 && (
-        <div className={styles.actions}>
+    <header>
+      <PageTitleBar
+        icon={<ClipboardCheck size={20} />}
+        title={pageTitle(week)}
+        actions={
+          totalCount > 0 && (
           <Button
             variant="outlined"
             color="primary"
@@ -41,7 +30,22 @@ function MenuApprovalHeader({ week, pendingCount, totalCount, onPrint, exporting
           >
             {exporting ? "Đang chuẩn bị PDF…" : "Xuất PDF"}
           </Button>
-        </div>
+          )
+        }
+      />
+      {totalCount > 0 && (
+        <p className={lt.metaLine} style={{ paddingLeft: 48 }}>
+          <span>
+            <strong>{totalCount}</strong> thực đơn ·{" "}
+            {pendingCount > 0 ? (
+              <>
+                <strong>{pendingCount}</strong> chờ phê duyệt
+              </>
+            ) : (
+              "đã xử lý hết"
+            )}
+          </span>
+        </p>
       )}
     </header>
   )

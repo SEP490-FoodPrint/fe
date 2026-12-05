@@ -1,14 +1,9 @@
 import React from "react"
-import styles from "./OverviewHeader.module.scss"
+import { LayoutDashboard } from "lucide-react"
+import { PageTitleBar } from "src/components/ListToolbar"
 
 function OverviewHeader() {
-  return (
-    <section className={styles.header}>
-      <div className={styles.headingGroup}>
-        <h1>Tổng quan vận hành bán trú</h1>
-      </div>
-    </section>
-  )
+  return <PageTitleBar icon={<LayoutDashboard size={20} />} title="Tổng quan vận hành bán trú" />
 }
 
 export default OverviewHeader

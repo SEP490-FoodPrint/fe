@@ -19,6 +19,8 @@ import {
   TIER_KEYS,
   DEFAULT_TIER_CONFIG,
 } from "./component/inspectionTierConfig"
+import { ShieldCheck } from "lucide-react"
+import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import "./style.scss"
 
 function DeliveryInspectionRoles() {
@@ -156,7 +158,7 @@ function DeliveryInspectionRoles() {
 
   return (
     <div className="deliveryInspectionRolesPage">
-      <h1 className="pageTitle">Phân quyền duyệt nguyên liệu</h1>
+      <PageTitleBar icon={<ShieldCheck size={20} />} title="Phân quyền duyệt nguyên liệu" />
 
       {loading ? (
         <div className="configurationStatus" role="status">

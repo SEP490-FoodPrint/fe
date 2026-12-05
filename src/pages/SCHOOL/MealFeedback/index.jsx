@@ -28,6 +28,8 @@ import {
   complaintTypes,
   formatMealDate,
 } from "src/pages/SCHOOL/MealComplaints/labels"
+import { MessageSquareText } from "lucide-react"
+import { PageTitleBar } from "src/components/ListToolbar"
 import styles from "./MealFeedback.module.scss"
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4]
@@ -222,9 +224,7 @@ function MealFeedback() {
 
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <h1>Quản lý khiếu nại bữa ăn</h1>
-      </header>
+      <PageTitleBar icon={<MessageSquareText size={20} />} title="Ý kiến & phản ánh bữa ăn" />
 
       <section
         className={styles.surface}

@@ -1,5 +1,17 @@
 import React, { useEffect, useState } from "react"
-import { Alert, Button, Dialog, DialogActions, DialogTitle, Paper, Skeleton } from "@mui/material"
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogTitle,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+} from "@mui/material"
 import AddIcon from "@mui/icons-material/Add"
 import notice from "src/components/Notice"
 import { NO_DATA_TEXT } from "src/constants/ui"
@@ -7,6 +19,8 @@ import SchoolMealService from "src/services/SchoolMealService"
 import SchoolMealCard from "./component/SchoolMealCard"
 import SchoolMealForm from "./component/SchoolMealForm"
 import { sortMeals } from "./component/schoolMealRules"
+import { UtensilsCrossed } from "lucide-react"
+import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import "./style.scss"
 
 const errorMessage = (failure, fallback) => failure?.response?.data?.message || fallback
@@ -72,13 +86,18 @@ export default function SchoolMeals() {
   return (
     <div className="school-meals-page">
       <header>
-        <nav className="school-meals-page__breadcrumb" aria-label="Đường dẫn trang">
-          <span>Ban Giám hiệu</span>
-          <span aria-hidden="true">/</span>
-          <strong aria-current="page">Bữa ăn</strong>
-        </nav>
-        <h1>Bữa ăn của trường</h1>
-        <p className="school-meals-page__intro">
+        <PageTitleBar
+          icon={<UtensilsCrossed size={20} />}
+          title="Bữa ăn của trường"
+          actions={
+            !loading && !error && (
+              <Button variant="contained" disableElevation startIcon={<AddIcon />} onClick={() => setDialog({ type: "form" })}>
+                Thêm bữa
+              </Button>
+            )
+          }
+        />
+        <p className={lt.intro}>
           Các bữa phát trong ngày, theo thứ tự. Bữa đang được thực đơn sử dụng thì không sửa giờ hoặc xóa được. Bữa trưa và bữa xế là bữa mặc định, không xóa được.
         </p>
       </header>
@@ -97,24 +116,36 @@ export default function SchoolMeals() {
         </Alert>
       ) : (
         <>
-          {meals.length ? (
-            <ul className="school-meals-page__list" aria-label="Danh sách bữa ăn">
-              {meals.map(meal => (
-                <SchoolMealCard
-                  key={meal.id}
-                  meal={meal}
-                  onEdit={selected => setDialog({ type: "form", meal: selected })}
-                  onDelete={selected => setDialog({ type: "delete", meal: selected })}
-                />
-              ))}
-            </ul>
-          ) : (
-            <Paper variant="outlined" className="school-meals-page__empty">{NO_DATA_TEXT}</Paper>
-          )}
-          <div className="school-meals-page__footer">
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ type: "form" })}>
-              Thêm bữa
-            </Button>
+          <div className={lt.tableWrap}>
+            <Table size="small" className={lt.dataTable} aria-label="Danh sách bữa ăn">
+              <TableHead>
+                <TableRow>
+                  <TableCell width={56}>TT</TableCell>
+                  <TableCell>Bữa ăn</TableCell>
+                  <TableCell>Khung phát</TableCell>
+                  <TableCell>Hạn nấu xong</TableCell>
+                  <TableCell>Thực đơn</TableCell>
+                  <TableCell align="right">Thao tác</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {meals.map(meal => (
+                  <SchoolMealCard
+                    key={meal.id}
+                    meal={meal}
+                    onEdit={selected => setDialog({ type: "form", meal: selected })}
+                    onDelete={selected => setDialog({ type: "delete", meal: selected })}
+                  />
+                ))}
+                {!meals.length && (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" className={lt.muted}>
+                      {NO_DATA_TEXT}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
           </div>
         </>
       )}

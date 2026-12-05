@@ -8,6 +8,7 @@ import {
   apiGetDailyMealMenu,
   apiGetWeeklyMenu,
   apiCookingMode,
+  apiBatch1OrderMode,
   apiSamplePolicy,
   apiDeliveryInspectionRoles,
 } from "./urls";
@@ -122,6 +123,9 @@ const getPublicLocationsApi = async () => {
 
 const getCookingMode = () => http.get(apiCookingMode);
 const updateCookingMode = cookingMode => http.patch(apiCookingMode, { cookingMode });
+const getBatch1OrderMode = () => http.get(apiBatch1OrderMode, { notifyOnError: false });
+const updateBatch1OrderMode = batch1OrderMode =>
+  http.patch(apiBatch1OrderMode, { batch1OrderMode }, { notifyOnError: false });
 const getSamplePolicy = () => http.get(apiSamplePolicy, { notifyOnError: false });
 const updateSamplePolicy = payload => http.patch(apiSamplePolicy, payload, { notifyOnError: false });
 
@@ -151,6 +155,8 @@ const SchoolService = {
   getWeeklyMenu: getWeeklyMenuApi,
   getCookingMode,
   updateCookingMode,
+  getBatch1OrderMode,
+  updateBatch1OrderMode,
   getSamplePolicy,
   updateSamplePolicy,
   getDeliveryInspectionRoles,

@@ -1,7 +1,7 @@
 import React from "react"
 import PropTypes from "prop-types"
-import { Button } from "@mui/material"
-import { Building2, Link2 } from "lucide-react"
+import { Building2, Link2, Truck } from "lucide-react"
+import { FilterPills, PageTitleBar } from "src/components/ListToolbar"
 import styles from "./WorkspaceHeader.module.scss"
 
 function WorkspaceHeader({ activeView, onChangeView }) {
@@ -9,33 +9,16 @@ function WorkspaceHeader({ activeView, onChangeView }) {
 
   return (
     <header className={styles.header}>
-      <div>
-        <nav className={styles.breadcrumb} aria-label="Đường dẫn trang">
-          <span>Nhà cung cấp</span>
-          <span>/</span>
-          <strong>{isRelationships ? "Đối tác của trường" : "Tất cả nhà cung cấp"}</strong>
-        </nav>
-        <h1 className={styles.title}>
-          {isRelationships ? "Đối tác của trường" : "Tìm nhà cung cấp"}
-        </h1>
-      </div>
-
-      <div className={styles.switcher} role="group" aria-label="Chọn danh sách hiển thị">
-        <Button
-          variant={!isRelationships ? "contained" : "text"}
-          startIcon={<Building2 size={17} />}
-          onClick={() => onChangeView("suppliers")}
-        >
-          Tất cả nhà cung cấp
-        </Button>
-        <Button
-          variant={isRelationships ? "contained" : "text"}
-          startIcon={<Link2 size={17} />}
-          onClick={() => onChangeView("relationships")}
-        >
-          Đối tác của trường
-        </Button>
-      </div>
+      <PageTitleBar icon={<Truck size={20} />} title="Nhà cung cấp" />
+      <FilterPills
+        ariaLabel="Chọn danh sách hiển thị"
+        value={isRelationships ? "relationships" : "suppliers"}
+        onChange={onChangeView}
+        items={[
+          { id: "suppliers", label: "Tìm nhà cung cấp", icon: <Building2 size={15} /> },
+          { id: "relationships", label: "Đối tác của trường", icon: <Link2 size={15} /> },
+        ]}
+      />
     </header>
   )
 }

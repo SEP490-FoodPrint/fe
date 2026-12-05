@@ -3,6 +3,7 @@ import PropTypes from "prop-types"
 import { FormControl, IconButton, MenuItem, Select, Tooltip } from "@mui/material"
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react"
 import { weekLabel } from "src/utils/approvalWeek"
+import { FilterPills, ToolbarRow } from "src/components/ListToolbar"
 import styles from "./ApprovalFilterBar.module.scss"
 
 // Nhãn số thực đơn còn chờ duyệt của một tuần
@@ -35,8 +36,10 @@ function ApprovalFilterBar({
   const nextWeek = currentIndex > 0 ? weeks[currentIndex - 1] : null
 
   return (
-    <section className={styles.bar} aria-label="Bộ lọc thực đơn">
-      <div className={styles.filters}>
+    <section aria-label="Bộ lọc thực đơn">
+      <ToolbarRow
+        divider
+        left={
         <div className={styles.weekNavigator}>
           <Tooltip title={prevWeek ? `Tuần trước: ${weekLabel(prevWeek)}` : ""}>
             <span>
@@ -95,26 +98,26 @@ function ApprovalFilterBar({
             </span>
           </Tooltip>
         </div>
-
-        <FormControl size="small" className={styles.gradeControl}>
-          <Select
-            value={gradeFilter}
-            onChange={event => onGradeChange(event.target.value)}
-            disabled={disabled}
-            displayEmpty
-            inputProps={{ "aria-label": "Lọc theo khối lớp" }}
-          >
-            <MenuItem value="">Tất cả khối</MenuItem>
-            {gradeOptions.map(option => (
-              <MenuItem key={option.id} value={option.id}>{option.name}</MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-      </div>
-
-      <span className={styles.count}>
-        Đang hiển thị <strong>{shownCount}</strong>/{totalCount} thực đơn
-      </span>
+        }
+        right={
+          <>
+            {gradeOptions.length > 1 && (
+              <FilterPills
+                ariaLabel="Lọc theo khối lớp"
+                value={gradeFilter}
+                onChange={value => !disabled && onGradeChange(value)}
+                items={[
+                  { id: "", label: "Tất cả khối" },
+                  ...gradeOptions.map(option => ({ id: option.id, label: option.name })),
+                ]}
+              />
+            )}
+            <span className={styles.count}>
+              <strong>{shownCount}</strong>/{totalCount} thực đơn
+            </span>
+          </>
+        }
+      />
     </section>
   )
 }

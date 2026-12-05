@@ -12,7 +12,7 @@ const ICONS = {
 function CookingModeOptions({ value, disabled, onChange }) {
   return (
     <fieldset className={styles.options} disabled={disabled}>
-      <legend>Chọn cách hệ thống tự lập mẻ</legend>
+      <legend className={styles.srOnly}>Chọn cách hệ thống tự lập mẻ</legend>
       {COOKING_MODES.map(({ value: option, label, description }) => {
         const Icon = ICONS[option]
         return (

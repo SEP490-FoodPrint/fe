@@ -28,17 +28,12 @@
 .supplier-results {
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
   small {
     display: block;
     margin-top: 6px;
     color: var(--text-secondary);
-  }
-  .MuiTableCell-head {
-    background: var(--bg-muted);
-    white-space: nowrap;
-    font-weight: 600;
   }
   .MuiTableCell-body {
     vertical-align: top;

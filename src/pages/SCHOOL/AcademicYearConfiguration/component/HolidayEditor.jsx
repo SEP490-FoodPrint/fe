@@ -23,6 +23,7 @@ import {
 } from "@mui/material";
 import PropTypes from "prop-types";
 import DateFieldVN from "src/components/Common/DateFieldVN";
+import { listToolbarStyles as lt } from "src/components/ListToolbar"
 import styles from "./HolidayEditor.module.scss";
 
 const blank = { mode: "single", startDate: "", endDate: "", reason: "" };
@@ -135,7 +136,7 @@ function HolidayEditor({ holidays, startDate, endDate, disabled, onChange }) {
       ) : (
         <>
           <TableContainer className={styles.table}>
-            <Table size="small">
+            <Table size="small" className={lt.dataTable}>
               <TableHead>
                 <TableRow>
                   <TableCell>Thời gian nghỉ</TableCell>
