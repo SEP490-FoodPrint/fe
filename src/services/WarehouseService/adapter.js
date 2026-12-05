@@ -108,18 +108,38 @@ export const adaptIngredientLot = (raw = {}) => {
 }
 
 /**
- * Ngưỡng định mức an toàn tối thiểu phù hợp cho từng loại mặt hàng đồ lưu kho
+ * Ngưỡng an toàn mặc định ≈ lượng dùng trong 2 tuần học (10 ngày), làm tròn lên.
+ * Số liệu lấy từ thực đơn đã duyệt 16–27/11/2026 của trường ~650 suất/ngày
+ * (tổng định lượng/suất × số suất). Với mốc trạng thái của trang Đồ lưu kho:
+ * đủ an toàn (≥ 50%) = còn ≥ 1 tuần, cần nhập (30–50%) = còn 3–5 ngày, báo động (< 30%).
+ * Chỉ áp dụng khi đơn vị là kg / lít; đơn vị khác dùng mức theo đơn vị bên dưới.
  */
-const getDefaultSafetyStock = (unit = "kg", name = "") => {
-  const u = String(unit).toLowerCase().trim()
-  const n = String(name).toLowerCase().trim()
+const SAFETY_STOCK_BY_NAME = [
+  [["gạo"], 1500], // ~142 kg/ngày
+  [["nước mắm"], 150], // ~14 l/ngày
+  [["đậu phộng", "lạc"], 140], // ~14 kg/ngày
+  [["dầu"], 90], // ~8,7 l/ngày
+  [["hạt nêm"], 70], // ~6,8 kg/ngày
+  [["muối"], 50], // ~4,9 kg/ngày
+  [["đường"], 35], // ~3,1 kg/ngày
+  [["hạt sen"], 30],
+  [["hành", "tỏi"], 10],
+]
 
-  if (n.includes("gạo")) return 200 // Gạo cần định mức an toàn cao (200kg)
-  if (u.includes("kg")) return 20
-  if (u.includes("can") || u.includes("thùng")) return 5
-  if (u.includes("chai") || u.includes("lít") || u.includes("lit")) return 15
-  if (u.includes("gói") || u.includes("hộp") || u.includes("túi")) return 15
-  return 15
+const BULK_UNITS = new Set(["kg", "kilogram", "lít", "lit", "l", "liter", "litre"])
+
+const getDefaultSafetyStock = (unit = "kg", name = "") => {
+  const u = String(unit).normalize("NFC").toLowerCase().trim()
+  const n = String(name).normalize("NFC").toLowerCase().trim()
+
+  if (BULK_UNITS.has(u)) {
+    const match = SAFETY_STOCK_BY_NAME.find(([keys]) => keys.some(k => n.includes(k)))
+    if (match) return match[1]
+    return 30
+  }
+  if (u.includes("can") || u.includes("thùng")) return 10
+  if (u.includes("chai") || u.includes("gói") || u.includes("hộp") || u.includes("túi")) return 30
+  return 20
 }
 
 /**

@@ -11,7 +11,7 @@ let adapter
 
 before(async () => {
   server = await createServer({
-    cacheDir: "/tmp/foodprint-warehouse-stock-rounding-tests-vite",
+    cacheDir: "/tmp/foodprint-warehouse-inventory-tests-vite",
     server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true, entries: [] },
     appType: "custom",
@@ -47,4 +47,25 @@ test("mặt hàng có lô nhưng ngoài danh mục cũng làm tròn 3 chữ số
   ]
   const { items: [salt] } = adapter.buildWarehouseInventory(lots, [], [], entries)
   assert.equal(salt.currentStock, 0.425)
+})
+
+test("ngưỡng an toàn mặc định ≈ lượng dùng 2 tuần, theo tên khi đơn vị là kg/lít", () => {
+  const ids = Array.from({ length: 6 }, (_, i) => `00000000-0000-4000-8000-00000000220${i}`)
+  const catalog = [
+    { id: ids[0], name: "Gạo tẻ", defaultUnit: "kg" },
+    { id: ids[1], name: "Nước mắm truyền thống", defaultUnit: "lít" },
+    { id: ids[2], name: "Muối tinh i-ốt", defaultUnit: "kg" },
+    { id: ids[3], name: "Bột năng", defaultUnit: "kg" },
+    { id: ids[4], name: "Gạo nếp", defaultUnit: "gói" },
+    { id: ids[5], name: "Sữa hộp", defaultUnit: "thùng" },
+  ]
+  const dryEntries = ids.map(ingredientId => ({ ingredientId, handlingType: "DRY_STOCK", status: "ACTIVE" }))
+  const { items } = adapter.buildWarehouseInventory([], catalog, [], dryEntries)
+  assert.deepEqual(items.map(it => it.safetyStock), [1500, 150, 50, 30, 30, 10])
+})
+
+test("ngưỡng an toàn từ danh mục (nếu có) vẫn được ưu tiên", () => {
+  const catalog = [{ id: RICE, name: "Gạo", defaultUnit: "kg", safetyStock: 400 }]
+  const { items: [rice] } = adapter.buildWarehouseInventory([], catalog, [], entries)
+  assert.equal(rice.safetyStock, 400)
 })
