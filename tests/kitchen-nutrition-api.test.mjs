@@ -149,16 +149,17 @@ test("menu list grade filter uses school context and stays visible without any w
     return { id: id(32), grades: [{ id: id(50), name: "Khối 1–3" }, { id: id(51), name: "Khối 4–5" }] }
   }
   const context = await menus.getContext({ forceRefresh: true })
+  // Ô chọn khối dùng khung ListToolbar (MUI Select): markup tĩnh chỉ có giá trị đang chọn, không có danh sách thả xuống.
   const html = renderToStaticMarkup(React.createElement(Filter, { filters: {}, gradeOptions: context.grades }))
-  assert.match(html, /aria-label="Lọc theo khối"/)
-  assert.match(html, /Tất cả khối/)
-  assert.match(html, /Khối 1–3/)
-  assert.match(html, /Khối 4–5/)
+  assert.match(html, /aria-label="Khối"/)
+  assert.match(html, /Khối:<\/span>Tất cả/)
+  assert.match(renderToStaticMarkup(React.createElement(Filter, { filters: { gradeId: id(50) }, gradeOptions: context.grades })), /Khối:<\/span>Khối 1–3/)
+  assert.match(renderToStaticMarkup(React.createElement(Filter, { filters: { gradeId: id(51) }, gradeOptions: context.grades })), /Khối:<\/span>Khối 4–5/)
   assert.doesNotMatch(html, /Thực đơn \/ khối áp dụng/)
   assert.equal(requests.length, 1)
   for (const state of [{ gradeLoading: true }, { gradeOptions: [] }, { gradeError: "Không tải được khối" }]) {
     const markup = renderToStaticMarkup(React.createElement(Filter, { filters: {}, ...state }))
-    assert.match(markup, /aria-label="Lọc theo khối"/)
+    assert.match(markup, /aria-label="Khối"/)
     if (state.gradeError) assert.match(markup, /Không tải được khối/)
   }
 })

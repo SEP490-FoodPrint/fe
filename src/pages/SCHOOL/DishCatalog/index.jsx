@@ -6,7 +6,8 @@ import { buildDishPayload, mealLabel, mealTone, orderMealCodes } from "src/utils
 import InlineError from "src/components/InlineError"
 import { formatSmallQuantity, smallQuantity } from "src/utils/quantity"
 import React, { useState, useMemo, useCallback, useEffect } from "react"
-import { Alert, Snackbar } from "@mui/material"
+import { Alert, Button, InputAdornment, Snackbar, TextField } from "@mui/material"
+import { InlineSelect, PageTitleBar, ToolbarRow, listToolbarStyles as lt } from "src/components/ListToolbar"
 import {
   Pencil,
   Trash2,
@@ -19,6 +20,7 @@ import {
   Sparkles,
   Utensils,
   Info,
+  Search,
 } from "lucide-react"
 import {
   loadDishCatalog,
@@ -641,115 +643,111 @@ export default function DishCatalogPage() {
       <InlineError
         messages={[catalogError, catalogLoadError, recipeOptionsError]}
       />
-      {/* Header */}
-      <div className={styles.header}>
-        <div className={styles.titleBlock}>
-          <h1 className={styles.title}>Danh Sách Món Ăn Bán Trú</h1>
-          <p className={styles.subtitle}>
-            Nhân viên dinh dưỡng quản lý danh mục món ăn chuẩn, định lượng theo
-            suất và nguyên liệu từ Nhà cung cấp
-          </p>
-        </div>
-        <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.categoryBtn}
-            onClick={() => setIsCategoryModalOpen(true)}
-            title="Xem danh sách nhóm món ăn quy chuẩn từ Database"
-          >
-            <Layers size={16} />
-            <span>Danh sách nhóm món ăn</span>
-          </button>
-          <button
-            type="button"
-            className={styles.addBtn}
-            disabled={
-              catalogLoading ||
-              !!catalogError ||
-              !!catalogLoadError ||
-              !!recipeOptionsError
-            }
-            onClick={openAdd}
-          >
-            <Plus size={16} />
-            <span>Thêm món ăn mới</span>
-          </button>
-        </div>
+      {/* Tiêu đề, thống kê gọn và hàng lọc cùng kiểu các màn của Ban quản lý nguyên liệu */}
+      <PageTitleBar
+        icon={<Utensils size={20} />}
+        title="Danh Sách Món Ăn Bán Trú"
+        actions={
+          <>
+            <Button
+              variant="outlined"
+              startIcon={<Layers size={16} />}
+              onClick={() => setIsCategoryModalOpen(true)}
+              title="Xem danh sách nhóm món ăn quy chuẩn từ Database"
+            >
+              Danh sách nhóm món ăn
+            </Button>
+            <Button
+              variant="contained"
+              disableElevation
+              startIcon={<Plus size={16} />}
+              disabled={
+                catalogLoading ||
+                !!catalogError ||
+                !!catalogLoadError ||
+                !!recipeOptionsError
+              }
+              onClick={openAdd}
+            >
+              Thêm món ăn mới
+            </Button>
+          </>
+        }
+      />
+      <div className={lt.metaLine}>
+        <span>
+          <strong>{stats.total}</strong> món ăn
+        </span>
+        <span>
+          <strong>{stats.catCount}</strong> nhóm món ăn dinh dưỡng
+        </span>
+        <span>
+          <strong>{stats.supplierCount}</strong> nhà cung cấp liên kết
+        </span>
+      </div>
+      <div className={lt.metaLine}>
+        Nhân viên dinh dưỡng quản lý danh mục món ăn chuẩn, định lượng theo suất và nguyên liệu từ Nhà cung cấp
       </div>
 
-      {/* Stats row */}
-      <div className={styles.statsRow}>
-        <div className={styles.statCard}>
-          <div className={styles.statNum}>{stats.total}</div>
-          <div className={styles.statLabel}>Tổng số món ăn</div>
-        </div>
-        <div className={styles.statCard}>
-          <div className={styles.statNum}>{stats.catCount}</div>
-          <div className={styles.statLabel}>Nhóm món ăn dinh dưỡng</div>
-        </div>
-        <div className={styles.statCard}>
-          <div className={styles.statNum}>{stats.supplierCount}</div>
-          <div className={styles.statLabel}>Nhà cung cấp liên kết</div>
-        </div>
-      </div>
-
-      {/* Filter bar */}
-      <div className={styles.filterBar}>
-        <input
-          type="text"
-          className={styles.searchInput}
-          placeholder="Tìm theo tên món, nguyên liệu, nhà cung cấp..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
-
-        <select
-          className={styles.filterSelect}
-          value={activeCat}
-          onChange={e => setActiveCat(e.target.value)}
-          aria-label="Lọc theo nhóm món ăn"
-        >
-          {DISH_CATEGORIES.map(cat => (
-            <option key={cat.key} value={cat.key}>
-              {cat.label}
-            </option>
-          ))}
-        </select>
-
-        <select
-          className={styles.filterSelect}
-          value={mealFilter}
-          onChange={e => setMealFilter(e.target.value)}
-          aria-label="Lọc theo bữa ăn"
-        >
-          <option value="ALL">Tất cả bữa ăn</option>
-          {orderMealCodes(
-            [
-              ...activeMeals.map(m => m.code),
-              ...catalog.flatMap(d => dishSchoolMealCodes(d)),
-            ],
-            schoolMeals,
-          ).map(code => (
-            <option key={code} value={code}>
-              {mealLabel(code, schoolMeals)}
-            </option>
-          ))}
-        </select>
-
-        <select
-          className={styles.supplierFilter}
-          value={supplierFilter}
-          onChange={e => setSupplierFilter(e.target.value)}
-          aria-label="Lọc theo nhà cung cấp"
-        >
-          <option value="ALL">Tất cả Nhà cung cấp (NCC)</option>
-          {CATALOG_SUPPLIERS.map(s => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      <ToolbarRow
+        divider
+        left={
+          <TextField
+            size="small"
+            placeholder="Tìm theo tên món, nguyên liệu, nhà cung cấp..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className={lt.search}
+            sx={{ minWidth: { sm: 340 } }}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search size={16} color="#94a3b8" />
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+        }
+        right={
+          <>
+            <InlineSelect
+              name="Nhóm món"
+              value={activeCat}
+              options={DISH_CATEGORIES.map(cat => ({ value: cat.key, label: cat.label }))}
+              onChange={setActiveCat}
+              minWidth={200}
+            />
+            <InlineSelect
+              name="Bữa ăn"
+              value={mealFilter}
+              options={[
+                { value: "ALL", label: "Tất cả" },
+                ...orderMealCodes(
+                  [
+                    ...activeMeals.map(m => m.code),
+                    ...catalog.flatMap(d => dishSchoolMealCodes(d)),
+                  ],
+                  schoolMeals,
+                ).map(code => ({ value: code, label: mealLabel(code, schoolMeals) })),
+              ]}
+              onChange={setMealFilter}
+              minWidth={170}
+            />
+            <InlineSelect
+              name="NCC"
+              value={supplierFilter}
+              options={[
+                { value: "ALL", label: "Tất cả" },
+                ...CATALOG_SUPPLIERS.map(supplier => ({ value: supplier.id, label: supplier.name })),
+              ]}
+              onChange={setSupplierFilter}
+              minWidth={170}
+            />
+          </>
+        }
+      />
 
       {/* Bảng danh sách món ăn (Đã xóa cột Định lượng / suất) */}
       <div className={styles.tableWrap}>

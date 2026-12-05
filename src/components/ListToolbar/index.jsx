@@ -82,12 +82,13 @@ FilterPills.propTypes = {
 }
 
 /** Ô chọn gọn: tên bộ lọc nằm trong ô ("Thời gian: Sắp tới"), không có nhãn nổi. options: [{ value, label }] */
-export function InlineSelect({ name, value, options, onChange, minWidth }) {
+export function InlineSelect({ name, value, options, onChange, minWidth, disabled = false }) {
   return (
     <TextField
       select
       size="small"
       value={value}
+      disabled={disabled}
       onChange={e => onChange(e.target.value)}
       className={styles.select}
       sx={minWidth ? { minWidth } : undefined}
@@ -118,6 +119,7 @@ InlineSelect.propTypes = {
   options: PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.string, label: PropTypes.node })).isRequired,
   onChange: PropTypes.func.isRequired,
   minWidth: PropTypes.number,
+  disabled: PropTypes.bool,
 }
 
 /** Một phần nội dung: tiêu đề nhỏ phía trên, nội dung bên dưới (không đóng khung). */

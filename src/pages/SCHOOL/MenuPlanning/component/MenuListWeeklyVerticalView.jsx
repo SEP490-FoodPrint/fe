@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from "react"
-import { dayTintStyle } from "src/utils/dayTint"
 import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import { applicableMeals } from "src/utils/menuMeals"
 import {
@@ -426,7 +425,6 @@ export default function MenuListWeeklyVerticalView({
                 <div
                   className={`${styles.dayCard} ${sd.isToday ? styles.todayDayCard : ""
                     } ${sd.isHoliday ? styles.holidayDayCard : ""}`}
-                  style={dayTintStyle(sd.dayOfWeek, { holiday: sd.isHoliday })}
                 >
                   {/* HÀNG 1: Header Cột Ngày - CHIỀU CAO CỐ ĐỊNH 64px ĐỒNG BỘ CẢ 5 NGÀY */}
                   <div className={styles.dayHeader}>
