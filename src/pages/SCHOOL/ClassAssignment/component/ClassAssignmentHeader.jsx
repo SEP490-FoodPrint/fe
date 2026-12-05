@@ -1,14 +1,12 @@
 import React, { useState } from "react"
 import PropTypes from "prop-types"
-import { Button, ListItemIcon, ListItemText, Menu, MenuItem, TextField } from "@mui/material"
-import { ChevronDown, Copy, Download, FileSpreadsheet, Plus, Upload } from "lucide-react"
+import { Button, ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/material"
+import { ChevronDown, Copy, Download, FileSpreadsheet, Plus, School, Upload } from "lucide-react"
+import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import styles from "./ClassAssignmentHeader.module.scss"
 
 function ClassAssignmentHeader({
-  years,
   academicYear,
-  currentYear,
-  onYearChange,
   canManage,
   onCreate,
   onCopy,
@@ -25,35 +23,12 @@ function ClassAssignmentHeader({
   }
 
   return (
-    <header className={styles.header}>
-      <div>
-        <nav className={styles.breadcrumb} aria-label="Đường dẫn trang">
-          <span>Ban Giám hiệu</span>
-          <span>/</span>
-          <strong>Lớp học & GVCN</strong>
-        </nav>
-        <h1 className={styles.title}>Lớp học & giáo viên chủ nhiệm</h1>
-        <p className={styles.description}>
-          Tạo lớp theo niên khóa, sao chép lớp từ năm trước và phân công giáo viên chủ nhiệm.
-        </p>
-      </div>
-
+    <header>
+      <PageTitleBar
+        icon={<School size={20} />}
+        title="Lớp học & giáo viên chủ nhiệm"
+        actions={
       <div className={styles.toolbar}>
-        <TextField
-          select
-          size="small"
-          label="Niên khóa"
-          value={years.includes(academicYear) ? academicYear : ""}
-          onChange={event => onYearChange(event.target.value)}
-          className={styles.yearSelect}
-        >
-          {years.map(year => (
-            <MenuItem key={year} value={year}>
-              {year}
-              {year === currentYear ? " · Hiện tại" : ""}
-            </MenuItem>
-          ))}
-        </TextField>
         <Button
           variant="outlined"
           startIcon={<FileSpreadsheet size={18} />}
@@ -98,15 +73,17 @@ function ClassAssignmentHeader({
           </>
         )}
       </div>
+        }
+      />
+      <p className={lt.intro}>
+        Tạo lớp theo niên khóa, sao chép lớp từ năm trước và phân công giáo viên chủ nhiệm.
+      </p>
     </header>
   )
 }
 
 ClassAssignmentHeader.propTypes = {
-  years: PropTypes.arrayOf(PropTypes.string).isRequired,
   academicYear: PropTypes.string.isRequired,
-  currentYear: PropTypes.string.isRequired,
-  onYearChange: PropTypes.func.isRequired,
   canManage: PropTypes.bool.isRequired,
   onCreate: PropTypes.func.isRequired,
   onCopy: PropTypes.func.isRequired,

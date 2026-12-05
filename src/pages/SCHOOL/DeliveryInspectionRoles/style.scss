@@ -1,7 +1,10 @@
 .deliveryInspectionRolesPage {
-  max-width: 58rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: var(--content-max-width);
   margin: 0 auto;
-  padding: var(--space-8) var(--space-6);
 
   .pageTitle {
     margin: 0 0 var(--space-5);
@@ -53,8 +56,6 @@
   }
 
   @media (max-width: 600px) {
-    padding: var(--space-5) var(--space-4);
-
     .pageTitle {
       font-size: var(--text-2xl);
     }

@@ -22,6 +22,13 @@ import {
 } from "src/services/FoodSafetyIncidentService"
 import IncidentStatusBadge from "./IncidentStatusBadge"
 import TruncatedText from "src/components/TruncatedText"
+import { ShieldAlert } from "lucide-react"
+import {
+  FilterPills,
+  PageTitleBar,
+  ToolbarRow,
+  listToolbarStyles as lt,
+} from "src/components/ListToolbar"
 import styles from "../FoodSafetyIncidents.module.scss"
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4]
@@ -94,39 +101,29 @@ function IncidentListView({
 
   const renderIncidentsTab = () => (
     <>
-      <div className={styles.filterBar}>
-        <div className={styles.filterGroup}>
-          <label htmlFor="incident-status-filter" className={styles.filterLabel}>
-            Trạng thái
-          </label>
-          <select
-            id="incident-status-filter"
-            className={styles.selectInput}
-            value={statusFilter}
-            onChange={e => onStatusFilterChange(e.target.value)}
-          >
-            {INCIDENT_STATUS_OPTIONS.map(opt => (
-              <option key={opt.value || "ALL"} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          {statusFilter ? (
-            <Button
-              type="button"
-              size="small"
-              variant="text"
-              onClick={() => onStatusFilterChange("")}
-            >
-              Xóa bộ lọc
-            </Button>
-          ) : null}
-        </div>
-        <span className={styles.countSummary}>
-          Trang {incidentsPagination.page} · {incidents.length} hồ sơ
-        </span>
-      </div>
+      <ToolbarRow
+        divider
+        left={
+          <FilterPills
+            ariaLabel="Lọc theo trạng thái"
+            value={statusFilter || ""}
+            onChange={onStatusFilterChange}
+            items={INCIDENT_STATUS_OPTIONS.map(opt => ({
+              id: opt.value || "",
+              label: opt.value ? opt.label : "Tất cả",
+            }))}
+          />
+        }
+        right={
+          !incidentsLoading && (
+            <span className={lt.muted}>
+              Trang {incidentsPagination.page} · {incidents.length} hồ sơ
+            </span>
+          )
+        }
+      />
 
+      <div className={styles.surface}>
       {incidentsError ? (
         <div className={styles.stateBox} role="alert">
           <div className={`${styles.stateIcon} ${styles.stateIconError}`}>
@@ -191,15 +188,11 @@ function IncidentListView({
               <thead>
                 <tr>
                   <th scope="col">Mã hồ sơ</th>
-                  <th scope="col">Tiêu đề báo cáo</th>
-                  <th scope="col">Số HS</th>
-                  <th scope="col">Nguồn báo cáo</th>
-                  <th scope="col">Thời điểm xảy ra</th>
+                  <th scope="col">Báo cáo</th>
+                  <th scope="col">Xảy ra lúc</th>
                   <th scope="col">Trạng thái</th>
                   <th scope="col">Ngày tạo</th>
-                  <th scope="col" className={styles.actionCell}>
-                    Thao tác
-                  </th>
+                  <th scope="col" className={styles.actionCell} aria-label="Xem chi tiết" />
                 </tr>
               </thead>
               <tbody>
@@ -223,7 +216,7 @@ function IncidentListView({
                           <span className={styles.mutedText}>—</span>
                         )}
                       </td>
-                      <td style={{ width: "100%", maxWidth: 0, minWidth: 160 }}>
+                      <td style={{ width: "100%", maxWidth: 0, minWidth: 220 }}>
                         <TruncatedText
                           component={Link}
                           to={detailUrl}
@@ -231,14 +224,12 @@ function IncidentListView({
                         >
                           {item.title || "Báo cáo ngộ độc"}
                         </TruncatedText>
-                      </td>
-                      <td className={styles.tabularNum}>
-                        {item.reportedSymptomaticCount ?? "—"}
-                      </td>
-                      <td>
-                        <TruncatedText style={{ maxWidth: 130 }}>
+                        <span className={styles.rowSubline}>
                           {sourceText}
-                        </TruncatedText>
+                          {item.reportedSymptomaticCount != null && (
+                            <> · <strong>{item.reportedSymptomaticCount}</strong> HS có triệu chứng</>
+                          )}
+                        </span>
                       </td>
                       <td className={styles.tabularNum}>
                         {formatDateTimeVi(item.occurredAt)}
@@ -256,8 +247,7 @@ function IncidentListView({
                         {formatDateVi(item.createdAt)}
                       </td>
                       <td className={styles.actionCell}>
-                        <Link to={detailUrl} className={styles.detailLink}>
-                          <span>Chi tiết</span>
+                        <Link to={detailUrl} className={styles.rowChevron} aria-label="Xem chi tiết">
                           <ChevronRight fontSize="small" aria-hidden="true" />
                         </Link>
                       </td>
@@ -346,6 +336,7 @@ function IncidentListView({
           </div>
         </>
       )}
+      </div>
     </>
   )
 
@@ -585,12 +576,12 @@ function IncidentListView({
 
   return (
     <div className={styles.page}>
-      <div className={styles.pageHeader}>
-        <div className={styles.headingGroup}>
-          <h1 className={styles.pageTitle}>{pageTitle}</h1>
-          <p className={styles.pageSubtitle}>{pageSubtitle}</p>
-        </div>
-        <div className={styles.headerActions}>
+      <div>
+      <PageTitleBar
+        icon={<ShieldAlert size={20} />}
+        title={pageTitle}
+        actions={
+        <>
           {isBgh ? (
             <Button
               type="button"
@@ -612,40 +603,30 @@ function IncidentListView({
               Gửi báo cáo ngộ độc
             </Button>
           ) : null}
-        </div>
+        </>
+        }
+      />
+      {pageSubtitle && <p className={lt.intro}>{pageSubtitle}</p>}
       </div>
 
-      <section className={styles.surface}>
+      <section className={styles.listSection}>
         {isAuthority ? (
-          <div className={styles.tabBar} role="tablist" aria-label="Phân mục báo cáo ngộ độc">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "incidents"}
-              className={`${styles.tabBtn} ${
-                activeTab === "incidents" ? styles.tabBtnActive : ""
-              }`}
-              onClick={() => onTabChange("incidents")}
-            >
-              Hồ sơ báo cáo ngộ độc
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "reports"}
-              className={`${styles.tabBtn} ${
-                activeTab === "reports" ? styles.tabBtnActive : ""
-              }`}
-              onClick={() => onTabChange("reports")}
-            >
-              Hộp tiếp nhận báo cáo
-            </button>
-          </div>
+          <FilterPills
+            ariaLabel="Phân mục báo cáo ngộ độc"
+            value={activeTab}
+            onChange={onTabChange}
+            items={[
+              { id: "incidents", label: "Hồ sơ báo cáo ngộ độc" },
+              { id: "reports", label: "Hộp tiếp nhận báo cáo" },
+            ]}
+          />
         ) : null}
 
-        {isAuthority && activeTab === "reports"
-          ? renderReportsTab()
-          : renderIncidentsTab()}
+        {isAuthority && activeTab === "reports" ? (
+          <div className={styles.surface}>{renderReportsTab()}</div>
+        ) : (
+          renderIncidentsTab()
+        )}
       </section>
     </div>
   )

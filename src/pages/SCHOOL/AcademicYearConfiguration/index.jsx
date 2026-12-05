@@ -16,6 +16,8 @@ import AcademicYearService from "src/services/AcademicYearService"
 import DateFieldVN from "src/components/Common/DateFieldVN"
 import AcademicYearList from "./component/AcademicYearList"
 import HolidayEditor from "./component/HolidayEditor"
+import { CalendarRange } from "lucide-react"
+import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import "./style.scss"
 
 const emptyForm = {
@@ -188,14 +190,7 @@ function AcademicYearConfiguration() {
 
   return (
     <div className="academic-year-page">
-      <nav
-        className="academic-year-page__breadcrumb"
-        aria-label="Đường dẫn trang"
-      >
-        <span>Ban Giám hiệu</span>
-        <span>/</span>
-        <strong>Thiết lập niên khóa</strong>
-      </nav>
+      <PageTitleBar icon={<CalendarRange size={20} />} title="Thiết lập niên khóa" />
       {error && (
         <Alert
           severity="error"

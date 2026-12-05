@@ -1198,3 +1198,44 @@
     justify-content: space-between;
   }
 }
+
+// ===== Danh sách gọn =====
+.listSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+  min-width: 0;
+}
+
+.rowSubline {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-secondary, #64748b);
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  strong {
+    color: var(--text-primary, #1d2b26);
+    font-weight: 600;
+  }
+}
+
+.rowChevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--text-muted, #94a3b8);
+  transition: background-color 140ms ease-out, color 140ms ease-out;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--bg-muted, #f1f5f3);
+    color: var(--color-primary, #0a8066);
+  }
+}

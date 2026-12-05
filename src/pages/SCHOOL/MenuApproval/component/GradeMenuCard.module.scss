@@ -3,12 +3,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-5);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-xl);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-sm);
+  // Không đóng khung: các thực đơn ngăn cách bằng một đường kẻ mảnh
+  padding: 0 0 var(--space-6);
+  border-bottom: 1px solid var(--border-default);
   break-inside: avoid;
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
 }
 
 .head {
@@ -44,7 +47,7 @@
 .title {
   margin: 0;
   color: var(--text-primary);
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
   font-weight: var(--font-semibold);
   line-height: var(--leading-tight);
 }
@@ -93,10 +96,6 @@
 }
 
 @media (max-width: 600px) {
-  .card {
-    padding: var(--space-4);
-  }
-
   .actions {
     width: 100%;
 
@@ -114,4 +113,10 @@
   .card {
     box-shadow: none;
   }
+}
+
+.statusText {
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--text-secondary);
 }

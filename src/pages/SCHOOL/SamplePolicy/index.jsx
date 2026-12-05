@@ -6,6 +6,8 @@ import { DATE_TIME_FORMAT_DD } from "src/lib/dateFormatters"
 import SchoolService from "src/services/SchoolService"
 import SamplePolicyForm from "./component/SamplePolicyForm"
 import { SAMPLE_FIELDS, normalizeAmount } from "./component/samplePolicyConfig"
+import { FlaskConical } from "lucide-react"
+import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import "./style.scss"
 
 const errorMessage = (failure, fallback) => failure?.response?.data?.message || fallback
@@ -56,8 +58,8 @@ function SamplePolicy() {
   return (
     <div className="sample-policy-page">
       <header>
-        <h1>Lưu mẫu thực phẩm</h1>
-        <p>
+        <PageTitleBar icon={<FlaskConical size={20} />} title="Lưu mẫu thực phẩm" />
+        <p className={lt.intro}>
           Lượng mẫu cho mỗi món trong mỗi mẻ, theo đơn vị mốc chuẩn của món. Mẻ đã lập giữ lượng mẫu cũ.
         </p>
       </header>
