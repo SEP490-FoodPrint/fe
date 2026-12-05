@@ -131,7 +131,7 @@ function WeekCard({ week, facilities, onUpdated }) {
             <TableHead>
               <TableRow>
                 <TableCell sx={headCellSx}>Ngày giao</TableCell>
-                <TableCell sx={headCellSx}>Giờ giao</TableCell>
+                <TableCell sx={headCellSx}>Hạn giao</TableCell>
                 <TableCell sx={headCellSx}>Trạng thái</TableCell>
                 <TableCell sx={headCellSx}>Phiếu giao</TableCell>
               </TableRow>
