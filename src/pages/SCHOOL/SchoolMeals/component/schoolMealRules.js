@@ -15,6 +15,7 @@ export function toMealForm(meal) {
     servingEnd: meal?.servingEnd ?? "",
     cookCutoff: meal?.cookCutoff ?? "",
     isActive: meal?.isActive ?? true,
+    isRequired: meal?.isRequired ?? true,
   }
 }
 
@@ -40,6 +41,9 @@ export function validateMeal(form, meals, currentMeal, times) {
 
   if (!name) errors.name = "Nhập tên bữa ăn."
   else if (name.length > MEAL_NAME_MAX_LENGTH) errors.name = "Tên bữa ăn tối đa 100 ký tự."
+  if (currentMeal?.isDefault && form.isRequired === false) {
+    errors.isRequired = "Bữa mặc định luôn là bữa bắt buộc."
+  }
 
   for (const { field, message } of missingServingTimes(nextMeal)) errors[field] = message
   for (const field of TIME_FIELDS) {
@@ -80,15 +84,24 @@ export function validateMealRemoval(meals, removedMeal, times) {
 }
 
 export function mealServerErrors(failure) {
-  if (failure?.response?.status !== 400) return {}
-  const { data } = failure.response
+  const status = failure?.response?.status
+  const data = failure?.response?.data
+  if (status === 422) {
+    if (data?.error?.code === "DEFAULT_MEAL_REQUIRED" && data?.message) {
+      return { isRequired: data.message }
+    }
+    return {}
+  }
+  if (status !== 400) return {}
   const fields = data?.error?.fields ?? data?.errors
   const errors = {}
   for (const item of Array.isArray(fields) ? fields : []) {
     const { field, message } = item ?? {}
     if (!message) continue
     if (field === "timeline") (errors.timeline ??= []).push(message)
-    else if (field === "name" || field === "isActive" || TIME_FIELDS.includes(field)) errors[field] ??= message
+    else if (field === "name" || field === "isActive" || field === "isRequired" || TIME_FIELDS.includes(field)) {
+      errors[field] ??= message
+    }
   }
   return errors
 }
@@ -99,6 +112,7 @@ export function buildMealPayload(form, currentMeal) {
     servingStart: form.servingStart || null,
     servingEnd: form.servingEnd || null,
     cookCutoff: form.cookCutoff || null,
+    isRequired: currentMeal?.isDefault ? true : Boolean(form.isRequired),
   }
   if (currentMeal && !currentMeal.isDefault) payload.isActive = form.isActive
 
@@ -113,3 +127,5 @@ export const formatServingWindow = ({ servingStart, servingEnd }) => {
 }
 
 export const mealUsageLabel = inUse => inUse ? "Đang sử dụng" : "Chưa sử dụng"
+
+export const mealRequirementLabel = isRequired => isRequired ? "Bắt buộc" : "Tùy chọn"

@@ -5,6 +5,7 @@ import styles from "./index.module.scss"
 import ROUTER from "src/router/ROUTER"
 import MenuService from "src/services/MenuService"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
+import { applicableMeals } from "src/utils/menuMeals"
 import useMenuRevisionReview from "src/services/MenuService/useMenuRevisionReview"
 import { parseDateVNToISO, menuWeekMeals, adaptBackendMenuDetailToView } from "src/services/MenuService/adapter"
 import { academicWeekSearch } from "src/services/MenuService/academicWeekView"
@@ -24,7 +25,11 @@ export default function MenuDetail() {
 
   const [menu, setMenu] = useState(null)
   const [rawWeeklyMenu, setRawWeeklyMenu] = useState(null)
-  const { meals: schoolMeals, activeMeals } = useSchoolMeals()
+  const { meals: schoolMeals } = useSchoolMeals()
+  const menuMeals = useMemo(
+    () => applicableMeals(schoolMeals, rawWeeklyMenu?.optionalMealIds ?? []),
+    [schoolMeals, rawWeeklyMenu?.optionalMealIds],
+  )
   const revisionRequested = rawWeeklyMenu?.status === "REVISION_REQUIRED"
   const { review, loading: reviewLoading, error: reviewError, retry: retryReview } =
     useMenuRevisionReview(rawWeeklyMenu?.id, revisionRequested)
@@ -100,11 +105,11 @@ export default function MenuDetail() {
     }
   }, [menu])
 
-  // Lấy danh sách món ăn & gia vị cả 2 ca của ngày đó từ tuần thực đơn
+  // Lấy danh sách món ăn & gia vị các bữa áp dụng của ngày đó từ tuần thực đơn
   const dayMeals = useMemo(() => {
     if (!menu) return null
     if (rawWeeklyMenu) {
-      const days = menuWeekMeals(rawWeeklyMenu, schoolMeals)
+      const days = menuWeekMeals(rawWeeklyMenu, menuMeals)
       const dateISO = menu.rawDate || (menu.date && parseDateVNToISO(menu.date))
       const found = days.find((d) => d.date === dateISO || d.menuDayId === menu.menuDayId)
       if (found) {
@@ -135,7 +140,7 @@ export default function MenuDetail() {
       seasonings: currentSeasonings,
       seasoningsByMeal: mealCode ? { [mealCode]: currentSeasonings } : {},
     }
-  }, [menu, rawWeeklyMenu, schoolMeals])
+  }, [menu, rawWeeklyMenu, menuMeals])
 
   // Lưu chỉnh sửa từ Popup trực tiếp lên Backend
   const handleSaveDay = async (updatedDay) => {
@@ -255,7 +260,7 @@ export default function MenuDetail() {
           dayMenu={dayMeals}
           initialMealType={menu.mealType || ""}
           schoolMeals={schoolMeals}
-          activeMeals={activeMeals}
+          activeMeals={menuMeals}
           onSaveDay={handleSaveDay}
           revisionRequested={revisionRequested}
           revisionReview={review}
