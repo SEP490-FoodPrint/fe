@@ -205,8 +205,8 @@ test("thông báo lỗi lưu ưu tiên lỗi cụ thể đầu tiên, rồi mess
 
 test("lỗi BE cùng windows.2.time đều hiện tại ô nhận hàng đợt 1", () => {
   const messages = [
-    'Bữa "Bữa sáng" có mốc nấu 07:30 sớm hơn giờ nhận hàng đợt 1 (08:00).',
-    'Bữa "Bữa phụ" có mốc nấu 07:45 sớm hơn giờ nhận hàng đợt 1 (08:00).',
+    'Bữa "Bữa sáng" có giờ bắt đầu 07:30 sớm hơn giờ nhận hàng đợt 1 (08:00).',
+    'Bữa "Bữa phụ" có giờ bắt đầu 07:45 sớm hơn giờ nhận hàng đợt 1 (08:00).',
   ]
   const items = messages.map(message => ({ field: "windows.2.time", message }))
   const fields = { [fieldKey("DELIVERY_RECEIPT_BATCH_1", "time")]: messages.join("\n") }
@@ -224,11 +224,11 @@ test("D3 trên trang mốc: DR2 = 12:00 khi bữa >= 12:00 duy nhất là bữa 
   form = withWindow(form, "SUPPLY_REQUEST_BATCH_2", { time: "09:00" })
   form = withWindow(form, "DELIVERY_RECEIPT_BATCH_2", { time: "12:00" })
   const meals = [
-    { id: "lunch", name: "Bữa trưa", isActive: true, isRequired: true, servingStart: "11:00", cookCutoff: "10:30" },
-    { id: "dinner", name: "Bữa tối", isActive: true, isRequired: false, servingStart: "17:00", cookCutoff: "16:30" },
+    { id: "lunch", name: "Bữa trưa", isActive: true, isRequired: true, servingStart: "10:30" },
+    { id: "dinner", name: "Bữa tối", isActive: true, isRequired: false, servingStart: "16:30" },
   ]
   assert.deepEqual(validateForm(form, meals), {
     [fieldKey("DELIVERY_RECEIPT_BATCH_2", "time")]:
-      "Cần ít nhất một bữa bắt buộc đang hoạt động có mốc nấu từ 12:00 (giờ nhận hàng đợt 2) trở đi.",
+      "Cần ít nhất một bữa bắt buộc đang hoạt động có giờ bắt đầu từ 12:00 (giờ nhận hàng đợt 2) trở đi.",
   })
 })

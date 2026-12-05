@@ -3,7 +3,7 @@ import { earlyCookPointMessage, missingServingTimes, timelineViolations } from "
 
 export const MEAL_NAME_MAX_LENGTH = 100
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/
-const TIME_FIELDS = ["servingStart", "servingEnd", "cookCutoff"]
+const TIME_FIELDS = ["servingStart", "servingEnd"]
 export const INVALID_TIME_MESSAGE = "Giờ phải có định dạng HH:mm từ 00:00 đến 23:59."
 
 export const sortMeals = meals => [...meals].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -13,7 +13,6 @@ export function toMealForm(meal) {
     name: meal?.name ?? "",
     servingStart: meal?.servingStart ?? "",
     servingEnd: meal?.servingEnd ?? "",
-    cookCutoff: meal?.cookCutoff ?? "",
     isActive: meal?.isActive ?? true,
     isRequired: meal?.isRequired ?? true,
   }
@@ -37,7 +36,7 @@ export function validateMeal(form, meals, currentMeal, times) {
   const errors = {}
   const payload = buildMealPayload(form, currentMeal)
   const nextMeal = { ...payload, isActive: payload.isActive ?? currentMeal?.isActive ?? true }
-  const { name, servingStart, servingEnd, cookCutoff } = nextMeal
+  const { name, servingStart, servingEnd } = nextMeal
 
   if (!name) errors.name = "Nhập tên bữa ăn."
   else if (name.length > MEAL_NAME_MAX_LENGTH) errors.name = "Tên bữa ăn tối đa 100 ký tự."
@@ -52,22 +51,18 @@ export function validateMeal(form, meals, currentMeal, times) {
 
   if (!errors.servingStart && !errors.servingEnd && servingStart && servingEnd) {
     if (servingStart >= servingEnd) {
-      errors.servingEnd = "Giờ kết thúc phát phải sau giờ bắt đầu phát."
+      errors.servingEnd = "Giờ kết thúc phải sau giờ bắt đầu."
     } else {
       const conflict = findOverlappingMeal(nextMeal, meals, currentMeal?.id)
-      if (conflict) errors.servingEnd = `Khung giờ phát bị chồng với bữa "${conflict.name}".`
+      if (conflict) errors.servingEnd = `Khung giờ bị chồng với bữa "${conflict.name}".`
     }
-  }
-  if (!errors.cookCutoff && !errors.servingStart && cookCutoff && servingStart && cookCutoff > servingStart) {
-    errors.cookCutoff = "Hạn nấu xong không được muộn hơn giờ bắt đầu phát."
   }
 
   if (times) {
     const otherMeals = meals.filter(meal => meal.id !== currentMeal?.id)
     for (const violation of timelineViolations([...otherMeals, nextMeal], times)) {
       if (violation.meal === nextMeal) {
-        const field = nextMeal.cookCutoff ? "cookCutoff" : "servingStart"
-        errors[field] ??= earlyCookPointMessage(violation, "currentMeal")
+        errors.servingStart ??= earlyCookPointMessage(violation, "currentMeal")
       } else {
         (errors.timeline ??= []).push(violation.message ?? earlyCookPointMessage(violation, "otherMeal"))
       }
@@ -111,7 +106,6 @@ export function buildMealPayload(form, currentMeal) {
     name: form.name.trim(),
     servingStart: form.servingStart || null,
     servingEnd: form.servingEnd || null,
-    cookCutoff: form.cookCutoff || null,
     isRequired: currentMeal?.isDefault ? true : Boolean(form.isRequired),
   }
   if (currentMeal && !currentMeal.isDefault) payload.isActive = form.isActive
