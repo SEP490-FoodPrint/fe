@@ -102,7 +102,8 @@ function MenuDeadlineBanner({ academicYears, weekMenus, grades, onCreate }) {
       </div>
       {onCreate && (
         <div className={styles.actions}>
-          {info.missingGrades && (
+          {/* Một nút duy nhất: còn khối chưa có thực đơn thì "Tạo ngay"; không thì mới tới việc hoàn thành / chỉnh sửa */}
+          {info.missingGrades ? (
             <button
               type="button"
               className={styles.action}
@@ -115,23 +116,24 @@ function MenuDeadlineBanner({ academicYears, weekMenus, grades, onCreate }) {
             >
               Tạo ngay
             </button>
-          )}
-          {info.needsCompletion && (
-            <button
-              type="button"
-              className={info.missingGrades ? styles.actionSecondary : styles.action}
-              onClick={() =>
-                onCreate(info.weekStartDate, {
-                  mode: info.primaryCompletion?.status === "REVISION_REQUESTED" ? "edit" : "complete",
-                  menuId: info.primaryCompletion?.id || "",
-                  gradeIds: info.primaryCompletion?.isSchoolWide
-                    ? []
-                    : info.primaryCompletion?.gradeIds || [],
-                })
-              }
-            >
-              {completeLabel}
-            </button>
+          ) : (
+            info.needsCompletion && (
+              <button
+                type="button"
+                className={styles.action}
+                onClick={() =>
+                  onCreate(info.weekStartDate, {
+                    mode: info.primaryCompletion?.status === "REVISION_REQUESTED" ? "edit" : "complete",
+                    menuId: info.primaryCompletion?.id || "",
+                    gradeIds: info.primaryCompletion?.isSchoolWide
+                      ? []
+                      : info.primaryCompletion?.gradeIds || [],
+                  })
+                }
+              >
+                {completeLabel}
+              </button>
+            )
           )}
         </div>
       )}
