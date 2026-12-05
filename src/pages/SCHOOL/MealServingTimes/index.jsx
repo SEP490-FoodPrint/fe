@@ -69,11 +69,9 @@ function MealServingTimes() {
       ? "Nhắc tạo yêu cầu cả tuần nếu tuần sau đã duyệt thực đơn mà chưa có yêu cầu"
       : "Nhắc tạo đơn Đợt 1 mỗi ngày học",
     DELIVERY_RECEIPT_BATCH_1: weeklyBatch1
-      ? "Không dùng khi tự động theo tuần: giờ giao do Ban quản lý nguyên liệu đặt từng ngày và nhắc theo giờ đó"
+      ? "Hạn giao mọi ngày của yêu cầu tuần; quá giờ này trường không nhận hàng. Áp dụng cho yêu cầu tạo sau khi lưu"
       : "Nhắc nhà cung cấp giao hàng Đợt 1 mỗi ngày",
   }
-  // Tự động theo tuần: giờ nhận Đợt 1 lấy từ yêu cầu tuần, khóa ô của BGH để không mâu thuẫn (giá trị cũ giữ nguyên).
-  const lockedProcesses = weeklyBatch1 ? ["DELIVERY_RECEIPT_BATCH_1"] : []
 
   const applyResponse = data => {
     const next = toForm(data)
@@ -150,7 +148,7 @@ function MealServingTimes() {
         type="time"
         label={label}
         value={form.windows[process].time}
-        disabled={saving || lockedProcesses.includes(process)}
+        disabled={saving}
         error={Boolean(errors[key])}
         helperText={errors[key] || PROCESS_HINTS[process]}
         onChange={event => setWindow(process, "time", event.target.value)}
