@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import notice from "src/components/Notice"
 import SchoolTimeWindowService from "src/services/SchoolTimeWindowService"
+import SchoolService from "src/services/SchoolService"
 import TimeWindowSection from "./component/TimeWindowSection"
 import useSchoolMeals from "./component/useSchoolMeals"
 import {
@@ -49,6 +50,34 @@ function MealServingTimes() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const meals = useSchoolMeals()
+
+  // Cách nhập hàng Đợt 1 (màn "Nhập hàng Đợt 1"): đổi ý nghĩa hai mốc Đợt 1.
+  const [batch1Mode, setBatch1Mode] = useState("WEEKLY_AUTO")
+
+  useEffect(() => {
+    let active = true
+    SchoolService.getBatch1OrderMode()
+      .then(response => {
+        const mode = response?.data?.batch1OrderMode
+        if (active && mode) setBatch1Mode(mode)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const weeklyBatch1 = batch1Mode !== "DAILY_MANUAL"
+  const PROCESS_HINTS = {
+    SUPPLY_REQUEST_BATCH_1: weeklyBatch1
+      ? "Nhắc tạo yêu cầu cả tuần nếu tuần sau đã duyệt thực đơn mà chưa có yêu cầu"
+      : "Nhắc tạo đơn Đợt 1 mỗi ngày học",
+    DELIVERY_RECEIPT_BATCH_1: weeklyBatch1
+      ? "Không dùng khi tự động theo tuần: giờ giao do Ban quản lý nguyên liệu đặt từng ngày và nhắc theo giờ đó"
+      : "Nhắc nhà cung cấp giao hàng Đợt 1 mỗi ngày",
+  }
+  // Tự động theo tuần: giờ nhận Đợt 1 lấy từ yêu cầu tuần, khóa ô của BGH để không mâu thuẫn (giá trị cũ giữ nguyên).
+  const lockedProcesses = weeklyBatch1 ? ["DELIVERY_RECEIPT_BATCH_1"] : []
 
   const applyResponse = data => {
     const next = toForm(data)
@@ -126,9 +155,9 @@ function MealServingTimes() {
         type="time"
         label={label}
         value={form.windows[process].time}
-        disabled={saving}
+        disabled={saving || lockedProcesses.includes(process)}
         error={Boolean(errors[key])}
-        helperText={errors[key]}
+        helperText={errors[key] || PROCESS_HINTS[process]}
         onChange={event => setWindow(process, "time", event.target.value)}
         slotProps={{ inputLabel: { shrink: true }, formHelperText: multilineHelper }}
       />
@@ -196,7 +225,15 @@ function MealServingTimes() {
             icon={Truck}
             title="Nhập hàng & nhận hàng"
             status={sectionStatus(SECTION_PROCESSES.supply, form, saved)}
-            note="Nhắc nhận đơn hàng được gửi cho nhà cung cấp có đơn giao đúng đợt trong ngày."
+            note={
+              <>
+                Nhắc nhận đơn hàng được gửi cho nhà cung cấp có đơn giao đúng đợt trong ngày. Trường đang nhập hàng Đợt 1{" "}
+                <strong>{weeklyBatch1 ? "tự động theo tuần" : "xác nhận từng ngày"}</strong>.{" "}
+                <Link component={RouterLink} to={ROUTER.SCHOOL_BATCH1_ORDER_MODE}>
+                  Đổi cách nhập hàng Đợt 1
+                </Link>
+              </>
+            }
           >
             {SECTION_PROCESSES.supply.map(process => timeField(process))}
           </TimeWindowSection>
