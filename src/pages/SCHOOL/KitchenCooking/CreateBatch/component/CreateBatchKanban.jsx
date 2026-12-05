@@ -63,10 +63,9 @@ export default function CreateBatchKanban({
   mealRequirements = {},
   meals = [],
   activeMeals = [],
-  selectedMeal = "LUNCH",
-  mealTimes = null,
+  selectedMeal = null,
+  scheduledMeals = [],
   onSelectMeal,
-  mealLocked = false,
   emptyState = null,
   onOpenDetail,
   onOpenPlanModal,
@@ -154,29 +153,22 @@ export default function CreateBatchKanban({
       ...effectivePendingDishes.map((d) => String(d.mealType || "").toUpperCase()),
       ...effectiveBatches.map((b) => String(b.mealType || "").toUpperCase()),
     ].filter(Boolean);
-    const ordered = orderMealCodes(codes, meals);
-    return ordered.length > 0 ? ordered : ["LUNCH", "AFTERNOON"];
-  }, [activeMeals, mealRequirements, effectivePendingDishes, effectiveBatches, meals]);
+    return orderMealCodes([...codes, ...scheduledMeals.map((meal) => meal.code)], meals);
+  }, [activeMeals, mealRequirements, effectivePendingDishes, effectiveBatches, meals, scheduledMeals]);
 
   const mealOptions = useMemo(
     () =>
       allMealCodes.map((code) => ({
         type: code,
-        label: mealLabel(code, meals),
-        time:
-          code === "LUNCH"
-            ? mealTimes?.lunch
-            : code === "AFTERNOON"
-              ? mealTimes?.afternoon
-              : "",
+        label: mealLabel(code, scheduledMeals, mealLabel(code, meals)),
+        time: scheduledMeals.find((meal) => meal.code === code)?.servingStart,
       })),
-    [allMealCodes, meals, mealTimes],
+    [allMealCodes, meals, scheduledMeals],
   );
 
   const portionMeals = mealOptions.filter(
     (meal) => normalizedSelectedMeal === "ALL" || normalizedSelectedMeal === meal.type,
   );
-  const selectedMealOption = mealOptions.find((m) => m.type === normalizedSelectedMeal);
 
   const allFinished =
     (effectivePendingDishes.length > 0 || effectiveBatches.length > 0) &&
@@ -279,24 +271,18 @@ export default function CreateBatchKanban({
 
         {/* Bộ lọc Bữa ăn (Filter Control bên phải) */}
         <div className={styles.filterControl}>
-          {mealLocked ? (
-            <div className={styles.mealFixed} title="Theo khung giờ bữa ăn BGH cấu hình">
-              <Clock size={14} aria-hidden="true" />
-              <span>
-                {selectedMealOption
-                  ? `${selectedMealOption.label}${selectedMealOption.time ? ` (${selectedMealOption.time})` : ""}`
-                  : mealLabel(normalizedSelectedMeal, meals)}
-              </span>
-            </div>
-          ) : (
           <div className={styles.selectWrapper}>
             <Clock size={14} className={styles.selectIcon} />
             <select
               className={styles.selectInput}
               value={normalizedSelectedMeal}
+              disabled={!mealOptions.length}
               onChange={(e) => onSelectMeal?.(e.target.value)}
               aria-label="Chọn bữa ăn"
             >
+              {!normalizedSelectedMeal && (
+                <option value="" disabled>{mealOptions.length ? "Chọn bữa ăn" : "Chưa có dữ liệu bữa ăn"}</option>
+              )}
               {mealOptions.map((meal) => (
                 <option key={meal.type} value={meal.type}>
                   {meal.label}{meal.time ? ` (${meal.time})` : ""}
@@ -305,7 +291,6 @@ export default function CreateBatchKanban({
             </select>
             <ChevronDown size={14} className={styles.selectArrow} aria-hidden="true" />
           </div>
-          )}
         </div>
       </div>
 
@@ -316,7 +301,7 @@ export default function CreateBatchKanban({
       ) : (
         <KitchenProgressStrip
           progress={dayProgress}
-          mealTimes={mealTimes}
+          scheduledMeals={scheduledMeals}
           meals={meals}
           selectedMeal={selectedMeal}
           alertsOnly
@@ -535,9 +520,8 @@ CreateBatchKanban.propTypes = {
   meals: PropTypes.arrayOf(PropTypes.object),
   activeMeals: PropTypes.arrayOf(PropTypes.object),
   selectedMeal: PropTypes.string,
-  mealTimes: PropTypes.shape({ lunch: PropTypes.string, afternoon: PropTypes.string }),
+  scheduledMeals: PropTypes.arrayOf(PropTypes.object),
   onSelectMeal: PropTypes.func,
-  mealLocked: PropTypes.bool,
   emptyState: PropTypes.node,
   onOpenDetail: PropTypes.func,
   onOpenPlanModal: PropTypes.func,

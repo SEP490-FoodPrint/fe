@@ -2,7 +2,6 @@ import React from "react"
 import { displayName } from "src/lib/displayName"
 import {
   Button,
-  Chip,
   Skeleton,
   Table,
   TableBody,
@@ -12,6 +11,7 @@ import {
   TablePagination,
   TableRow,
 } from "@mui/material"
+import { listToolbarStyles as lt } from "src/components/ListToolbar"
 import RelationshipStatus from "./RelationshipStatus"
 
 const formatDate = (value) =>
@@ -28,7 +28,7 @@ function RelationshipList({
   return (
     <section className="supplier-results" aria-label="Đối tác của trường">
       <TableContainer>
-        <Table>
+        <Table className={lt.dataTable}>
           <TableHead>
             <TableRow>
               <TableCell>Nhà cung cấp</TableCell>
@@ -53,18 +53,13 @@ function RelationshipList({
                   )}
                 </TableCell>
                 <TableCell>
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    color={item.eligible ? "success" : "warning"}
-                    label={
-                      item.eligible
-                        ? "Có hợp đồng phù hợp"
-                        : item.status === "ACTIVE"
-                          ? "Cần bổ sung/kiểm tra hồ sơ"
-                          : "Đang ngừng đặt mới"
-                    }
-                  />
+                  <span className={`${lt.status} ${item.eligible ? lt.statusOk : lt.statusWarn}`}>
+                    {item.eligible
+                      ? "Có hợp đồng phù hợp"
+                      : item.status === "ACTIVE"
+                        ? "Cần bổ sung/kiểm tra hồ sơ"
+                        : "Đang ngừng đặt mới"}
+                  </span>
                 </TableCell>
                 <TableCell>
                   {item.contracts.length ? (

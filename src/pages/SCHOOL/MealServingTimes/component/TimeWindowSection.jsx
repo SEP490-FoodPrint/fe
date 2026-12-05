@@ -4,10 +4,10 @@ import styles from "./TimeWindowSection.module.scss"
 
 const BADGES = {
   saved: { className: styles.success, icon: CheckCircle2, label: "Đang áp dụng" },
-  changed: { className: styles.warning, icon: AlertCircle, label: "Chưa lưu thay đổi" },
+  changed: { className: styles.warning, icon: AlertCircle, label: "Chưa lưu" },
 }
 
-/** Một khối cấu hình: tiêu đề + badge trạng thái, ghi chú ngắn và lưới ô nhập. */
+/** Một khối cấu hình 2 cột: tên + trạng thái + ghi chú bên trái, ô nhập bên phải. */
 function TimeWindowSection({
   icon: Icon,
   title,
@@ -23,17 +23,21 @@ function TimeWindowSection({
 
   return (
     <section className={styles.section}>
-      <div className={styles.header}>
-        <Icon size={20} aria-hidden="true" className={styles.icon} />
-        <h2>{title}</h2>
+      <div className={styles.aside}>
+        <div className={styles.header}>
+          <Icon size={18} aria-hidden="true" className={styles.icon} />
+          <h2>{title}</h2>
+        </div>
         <span className={`${styles.badge} ${badge ? badge.className : styles.default}`}>
           {BadgeIcon && <BadgeIcon size={13} aria-hidden="true" />}
           <span>{badge ? badge.label : emptyLabel}</span>
         </span>
+        {note && <p className={styles.note}>{note}</p>}
       </div>
-      {note && <p className={styles.note}>{note}</p>}
-      {fieldsLabel && <p className={styles.fieldsLabel}>{fieldsLabel}</p>}
-      <div className={`${styles.fields} ${wide ? styles.wide : ""}`}>{children}</div>
+      <div className={styles.body}>
+        {fieldsLabel && <p className={styles.fieldsLabel}>{fieldsLabel}</p>}
+        <div className={`${styles.fields} ${wide ? styles.wide : ""}`}>{children}</div>
+      </div>
     </section>
   )
 }

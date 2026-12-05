@@ -26,6 +26,7 @@ import {
   handlingText,
   toHandlingKind,
 } from "src/lib/ingredientHandling"
+import { listToolbarStyles as lt } from "src/components/ListToolbar"
 import styles from "./SuppliedIngredients.module.scss"
 
 const dateText = (value) =>
@@ -129,7 +130,7 @@ function SuppliedIngredients({ items, canManage, onSave }) {
       )}
       {items.length ? (
         <TableContainer className={styles.table}>
-          <Table size="small">
+          <Table size="small" className={lt.dataTable}>
             <TableHead>
               <TableRow>
                 <TableCell>Tên nguyên liệu</TableCell>

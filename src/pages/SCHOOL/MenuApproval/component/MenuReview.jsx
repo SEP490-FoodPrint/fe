@@ -1,42 +1,25 @@
 import React from "react"
 import PropTypes from "prop-types"
-import { Alert, Card, Typography } from "@mui/material"
-import { ShieldCheck, Signature } from "lucide-react"
+import { Signature } from "lucide-react"
 import styles from "./MenuReview.module.scss"
 
+/** Ý kiến của Ban Giám hiệu sau khi đã quyết định (trạng thái đã hiện ở đầu thẻ). */
 function MenuReview({ approval, status }) {
+  const tone = status === "REVISION_REQUIRED" ? styles.warn : styles.ok
   return (
-    <section className={styles.grid} aria-label="Phê duyệt">
-      <Card className={styles.card} elevation={0}>
-        <div className={styles.cardHeader}>
-          <span className={`${styles.headerIcon} ${styles.primaryIcon}`}><Signature size={20} /></span>
-          <div>
-            <Typography component="h2" className={styles.title}>Ý kiến chỉ đạo của Ban Giám hiệu</Typography>
-            <Typography className={styles.subtitle}>Quyết định áp dụng cho cả tuần</Typography>
-          </div>
-        </div>
-
-        {approval.note ? (
-          <Typography className={styles.note}>“{approval.note}”</Typography>
-        ) : (
-          <Typography className={styles.subtitle}>Chưa có ý kiến chỉ đạo.</Typography>
-        )}
-
+    <section className={`${styles.review} ${tone}`} aria-label="Ý kiến Ban Giám hiệu">
+      <Signature size={18} className={styles.icon} aria-hidden="true" />
+      <div className={styles.body}>
+        <p className={styles.note}>
+          {approval.note ? <>“{approval.note}”</> : <span className={styles.muted}>Không có ý kiến chỉ đạo.</span>}
+        </p>
         {approval.approver && (
-          <div className={styles.approver}>
-            <ShieldCheck size={18} />
-            <span>Người quyết định: <strong>{approval.approver}</strong> ({approval.role})</span>
-          </div>
+          <p className={styles.by}>
+            {approval.approver}
+            {approval.role ? ` · ${approval.role}` : ""}
+          </p>
         )}
-
-        <Alert severity={status === "APPROVED" ? "success" : status === "REVISION_REQUIRED" ? "warning" : "info"}>
-          {status === "APPROVED"
-            ? "Thực đơn tuần đã được phê duyệt"
-            : status === "REVISION_REQUIRED"
-              ? "Đã yêu cầu Y tế chỉnh sửa thực đơn tuần"
-              : "Đang chờ Ban Giám hiệu quyết định"}
-        </Alert>
-      </Card>
+      </div>
     </section>
   )
 }

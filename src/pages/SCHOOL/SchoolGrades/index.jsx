@@ -7,7 +7,6 @@ import {
   DialogContent,
   DialogTitle,
   LinearProgress,
-  Paper,
   Table,
   TableBody,
   TableCell,
@@ -20,6 +19,8 @@ import { Link } from "react-router-dom"
 import ROUTER from "src/router/ROUTER"
 import SchoolGradeService from "src/services/SchoolGradeService"
 import notice from "src/components/Notice"
+import { Layers } from "lucide-react"
+import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import styles from "./SchoolGrades.module.scss"
 
 export default function SchoolGrades() {
@@ -87,12 +88,15 @@ export default function SchoolGrades() {
 
   return (
     <section className={styles.page} aria-labelledby="school-grade-title">
-      <header className={styles.header}>
-        <h1 id="school-grade-title">Khối học</h1>
-        <Button variant="contained" onClick={() => open("create")}>
-          Thêm khối
-        </Button>
-      </header>
+      <PageTitleBar
+        icon={<Layers size={20} />}
+        title={<span id="school-grade-title">Khối học</span>}
+        actions={
+          <Button variant="contained" disableElevation onClick={() => open("create")}>
+            Thêm khối
+          </Button>
+        }
+      />
       {loading && <LinearProgress aria-label="Đang tải khối học" />}
       {error && (
         <Alert
@@ -110,8 +114,8 @@ export default function SchoolGrades() {
         </Alert>
       )}
       {!loading && !error && (
-        <TableContainer component={Paper} variant="outlined">
-          <Table aria-label="Danh sách khối học">
+        <TableContainer className={lt.tableWrap}>
+          <Table aria-label="Danh sách khối học" className={lt.dataTable}>
             <TableHead>
               <TableRow>
                 <TableCell>Tên khối</TableCell>
@@ -122,17 +126,19 @@ export default function SchoolGrades() {
             <TableBody>
               {items.map(item => (
                 <TableRow key={item.id}>
-                  <TableCell>{item.name}</TableCell>
-                  <TableCell align="right">{item.classCount}</TableCell>
+                  <TableCell className={lt.strong}>{item.name}</TableCell>
+                  <TableCell align="right" className={lt.num}>{item.classCount}</TableCell>
                   <TableCell align="right">
                     <div className={styles.actions}>
                       <Button
+                        size="small"
                         aria-label={`Sửa ${item.name}`}
                         onClick={() => open("edit", item)}
                       >
                         Sửa
                       </Button>
                       <Button
+                        size="small"
                         color="error"
                         aria-label={`Xóa ${item.name}`}
                         onClick={() => open("delete", item)}
@@ -145,7 +151,7 @@ export default function SchoolGrades() {
               ))}
               {!items.length && (
                 <TableRow>
-                  <TableCell colSpan={3}>Chưa có khối học.</TableCell>
+                  <TableCell colSpan={3} align="center" className={lt.muted}>Chưa có khối học. Bấm “Thêm khối” để bắt đầu.</TableCell>
                 </TableRow>
               )}
             </TableBody>

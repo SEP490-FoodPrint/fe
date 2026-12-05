@@ -1,8 +1,7 @@
 import React, { useState } from "react"
 import PropTypes from "prop-types"
 import {
-  Button,
-  Chip,
+  Button,
   IconButton,
   ListItemIcon,
   ListItemText,
@@ -18,6 +17,7 @@ import {
   Tooltip,
 } from "@mui/material"
 import { MoreVertical, PauseCircle, Pencil, PlayCircle } from "lucide-react"
+import { listToolbarStyles as lt } from "src/components/ListToolbar"
 import styles from "./ClassTable.module.scss"
 
 const formatDate = value => (value ? new Date(value).toLocaleDateString("vi-VN") : "")
@@ -35,14 +35,14 @@ function ClassTable({ classes, loading, canManage, canEditGrade, statusLocked = 
   }
 
   return (
-    <section className={styles.card} aria-label="Danh sách lớp và GVCN">
+    <section className={lt.tableWrap} aria-label="Danh sách lớp và GVCN">
       <TableContainer>
-        <Table>
+        <Table className={lt.dataTable}>
           <TableHead>
             <TableRow>
               <TableCell>Lớp</TableCell>
               <TableCell>Khối</TableCell>
-              <TableCell>Suất ăn đăng ký</TableCell>
+              <TableCell align="right">Suất ăn đăng ký</TableCell>
               <TableCell>Giáo viên chủ nhiệm</TableCell>
               <TableCell align="right">Thao tác</TableCell>
             </TableRow>
@@ -55,11 +55,11 @@ function ClassTable({ classes, loading, canManage, canEditGrade, statusLocked = 
                   <TableCell>
                     <strong className={styles.className}>{item.name}</strong>
                     {inactive && (
-                      <Chip size="small" variant="outlined" label="Ngừng hoạt động" className={styles.inactive} />
+                      <span className={`${lt.status} ${styles.inactive}`}>Ngừng hoạt động</span>
                     )}
                   </TableCell>
-                  <TableCell>{item.grade?.name ?? "Chưa gán khối"}</TableCell>
-                  <TableCell>{item.registeredMealPortions}</TableCell>
+                  <TableCell className={item.grade ? "" : lt.muted}>{item.grade?.name ?? "Chưa gán khối"}</TableCell>
+                  <TableCell align="right" className={lt.num}>{item.registeredMealPortions}</TableCell>
                   <TableCell>
                     {item.homeroomTeacher ? (
                       <>
@@ -77,11 +77,11 @@ function ClassTable({ classes, loading, canManage, canEditGrade, statusLocked = 
                       {item.canAssign && (
                         <>
                           {item.homeroomTeacher && (
-                            <Button color="error" onClick={() => onRemove(item)}>
+                            <Button size="small" color="error" onClick={() => onRemove(item)}>
                               Bỏ phân công
                             </Button>
                           )}
-                          <Button variant="outlined" onClick={() => onAssign(item)}>
+                          <Button size="small" variant="outlined" onClick={() => onAssign(item)}>
                             {item.homeroomTeacher ? "Đổi GVCN" : "Phân công"}
                           </Button>
                         </>

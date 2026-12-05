@@ -1,3 +1,4 @@
+import MealOverdueBanner from "src/components/MealOverdueBanner";
 import InlineError from "src/components/InlineError"
 import React, { useEffect, useRef, useState } from "react"
 import {
@@ -291,6 +292,7 @@ export default function IngredientInspect() {
 
   return (
     <div className={styles.pageContainer}>
+      <MealOverdueBanner step={2} />
       {successToast && (
         <div
           className={`${styles.toastSuccess} ${cancelToast ? styles.toastCancellation : ""}`}

@@ -1,1 +1,1 @@
-export { mealByTime } from "src/utils/mealWindow";
+export { mealByTime, mealWindowBlock } from "src/utils/mealWindow";

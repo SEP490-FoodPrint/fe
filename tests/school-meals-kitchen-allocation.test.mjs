@@ -8,9 +8,11 @@ let server
 before(async () => {
   server = await createServer({
     ...viteConfig,
-    server: { middlewareMode: true },
+    configFile: false,
+    plugins: [],
+    server: { middlewareMode: true, hmr: false, ws: false },
     appType: "custom",
-    optimizeDeps: { noDiscovery: true },
+    optimizeDeps: { noDiscovery: true, entries: [] },
   })
 })
 
@@ -76,6 +78,7 @@ test("TC19-33: Kitchen and MealAllocation adapters preserve 2-meal output and su
     buildPlanBatchPayload({ id: "d2", dishId: "dish-2", menuDayId: "md-1" }, "MEAL_3"),
     { dishId: "dish-2", menuDayId: "md-1", mealType: "MEAL_3" },
   )
+  assert.equal(buildPlanBatchPayload({ id: "d2", menuDayId: "md-1" }, "ALL").mealType, "")
 
   // 2. Dữ liệu có MEAL_3 ("Bữa phụ sáng") giữ đủ 3 bữa đúng thứ tự cấu hình và tên
   assert.deepEqual(
@@ -112,7 +115,7 @@ test("TC19-33: Kitchen and MealAllocation adapters preserve 2-meal output and su
   )
   assert.deepEqual(threeMealAllocations.map((r) => r.timeTag), ["Bữa phụ sáng", "Bữa trưa", "Bữa xế"])
 
-  // 3. Mã mới không áp luật giờ của LUNCH/AFTERNOON nhưng vẫn nhắc lưu mẫu với đúng tên bữa
+  // 3. Mã mới có cảnh báo theo giờ phát và nhắc lưu mẫu với đúng tên bữa.
   const alerts = kitchenProgressAlerts(
     {
       menus: [
@@ -134,13 +137,13 @@ test("TC19-33: Kitchen and MealAllocation adapters preserve 2-meal output and su
         },
       ],
     },
-    { lunch: "11:00", afternoon: "14:00" },
+    [{ ...configuredMeals.find((meal) => meal.code === "MEAL_3"), servingStart: "09:00" }],
     Date.UTC(2026, 11, 4, 8, 0),
     configuredMeals,
   )
-  assert.equal(alerts.length, 1)
-  assert.equal(alerts[0].level, "sample")
-  assert.match(alerts[0].text, /bữa phụ sáng/)
+  assert.deepEqual(alerts.map((alert) => alert.level), ["danger", "sample"])
+  assert.match(alerts[0].text, /Bữa phụ sáng \(09:00\)/)
+  assert.match(alerts[1].text, /Bữa phụ sáng/)
 })
 
 test("TC19-34: Allocation waiting status displays blockedByMealCode/blockedByMealName and preserves legacy blockedByLunch", async () => {

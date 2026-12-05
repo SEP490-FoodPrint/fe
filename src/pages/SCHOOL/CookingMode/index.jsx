@@ -12,8 +12,9 @@ import {
 import notice from "src/components/Notice"
 import SchoolService from "src/services/SchoolService"
 import CookingModeOptions from "./component/CookingModeOptions"
-import CookingModeProcess from "./component/CookingModeProcess"
 import { cookingModeLabel } from "./component/cookingModeConfig"
+import { Flame } from "lucide-react"
+import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import "./style.scss"
 
 const errorMessage = (failure, fallback) =>
@@ -84,16 +85,7 @@ function CookingMode() {
 
   return (
     <div className="cooking-mode-page">
-      <header>
-        <nav
-          className="cooking-mode-page__breadcrumb"
-          aria-label="Đường dẫn trang"
-        >
-          <span>Ban Giám hiệu</span>
-          <span>/</span>
-          <strong>Chế độ nấu</strong>
-        </nav>
-      </header>
+      <PageTitleBar icon={<Flame size={20} />} title="Chế độ nấu" />
 
       {loading && <Skeleton variant="rounded" height={360} />}
       {!loading && error && (
@@ -131,12 +123,10 @@ function CookingMode() {
             onChange={setSelected}
           />
 
-          <CookingModeProcess mode={selected} />
-
           <div className="cooking-mode-page__footer">
             <span className="cooking-mode-page__hint">
-              Sau khi lưu, hệ thống tự dùng chế độ này khi nhà bếp lập phương án
-              mới.
+              Hệ thống tự dùng chế độ này khi nhà bếp lập phương án mới. Các mẻ
+              đã lập giữ nguyên chế độ cũ.
             </span>
             <Button
               variant="contained"

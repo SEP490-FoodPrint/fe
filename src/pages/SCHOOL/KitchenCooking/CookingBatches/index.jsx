@@ -1,3 +1,4 @@
+import MealOverdueBanner from "src/components/MealOverdueBanner";
 import React, { useState, useContext, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button } from "@mui/material";
@@ -7,7 +8,7 @@ import STORAGE, { getStorage } from "src/lib/storage";
 import { StoreContext } from "src/contexts";
 import KitchenService from "src/services/KitchenService";
 import useSchoolMeals from "src/hooks/useSchoolMeals";
-import { mealLabel, orderMealCodes } from "src/utils/schoolMeals";
+import { orderMealCodes } from "src/utils/schoolMeals";
 import { loadKitchenGradeSchedules } from "src/services/MenuService/gradeSchedule";
 import { getDishBatchState } from "src/services/KitchenService/adapter";
 import {
@@ -15,7 +16,6 @@ import {
   COOKING_MODES,
   adaptCookingBatch,
   localDateISO,
-  schoolClock,
 } from "src/services/KitchenService/adapter";
 import {
   getWeeksOfAcademicYear,
@@ -181,7 +181,7 @@ export default function CookingBatches() {
     const controller = new AbortController();
     setSchool(null);
     setSchoolError("");
-    KitchenService.getContext({ signal: controller.signal })
+    KitchenService.getContext({ signal: controller.signal, forceRefresh: true })
       .then((value) => {
         if (active) setSchool(value);
       })
@@ -277,12 +277,9 @@ export default function CookingBatches() {
   const listError = listState.key === queryKey ? listState.error : "";
   const canCreate = Boolean(COOKING_MODES[school?.cookingMode]);
   const isSeparateMode = school?.cookingMode === "SEPARATE_BY_LOT";
-  const mealTimes = [
-    schoolClock(school?.lunchTime) && `${mealLabel("LUNCH", meals)} ${schoolClock(school.lunchTime)}`,
-    schoolClock(school?.afternoonMealTime) &&
-    `${mealLabel("AFTERNOON", meals)} ${schoolClock(school.afternoonMealTime)}`,
-  ]
-    .filter(Boolean)
+  const mealTimes = (school?.meals ?? [])
+    .filter((meal) => meal.servingStart)
+    .map((meal) => `${meal.name} ${meal.servingStart}`)
     .join(" · ");
 
   const changeFilters = (newFilters) => {
@@ -390,6 +387,7 @@ export default function CookingBatches() {
 
   return (
     <div className={styles.batchesContainer}>
+      <MealOverdueBanner step={3} />
       <div className={styles.pageHeader}>
         <div className={styles.titleWrap}>
           <h1 className={styles.title}>Quản lý lô chế biến</h1>

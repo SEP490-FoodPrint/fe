@@ -36,28 +36,21 @@ const dishList = (names) => (names.length ? ` (${names.slice(0, 3).join(", ")}${
 
 /**
  * Danh sách cảnh báo hiện trên màn tiến độ chế biến, nặng nhất trước.
- * mealTimes: { lunch: "HH:MM", afternoon: "HH:MM" } theo cấu hình BGH.
+ * Giờ bắt đầu phát của từng bữa theo cấu hình BGH.
  */
-export function kitchenProgressAlerts(progress, mealTimes, now = Date.now(), meals = []) {
+export function kitchenProgressAlerts(progress, scheduledMeals = [], now = Date.now(), meals = []) {
   const current = vietnamMinutes(now)
   const alerts = []
   for (const menu of progress?.menus || []) {
     const label = progressMenuLabel(menu)
     for (const meal of menu.meals || []) {
       if (meal.status === "DONE") continue
-      const resolvedName = mealLabel(meal.mealType, meals, meal.mealName)
-      const mealName = resolvedName
-        ? (resolvedName !== meal.mealType ? resolvedName.toLowerCase() : resolvedName)
-        : "bữa ăn"
+      const schedule = scheduledMeals.find((item) => item.code === meal.mealType)
+      const mealName = schedule?.name || mealLabel(meal.mealType, meals, meal.mealName) || "bữa ăn"
       const base = { menuId: menu.menuId, mealType: meal.mealType }
       const unfinished = meal.notStarted + meal.cooking
       if (unfinished > 0) {
-        const time =
-          meal.mealType === "LUNCH"
-            ? mealTimes?.lunch
-            : meal.mealType === "AFTERNOON"
-              ? mealTimes?.afternoon
-              : null
+        const time = schedule?.servingStart
         const mealAt = clockMinutes(time)
         if (mealAt !== null) {
           const left = mealAt - current
@@ -69,7 +62,7 @@ export function kitchenProgressAlerts(progress, mealTimes, now = Date.now(), mea
             .filter((dish) => dish.status === "NOT_STARTED" || dish.status === "IN_PROGRESS")
             .map((dish) => dish.name)
           if (left < 0)
-            alerts.push({ ...base, level: "danger", text: `Quá giờ ăn ${mealName} (${time}): ${label} ${what}${dishList(pendingNames)}.` })
+            alerts.push({ ...base, level: "danger", text: `Đã qua giờ bắt đầu phát ${mealName} (${time}): ${label} ${what}${dishList(pendingNames)}.` })
           else if (left <= WARN_BEFORE_MINUTES)
             alerts.push({
               ...base,

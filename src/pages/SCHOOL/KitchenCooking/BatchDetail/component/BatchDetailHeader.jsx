@@ -34,7 +34,8 @@ export default function BatchDetailHeader({
   const isDraft = status === "DRAFT" || status === "UNCONFIRMED"
   const isConfirmed = status === "CONFIRMED"
   const isCompleted = status === "COMPLETED"
-  // Cuối tuần hoặc ngoài khung giờ của bữa: khóa Xác nhận nấu / Ghi nhận nấu xong
+  const canStart = isDraft || (isConfirmed && !batchData.cookingStarted)
+  const canComplete = isConfirmed && batchData.cookingStarted
   const cookLocked = locked || Boolean(mealBlock)
   const cookTitle = locked ? WEEKEND_LOCK_MESSAGE : mealBlock || undefined
   const isAllSampled = allSamplesDone || (hasSample && totalDishes <= 1)
@@ -109,7 +110,7 @@ export default function BatchDetailHeader({
         <div className={styles.rightGroup}>
           {/* Cụm nút thao tác nghiệp vụ chính trên Desktop */}
           <div className={styles.actionsDesktop}>
-            {isDraft && (
+            {canStart && (
               <>
                 <button
                   type="button"
@@ -124,13 +125,13 @@ export default function BatchDetailHeader({
               </>
             )}
 
-            {isConfirmed && (
+            {canComplete && (
               <button
                 type="button"
                 className={styles.primaryBtn}
                 onClick={onCompleteBatch}
-                disabled={actionLoading || cookLocked}
-                title={cookTitle}
+                disabled={actionLoading || locked}
+                title={locked ? WEEKEND_LOCK_MESSAGE : undefined}
               >
                 <CookingPot size={16} />
                 <span>{actionLoading ? "Đang ghi nhận…" : "Ghi nhận nấu xong"}</span>
