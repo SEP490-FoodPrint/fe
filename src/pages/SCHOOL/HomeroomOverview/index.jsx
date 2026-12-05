@@ -14,6 +14,7 @@ import { Link } from "react-router-dom"
 import MealPortionService from "src/services/MealPortionService"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
 import { mealLabel } from "src/utils/schoolMeals"
+import { classMealsForDay } from "src/utils/menuMeals"
 import ROUTER from "src/router/ROUTER"
 import ClassAllergyDialog from "./component/ClassAllergyDialog"
 import {
@@ -77,6 +78,9 @@ function HomeroomOverview() {
       )
       setData({
         class: responses[0]?.data?.class,
+        contexts: Object.fromEntries(
+          mealList.map((meal, index) => [meal.type, responses[index]?.data]),
+        ),
         submissions: Object.fromEntries(
           mealList.map((meal, index) => [
             meal.type,
@@ -100,9 +104,14 @@ function HomeroomOverview() {
   }, [load])
 
   const allergies = data?.class?.classAllergies || []
+  const applicableMeals = useMemo(
+    () => (data ? classMealsForDay(mealList, data.contexts) : []),
+    [data, mealList],
+  )
   const pendingMeals = data
-    ? mealList.filter(meal => data.submissions[meal.type]?.status !== "FINALIZED")
-        .length
+    ? applicableMeals.filter(
+        meal => data.submissions[meal.type]?.status !== "FINALIZED",
+      ).length
     : 0
 
   return (
@@ -154,52 +163,60 @@ function HomeroomOverview() {
             <div className="homeroom-overview__section-heading">
               <div>
                 <h2>Suất ăn hôm nay</h2>
-                <p>
-                  {pendingMeals
-                    ? `${pendingMeals} bữa cần hoàn tất khai báo.`
-                    : mealList.length === 2
-                      ? "Đã hoàn tất khai báo cho cả hai bữa."
-                      : "Đã hoàn tất khai báo tất cả các bữa."}
-                </p>
+                {applicableMeals.length > 0 && (
+                  <p>
+                    {pendingMeals
+                      ? `${pendingMeals} bữa cần hoàn tất khai báo.`
+                      : applicableMeals.length === 2
+                        ? "Đã hoàn tất khai báo cho cả hai bữa."
+                        : "Đã hoàn tất khai báo tất cả các bữa."}
+                  </p>
+                )}
               </div>
             </div>
-            <Link
-              className="homeroom-overview__meal-card"
-              aria-label={`Khai báo suất ăn hôm nay: ${
-                pendingMeals
-                  ? `${pendingMeals} bữa chưa chốt`
-                  : mealList.length === 2
-                    ? "đã chốt cả hai bữa"
-                    : "đã chốt tất cả các bữa"
-              }`}
-              to={`${ROUTER.SCHOOL_DAILY_CONFIRM}?date=${today}`}
-            >
-              <ul className="homeroom-overview__meal-rows">
-                {mealList.map(meal => {
-                  const submission = data.submissions[meal.type]
-                  const status = statusMeta(submission)
-                  return (
-                    <li key={meal.type}>
-                      <strong>{meal.label}</strong>
-                      <span>
-                        {submission
-                          ? `${submission.totalPortions}/${data.class.registeredMealPortions} suất`
-                          : `${data.class.registeredMealPortions} suất đăng ký`}
-                      </span>
-                      <Chip
-                        size="small"
-                        label={status.label}
-                        className={`homeroom-overview__status homeroom-overview__status--${status.tone}`}
-                      />
-                    </li>
-                  )
-                })}
-              </ul>
-              <span className="homeroom-overview__meal-link">
-                {pendingMeals ? "Khai báo" : "Xem lại"}
-                <ArrowRight size={18} aria-hidden="true" />
-              </span>
-            </Link>
+            {applicableMeals.length > 0 ? (
+              <Link
+                className="homeroom-overview__meal-card"
+                aria-label={`Khai báo suất ăn hôm nay: ${
+                  pendingMeals
+                    ? `${pendingMeals} bữa chưa chốt`
+                    : applicableMeals.length === 2
+                      ? "đã chốt cả hai bữa"
+                      : "đã chốt tất cả các bữa"
+                }`}
+                to={`${ROUTER.SCHOOL_DAILY_CONFIRM}?date=${today}`}
+              >
+                <ul className="homeroom-overview__meal-rows">
+                  {applicableMeals.map(meal => {
+                    const submission = data.submissions[meal.type]
+                    const status = statusMeta(submission)
+                    return (
+                      <li key={meal.type}>
+                        <strong>{meal.label}</strong>
+                        <span>
+                          {submission
+                            ? `${submission.totalPortions}/${data.class.registeredMealPortions} suất`
+                            : `${data.class.registeredMealPortions} suất đăng ký`}
+                        </span>
+                        <Chip
+                          size="small"
+                          label={status.label}
+                          className={`homeroom-overview__status homeroom-overview__status--${status.tone}`}
+                        />
+                      </li>
+                    )
+                  })}
+                </ul>
+                <span className="homeroom-overview__meal-link">
+                  {pendingMeals ? "Khai báo" : "Xem lại"}
+                  <ArrowRight size={18} aria-hidden="true" />
+                </span>
+              </Link>
+            ) : (
+              <Alert severity="info">
+                Hôm nay lớp chưa có thực đơn đã duyệt.
+              </Alert>
+            )}
           </section>
 
           <section

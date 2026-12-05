@@ -1,6 +1,7 @@
 import { formatSmallQuantity } from "src/utils/quantity"
 import { dayTintStyle } from "src/utils/dayTint"
 import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
+import { mealHasContent } from "src/utils/menuMeals"
 import React, { useMemo } from "react"
 import { Eye, Utensils, Coffee, AlertTriangle, CalendarCheck } from "lucide-react"
 import styles from "./CreateMenuWeeklyLivePreview.module.scss"
@@ -15,10 +16,13 @@ export default function CreateMenuWeeklyLivePreview({
   onSelectMeal,
 }) {
   const displayMealCodes = useMemo(() => {
-    const dataCodes = Object.values(weeklyMeals).flatMap((day) => [
-      ...(day?.mealOrder || []),
-      ...Object.keys(day?.meals || {}),
-    ])
+    const dataCodes = Object.values(weeklyMeals).flatMap((day) => {
+      const candidateCodes = [
+        ...(day?.mealOrder || []),
+        ...Object.keys(day?.meals || {}),
+      ]
+      return candidateCodes.filter((code) => mealHasContent(day, code))
+    })
     return orderMealCodes(
       [...activeMeals.map((m) => m.code), ...dataCodes],
       schoolMeals,
