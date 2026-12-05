@@ -234,6 +234,12 @@ export const MenuItemSchool = () => [
         roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
       },
       {
+        key: ROUTER.SCHOOL_BATCH1_ORDER_MODE,
+        label: "Nhập hàng Đợt 1",
+        icon: <LocalShippingOutlinedIcon />,
+        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+      },
+      {
         key: ROUTER.SCHOOL_MEALS,
         label: "Bữa ăn",
         icon: <RestaurantMenuOutlinedIcon />,

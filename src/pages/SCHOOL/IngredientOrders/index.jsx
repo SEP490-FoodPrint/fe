@@ -4,6 +4,7 @@ import FoodPrintLoading from "src/components/FoodPrintLoading"
 import notice from "src/components/Notice"
 import IngredientOrderService from "src/services/IngredientOrderService"
 import SupplyRoundService from "src/services/SupplyRoundService"
+import SchoolService from "src/services/SchoolService"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import ROUTER from "src/router/ROUTER"
 
@@ -287,10 +288,44 @@ export default function IngredientOrders() {
     setSelectedDelivery(null)
   }
 
-  // 1. ĐỢT 1 TẠO THEO TUẦN (specs/weekly-batch1-order)
+  // Cách nhập hàng Đợt 1 do BGH cấu hình: WEEKLY_AUTO (theo tuần) | DAILY_MANUAL (từng ngày như cũ)
+  const [batch1Mode, setBatch1Mode] = useState("WEEKLY_AUTO")
+  useEffect(() => {
+    let active = true
+    SchoolService.getBatch1OrderMode()
+      .then(res => {
+        const mode = res?.data?.batch1OrderMode
+        if (active && mode) setBatch1Mode(mode)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+  const dailyBatch1 = batch1Mode === "DAILY_MANUAL"
+
+  // 1a. ĐỢT 1 TẠO THEO TUẦN (specs/weekly-batch1-order)
   const openWeekly = date => {
     setWeeklyDate(date || null)
     setDeliverySubView("weekly")
+  }
+
+  // 1b. ĐỢT 1 TẠO TỪNG NGÀY (trường chọn "Xác nhận từng ngày")
+  const openDailyBatch1 = () => {
+    setCreateTargetDate(todayStr)
+    setDeliverySubView("create")
+  }
+  const handleCreateBatch1Order = async orderData => {
+    const res = await IngredientOrderService.createBatch1Order(orderData)
+    if (res?.success) {
+      const refreshed = await IngredientOrderService.getDeliveries()
+      if (Array.isArray(refreshed?.items)) setDeliveries(refreshed.items)
+      setDeliverySubView("list")
+      notice({
+        msg: "Đã tạo đơn Đợt 1. Đợt 2 tạo sau khi chốt sĩ số.",
+        isSuccess: true,
+      })
+    }
   }
   const refreshDeliveries = useCallback(async () => {
     const refreshed = await IngredientOrderService.getDeliveries()
@@ -327,7 +362,10 @@ export default function IngredientOrders() {
       {deliverySubView === "list" && (
         <>
           {/* Tiêu đề + nút tạo yêu cầu */}
-          <DeliveryHeader onOpenWeekly={() => openWeekly(null)} />
+          <DeliveryHeader
+            daily={dailyBatch1}
+            onOpenWeekly={dailyBatch1 ? openDailyBatch1 : () => openWeekly(null)}
+          />
 
           {/* Đồ lưu kho thiếu từ hôm nay / ngày mai */}
           <StockAlertPanel levels={["URGENT"]} />
@@ -404,6 +442,8 @@ export default function IngredientOrders() {
           initialDate={createTargetDate}
           onBack={handleBackToList}
           onOpenWeekly={openWeekly}
+          batch1Mode={batch1Mode}
+          onSubmitBatch1={handleCreateBatch1Order}
           onSubmitBatch2={handleCreateBatch2Order}
         />
       )}
