@@ -1,7 +1,7 @@
 import { NO_DATA_TEXT } from "../../../../constants/ui.js"
+import { earlyCookPointMessage, missingServingTimes, timelineViolations } from "../../../../utils/mealTimeline.js"
 
 export const MEAL_NAME_MAX_LENGTH = 100
-const MAX_SORT_ORDER = 32767
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 const TIME_FIELDS = ["servingStart", "servingEnd", "cookCutoff"]
 export const INVALID_TIME_MESSAGE = "Giờ phải có định dạng HH:mm từ 00:00 đến 23:59."
@@ -14,7 +14,6 @@ export function toMealForm(meal) {
     servingStart: meal?.servingStart ?? "",
     servingEnd: meal?.servingEnd ?? "",
     cookCutoff: meal?.cookCutoff ?? "",
-    sortOrder: meal?.sortOrder?.toString() ?? "",
     isActive: meal?.isActive ?? true,
   }
 }
@@ -33,23 +32,16 @@ export function findOverlappingMeal(form, meals, mealId) {
   )
 }
 
-function lastSortOrder(meals, currentMeal) {
-  const lastOtherOrder = meals.reduce(
-    (last, meal) => meal.id === currentMeal.id ? last : Math.max(last, meal.sortOrder),
-    0,
-  )
-  return Math.max(currentMeal.sortOrder, lastOtherOrder + 1)
-}
-
-export function validateMeal(form, meals, currentMeal) {
+export function validateMeal(form, meals, currentMeal, times) {
   const errors = {}
-  const name = form.name.trim()
-  const { servingStart, servingEnd, cookCutoff } = form
-  const sortOrder = form.sortOrder.trim()
+  const payload = buildMealPayload(form, currentMeal)
+  const nextMeal = { ...payload, isActive: payload.isActive ?? currentMeal?.isActive ?? true }
+  const { name, servingStart, servingEnd, cookCutoff } = nextMeal
 
   if (!name) errors.name = "Nhập tên bữa ăn."
   else if (name.length > MEAL_NAME_MAX_LENGTH) errors.name = "Tên bữa ăn tối đa 100 ký tự."
 
+  for (const { field, message } of missingServingTimes(nextMeal)) errors[field] = message
   for (const field of TIME_FIELDS) {
     if (form[field] && !TIME_PATTERN.test(form[field])) errors[field] = INVALID_TIME_MESSAGE
   }
@@ -58,7 +50,7 @@ export function validateMeal(form, meals, currentMeal) {
     if (servingStart >= servingEnd) {
       errors.servingEnd = "Giờ kết thúc phát phải sau giờ bắt đầu phát."
     } else {
-      const conflict = findOverlappingMeal(form, meals, currentMeal?.id)
+      const conflict = findOverlappingMeal(nextMeal, meals, currentMeal?.id)
       if (conflict) errors.servingEnd = `Khung giờ phát bị chồng với bữa "${conflict.name}".`
     }
   }
@@ -66,30 +58,49 @@ export function validateMeal(form, meals, currentMeal) {
     errors.cookCutoff = "Hạn nấu xong không được muộn hơn giờ bắt đầu phát."
   }
 
-  if (sortOrder && (!/^\d+$/.test(sortOrder) || Number(sortOrder) < 1 || Number(sortOrder) > MAX_SORT_ORDER)) {
-    errors.sortOrder = "Thứ tự phải là số nguyên từ 1 đến 32767."
-  }
-  if (!sortOrder && currentMeal && lastSortOrder(meals, currentMeal) > MAX_SORT_ORDER) {
-    errors.sortOrder = "Không thể tự xếp cuối danh sách. Hãy nhập thứ tự từ 1 đến 32767."
+  if (times) {
+    const otherMeals = meals.filter(meal => meal.id !== currentMeal?.id)
+    for (const violation of timelineViolations([...otherMeals, nextMeal], times)) {
+      if (violation.meal === nextMeal) {
+        const field = nextMeal.cookCutoff ? "cookCutoff" : "servingStart"
+        errors[field] ??= earlyCookPointMessage(violation, "currentMeal")
+      } else {
+        (errors.timeline ??= []).push(violation.message ?? earlyCookPointMessage(violation, "otherMeal"))
+      }
+    }
   }
 
   return errors
 }
 
-export function buildMealPayload(form, meals, currentMeal) {
+export function validateMealRemoval(meals, removedMeal, times) {
+  if (!times) return []
+  return timelineViolations(meals.filter(meal => meal.id !== removedMeal.id), times)
+    .map(violation => violation.message ?? earlyCookPointMessage(violation, "otherMeal"))
+}
+
+export function mealServerErrors(failure) {
+  if (failure?.response?.status !== 400) return {}
+  const { data } = failure.response
+  const fields = data?.error?.fields ?? data?.errors
+  const errors = {}
+  for (const item of Array.isArray(fields) ? fields : []) {
+    const { field, message } = item ?? {}
+    if (!message) continue
+    if (field === "timeline") (errors.timeline ??= []).push(message)
+    else if (field === "name" || field === "isActive" || TIME_FIELDS.includes(field)) errors[field] ??= message
+  }
+  return errors
+}
+
+export function buildMealPayload(form, currentMeal) {
   const payload = {
     name: form.name.trim(),
     servingStart: form.servingStart || null,
     servingEnd: form.servingEnd || null,
     cookCutoff: form.cookCutoff || null,
   }
-  const sortOrder = form.sortOrder.trim()
-
-  if (sortOrder) payload.sortOrder = Number(sortOrder)
-  if (currentMeal) {
-    if (!sortOrder) payload.sortOrder = lastSortOrder(meals, currentMeal)
-    if (!currentMeal.isDefault) payload.isActive = form.isActive
-  }
+  if (currentMeal && !currentMeal.isDefault) payload.isActive = form.isActive
 
   return payload
 }

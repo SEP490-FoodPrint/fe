@@ -1,24 +1,21 @@
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import {
   Alert,
   Button,
   Dialog,
   DialogActions,
+  DialogContent,
   DialogTitle,
   Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
 } from "@mui/material"
 import AddIcon from "@mui/icons-material/Add"
 import notice from "src/components/Notice"
-import { NO_DATA_TEXT } from "src/constants/ui"
 import SchoolMealService from "src/services/SchoolMealService"
-import SchoolMealCard from "./component/SchoolMealCard"
+import SchoolTimeWindowService from "src/services/SchoolTimeWindowService"
+import { batchTimes, buildTimelineItems, mealWarnings } from "src/utils/mealTimeline"
+import MealTimeline from "./component/MealTimeline"
 import SchoolMealForm from "./component/SchoolMealForm"
-import { sortMeals } from "./component/schoolMealRules"
+import { mealServerErrors, sortMeals, validateMealRemoval } from "./component/schoolMealRules"
 import { UtensilsCrossed } from "lucide-react"
 import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import "./style.scss"
@@ -31,6 +28,9 @@ export default function SchoolMeals() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [loadVersion, setLoadVersion] = useState(0)
+  const [times, setTimes] = useState(null)
+  const [timesError, setTimesError] = useState(false)
+  const [timesVersion, setTimesVersion] = useState(0)
   const [dialog, setDialog] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -51,6 +51,26 @@ export default function SchoolMeals() {
     return () => controller.abort()
   }, [loadVersion])
 
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      try {
+        const response = await SchoolTimeWindowService.getMine()
+        if (!Array.isArray(response?.data?.windows)) throw new Error()
+        if (active) setTimes(batchTimes(response.data.windows))
+      } catch {
+        if (active) setTimesError(true)
+      }
+    }
+    void load()
+    return () => { active = false }
+  }, [timesVersion])
+
+  const reloadTimes = () => {
+    setTimesError(false)
+    setTimesVersion(version => version + 1)
+  }
+
   const reload = () => {
     setError("")
     setLoading(true)
@@ -70,7 +90,13 @@ export default function SchoolMeals() {
       setDialog(null)
       reload()
     } catch (failure) {
-      notice({ msg: errorMessage(failure, fallback), isSuccess: false })
+      const fields = mealServerErrors(failure)
+      const errors = dialog.type === "delete" ? { timeline: fields.timeline } : fields
+      if (Object.values(errors).some(Boolean)) {
+        setDialog(current => ({ ...current, errors }))
+      } else {
+        notice({ msg: errorMessage(failure, fallback), isSuccess: false })
+      }
     } finally {
       setBusy(false)
     }
@@ -80,8 +106,15 @@ export default function SchoolMeals() {
     ? mutate(() => SchoolMealService.update(dialog.meal.id, payload), "Đã lưu bữa ăn.", "Không thể lưu bữa ăn.")
     : mutate(() => SchoolMealService.create(payload), "Đã thêm bữa ăn.", "Không thể thêm bữa ăn.")
 
-  const remove = () =>
-    mutate(() => SchoolMealService.remove(dialog.meal.id), "Đã xóa bữa ăn.", "Không thể xóa bữa ăn.")
+  const timelineItems = useMemo(() => buildTimelineItems(meals, times), [meals, times])
+  const warnings = useMemo(() => mealWarnings(meals, times), [meals, times])
+
+  const removalIssues = dialog?.type === "delete" ? validateMealRemoval(meals, dialog.meal, times) : []
+  const removalErrors = dialog?.errors?.timeline ?? removalIssues
+  const remove = () => {
+    if (removalIssues.length) return
+    void mutate(() => SchoolMealService.remove(dialog.meal.id), "Đã xóa bữa ăn.", "Không thể xóa bữa ăn.")
+  }
 
   return (
     <div className="school-meals-page">
@@ -98,9 +131,15 @@ export default function SchoolMeals() {
           }
         />
         <p className={lt.intro}>
-          Các bữa phát trong ngày, theo thứ tự. Bữa đang được thực đơn sử dụng thì không sửa giờ hoặc xóa được. Bữa trưa và bữa xế là bữa mặc định, không xóa được.
+          Thứ tự bữa được tự động xếp theo giờ phát. Bữa đang được thực đơn sử dụng thì không sửa giờ hoặc xóa được. Bữa trưa và bữa xế là bữa mặc định, không xóa được.
         </p>
       </header>
+
+      {timesError && (
+        <Alert severity="warning" action={<Button color="inherit" size="small" onClick={reloadTimes}>Thử lại</Button>}>
+          Không tải được khung giờ vận hành, máy chủ sẽ kiểm tra khi lưu.
+        </Alert>
+      )}
 
       {loading ? (
         <div className="school-meals-page__list" role="status" aria-label="Đang tải danh sách bữa ăn">
@@ -115,52 +154,43 @@ export default function SchoolMeals() {
           {error}
         </Alert>
       ) : (
-        <>
-          <div className={lt.tableWrap}>
-            <Table size="small" className={lt.dataTable} aria-label="Danh sách bữa ăn">
-              <TableHead>
-                <TableRow>
-                  <TableCell width={56}>TT</TableCell>
-                  <TableCell>Bữa ăn</TableCell>
-                  <TableCell>Khung phát</TableCell>
-                  <TableCell>Hạn nấu xong</TableCell>
-                  <TableCell>Thực đơn</TableCell>
-                  <TableCell align="right">Thao tác</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {meals.map(meal => (
-                  <SchoolMealCard
-                    key={meal.id}
-                    meal={meal}
-                    onEdit={selected => setDialog({ type: "form", meal: selected })}
-                    onDelete={selected => setDialog({ type: "delete", meal: selected })}
-                  />
-                ))}
-                {!meals.length && (
-                  <TableRow>
-                    <TableCell colSpan={6} align="center" className={lt.muted}>
-                      {NO_DATA_TEXT}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </>
+        <MealTimeline
+          items={timelineItems}
+          mealsCount={meals.length}
+          warnings={warnings}
+          timesLoading={times === null && !timesError}
+          onEditMeal={selected => setDialog({ type: "form", meal: selected })}
+          onDeleteMeal={selected => setDialog({ type: "delete", meal: selected })}
+        />
       )}
 
       {dialog?.type === "form" && (
-        <SchoolMealForm meal={dialog.meal} meals={meals} busy={busy} onClose={closeDialog} onSave={save} />
+        <SchoolMealForm
+          meal={dialog.meal}
+          meals={meals}
+          times={times}
+          serverErrors={dialog.errors}
+          clearServerErrors={() => setDialog(current => ({ ...current, errors: undefined }))}
+          busy={busy}
+          onClose={closeDialog}
+          onSave={save}
+        />
       )}
       {dialog?.type === "delete" && (
         <Dialog open onClose={closeDialog} aria-labelledby="school-meal-delete-title" fullWidth maxWidth="xs">
           <DialogTitle id="school-meal-delete-title" className="school-meals-page__delete-title">
             Xóa bữa {dialog.meal.name}?
           </DialogTitle>
+          {removalErrors.length > 0 && (
+            <DialogContent>
+              <Alert severity="error">
+                {removalErrors.map((message, index) => <div key={index}>{message}</div>)}
+              </Alert>
+            </DialogContent>
+          )}
           <DialogActions>
             <Button color="inherit" onClick={closeDialog} disabled={busy} autoFocus>Hủy</Button>
-            <Button variant="contained" color="error" onClick={remove} disabled={busy}>
+            <Button variant="contained" color="error" onClick={remove} disabled={busy || removalIssues.length > 0}>
               {busy ? "Đang xóa…" : "Xóa"}
             </Button>
           </DialogActions>

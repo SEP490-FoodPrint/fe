@@ -1,14 +1,20 @@
 import React, { useState } from "react"
 import {
+  Alert,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
   FormControlLabel,
+  FormHelperText,
+  Link,
   Switch,
   TextField,
 } from "@mui/material"
+import { Link as RouterLink } from "react-router-dom"
+import ROUTER from "src/router/ROUTER"
 import {
   INVALID_TIME_MESSAGE,
   MEAL_NAME_MAX_LENGTH,
@@ -24,13 +30,17 @@ const timeFields = [
   { name: "cookCutoff", label: "Hạn nấu xong" },
 ]
 
-export default function SchoolMealForm({ meal, meals, busy, onClose, onSave }) {
+export default function SchoolMealForm({ meal, meals, times, serverErrors, clearServerErrors, busy, onClose, onSave }) {
   const [form, setForm] = useState(() => toMealForm(meal))
   const [submitted, setSubmitted] = useState(false)
   const [invalidTimes, setInvalidTimes] = useState({})
-  const errors = submitted ? { ...validateMeal(form, meals, meal), ...invalidTimes } : {}
+  const clientErrors = submitted ? { ...validateMeal(form, meals, meal, times), ...invalidTimes } : {}
+  const errors = { ...clientErrors, ...serverErrors }
 
-  const change = (name, value) => setForm(current => ({ ...current, [name]: value }))
+  const change = (name, value) => {
+    if (serverErrors) clearServerErrors()
+    setForm(current => ({ ...current, [name]: value }))
+  }
 
   const submit = event => {
     event.preventDefault()
@@ -44,8 +54,8 @@ export default function SchoolMealForm({ meal, meals, busy, onClose, onSave }) {
     }
     setInvalidTimes(nextInvalidTimes)
     setSubmitted(true)
-    if (Object.keys({ ...validateMeal(form, meals, meal), ...nextInvalidTimes }).length === 0) {
-      void onSave(buildMealPayload(form, meals, meal))
+    if (Object.keys({ ...validateMeal(form, meals, meal, times), ...nextInvalidTimes }).length === 0) {
+      void onSave(buildMealPayload(form, meal))
     }
   }
 
@@ -60,6 +70,19 @@ export default function SchoolMealForm({ meal, meals, busy, onClose, onSave }) {
     >
       <DialogTitle id="school-meal-form-title">{meal ? "Sửa bữa ăn" : "Thêm bữa"}</DialogTitle>
       <DialogContent dividers className={styles.fields}>
+        {errors.timeline?.length > 0 && (
+          <Alert severity="error">
+            <ul className={styles.timelineErrors}>
+              {errors.timeline.map((message, index) => <li key={index}>{message}</li>)}
+            </ul>
+            {errors.timeline.length >= 2 && (
+              <>
+                Có thể sửa giờ nhận hàng ở trang{" "}
+                <Link component={RouterLink} to={ROUTER.SCHOOL_MEAL_TIMES}>Khung giờ vận hành</Link>.
+              </>
+            )}
+          </Alert>
+        )}
         <TextField
           label="Tên bữa ăn"
           value={form.name}
@@ -99,28 +122,21 @@ export default function SchoolMealForm({ meal, meals, busy, onClose, onSave }) {
             />
           ))}
         </div>
-        <TextField
-          label="Thứ tự"
-          value={form.sortOrder}
-          onChange={event => change("sortOrder", event.target.value)}
-          error={Boolean(errors.sortOrder)}
-          helperText={errors.sortOrder || "Để trống để xếp cuối danh sách."}
-          disabled={busy}
-          fullWidth
-          slotProps={{ htmlInput: { inputMode: "numeric" } }}
-        />
         {meal && (
-          <FormControlLabel
-            className={styles.active}
-            label="Đang dùng"
-            control={
-              <Switch
-                checked={form.isActive}
-                onChange={event => change("isActive", event.target.checked)}
-                disabled={busy || meal.isDefault}
-              />
-            }
-          />
+          <FormControl className={styles.active} error={Boolean(errors.isActive)}>
+            <FormControlLabel
+              label="Đang dùng"
+              control={
+                <Switch
+                  checked={form.isActive}
+                  onChange={event => change("isActive", event.target.checked)}
+                  disabled={busy || meal.isDefault}
+                  slotProps={{ input: { "aria-describedby": errors.isActive ? "school-meal-active-error" : undefined } }}
+                />
+              }
+            />
+            {errors.isActive && <FormHelperText id="school-meal-active-error">{errors.isActive}</FormHelperText>}
+          </FormControl>
         )}
       </DialogContent>
       <DialogActions>
