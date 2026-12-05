@@ -217,3 +217,119 @@ test("TC19-32: menuDayWrite không gửi khối bữa rỗng", () => {
     ["MEAL_3", "LUNCH"],
   );
 });
+
+test("TC19-32b: adapter dựng ngày 3 bữa (LUNCH, AFTERNOON, MEAL_1) giữ đủ món/gia vị của MEAL_1 và đánh mã thứ tự", () => {
+  const mealsWithMeal1 = [
+    { id: "m1", code: "MEAL_1", name: "Bữa sáng", sortOrder: 1, isActive: true },
+    { id: "m2", code: "LUNCH", name: "Bữa trưa", sortOrder: 2, isActive: true },
+    { id: "m3", code: "AFTERNOON", name: "Bữa xế", sortOrder: 3, isActive: true },
+  ];
+  const weeklyMenu = {
+    ...twoMealWeeklyMenu,
+    menuDays: [
+      {
+        id: "day-meal1",
+        menuDate: "2026-11-25T00:00:00.000Z",
+        approvalStatus: "DRAFT",
+        menuDayDishes: [
+          {
+            dishId: "d-m1",
+            mealType: "MEAL_1",
+            Dish: { name: "Phở bò", category: "MAIN_DISH", categoryLabel: "Món chính" },
+            ingredients: [{ ingredientId: "ing-beef", quantityPerPortion: "90", unit: "g", ingredient: { name: "Thịt bò" } }],
+          },
+          {
+            dishId: "d-lunch",
+            mealType: "LUNCH",
+            Dish: { name: "Cơm gà", category: "MAIN_DISH", categoryLabel: "Món mặn" },
+            ingredients: [{ ingredientId: "ing-1", quantityPerPortion: "100", unit: "g", ingredient: { name: "Gà" } }],
+          },
+          {
+            dishId: "d-after",
+            mealType: "AFTERNOON",
+            Dish: { name: "Sữa chua", category: "DESSERT", categoryLabel: "Tráng miệng" },
+            ingredients: [{ ingredientId: "ing-2", quantityPerPortion: "80", unit: "g", ingredient: { name: "Sữa" } }],
+          },
+        ],
+        mealSeasonings: [
+          {
+            mealType: "MEAL_1",
+            ingredientEntryId: "entry-pepper",
+            quantityPerPortion: "1",
+            unit: "g",
+            ingredientEntry: { ingredientId: "ing-pepper", Ingredient: { name: "Tiêu" } },
+          },
+        ],
+        portionGroups: [],
+        meals: [
+          { mealType: "MEAL_1", mealName: "Bữa sáng", dishes: [], seasonings: [], portionGroups: [] },
+          { mealType: "LUNCH", mealName: "Bữa trưa", dishes: [], seasonings: [], portionGroups: [] },
+          { mealType: "AFTERNOON", mealName: "Bữa xế", dishes: [], seasonings: [], portionGroups: [] },
+        ],
+      },
+    ],
+  };
+
+  const weekDays = menuWeekMeals(weeklyMenu, mealsWithMeal1);
+  assert.deepEqual(weekDays[0].mealOrder, ["MEAL_1", "LUNCH", "AFTERNOON"]);
+  assert.equal(weekDays[0].meals.MEAL_1.dishes[0].name, "Phở bò");
+  assert.equal(weekDays[0].seasoningsByMeal.MEAL_1[0].name, "Tiêu");
+  assert.equal(weekDays[0].seasonings[0].name, "Tiêu");
+
+  const defaultDetail = adaptBackendMenuDetailToView(weeklyMenu, "day-meal1", "", mealsWithMeal1);
+  assert.equal(defaultDetail.mealType, "MEAL_1");
+  assert.equal(defaultDetail.code, "TD-20261125-01");
+  assert.equal(defaultDetail.dishes[0].name, "Phở bò");
+  assert.equal(defaultDetail.seasonings[0].name, "Tiêu");
+
+  const afternoonDetail = adaptBackendMenuDetailToView(weeklyMenu, "day-meal1", "AFTERNOON", mealsWithMeal1);
+  assert.equal(afternoonDetail.code, "TD-20261125-03");
+});
+
+test("TC19-32b: danh sách bữa rỗng không sinh mã giả và menuDayWrite gán seasonings cũ cho mã đầu", () => {
+  const emptyDayMenu = {
+    ...twoMealWeeklyMenu,
+    menuDays: [
+      {
+        id: "day-empty",
+        menuDate: "2026-11-26T00:00:00.000Z",
+        approvalStatus: "DRAFT",
+        menuDayDishes: [],
+        mealSeasonings: [],
+        portionGroups: [],
+        meals: [],
+      },
+    ],
+  };
+
+  const cards = adaptWeeklyMenuToCardList(emptyDayMenu, []);
+  assert.deepEqual(cards, []);
+
+  const weekDays = menuWeekMeals(emptyDayMenu, []);
+  assert.deepEqual(weekDays[0].mealOrder, []);
+  assert.deepEqual(weekDays[0].meals, {});
+
+  const writePayload = menuDayWrite(
+    {
+      dateISO: "2026-11-26",
+      useDishRecipes: false,
+      MEAL_1: [
+        {
+          dishId: "d-m1",
+          ingredientStandards: [{ ingredientId: "ing-1", quantityPerPortion: "100", unit: "g" }],
+        },
+      ],
+      seasonings: [
+        {
+          ingredientEntryId: "11111111-1111-1111-1111-111111111111",
+          quantityPerPortion: "2",
+          unit: "g",
+        },
+      ],
+    },
+    ["MEAL_1", "LUNCH"],
+  );
+  assert.equal(writePayload.meals.length, 1);
+  assert.equal(writePayload.meals[0].mealType, "MEAL_1");
+  assert.equal(writePayload.meals[0].seasonings.length, 1);
+});

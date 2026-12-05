@@ -14,6 +14,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { buildDailyMenuMealSections } from "../dailyMenuMeals";
+import { mealTone } from "src/utils/schoolMeals";
 import styles from "./TraceabilityMenuSidebar.module.scss";
 
 export const formatDMY = (iso) => {
@@ -45,9 +46,13 @@ export default function TraceabilityMenuSidebar({
 }) {
   const isToday = date === todayDate;
   const mealSections = buildDailyMenuMealSections(dailyMenu, schoolMeals).map(
-    (sec) => ({
+    (sec, index) => ({
       ...sec,
-      Icon: sec.mealType === "AFTERNOON" ? Sunset : Sun,
+      Icon: (schoolMeals.length
+        ? mealTone(sec.mealType, schoolMeals) === "secondary"
+        : index % 2 === 1)
+        ? Sunset
+        : Sun,
     }),
   );
 

@@ -8,7 +8,7 @@ import {
 } from "@mui/material";
 import { BarChart3, CheckCircle2, ChevronDown, GraduationCap, Info } from "lucide-react";
 import SealBadge from "src/components/SealBadge";
-import { mealLabel as resolveMealLabel, orderMealCodes } from "src/utils/schoolMeals";
+import { mealLabel as resolveMealLabel, mealTone, orderMealCodes } from "src/utils/schoolMeals";
 import ClassAllocationDetailModal from "./ClassAllocationDetailModal";
 import styles from "./AllocationDetails.module.scss";
 
@@ -26,8 +26,7 @@ export function distributionBlockMessage(mealDistribution, meals = []) {
           meals,
           mealDistribution.blockedByMealName || "",
         )
-      : mealDistribution.blockedByMealName ||
-        resolveMealLabel("LUNCH", meals);
+      : mealDistribution.blockedByMealName || "bữa trước";
     return `Cần xác nhận giao ${blockerName} trước.`;
   }
   return "";
@@ -335,7 +334,7 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
                 .reduce((sum, demand) => sum + demand.requiredPortions, 0);
 
               return (
-                <section key={type} className={styles.group} data-tone={type}>
+                <section key={type} className={styles.group} data-tone={mealTone(type, meals)}>
                   <div className={styles.groupHeading}>
                     <h2>
                       <span aria-hidden="true" />

@@ -144,7 +144,7 @@ export default function CreateMenu() {
   const gradeDropdownRef = useRef(null)
   const { meals: schoolMeals, activeMeals } = useSchoolMeals()
   const activeMealCodes = useMemo(
-    () => (activeMeals.length ? activeMeals.map((m) => m.code) : ["LUNCH", "AFTERNOON"]),
+    () => activeMeals.map((m) => m.code),
     [activeMeals],
   )
 
@@ -218,7 +218,7 @@ export default function CreateMenu() {
   const [dayModalState, setDayModalState] = useState({
     isOpen: false,
     dayData: null,
-    mealType: initialMealType || "LUNCH",
+    mealType: initialMealType || "",
     tab: "DISHES",
   })
 
@@ -263,19 +263,25 @@ export default function CreateMenu() {
         const mapped = {}
         days.forEach((day) => {
           if (day.date) {
+            const dayCodes = orderMealCodes(
+              [...activeMealCodes, ...(day.mealOrder || []), ...Object.keys(day.meals || {})],
+              schoolMeals,
+            )
             const mealDishMap = Object.fromEntries(
-              Object.entries(day.meals || {}).map(([code, m]) => [code, m?.dishes || []]),
+              dayCodes.map((code) => [code, day.meals?.[code]?.dishes || []]),
             )
             mapped[day.date] = {
               ...day,
               ...mealDishMap,
-              LUNCH: day.meals?.LUNCH?.dishes || [],
-              AFTERNOON: day.meals?.AFTERNOON?.dishes || [],
               seasonings: Array.isArray(day.seasonings) ? day.seasonings : [],
-              seasoningsByMeal: day.seasoningsByMeal || { LUNCH: [], AFTERNOON: [] },
+              seasoningsByMeal:
+                day.seasoningsByMeal ||
+                Object.fromEntries(dayCodes.map((code) => [code, []])),
               portionGroupsByMeal: day.portionGroupsByMeal || {},
               substituteDish: day.substituteDish || null,
-              substitutesByMeal: day.substitutesByMeal || { LUNCH: {}, AFTERNOON: {} },
+              substitutesByMeal:
+                day.substitutesByMeal ||
+                Object.fromEntries(dayCodes.map((code) => [code, {}])),
             }
           }
         })
@@ -283,8 +289,7 @@ export default function CreateMenu() {
         schoolDays.forEach((sd) => {
           if (!mapped[sd.dateISO]) {
             mapped[sd.dateISO] = {
-              LUNCH: [],
-              AFTERNOON: [],
+              ...Object.fromEntries(activeMealCodes.map((code) => [code, []])),
               seasonings: [],
             }
           }
@@ -378,7 +383,7 @@ export default function CreateMenu() {
   }, [currentDateVN, saving, loadingSchedule, hasUnsavedChanges])
 
   // Mở Popup Modal Chi tiết ngày (50/50)
-  const handleOpenDayModal = useCallback((dayData, mealType = "LUNCH", tab = "DISHES") => {
+  const handleOpenDayModal = useCallback((dayData, mealType = activeMealCodes[0] || "", tab = "DISHES") => {
     if (!selectedGrades.length) { showToast("Chọn khối áp dụng trước khi chọn món.", "warning"); return }
     const stored = weeklyMeals[dayData.dateISO]
     if (loadingSchedule || scheduleError || saving || dayData.isHoliday || isPastMenuDay(dayData.dateISO) || weekReadOnly || stored?.canEdit === false || stored?.approvalStatus === "APPROVED") return
@@ -388,7 +393,7 @@ export default function CreateMenu() {
       mealType,
       tab,
     })
-  }, [weeklyMeals, loadingSchedule, scheduleError, academicWeek, saving, selectedGrades])
+  }, [weeklyMeals, loadingSchedule, scheduleError, academicWeek, saving, selectedGrades, activeMealCodes])
 
   const handleCloseDayModal = useCallback(() => {
     setDayModalState((prev) => ({ ...prev, isOpen: false }))
@@ -430,14 +435,15 @@ export default function CreateMenu() {
   }, [weeklyMeals, activeMealCodes, schoolMeals])
 
 
-  // Ngày học chưa đủ 2 bữa -> chưa được gửi duyệt
+  // Ngày học chưa đủ các bữa -> chưa được gửi duyệt
   const missingDayLabels = useMemo(() => schoolDays
     .filter((sd) => {
       if (sd.isHoliday) return false
       const dayData = weeklyMeals[sd.dateISO] || {}
-      return !(dayData.LUNCH?.length > 0 && dayData.AFTERNOON?.length > 0)
+      if (!activeMealCodes.length) return true
+      return activeMealCodes.some((code) => !(dayData[code]?.length > 0))
     })
-    .map((sd) => sd.dayLabel), [schoolDays, weeklyMeals])
+    .map((sd) => sd.dayLabel), [schoolDays, weeklyMeals, activeMealCodes])
   const missingDaysMessage = missingDayLabels.length
     ? `Chưa đủ thực đơn. Còn thiếu: ${missingDayLabels.join(", ")}.`
     : ""
@@ -484,10 +490,8 @@ export default function CreateMenu() {
       try {
         const prevScheduleRes = await loadGradeAuthoringWeek(prevMondayISO, selectedGrades)
         const days = prevScheduleRes?.data?.days || []
-        const hasAnyDishes = days.some(
-          (d) =>
-            (d.meals?.LUNCH?.dishes?.length || 0) > 0 ||
-            (d.meals?.AFTERNOON?.dishes?.length || 0) > 0
+        const hasAnyDishes = days.some((d) =>
+          Object.values(d.meals || {}).some((meal) => (meal?.dishes?.length || 0) > 0),
         )
         if (hasAnyDishes) {
           sourceDays = days
@@ -569,15 +573,15 @@ export default function CreateMenu() {
         newWeeklyMeals[sd.dateISO] = {
           ...weeklyMeals[sd.dateISO],
           ...mealDishMap,
-          LUNCH: mealDishMap.LUNCH || [],
-          AFTERNOON: mealDishMap.AFTERNOON || [],
           mealOrder: srcMealCodes,
           seasonings,
           seasoningsByMeal,
           portionGroupsByMeal: Object.fromEntries(Object.entries(srcDay.portionGroupsByMeal || {}).map(([mealType, groups]) => [mealType, groups.map(({ id, ...group }) => group)])),
           persistedMeals: undefined,
           useDishRecipes: true,
-          substitutesByMeal: srcDay.substitutesByMeal || { LUNCH: {}, AFTERNOON: {} },
+          substitutesByMeal:
+            srcDay.substitutesByMeal ||
+            Object.fromEntries(srcMealCodes.map((code) => [code, {}])),
           substituteDish: srcDay.substituteDish || null,
         }
 

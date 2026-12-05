@@ -6,9 +6,9 @@ import styles from "./KitchenMenuDishCard.module.scss"
 // Dòng món dùng chung giao diện với màn Danh sách thực đơn của nhân viên dinh dưỡng
 import nv from "src/pages/SCHOOL/MenuPlanning/component/MenuListWeeklyVerticalView.module.scss"
 
-export default function KitchenMenuDishCard({ dish, mealType = "LUNCH" }) {
+export default function KitchenMenuDishCard({ dish, tone = "primary" }) {
   const navigate = useNavigate()
-  const isLunch = mealType === "LUNCH"
+  const isLunch = tone !== "secondary"
   const clickable = Boolean(dish.isBatchCreated && dish.batchId)
 
   const handleAction = () => {

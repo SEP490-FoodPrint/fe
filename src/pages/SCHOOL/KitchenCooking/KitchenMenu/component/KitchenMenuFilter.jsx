@@ -1,6 +1,7 @@
 import React from "react"
 import { Search, RotateCcw, Utensils, Coffee, Layers } from "lucide-react"
 import { TextField, InputAdornment, IconButton, Tooltip } from "@mui/material"
+import { mealTone } from "src/utils/schoolMeals"
 import styles from "./KitchenMenuFilter.module.scss"
 
 export default function KitchenMenuFilter({
@@ -8,6 +9,7 @@ export default function KitchenMenuFilter({
   onSearchChange,
   mealTypeFilter,
   onMealTypeChange,
+  mealOptions = [],
   onReset,
   totalDishesCount = 0,
 }) {
@@ -35,7 +37,7 @@ export default function KitchenMenuFilter({
         />
       </div>
 
-      {/* 2. Lọc theo ca ăn (Segmented buttons - chuẩn 100% trường MealType DB) */}
+      {/* 2. Lọc theo ca ăn */}
       <div className={styles.segmentedGroup}>
         <button
           type="button"
@@ -48,27 +50,22 @@ export default function KitchenMenuFilter({
           <span>Tất cả</span>
         </button>
 
-        <button
-          type="button"
-          className={`${styles.segmentBtn} ${
-            mealTypeFilter === "LUNCH" ? styles.segmentActive : ""
-          }`}
-          onClick={() => onMealTypeChange("LUNCH")}
-        >
-          <Utensils size={14} />
-          <span>Bữa trưa</span>
-        </button>
-
-        <button
-          type="button"
-          className={`${styles.segmentBtn} ${
-            mealTypeFilter === "AFTERNOON" ? styles.segmentActive : ""
-          }`}
-          onClick={() => onMealTypeChange("AFTERNOON")}
-        >
-          <Coffee size={14} />
-          <span>Bữa xế</span>
-        </button>
+        {mealOptions.map((option) => {
+          const Icon = mealTone(option.code, mealOptions) === "secondary" ? Coffee : Utensils
+          return (
+            <button
+              key={option.code}
+              type="button"
+              className={`${styles.segmentBtn} ${
+                mealTypeFilter === option.code ? styles.segmentActive : ""
+              }`}
+              onClick={() => onMealTypeChange(option.code)}
+            >
+              <Icon size={14} />
+              <span>{option.label}</span>
+            </button>
+          )
+        })}
       </div>
 
       {/* 3. Reset & Tổng số món */}

@@ -18,7 +18,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { batchDisplayName } from "../batchLabel";
-import { mealLabel } from "src/utils/schoolMeals";
+import { mealLabel, mealTone } from "src/utils/schoolMeals";
 import styles from "./CreateBatchDetailModal.module.scss";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -72,7 +72,7 @@ export default function CreateBatchDetailModal({
 }) {
   const current = item || batch || dish;
   const mealCode = String(current?.mealType || "").toUpperCase();
-  const isAfternoon = mealCode === "AFTERNOON";
+  const isAfternoon = mealTone(mealCode, meals) === "secondary";
   const currentMealLabel = mealLabel(mealCode, meals, current?.mealName);
   const portions = Number(current?.portionStandard ?? current?.plannedPortions ?? current?.portions ?? 0);
   const isCreated = Boolean(current?.isBatchCreated || current?.batchCode || current?.code || current?.status);

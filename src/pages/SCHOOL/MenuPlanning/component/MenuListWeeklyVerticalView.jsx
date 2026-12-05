@@ -88,11 +88,10 @@ export default function MenuListWeeklyVerticalView({
   }
 
   const displayMealCodes = useMemo(() => {
-    const codes = orderMealCodes(
+    return orderMealCodes(
       [...activeMeals.map((m) => m.code), ...allMenus.map((m) => m.mealType)],
       schoolMeals,
     )
-    return codes.length ? codes : ["LUNCH", "AFTERNOON"]
   }, [activeMeals, allMenus, schoolMeals])
 
   // Đánh giá dữ liệu & tiến độ nhập liệu của từng ngày
@@ -104,8 +103,7 @@ export default function MenuListWeeklyVerticalView({
         map[sd.dayOfWeek] = {
           isHoliday: true,
           holidayReason: sd.holidayReason,
-          hasLunch: false,
-          hasAfternoon: false,
+          hasAllMeals: false,
           mealsByCode: {},
           progress: {
             type: "HOLIDAY",
@@ -123,16 +121,24 @@ export default function MenuListWeeklyVerticalView({
         (m) => m.rawDate === sd.dateISO || m.date === sd.dateVN
       )
       const savedDayMenus = allMenus.filter(m => m.rawDate === sd.dateISO || m.date === sd.dateVN)
-      const hasLunch = savedDayMenus.some(m => m.mealType === "LUNCH" && m.dishes?.length)
-      const hasAfternoon = savedDayMenus.some(m => m.mealType === "AFTERNOON" && m.dishes?.length)
+      const requiredCodes = activeMeals.length
+        ? activeMeals.map((m) => m.code)
+        : displayMealCodes
+      const missingMeals = requiredCodes.filter(
+        (code) => !savedDayMenus.some((m) => m.mealType === code && m.dishes?.length),
+      )
       const hasAnySavedDish = savedDayMenus.some(m => m.dishes?.length)
+      const hasAllMeals = requiredCodes.length > 0 && missingMeals.length === 0
 
       let progress
       if (!hasAnySavedDish) {
         // Chưa có món: không hiện nhãn ở thứ đó
         progress = null
-      } else if (!hasLunch || !hasAfternoon) {
-        progress = { type: hasLunch ? "PARTIAL_AFTERNOON" : "PARTIAL_LUNCH", label: hasLunch ? "Thiếu bữa xế" : "Thiếu bữa trưa", badgeClass: styles.badgePartial, IconComponent: AlertCircle }
+      } else if (!hasAllMeals) {
+        const missingLabel = missingMeals.length === 1
+          ? `Thiếu ${mealLabel(missingMeals[0], schoolMeals).toLowerCase()}`
+          : `Thiếu ${missingMeals.length} bữa`
+        progress = { type: "PARTIAL", label: missingLabel, badgeClass: styles.badgePartial, IconComponent: AlertCircle }
       } else {
         // Mỗi thứ chỉ báo đủ/thiếu bữa; trạng thái duyệt là của cả tuần, không hiện theo ngày.
         progress = { type: "COMPLETED", label: "Đủ bữa", badgeClass: styles.badgeCompleted, IconComponent: CheckCircle2 }
@@ -150,8 +156,7 @@ export default function MenuListWeeklyVerticalView({
       })
 
       map[sd.dayOfWeek] = {
-        hasLunch,
-        hasAfternoon,
+        hasAllMeals,
         mealsByCode,
         seasonings: [...new Set(dayMenus.flatMap(menu => menu.seasonings || [])
           .map(item => typeof item === "string" ? item : item.name).filter(Boolean))],
@@ -160,7 +165,7 @@ export default function MenuListWeeklyVerticalView({
       }
     })
     return map
-  }, [schoolDays, menus, allMenus, displayMealCodes])
+  }, [schoolDays, menus, allMenus, displayMealCodes, activeMeals, schoolMeals])
 
   // Thống kê tiến độ nhập liệu của tuần (bỏ qua ngày nghỉ BGH)
   const weekProgressStats = useMemo(() => {
@@ -170,7 +175,7 @@ export default function MenuListWeeklyVerticalView({
       if (sd.isHoliday) return
       totalSchoolDays += 1
       const dayData = dayEvaluations[sd.dayOfWeek]
-      if (dayData && dayData.hasLunch && dayData.hasAfternoon) {
+      if (dayData && dayData.hasAllMeals) {
         completedDays += 1
       }
     })
@@ -423,29 +428,29 @@ export default function MenuListWeeklyVerticalView({
                     <div className={styles.dayMealsBody}>
                       {displayMealCodes
                         .filter((mealCode) => mealTypeFilter === "all" || mealTypeFilter === mealCode)
-                        .map((mealCode) => {
+                        .map((mealCode, mealIdx) => {
                           const mealEntry = mealsByCode[mealCode] || { menu: null, dishes: [], hasDishes: false }
                           const resolvedMenu = mealEntry.menu
                           const mealDishes = mealEntry.dishes || []
                           const hasMealDishes = mealEntry.hasDishes
                           const canEditMeal = canEditWeeklyMenu && Boolean(resolvedMenu) && resolvedMenu.status !== "APPROVED"
-                          const isLunch = mealCode === "LUNCH"
-                          const MealIcon = isLunch ? Utensils : Coffee
+                          const isPrimaryTone = mealIdx % 2 === 0
+                          const MealIcon = isPrimaryTone ? Utensils : Coffee
                           const label = mealLabel(mealCode, schoolMeals, resolvedMenu?.mealName)
 
                           return (
                             <div key={mealCode} className={styles.mealBlock}>
-                              <div className={isLunch ? styles.lunchBanner : styles.afternoonBanner}>
+                              <div className={isPrimaryTone ? styles.lunchBanner : styles.afternoonBanner}>
                                 <div className={styles.bannerLeft}>
-                                  <MealIcon size={13} className={isLunch ? styles.lunchIcon : styles.afternoonIcon} />
-                                  <span className={isLunch ? styles.lunchTitle : styles.afternoonTitle}>{label}</span>
+                                  <MealIcon size={13} className={isPrimaryTone ? styles.lunchIcon : styles.afternoonIcon} />
+                                  <span className={isPrimaryTone ? styles.lunchTitle : styles.afternoonTitle}>{label}</span>
                                 </div>
 
                                 <div className={styles.bannerActions}>
                                   {hasMealDishes && resolvedMenu && (
                                     <button
                                       type="button"
-                                      className={`${styles.mealIconBtn} ${isLunch ? styles.lunchIconBtn : styles.afternoonIconBtn}`}
+                                      className={`${styles.mealIconBtn} ${isPrimaryTone ? styles.lunchIconBtn : styles.afternoonIconBtn}`}
                                       onClick={() => onViewDetail(resolvedMenu)}
                                       title={`Xem chi tiết ${label.toLowerCase()}`}
                                       aria-label={`Xem chi tiết ${label.toLowerCase()}`}
@@ -456,7 +461,7 @@ export default function MenuListWeeklyVerticalView({
                                   {canEditMeal && (
                                     <button
                                       type="button"
-                                      className={`${styles.mealIconBtn} ${isLunch ? styles.lunchEditBtn : styles.afternoonEditBtn} ${progress?.type === "REVISION_REQUIRED"
+                                      className={`${styles.mealIconBtn} ${isPrimaryTone ? styles.lunchEditBtn : styles.afternoonEditBtn} ${progress?.type === "REVISION_REQUIRED"
                                         ? styles.revisionEditBtn
                                         : ""
                                         }`}
@@ -475,7 +480,7 @@ export default function MenuListWeeklyVerticalView({
                               </div>
 
                               {hasMealDishes ? (
-                                <div className={isLunch ? styles.dishesListLunch : styles.dishesListAfternoon}>
+                                <div className={isPrimaryTone ? styles.dishesListLunch : styles.dishesListAfternoon}>
                                   {mealDishes.map((dish) => {
                                     const dishKey = dish.id || dish.dishId
                                     const substitutes = dish.substituteDishes || []
@@ -483,13 +488,13 @@ export default function MenuListWeeklyVerticalView({
                                     return (
                                       <div
                                         key={dishKey || dish.name}
-                                        className={isLunch ? styles.lunchDishRow : styles.afternoonDishRow}
+                                        className={isPrimaryTone ? styles.lunchDishRow : styles.afternoonDishRow}
                                         onClick={() => resolvedMenu && onViewDetail(resolvedMenu)}
                                         title={`Món: ${dish.name} (${label}) — Bấm xem chi tiết`}
                                       >
                                         <div className={styles.dishCol}>
                                           <div className={styles.dishLeftWrap}>
-                                            <span className={isLunch ? styles.dishDotLunch : styles.dishDotAfternoon} />
+                                            <span className={isPrimaryTone ? styles.dishDotLunch : styles.dishDotAfternoon} />
                                             <span className={styles.dishName}>
                                               {dish.name}
                                             </span>
@@ -510,7 +515,7 @@ export default function MenuListWeeklyVerticalView({
                                   })}
                                 </div>
                               ) : (
-                                <div className={isLunch ? styles.emptySingleMealBox : styles.emptySingleMealBoxSm}>
+                                <div className={isPrimaryTone ? styles.emptySingleMealBox : styles.emptySingleMealBoxSm}>
                                   <span className={styles.emptyMealText}>Chưa có {label.toLowerCase()}</span>
                                 </div>
                               )}

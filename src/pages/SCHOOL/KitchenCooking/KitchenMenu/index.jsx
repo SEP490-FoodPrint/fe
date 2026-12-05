@@ -145,8 +145,7 @@ export default function KitchenMenu() {
       [...activeMeals.map((meal) => meal.code), ...codesFromSchedules],
       meals,
     )
-    const finalCodes = ordered.length > 0 ? ordered : ["LUNCH", "AFTERNOON"]
-    return finalCodes.map((code) => ({
+    return ordered.map((code) => ({
       code,
       label: mealLabel(code, meals),
     }))

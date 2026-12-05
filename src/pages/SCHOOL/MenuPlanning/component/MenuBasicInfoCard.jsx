@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useRef } from "react";
 import { TextField } from "@mui/material";
 import styles from "./MenuBasicInfoCard.module.scss";
 import MenuService from "src/services/MenuService";
-import { mealLabel } from "src/utils/schoolMeals";
+import { activeSchoolMeals, mealLabel } from "src/utils/schoolMeals";
 import {
   getSchoolWeekScheduleFromDate,
   parseDateVNToISO,
@@ -15,26 +15,22 @@ export default function MenuBasicInfoCard({
   readOnly = false,
   schoolMeals = [],
 }) {
-  const [mealTimes, setMealTimes] = useState({ lunch: null, afternoon: null });
+  const [contextMeals, setContextMeals] = useState([]);
   const [weekSchedule, setWeekSchedule] = useState(null);
   const [loadingSchedule, setLoadingSchedule] = useState(false);
   const [weekendWarning, setWeekendWarning] = useState(false);
   const dateInputRef = useRef(null);
 
-  // Tải cấu hình giờ ăn từ trường
+  // Tải cấu hình bữa ăn từ trường
   useEffect(() => {
     let active = true;
     MenuService.getContext()
       .then((school) => {
         if (!active) return;
-        setMealTimes({
-          lunch: school?.lunchTime || school?.lunch_time || null,
-          afternoon:
-            school?.afternoonMealTime || school?.afternoon_meal_time || null,
-        });
+        setContextMeals(Array.isArray(school?.meals) ? school.meals : []);
       })
       .catch(() => {
-        if (active) setMealTimes({ lunch: null, afternoon: null });
+        if (active) setContextMeals([]);
       });
 
     return () => {
@@ -42,9 +38,11 @@ export default function MenuBasicInfoCard({
     };
   }, []);
 
-  const formatTime = (value) => (value ? String(value).slice(0, 5) : null);
-  const lunchTime = formatTime(mealTimes.lunch);
-  const afternoonTime = formatTime(mealTimes.afternoon);
+  const formatTime = (value) => (value ? String(value).slice(0, 5) : "");
+  const mealOptions = useMemo(() => {
+    const source = contextMeals.length ? contextMeals : schoolMeals;
+    return activeSchoolMeals(source);
+  }, [contextMeals, schoolMeals]);
 
   // Tính toán T2-T6, Tuần tức thời theo ngày hiện tại của form
   const weekInfo = useMemo(() => {
@@ -288,12 +286,19 @@ export default function MenuBasicInfoCard({
               disabled={readOnly}
               onChange={(e) => onChangeField("mealType", e.target.value)}
             >
-              <option value="LUNCH">
-                Bữa trưa{lunchTime ? ` (${lunchTime})` : ""}
-              </option>
-              <option value="AFTERNOON">
-                Bữa xế{afternoonTime ? ` (${afternoonTime})` : ""}
-              </option>
+              {mealOptions.length === 0 ? (
+                <option value="">Chưa cấu hình bữa ăn</option>
+              ) : (
+                mealOptions.map((meal) => {
+                  const startTime = formatTime(meal.servingStart);
+                  return (
+                    <option key={meal.code} value={meal.code}>
+                      {meal.name || meal.code}
+                      {startTime ? ` (${startTime})` : ""}
+                    </option>
+                  );
+                })
+              )}
             </select>
             <span
               className={`material-symbols-outlined ${styles.selectChevron}`}
