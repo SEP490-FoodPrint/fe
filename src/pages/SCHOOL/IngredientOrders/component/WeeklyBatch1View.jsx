@@ -20,8 +20,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  CopyCheck,
-  Save,
   Send,
   Store,
   Truck,
@@ -39,7 +37,9 @@ import SupplyWeekService, {
 } from "src/services/SupplyWeekService"
 import styles from "./WeeklyBatch1View.module.scss"
 
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+/** Trùng thông báo backend khi Ban Giám hiệu chưa đặt mốc nhận hàng Đợt 1. */
+const RECEIPT_TIME_MISSING =
+  'Ban Giám hiệu chưa cấu hình mốc "Nhận đơn hàng đợt 1" ở màn Khung giờ vận hành. Nhờ Ban Giám hiệu cấu hình rồi tạo yêu cầu tuần.'
 const PAST_REASON = "Đã qua hoặc là hôm nay"
 
 const WEEKDAYS = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"]
@@ -174,40 +174,8 @@ SupplierDemandTable.propTypes = {
   dates: PropTypes.arrayOf(PropTypes.string).isRequired,
 }
 
-/** Một yêu cầu tuần đã tạo: giờ giao từng ngày sửa được tới trước ngày giao. */
-function CreatedWeek({ week, onUpdated }) {
-  const [times, setTimes] = useState({})
-  const [saving, setSaving] = useState("")
-
-  useEffect(() => {
-    setTimes(Object.fromEntries(week.days.map(day => [day.date, day.deliveryTime])))
-  }, [week])
-
-  const saveDay = async day => {
-    const deliveryTime = times[day.date]
-    if (!TIME_PATTERN.test(deliveryTime || "")) {
-      notice({ msg: "Giờ giao không hợp lệ.", isSuccess: false })
-      return
-    }
-    if (
-      day.status !== "SENT" &&
-      !window.confirm(
-        "Nhà cung cấp đã tiếp nhận ngày này. Đổi giờ giao sẽ hủy phiếu giao đang chuẩn bị và nhà cung cấp phải tiếp nhận lại. Tiếp tục?",
-      )
-    )
-      return
-    setSaving(day.date)
-    try {
-      const updated = await SupplyWeekService.updateDay(week.id, day.date, { deliveryTime })
-      notice({ msg: `Đã đổi giờ giao ${fullDay(day.date)}.`, isSuccess: true })
-      onUpdated(updated)
-    } catch (error) {
-      notice({ msg: errorMessage(error, "Không đổi được giờ giao."), isSuccess: false })
-    } finally {
-      setSaving("")
-    }
-  }
-
+/** Một yêu cầu tuần đã tạo: mọi ngày giao theo giờ chung (mốc "Nhận đơn hàng Đợt 1" của Ban Giám hiệu lúc tạo). */
+function CreatedWeek({ week }) {
   return (
     <section className={styles.weekCard}>
       <header className={styles.weekCardHead}>
@@ -246,49 +214,20 @@ function CreatedWeek({ week, onUpdated }) {
               <TableHead>
                 <TableRow>
                   <TableCell>Ngày giao</TableCell>
-                  <TableCell>Giờ giao</TableCell>
+                  <TableCell>Hạn giao</TableCell>
                   <TableCell>Trạng thái</TableCell>
                   <TableCell>Phiếu giao</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {week.days.map(day => {
-                  const changed = times[day.date] && times[day.date] !== day.deliveryTime
                   return (
                     <TableRow key={day.date} hover>
                       <TableCell>
                         <DayCell iso={day.date} />
                       </TableCell>
                       <TableCell>
-                        {day.editable ? (
-                          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                            <TextField
-                              type="time"
-                              size="small"
-                              value={times[day.date] || ""}
-                              onChange={e => setTimes(prev => ({ ...prev, [day.date]: e.target.value }))}
-                              sx={{ width: 120 }}
-                              slotProps={{ htmlInput: { "aria-label": `Giờ giao ${fullDay(day.date)}` } }}
-                            />
-                            {changed && (
-                              <Tooltip title="Lưu giờ giao">
-                                <span>
-                                  <IconButton
-                                    size="small"
-                                    color="primary"
-                                    disabled={saving === day.date}
-                                    onClick={() => saveDay(day)}
-                                    aria-label="Lưu giờ giao"
-                                  >
-                                    {saving === day.date ? <CircularProgress size={16} /> : <Save size={16} />}
-                                  </IconButton>
-                                </span>
-                              </Tooltip>
-                            )}
-                          </Box>
-                        ) : (
-                          <span className={lt.num}>{day.deliveryTime}</span>
-                        )}
+                        <span className={lt.num}>{day.deliveryTime}</span>
                       </TableCell>
                       <TableCell>{fullLabel(day.statusLabel)}</TableCell>
                       <TableCell className={day.delivery ? "" : lt.muted}>
@@ -338,7 +277,6 @@ function CreatedWeek({ week, onUpdated }) {
 
 CreatedWeek.propTypes = {
   week: PropTypes.object.isRequired,
-  onUpdated: PropTypes.func.isRequired,
 }
 
 export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCreated }) {
@@ -347,7 +285,6 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
   const [demand, setDemand] = useState(null)
   const [demandError, setDemandError] = useState("")
   const [loading, setLoading] = useState(false)
-  const [times, setTimes] = useState({})
   const [note, setNote] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
@@ -362,7 +299,6 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
         try {
           const result = await SupplyWeekService.demand(weekStart)
           setDemand(result)
-          setTimes(Object.fromEntries((result?.days || []).map(day => [day.date, result.defaultDeliveryTime])))
         } catch (error) {
           setDemandError(errorMessage(error, "Không tính được nhu cầu Đợt 1 của tuần."))
         }
@@ -392,19 +328,15 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
     return { days: dates.length, suppliers: demand.suppliers?.length || 0, ingredients, portions }
   }, [demand, dates])
 
-  const applyFirstTimeToAll = () => {
-    const first = times[dates[0]]
-    if (!TIME_PATTERN.test(first || "")) return
-    setTimes(Object.fromEntries(dates.map(date => [date, first])))
-  }
+  // Giờ giao chung cả tuần = mốc "Nhận đơn hàng Đợt 1" của Ban Giám hiệu; chưa cấu hình thì không tạo được.
+  const deliveryTime = demand?.deliveryTime || ""
 
   const handleCreate = async () => {
-    const days = dates.map(date => ({ date, deliveryTime: times[date] }))
-    const invalid = days.find(day => !TIME_PATTERN.test(day.deliveryTime || ""))
-    if (invalid) {
-      notice({ msg: `Nhập giờ giao cho ${fullDay(invalid.date)}.`, isSuccess: false })
+    if (!deliveryTime) {
+      notice({ msg: RECEIPT_TIME_MISSING, isSuccess: false })
       return
     }
+    const days = dates.map(date => ({ date }))
     setSubmitting(true)
     try {
       await SupplyWeekService.create({ weekStart, days, note })
@@ -419,20 +351,14 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
     }
   }
 
-  const replaceWeek = updated => {
-    setWeeks(prev => prev.map(week => (week.id === updated.id ? updated : week)))
-    onCreated?.()
-  }
-
   const canCreate = !weeks.length && demand && dates.length > 0 && demand.suppliers.length > 0
-  const sameTimeForAll = dates.length > 1 && dates.every(date => times[date] === times[dates[0]])
 
   const submitButton = (
     <Button
       variant="contained"
       disableElevation
       startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : <Send size={16} />}
-      disabled={submitting}
+      disabled={submitting || !deliveryTime}
       onClick={handleCreate}
     >
       {submitting ? "Đang gửi..." : "Tạo và gửi cho nhà cung cấp"}
@@ -497,7 +423,7 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
             tiếp nhận sẽ chờ nhà cung cấp tiếp nhận lại.
           </Alert>
           {weeks.map(week => (
-            <CreatedWeek key={week.id} week={week} onUpdated={replaceWeek} />
+            <CreatedWeek key={week.id} week={week} />
           ))}
         </>
       ) : demandError ? (
@@ -538,27 +464,25 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
               </Alert>
             )}
 
-            <Section
-              title="1. Giờ giao và số suất từng ngày"
-              extra={
-                dates.length > 1 && (
-                  <Button
-                    size="small"
-                    startIcon={<CopyCheck size={16} />}
-                    onClick={applyFirstTimeToAll}
-                    disabled={sameTimeForAll}
-                  >
-                    Dùng giờ của {dayParts(dates[0]).weekday} cho cả tuần
-                  </Button>
-                )
-              }
-            >
+            {deliveryTime ? (
+              <Alert severity="info" variant="outlined" icon={<Clock size={18} />} className={styles.notice}>
+                Hạn giao mọi ngày trong tuần: <strong>{deliveryTime}</strong>, theo mốc &quot;Nhận đơn hàng Đợt 1&quot;
+                Ban Giám hiệu đặt ở màn Khung giờ vận hành. Nhà cung cấp giao đúng hoặc sớm hơn; quá hạn trường không nhận
+                hàng.
+              </Alert>
+            ) : (
+              <Alert severity="warning" variant="outlined" className={styles.notice}>
+                {RECEIPT_TIME_MISSING}
+              </Alert>
+            )}
+
+            <Section title="1. Số suất từng ngày">
               <div className={lt.tableWrap}>
                 <Table size="small" className={lt.dataTable}>
                   <TableHead>
                     <TableRow>
                       <TableCell>Ngày giao</TableCell>
-                      <TableCell>Giờ giao</TableCell>
+                      <TableCell>Hạn giao</TableCell>
                       <TableCell align="right">Số suất Đợt 1</TableCell>
                       <TableCell>Chia theo khối (một nửa số suất đăng ký, làm tròn xuống)</TableCell>
                     </TableRow>
@@ -570,17 +494,7 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
                           <DayCell iso={day.date} />
                         </TableCell>
                         <TableCell>
-                          <TextField
-                            type="time"
-                            size="small"
-                            value={times[day.date] || ""}
-                            onChange={e => setTimes(prev => ({ ...prev, [day.date]: e.target.value }))}
-                            sx={{ width: 130 }}
-                            slotProps={{
-                              input: { startAdornment: <Clock size={15} className={styles.timeIcon} /> },
-                              htmlInput: { "aria-label": `Giờ giao ${fullDay(day.date)}` },
-                            }}
-                          />
+                          <span className={lt.num}>{deliveryTime || "Chưa có"}</span>
                         </TableCell>
                         <TableCell align="right" className={`${lt.num} ${styles.totalCell}`}>
                           {day.grades.reduce((sum, grade) => sum + grade.batch1Portions, 0).toLocaleString("vi-VN")}
