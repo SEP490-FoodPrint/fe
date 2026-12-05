@@ -20,7 +20,7 @@ const STATUS_CLASS = {
  * Dải tiến độ chế biến hôm nay của mọi khối, theo từng bữa, kèm cảnh báo theo giờ ăn.
  * Bấm chip để chuyển bảng sang đúng khối và bữa.
  */
-export default function KitchenProgressStrip({ progress, mealTimes, meals = [], selectedMeal, onlyCurrent = false, alertsOnly = false, activeMenuId, onPick, now: fixedNow }) {
+export default function KitchenProgressStrip({ progress, scheduledMeals = [], meals = [], selectedMeal, onlyCurrent = false, alertsOnly = false, activeMenuId, onPick, now: fixedNow }) {
   const [tick, setTick] = useState(() => Date.now());
   useEffect(() => {
     if (fixedNow !== undefined) return undefined;
@@ -30,7 +30,7 @@ export default function KitchenProgressStrip({ progress, mealTimes, meals = [], 
   const now = fixedNow ?? tick;
   const menus = progress?.menus || [];
   if (!menus.some((menu) => menu.meals?.length)) return null;
-  const alerts = kitchenProgressAlerts(progress, mealTimes, now, meals);
+  const alerts = kitchenProgressAlerts(progress, scheduledMeals, now, meals);
   // Chỉ hiện cảnh báo theo giờ ăn; không còn các ô chọn khối.
   if (alertsOnly && !alerts.length) return null;
 
@@ -41,8 +41,8 @@ export default function KitchenProgressStrip({ progress, mealTimes, meals = [], 
   const mealRows = mealCodes.map((code) => ({
     type: code,
     key: code,
-    label: mealLabel(code, meals),
-    timeKey: code === "LUNCH" ? "lunch" : code === "AFTERNOON" ? "afternoon" : null,
+    label: mealLabel(code, scheduledMeals, mealLabel(code, meals)),
+    time: scheduledMeals.find((meal) => meal.code === code)?.servingStart,
   }));
 
   return (
@@ -69,7 +69,7 @@ export default function KitchenProgressStrip({ progress, mealTimes, meals = [], 
           <div key={meal.type} className={`${styles.row} ${current ? styles.rowCurrent : styles.rowCompact}`}>
             <span className={styles.rowTitle}>
               {meal.label}
-              {meal.timeKey && mealTimes?.[meal.timeKey] ? ` · ${mealTimes[meal.timeKey]}` : ""}
+              {meal.time ? ` · ${meal.time}` : ""}
             </span>
             <div className={styles.chips}>
               {entries.map(({ menu, meal: item }) => {
@@ -103,7 +103,7 @@ export default function KitchenProgressStrip({ progress, mealTimes, meals = [], 
 
 KitchenProgressStrip.propTypes = {
   progress: PropTypes.object,
-  mealTimes: PropTypes.object,
+  scheduledMeals: PropTypes.arrayOf(PropTypes.object),
   meals: PropTypes.arrayOf(PropTypes.object),
   selectedMeal: PropTypes.string,
   onlyCurrent: PropTypes.bool,

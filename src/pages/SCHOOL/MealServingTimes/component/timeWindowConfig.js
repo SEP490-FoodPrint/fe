@@ -1,7 +1,7 @@
 // Logic thuần của trang "Khung giờ vận hành": dựng form từ GET /school-time-windows/me,
 // kiểm tra trùng quy tắc backend và dựng body cho PUT. Không import React/MUI để test bằng node --test.
 
-/** Tám quy trình theo đúng thứ tự backend trả về và yêu cầu khi lưu. */
+/** Sáu quy trình theo đúng thứ tự backend trả về và yêu cầu khi lưu. */
 export const SCHOOL_PROCESSES = [
   "MENU_SUBMISSION",
   "SUPPLY_REQUEST_BATCH_1",
@@ -9,8 +9,6 @@ export const SCHOOL_PROCESSES = [
   "MEAL_ATTENDANCE",
   "SUPPLY_REQUEST_BATCH_2",
   "DELIVERY_RECEIPT_BATCH_2",
-  "LUNCH",
-  "AFTERNOON_MEAL",
 ]
 
 /** Chỉ mốc nộp thực đơn có thứ trong tuần; các mốc khác là giờ hằng ngày. */
@@ -24,8 +22,6 @@ export const PROCESS_LABELS = {
   MEAL_ATTENDANCE: "Điểm danh",
   SUPPLY_REQUEST_BATCH_2: "Tạo yêu cầu nhập hàng đợt 2",
   DELIVERY_RECEIPT_BATCH_2: "Nhận đơn hàng đợt 2",
-  LUNCH: "Ăn trưa",
-  AFTERNOON_MEAL: "Ăn bữa xế",
 }
 
 export const DAY_OF_WEEK_OPTIONS = [
@@ -53,7 +49,6 @@ export const SECTION_PROCESSES = {
     "DELIVERY_RECEIPT_BATCH_2",
   ],
   attendance: ["MEAL_ATTENDANCE"],
-  meals: ["LUNCH", "AFTERNOON_MEAL"],
 }
 
 export const MESSAGES = {
@@ -62,7 +57,6 @@ export const MESSAGES = {
   menuNeedsTime: "Chọn giờ đi kèm thứ đã chọn, hoặc bỏ trống cả hai",
   menuNeedsDay: "Chọn thứ đi kèm giờ đã nhập, hoặc bỏ trống cả hai",
   menuLock: "Hạn nộp phải trước giờ khoá thực đơn (23:59 Chủ nhật)",
-  mealOrder: "Giờ ăn bữa xế phải sau giờ ăn trưa",
   shelfDays: `Nhập số nguyên từ ${MIN_SHELF_DAYS} đến ${MAX_SHELF_DAYS}, hoặc để trống để dùng mặc định ${DEFAULT_SHELF_DAYS} ngày`,
 }
 
@@ -132,18 +126,13 @@ export function validateForm(form) {
   else if (!day && menuTime) errors[dayKey] = MESSAGES.menuNeedsDay
   else if (day === "7" && menuTime === "23:59") errors[menuTimeKey] = MESSAGES.menuLock
 
-  const lunch = text(windowOf("LUNCH").time)
-  const afternoon = text(windowOf("AFTERNOON_MEAL").time)
-  if (isValidTime(lunch) && isValidTime(afternoon) && lunch >= afternoon)
-    errors[fieldKey("AFTERNOON_MEAL", "time")] = MESSAGES.mealOrder
-
   const shelfDays = text(form?.[SHELF_DAYS_FIELD])
   if (shelfDays && !isValidShelfDays(shelfDays)) errors[SHELF_DAYS_FIELD] = MESSAGES.shelfDays
 
   return errors
 }
 
-/** Body cho PUT /school-time-windows/me: đủ 8 quy trình đúng thứ tự, ô trống gửi null. */
+/** Body cho PUT /school-time-windows/me: đủ 6 quy trình đúng thứ tự, ô trống gửi null. */
 export function buildPayload(form) {
   const windows = SCHOOL_PROCESSES.map(process => {
     const item = form?.windows?.[process] || {}
@@ -183,7 +172,7 @@ export function shelfDaysStatus(form, saved) {
   return text(saved?.[SHELF_DAYS_FIELD]) ? "saved" : "empty"
 }
 
-/** Chuyển `error.fields` ([{ field: "windows.6.time", message }]) của lỗi 400 thành lỗi tại ô của form. */
+/** Chuyển `error.fields` của lỗi 400 thành lỗi tại ô của form. */
 export function serverFieldErrors(fields) {
   const errors = {}
   for (const item of Array.isArray(fields) ? fields : []) {

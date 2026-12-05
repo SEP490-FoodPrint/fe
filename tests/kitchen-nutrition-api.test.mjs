@@ -877,6 +877,7 @@ test("weekend locks same-day kitchen actions on the cooking board", async () => 
   const { default: Board } = await server.ssrLoadModule("/src/pages/SCHOOL/KitchenCooking/CreateBatch/component/CreateBatchKanban.jsx")
   const props = {
     pendingDishes: [{ id: "d1", dishId: "d1", name: "Canh", mealType: "lunch", portionStandard: 10 }],
+    selectedMeal: "LUNCH",
     batches: [], onStartCooking: () => {}, onOpenPlanModal: () => {},
   }
   const locked = renderToStaticMarkup(React.createElement(Board, { ...props, locked: true }))
@@ -1000,33 +1001,64 @@ test("kitchen progress warns per grade by meal time: 90 min yellow, 30 min red, 
       ] },
     ],
   }
-  const mealTimes = { lunch: "11:00", afternoon: "14:30" }
   const configuredMeals = [
-    { code: "LUNCH", name: "Bữa trưa", sortOrder: 1 },
-    { code: "AFTERNOON", name: "Bữa xế", sortOrder: 2 },
+    { code: "LUNCH", name: "Bữa trưa", sortOrder: 1, servingStart: "11:00" },
+    { code: "AFTERNOON", name: "Bữa xế", sortOrder: 2, servingStart: "14:30" },
   ]
   const at = (clock) => Date.parse(`2026-11-23T${clock}:00+07:00`)
-  const levels = (clock) => kitchenProgressAlerts(progress, mealTimes, at(clock), configuredMeals).map((alert) => [alert.menuId, alert.mealType, alert.level])
+  const levels = (clock) => kitchenProgressAlerts(progress, configuredMeals, at(clock)).map((alert) => [alert.menuId, alert.mealType, alert.level])
   // Sớm hơn 90 phút: chỉ nhắc lưu mẫu
   assert.deepEqual(levels("09:00"), [["m1", "AFTERNOON", "sample"]])
   assert.deepEqual(levels("09:45"), [["m2", "LUNCH", "warning"], ["m1", "AFTERNOON", "sample"]])
   assert.deepEqual(levels("10:30"), [["m2", "LUNCH", "danger"], ["m1", "AFTERNOON", "sample"]])
-  const overdue = kitchenProgressAlerts(progress, mealTimes, at("11:05"), configuredMeals)
+  const overdue = kitchenProgressAlerts(progress, configuredMeals, at("11:05"))
   assert.equal(overdue[0].level, "danger")
-  assert.match(overdue[0].text, /Quá giờ ăn bữa trưa \(11:00\): Khối 4–5 chưa bắt đầu nấu \(Cơm\)/)
-  assert.match(overdue[1].text, /Khối 1–3 · bữa xế: 1 món đã nấu xong nhưng chưa lưu đủ mẫu 24h \(Sữa chua\)/)
+  assert.match(overdue[0].text, /Đã qua giờ bắt đầu phát Bữa trưa \(11:00\): Khối 4–5 chưa bắt đầu nấu \(Cơm\)/)
+  assert.match(overdue[1].text, /Khối 1–3 · Bữa xế: 1 món đã nấu xong nhưng chưa lưu đủ mẫu 24h \(Sữa chua\)/)
   // Chưa cấu hình giờ ăn: không cảnh báo theo giờ
-  assert.deepEqual(kitchenProgressAlerts(progress, {}, at("11:05"), configuredMeals).map((alert) => alert.level), ["sample"])
+  assert.deepEqual(kitchenProgressAlerts(progress, [], at("11:05"), configuredMeals).map((alert) => alert.level), ["sample"])
 
   const React = await import("react")
   const { renderToStaticMarkup } = await import("react-dom/server")
   const { default: Strip } = await server.ssrLoadModule("/src/pages/SCHOOL/KitchenCooking/CreateBatch/component/KitchenProgressStrip.jsx")
-  const html = renderToStaticMarkup(React.createElement(Strip, { progress, mealTimes, meals: configuredMeals, selectedMeal: "lunch", activeMenuId: "m2", now: at("10:30") }))
+  const html = renderToStaticMarkup(React.createElement(Strip, { progress, scheduledMeals: configuredMeals, selectedMeal: "lunch", activeMenuId: "m2", now: at("10:30") }))
   assert.match(html, /Bữa trưa · 11:00/)
   assert.match(html, /Khối 4–5<\/span><span[^>]*>Chưa nấu/)
   assert.match(html, /aria-pressed="true"[^>]*><span[^>]*>Khối 4–5/)
   assert.match(html, /role="alert"/)
-  assert.equal(renderToStaticMarkup(React.createElement(Strip, { progress: { menus: [] }, mealTimes, meals: configuredMeals })), "")
+  assert.equal(renderToStaticMarkup(React.createElement(Strip, { progress: { menus: [] }, scheduledMeals: configuredMeals })), "")
+})
+
+test("meal window conflicts preserve the backend message for planning and starting a batch", async () => {
+  const message = "Cần xác nhận giao Bữa phụ sáng trước"
+  respond = config => {
+    throw new AxiosError("Rejected", "ERR_BAD_RESPONSE", config, null, {
+      status: 409, data: { message }, headers: {}, config,
+    })
+  }
+  const conflict = error => error.response?.status === 409 && error.message === message
+  await assert.rejects(kitchen.planBatch({ menuDayId: id(2), mealType: "MEAL_3" }), conflict)
+  await assert.rejects(kitchen.confirmBatch(id(44)), conflict)
+})
+
+test("overdue school meals are requested silently with the optional date", async () => {
+  const { default: schoolMeals } = await server.ssrLoadModule("/src/services/SchoolMealService/index.js")
+  const controller = new AbortController()
+  respond = () => []
+  const result = await schoolMeals.overdue({ date: "2026-12-04", signal: controller.signal })
+  assert.deepEqual(result.data, [])
+  assert.equal(requests[0].url, "/school-meals/overdue")
+  assert.equal(requests[0].method, "get")
+  assert.equal(requests[0].notifyOnError, false)
+  assert.equal(requests[0].signal, controller.signal)
+  assert.deepEqual(requests[0].params, { date: "2026-12-04" })
+
+  respond = config => {
+    throw new AxiosError("Forbidden", "ERR_BAD_REQUEST", config, null, {
+      status: 403, data: { message: "Không có quyền" }, headers: {}, config,
+    })
+  }
+  await assert.rejects(schoolMeals.overdue(), error => error.response?.status === 403)
 })
 
 test("inspection and sample photos are sent with their own record while photo-free requests stay JSON", async () => {

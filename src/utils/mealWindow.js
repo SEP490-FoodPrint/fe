@@ -1,31 +1,33 @@
-// Khung giờ hiển thị Tiến độ chế biến:
-// - Từ sáng đến hết giờ phục vụ bữa trưa (BGH cấu hình): hiện Bữa trưa.
-// - Sau giờ bữa trưa: hiện Bữa xế.
-// Chưa cấu hình giờ bữa trưa thì mặc định Bữa trưa.
-const pad = (n) => String(n).padStart(2, "0");
+import { vietnamToday } from "./lotDates.js";
+import { sortSchoolMeals } from "./schoolMeals.js";
 
-export function mealByTime(mealTimes, now = new Date()) {
-  const lunch = String(mealTimes?.lunch || "");
-  if (!/^\d{2}:\d{2}$/.test(lunch)) return "lunch";
-  const vn = new Date(now.getTime() + 7 * 3600 * 1000);
-  const current = `${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())}`;
-  return current <= lunch ? "lunch" : "afternoon";
+const hasClock = (value) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value || "");
+const hasPassed = (end, now, date) =>
+  now.getTime() > Date.parse(`${date}T${end}:00+07:00`);
+
+export function mealByTime(meals, now = new Date()) {
+  const ordered = sortSchoolMeals(meals);
+  const date = vietnamToday(now.getTime());
+  const meal = ordered.find(({ servingEnd }) => hasClock(servingEnd) && !hasPassed(servingEnd, now, date));
+  return (meal ?? ordered.at(-1))?.code ?? null;
 }
 
-/** Trường đã cấu hình giờ bữa trưa thì khóa theo khung giờ. */
-export function hasMealWindow(mealTimes) {
-  return /^\d{2}:\d{2}$/.test(String(mealTimes?.lunch || ""));
-}
+export function mealWindowBlock(code, meals, now = new Date(), dayMealCodes, date = vietnamToday(now.getTime())) {
+  const ordered = sortSchoolMeals(meals);
+  const meal = ordered.find((item) => item.code === code);
+  if (!meal) return "";
+  if (!hasClock(meal.servingStart) || !hasClock(meal.servingEnd))
+    return `BGH cần cấu hình giờ phát của ${meal.name} trước`;
+  if (hasPassed(meal.servingEnd, now, date))
+    return `Đã qua giờ kết thúc ${meal.name} (${meal.servingEnd}). Không tạo/bắt đầu mẻ mới`;
 
-/**
- * Lý do không được xử lý lô của bữa `mealType` ở thời điểm `now`;
- * chuỗi rỗng nếu được phép (hoặc trường chưa cấu hình giờ bữa trưa).
- */
-export function mealWindowBlock(mealType, mealTimes, now = new Date()) {
-  const meal = String(mealType || "").toLowerCase();
-  if (!hasMealWindow(mealTimes) || !["lunch", "afternoon"].includes(meal)) return "";
-  if (mealByTime(mealTimes, now) === meal) return "";
-  return meal === "lunch"
-    ? `Đã qua giờ bữa trưa (${mealTimes.lunch}). Chỉ xử lý lô bữa xế.`
-    : `Chưa tới khung giờ bữa xế (sau ${mealTimes.lunch}).`;
+  const previous = ordered.findLast((item) =>
+    item.sortOrder < meal.sortOrder && (dayMealCodes === undefined || dayMealCodes.includes(item.code)),
+  );
+  if (!previous) return "";
+  if (!hasClock(previous.servingEnd))
+    return `BGH cần cấu hình giờ phát của ${previous.name} trước`;
+  if (!hasPassed(previous.servingEnd, now, date))
+    return `${meal.name} mở sau ${previous.servingEnd} (giờ kết thúc ${previous.name})`;
+  return "";
 }

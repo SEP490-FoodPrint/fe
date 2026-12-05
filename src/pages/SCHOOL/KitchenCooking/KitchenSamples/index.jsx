@@ -1,3 +1,4 @@
+import MealOverdueBanner from "src/components/MealOverdueBanner";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Calendar, ClockAlert, ArrowLeft, Plus, Search, X, Utensils, Filter } from "lucide-react";
@@ -747,6 +748,7 @@ export default function KitchenSamples() {
 
   return (
     <div className={styles.pageContainer}>
+      <MealOverdueBanner step={4} />
       {loading ? (
         <div
           style={{
