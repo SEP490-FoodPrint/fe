@@ -1,8 +1,7 @@
 import React from "react"
 import { displayName } from "src/lib/displayName"
 import {
-  Button,
-  Chip,
+  Button,
   Skeleton,
   Table,
   TableBody,
@@ -12,6 +11,7 @@ import {
   TablePagination,
   TableRow,
 } from "@mui/material"
+import { listToolbarStyles as lt } from "src/components/ListToolbar"
 import RelationshipStatus from "./RelationshipStatus"
 
 function SupplierList({
@@ -26,7 +26,7 @@ function SupplierList({
   return (
     <section className="supplier-results" aria-label="Tất cả nhà cung cấp">
       <TableContainer>
-        <Table>
+        <Table className={lt.dataTable}>
           <TableHead>
             <TableRow>
               <TableCell>Nhà cung cấp</TableCell>

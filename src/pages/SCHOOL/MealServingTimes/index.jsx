@@ -32,6 +32,8 @@ import {
   toForm,
   validateForm,
 } from "./component/timeWindowConfig"
+import { Clock } from "lucide-react"
+import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import "./style.scss"
 
 const errorMessage = (failure, fallback) => failure?.response?.data?.message || fallback
@@ -134,17 +136,12 @@ function MealServingTimes() {
   return (
     <div className="meal-times-page">
       <header>
-        <nav className="meal-times-page__breadcrumb" aria-label="Đường dẫn trang">
-          <span>Ban Giám hiệu</span>
-          <span>/</span>
-          <strong>Khung giờ vận hành</strong>
-        </nav>
-        <h1>Khung giờ vận hành</h1>
-        <p className="meal-times-page__intro">
+        <PageTitleBar icon={<Clock size={20} />} title="Khung giờ vận hành" />
+        <p className={lt.intro}>
           Các mốc dưới đây chỉ dùng để gửi email nhắc trước giờ, không mở hay chặn thao tác nào. Để trống mốc nào thì
           không nhắc mốc đó. Mốc hằng ngày chỉ nhắc vào ngày học từ Thứ Hai đến Thứ Sáu.
         </p>
-        <p className="meal-times-page__intro">
+        <p className={lt.intro} style={{ marginTop: 0 }}>
           Giờ phát và giờ kết thúc của từng bữa được thiết lập tại trang Bữa ăn.{" "}
           <Link component={RouterLink} to={ROUTER.SCHOOL_MEALS}>Cấu hình giờ bữa ăn</Link>
         </p>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { Alert, Button, MenuItem, TextField } from "@mui/material"
+import { Alert, Button } from "@mui/material"
+import { InlineSelect, ToolbarRow, listToolbarStyles as lt } from "src/components/ListToolbar"
 import notice from "src/components/Notice"
 import ROUTER from "src/router/ROUTER"
 import AcademicYearService from "src/services/AcademicYearService"
@@ -239,10 +240,7 @@ function ClassAssignment() {
   return (
     <div className="class-assignment-page">
       <ClassAssignmentHeader
-        years={years}
         academicYear={academicYear}
-        currentYear={currentYear}
-        onYearChange={setAcademicYear}
         canManage={canManage}
         onCreate={() => setForm({ mode: "create", item: null })}
         onCopy={() => setCopyOpen(true)}
@@ -264,36 +262,51 @@ function ClassAssignment() {
           {gradesError}
         </Alert>
       )}
-      <TextField
-        select
-        size="small"
-        label="Khối học"
-        value={gradeId}
-        disabled={!gradesLoaded}
-        onChange={event =>
-          setParams(current => {
-            const next = new URLSearchParams(current)
-            if (event.target.value) next.set("gradeId", event.target.value)
-            else next.delete("gradeId")
-            return next
-          })
+      <ToolbarRow
+        divider
+        left={
+          <>
+            <InlineSelect
+              name="Niên khóa"
+              value={years.includes(academicYear) ? academicYear : ""}
+              options={years.map(year => ({
+                value: year,
+                label: year === currentYear ? `${year} · Hiện tại` : year,
+              }))}
+              onChange={setAcademicYear}
+              minWidth={170}
+            />
+            <InlineSelect
+              name="Khối"
+              value={gradeId}
+              options={[
+                { value: "", label: "Tất cả khối" },
+                { value: "unassigned", label: "Chưa gán khối" },
+                ...grades.map(grade => ({ value: grade.id, label: grade.name })),
+                ...(gradeId && gradeId !== "unassigned" && !grades.some(grade => grade.id === gradeId)
+                  ? [{ value: gradeId, label: "Khối đã chọn" }]
+                  : []),
+              ]}
+              onChange={value =>
+                setParams(current => {
+                  const next = new URLSearchParams(current)
+                  if (value) next.set("gradeId", value)
+                  else next.delete("gradeId")
+                  return next
+                })
+              }
+              minWidth={150}
+            />
+          </>
         }
-      >
-        <MenuItem value="">Tất cả khối</MenuItem>
-        <MenuItem value="unassigned">Chưa gán khối</MenuItem>
-        {grades.map(grade => (
-          <MenuItem key={grade.id} value={grade.id}>
-            {grade.name}
-          </MenuItem>
-        ))}
-        {gradeId &&
-          gradeId !== "unassigned" &&
-          !grades.some(grade => grade.id === gradeId) && (
-            <MenuItem value={gradeId} disabled>
-              Khối đã chọn
-            </MenuItem>
-          )}
-      </TextField>
+        right={
+          !loading && (
+            <span className={lt.muted}>
+              {classes.length} lớp
+            </span>
+          )
+        }
+      />
       {configuredLoaded && !writableYears.length && (
         <Alert
           severity="info"
