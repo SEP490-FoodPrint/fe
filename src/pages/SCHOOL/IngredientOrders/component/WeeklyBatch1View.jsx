@@ -405,7 +405,7 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
                     <TableCell sx={headCellSx} align="right">
                       Suất Đợt 1
                     </TableCell>
-                    <TableCell sx={headCellSx}>Theo khối (≈50% sĩ số đăng ký)</TableCell>
+                    <TableCell sx={headCellSx}>Theo khối (≈50% sĩ số đăng ký; bữa giữa 2 đợt đặt đủ)</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -428,6 +428,16 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
                         {day.grades
                           .map(grade => `${grade.gradeName}: ⌊${grade.plannedPortions}/2⌋ = ${grade.batch1Portions}`)
                           .join(" · ")}
+                        {(day.midMeals || []).map(meal => (
+                          <Box key={meal.mealType} sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5 }}>
+                            <Tooltip title="Bữa phát trước khi Đợt 2 về: đặt đủ suất ở Đợt 1, nấu ngay khi nhận Đợt 1, không có ở Đợt 2.">
+                              <Chip size="small" color="info" variant="outlined" label={`${meal.mealName}: đủ suất`} />
+                            </Tooltip>
+                            <span>
+                              {meal.grades.map(grade => `${grade.gradeName}: ${grade.portions}`).join(" · ")}
+                            </span>
+                          </Box>
+                        ))}
                       </TableCell>
                     </TableRow>
                   ))}
