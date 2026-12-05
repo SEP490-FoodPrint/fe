@@ -13,8 +13,7 @@ export default function RecentDays({ items, today, limit = 10, meals = [], activ
       [...activeMeals.map(m => m.code), ...items.map(i => i.mealType)],
       meals,
     )
-    const effectiveCodes = codes.length > 0 ? codes : ["LUNCH", "AFTERNOON"]
-    return effectiveCodes.map(code => ({
+    return codes.map(code => ({
       type: code,
       label: mealLabel(code, meals),
     }))

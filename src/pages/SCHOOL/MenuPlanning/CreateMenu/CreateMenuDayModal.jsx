@@ -24,6 +24,7 @@ import {
   loadRecipeOptions,
   dishIngredientIds,
   dishCategoryKey,
+  dishSchoolMealCodes,
 } from "src/services/DishService"
 import { inspectMenuMealSelection } from "src/services/MenuService"
 import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
@@ -53,7 +54,7 @@ export default function CreateMenuDayModal({
   onClose,
   dayData,
   dayMenu,
-  initialMealType = "LUNCH",
+  initialMealType = "",
   schoolMeals = [],
   activeMeals = [],
   onSaveDay,
@@ -65,7 +66,7 @@ export default function CreateMenuDayModal({
   onRetryRevision,
 }) {
   const mealCodes = useMemo(() => {
-    const codes = orderMealCodes(
+    return orderMealCodes(
       [
         ...activeMeals.map((m) => m.code),
         ...(dayMenu?.mealOrder || []),
@@ -74,14 +75,13 @@ export default function CreateMenuDayModal({
       ].filter(Boolean),
       schoolMeals,
     )
-    return codes.length ? codes : ["LUNCH", "AFTERNOON"]
   }, [activeMeals, dayMenu, initialMealType, schoolMeals])
 
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
   const saveLock = useRef(false)
   const [selectedMealType, setSelectedMealType] = useState(
-    initialMealType || "LUNCH"
+    initialMealType || ""
   )
 
   // Local state món ăn của ngày đang chỉnh sửa theo mã bữa
@@ -181,7 +181,7 @@ export default function CreateMenuDayModal({
       setGradePreviewsByMeal({})
       const targetInitial = mealCodes.includes(initialMealType)
         ? initialMealType
-        : (mealCodes[0] || "LUNCH")
+        : (mealCodes[0] || "")
       setSelectedMealType(targetInitial)
 
       const initialDishes = Object.fromEntries(
@@ -198,11 +198,12 @@ export default function CreateMenuDayModal({
       setEdited(false)
       setSaveError("")
 
+      const firstMealCode = mealCodes[0]
       const initialSeasonings = Object.fromEntries(
         mealCodes.map((code) => [
           code,
           dayMenu?.seasoningsByMeal?.[code] ||
-            (code === "LUNCH" && !dayMenu?.seasoningsByMeal ? dayMenu?.seasonings || [] : []),
+            (code === firstMealCode && !dayMenu?.seasoningsByMeal ? dayMenu?.seasonings || [] : []),
         ]),
       )
       setSeasoningsByMeal(initialSeasonings)
@@ -212,7 +213,7 @@ export default function CreateMenuDayModal({
         mealCodes.map((code) => [code, { ...(dayMenu?.substitutesByMeal?.[code] || {}) }]),
       )
       if (dayMenu?.substituteDish) {
-        const targetMeal = initialMealType || mealCodes[0] || "LUNCH"
+        const targetMeal = initialMealType || mealCodes[0] || ""
         const conflictDish = (initialDishes[targetMeal] || []).find(
           (d) => (d.dishId || d.id) === dayMenu.substituteDish.substituteForDishId
         )
@@ -288,7 +289,7 @@ export default function CreateMenuDayModal({
       })
       .catch((error) => {
         if (active) setAllergyIssuesByMeal({
-          [mealCodes[0] || "LUNCH"]: [`Chưa kiểm tra được dị ứng: ${error.message || "Vui lòng thử lại."}`],
+          [mealCodes[0] || "GENERAL"]: [`Chưa kiểm tra được dị ứng: ${error.message || "Vui lòng thử lại."}`],
         })
       })
       .finally(() => {
@@ -312,21 +313,16 @@ export default function CreateMenuDayModal({
     [allergiesByMeal]
   )
 
-  // Chỉ hiện món thuộc bữa đang chọn; ưu tiên danh sách schoolMeals từ API, fallback theo mealType cũ.
+  // Chỉ hiện món thuộc bữa đang chọn theo danh sách schoolMeals từ API.
   const mealCatalog = useMemo(
     () =>
       dishCatalog.filter((dish) =>
-        Array.isArray(dish.schoolMeals) && dish.schoolMeals.length
-          ? dish.schoolMeals.some((meal) => meal?.code === selectedMealType)
-          : dish.mealType === selectedMealType || dish.mealType === "BOTH",
+        selectedMealType ? dishSchoolMealCodes(dish).includes(selectedMealType) : false,
       ),
     [dishCatalog, selectedMealType]
   )
   const unclassifiedMealCount = useMemo(
-    () =>
-      dishCatalog.filter(
-        (dish) => !(Array.isArray(dish.schoolMeals) && dish.schoolMeals.length) && !dish.mealType,
-      ).length,
+    () => dishCatalog.filter((dish) => dishSchoolMealCodes(dish).length === 0).length,
     [dishCatalog]
   )
 
@@ -681,10 +677,8 @@ export default function CreateMenuDayModal({
     await onSaveDay({
         dateISO: dayData?.dateISO,
         ...allDishesByMeal,
-        LUNCH: allDishesByMeal.LUNCH || [],
-        AFTERNOON: allDishesByMeal.AFTERNOON || [],
         mealOrder: mealCodes,
-        seasonings: seasoningsByMeal[mealCodes[0]] || seasoningsByMeal.LUNCH || [],
+        seasonings: seasoningsByMeal[mealCodes[0]] || [],
         seasoningsByMeal,
         useDishRecipes: edited || Boolean(dayMenu?.useDishRecipes),
         ...(!edited && dayMenu?.persistedMeals ? { persistedMeals: dayMenu.persistedMeals } : {}),
@@ -751,22 +745,22 @@ export default function CreateMenuDayModal({
 
             <div className={styles.previewScrollArea}>
               <MenuGradeRecipePreview previews={gradePreviewsByMeal[selectedMealType]} grades={gradeOptions} dishes={[...mealCodes.flatMap((code) => dishesByMeal[code] || []), ...dishCatalog]} ingredientOptions={recipeOptions} loading={allergyLoading} />
-              {mealCodes.map((mealCode) => {
+              {mealCodes.map((mealCode, mealIdx) => {
                 const mealDishes = dishesByMeal[mealCode] || []
                 const isCollapsed = !!collapsedMeals[mealCode]
-                const isLunch = mealCode === "LUNCH"
-                const MealIcon = isLunch ? Utensils : Coffee
+                const isPrimaryTone = mealIdx % 2 === 0
+                const MealIcon = isPrimaryTone ? Utensils : Coffee
                 const label = mealLabel(mealCode, schoolMeals, dayMenu?.mealNames?.[mealCode])
 
                 return (
                   <div key={mealCode} className={styles.previewMealCard}>
                     <div
-                      className={`${styles.mealBanner} ${isLunch ? styles.lunchBanner : styles.afternoonBanner}`}
+                      className={`${styles.mealBanner} ${isPrimaryTone ? styles.lunchBanner : styles.afternoonBanner}`}
                       onClick={() => setCollapsedMeals((prev) => ({ ...prev, [mealCode]: !prev[mealCode] }))}
                       title={`Bấm để sổ lên / sổ xuống ${label.toLowerCase()}`}
                     >
                       <div className={styles.bannerLeft}>
-                        <MealIcon size={13} className={isLunch ? styles.lunchBannerIcon : styles.afternoonBannerIcon} />
+                        <MealIcon size={13} className={isPrimaryTone ? styles.lunchBannerIcon : styles.afternoonBannerIcon} />
                         <span className={styles.bannerText}>{label.toUpperCase()}</span>
                       </div>
                       <div className={styles.bannerRight}>
@@ -810,7 +804,7 @@ export default function CreateMenuDayModal({
                               <div key={dish.id} className="flex flex-col">
                                 <div className={styles.previewDishItem}>
                                   <div className={styles.dishInfoLeft}>
-                                    <span className={isLunch ? styles.dishBulletLunch : styles.dishBulletAfternoon} />
+                                    <span className={isPrimaryTone ? styles.dishBulletLunch : styles.dishBulletAfternoon} />
                                     <span
                                       className={styles.dishName}
                                       title={dish.name}
@@ -1019,13 +1013,13 @@ export default function CreateMenuDayModal({
             <div className={styles.columnStickyHeaderRight}>
               <p className={styles.mealPickerLabel} id="meal-picker-label">Chọn bữa để thêm món</p>
               <div className={styles.mealTypeSwitchTabs} role="radiogroup" aria-labelledby="meal-picker-label">
-                {mealCodes.map((key) => {
+                {mealCodes.map((key, mealIdx) => {
                   const active = selectedMealType === key
-                  const isLunch = key === "LUNCH"
-                  const Icon = isLunch ? Utensils : Coffee
+                  const isPrimaryTone = mealIdx % 2 === 0
+                  const Icon = isPrimaryTone ? Utensils : Coffee
                   const label = mealLabel(key, schoolMeals, dayMenu?.mealNames?.[key])
                   const count = (dishesByMeal[key] || []).length
-                  const activeClass = isLunch ? styles.activeMealTabLunch : styles.activeMealTabAfternoon
+                  const activeClass = isPrimaryTone ? styles.activeMealTabLunch : styles.activeMealTabAfternoon
                   return (
                     <button
                       key={key}

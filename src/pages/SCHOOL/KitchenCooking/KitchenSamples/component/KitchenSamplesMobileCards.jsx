@@ -28,7 +28,7 @@ export default function KitchenSamplesMobileCards({
             <div className={styles.topRow}>
               <div>
                 <span
-                  className={`${styles.mealBadge} ${row.mealType === "AFTERNOON"
+                  className={`${styles.mealBadge} ${row.mealTone === "secondary"
                       ? styles.mealAfternoon
                       : styles.mealLunch
                     }`}

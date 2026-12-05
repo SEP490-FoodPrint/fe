@@ -315,7 +315,6 @@ export default function CreateDeliveryView({
       try {
         const summary = await IngredientOrderService.getDailyAttendanceSummary({
           date: d,
-          mealType: "LUNCH",
         });
         if (summary) {
           setAttendanceSummary(summary);

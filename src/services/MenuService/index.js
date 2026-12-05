@@ -299,13 +299,13 @@ const MenuService = {
 
     let weeklyId = id;
     let targetDayId = null;
-    let targetMealType = "LUNCH";
+    let targetMealType = "";
 
     if (typeof id === "string" && id.includes("_")) {
       const parts = id.split("_");
       weeklyId = parts[0];
       targetDayId = parts[1];
-      targetMealType = parts[2] || "LUNCH";
+      targetMealType = parts[2] || "";
     }
 
     const rawMenu = await MenuService.getRawWeeklyMenu(weeklyId);
@@ -399,7 +399,7 @@ const MenuService = {
     const payload = adaptFormToBackendWrite({
       name: formState.name,
       date: formState.date,
-      mealType: formState.mealType || "LUNCH",
+      mealType: formState.mealType || "",
       notes: formState.notes,
       dishes,
       seasonings,
@@ -418,7 +418,7 @@ const MenuService = {
     ) {
       try {
         const menuDayId = createdMenu.menuDays[0].id;
-        const mealType = formState.mealType || "LUNCH";
+        const mealType = formState.mealType || "";
         await MenuService.savePortionGroups(menuDayId, mealType, [
           {
             name: "Suất ăn thường tiêu chuẩn",
@@ -465,7 +465,7 @@ const MenuService = {
     const edited = adaptFormToBackendWrite({
       name: formState.name,
       date: formState.date,
-      mealType: formState.mealType || "LUNCH",
+      mealType: formState.mealType || "",
       notes: formState.notes,
       dishes,
       seasonings,
@@ -573,7 +573,7 @@ const MenuService = {
   /**
    * Lấy danh sách nhóm suất ăn (Portion Groups)
    */
-  getPortionGroups: async (menuDayId, mealType = "LUNCH") => {
+  getPortionGroups: async (menuDayId, mealType = "") => {
     try {
       const response = await http.get(apiPortionGroups(menuDayId, mealType), {
         notifyOnError: false,
@@ -592,7 +592,7 @@ const MenuService = {
   /**
    * Lưu nhóm suất ăn và món do Y tế chọn
    */
-  savePortionGroups: async (menuDayId, mealType = "LUNCH", groups = []) => {
+  savePortionGroups: async (menuDayId, mealType = "", groups = []) => {
     try {
       const response = await http.put(
         apiPortionGroups(menuDayId, mealType),

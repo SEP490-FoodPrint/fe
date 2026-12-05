@@ -9,7 +9,7 @@ import KitchenService from "src/services/KitchenService";
 import { isSealedError } from "src/services/BlockchainProofService/seal";
 import { getWeeksOfAcademicYear, getISOWeekNumber } from "src/services/MenuService/adapter";
 import useSchoolMeals from "src/hooks/useSchoolMeals";
-import { mealLabel } from "src/utils/schoolMeals";
+import { mealLabel, mealTone } from "src/utils/schoolMeals";
 import { buildSampleMealFilterOptions, formatDayMealCounts } from "./mealHelper";
 import { get24hRetainedStatus } from "./retainedStatusHelper";
 import KitchenSamplesHeader from "./component/KitchenSamplesHeader";
@@ -155,6 +155,7 @@ export default function KitchenSamples() {
       samples.map((s) => ({
         ...s,
         mealLabel: mealLabel(s.mealType, schoolMeals, s.mealName),
+        mealTone: mealTone(s.mealType, schoolMeals),
       })),
     [samples, schoolMeals],
   );

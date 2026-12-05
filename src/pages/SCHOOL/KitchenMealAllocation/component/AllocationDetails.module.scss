@@ -10,7 +10,7 @@
   background: var(--bg-surface);
   font-size: var(--text-sm);
 
-  [data-tone="AFTERNOON"] {
+  [data-tone="secondary"] {
     --meal-accent: var(--color-info);
   }
 }

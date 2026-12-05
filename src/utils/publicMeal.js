@@ -24,11 +24,7 @@ export function hasDailyMealDishes(dailyMeal) {
   if (Array.isArray(dailyMeal?.meals)) {
     return dailyMeal.meals.some((meal) => meal?.dishes?.length > 0);
   }
-  return Boolean(
-    dailyMeal?.lunch?.dishes?.length > 0 ||
-      dailyMeal?.snack?.dishes?.length > 0 ||
-      dailyMeal?.snack?.items?.length > 0,
-  );
+  return false;
 }
 
 function groupDayDishesWithSubstitutes(rows = []) {
@@ -54,49 +50,18 @@ function groupDayDishesWithSubstitutes(rows = []) {
  * in the exact order returned by the backend.
  */
 export function getWeeklyDayMeals(day) {
-  if (!day) return [];
-  if (Array.isArray(day.meals)) {
-    return day.meals
-      .filter((entry) => entry?.mealType)
-      .map((entry) => ({
-        mealType: entry.mealType,
-        label: mealLabel(entry.mealType, [], entry.mealName),
-        servingStart: entry.servingStart || null,
-        servingEnd: entry.servingEnd || null,
-        dishes: groupDayDishesWithSubstitutes(
-          Array.isArray(entry.dishes) ? entry.dishes : [],
-        ),
-      }));
-  }
-
-  const allDishes = Array.isArray(day.dishes) ? day.dishes : [];
-  const lunchDishes = allDishes.length
-    ? groupDayDishesWithSubstitutes(
-        allDishes.filter((dish) => dish.mealType === "LUNCH"),
-      )
-    : (day.lunchDishes || []).map((dish) => ({
-        name: typeof dish === "string" ? dish : dish?.name,
-        substitutes:
-          typeof dish === "object" && dish?.alternativeDish
-            ? [dish.alternativeDish]
-            : [],
-      }));
-  const afternoonDishes = allDishes.length
-    ? groupDayDishesWithSubstitutes(
-        allDishes.filter((dish) => dish.mealType === "AFTERNOON"),
-      )
-    : day.snackSummary
-      ? [{ name: day.snackSummary, substitutes: [] }]
-      : [];
-
-  return [
-    { mealType: "LUNCH", label: mealLabel("LUNCH", [], ""), dishes: lunchDishes },
-    {
-      mealType: "AFTERNOON",
-      label: mealLabel("AFTERNOON", [], ""),
-      dishes: afternoonDishes,
-    },
-  ];
+  if (!day || !Array.isArray(day.meals)) return [];
+  return day.meals
+    .filter((entry) => entry?.mealType)
+    .map((entry) => ({
+      mealType: entry.mealType,
+      label: mealLabel(entry.mealType, [], entry.mealName),
+      servingStart: entry.servingStart || null,
+      servingEnd: entry.servingEnd || null,
+      dishes: groupDayDishesWithSubstitutes(
+        Array.isArray(entry.dishes) ? entry.dishes : [],
+      ),
+    }));
 }
 
 /**
@@ -104,43 +69,18 @@ export function getWeeklyDayMeals(day) {
  * in the exact order returned by the backend.
  */
 export function getDailyMenuMeals(dailyMenu, normalizeDish = (dish) => dish) {
-  if (!dailyMenu) return [];
-  if (Array.isArray(dailyMenu.meals)) {
-    return dailyMenu.meals
-      .filter((entry) => entry?.mealType)
-      .map((entry) => ({
-        mealType: entry.mealType,
-        label: mealLabel(entry.mealType, [], entry.mealName),
-        servingStart: entry.servingStart || null,
-        servingEnd: entry.servingEnd || null,
-        dishes: (Array.isArray(entry.dishes) ? entry.dishes : []).map(
-          normalizeDish,
-        ),
-      }));
-  }
-
-  const result = [];
-  if (dailyMenu.lunch) {
-    result.push({
-      mealType: "LUNCH",
-      label: mealLabel("LUNCH", [], dailyMenu.lunch.mealName),
-      dishes: (Array.isArray(dailyMenu.lunch.dishes)
-        ? dailyMenu.lunch.dishes
-        : []
-      ).map(normalizeDish),
-    });
-  }
-  if (dailyMenu.snack) {
-    result.push({
-      mealType: "AFTERNOON",
-      label: mealLabel("AFTERNOON", [], dailyMenu.snack.mealName),
-      dishes: (Array.isArray(dailyMenu.snack.dishes)
-        ? dailyMenu.snack.dishes
-        : []
-      ).map(normalizeDish),
-    });
-  }
-  return result;
+  if (!dailyMenu || !Array.isArray(dailyMenu.meals)) return [];
+  return dailyMenu.meals
+    .filter((entry) => entry?.mealType)
+    .map((entry) => ({
+      mealType: entry.mealType,
+      label: mealLabel(entry.mealType, [], entry.mealName),
+      servingStart: entry.servingStart || null,
+      servingEnd: entry.servingEnd || null,
+      dishes: (Array.isArray(entry.dishes) ? entry.dishes : []).map(
+        normalizeDish,
+      ),
+    }));
 }
 
 export function getSnackItems(snack) {

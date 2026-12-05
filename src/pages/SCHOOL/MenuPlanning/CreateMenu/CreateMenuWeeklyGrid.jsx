@@ -32,11 +32,10 @@ export default function CreateMenuWeeklyGrid({
       ...(day?.mealOrder || []),
       ...Object.keys(day?.meals || {}),
     ])
-    const codes = orderMealCodes(
+    return orderMealCodes(
       [...activeMeals.map((m) => m.code), ...dataCodes],
       schoolMeals,
     )
-    return codes.length ? codes : ["LUNCH", "AFTERNOON"]
   }, [activeMeals, weeklyMeals, schoolMeals])
 
   const toggleCollapse = (mealType) => {
@@ -53,10 +52,6 @@ export default function CreateMenuWeeklyGrid({
           const dayMeals = weeklyMeals[sd.dateISO] || {}
           const canEdit = !readOnly && !sd.isHoliday && !isPastMenuDay(sd.dateISO) && dayMeals.canEdit !== false && dayMeals.approvalStatus !== "APPROVED" && dayMeals.weeklyStatus !== "APPROVED"
           const openDay = mealType => { if (canEdit) onOpenDayModal(sd, mealType, "DISHES") }
-          const lunchDishes = Array.isArray(dayMeals.LUNCH) ? dayMeals.LUNCH : []
-          const afternoonDishes = Array.isArray(dayMeals.AFTERNOON)
-            ? dayMeals.AFTERNOON
-            : []
           const seasonings = dayMeals.seasoningsByMeal
             ? (() => {
                 const map = new Map()
@@ -81,13 +76,13 @@ export default function CreateMenuWeeklyGrid({
               }))
             : []
 
-          const hasLunch = lunchDishes.length > 0
-          const hasAfternoon = afternoonDishes.length > 0
+          const missingMealLabels = displayMealCodes
+            .filter((code) => !(Array.isArray(dayMeals[code]) && dayMeals[code].length > 0))
+            .map((code) => mealLabel(code, schoolMeals, dayMeals.mealNames?.[code]).toLowerCase())
           const hasAnyDishes = displayMealCodes.some((code) => Array.isArray(dayMeals[code]) && dayMeals[code].length > 0)
           const hasSeasonings = seasonings.length > 0
 
-          // Tiến độ ngày: Chuẩn hóa theo đúng yêu cầu
-          // "Nghỉ", "Thiếu bữa xế", "Thiếu bữa trưa", "Đủ bữa"; chưa có món thì không hiện nhãn
+          // Tiến độ ngày: "Nghỉ", "Thiếu <tên bữa>", "Đủ bữa"; chưa có món thì không hiện nhãn
           let progress = null
           if (sd.isHoliday) {
             progress = {
@@ -95,21 +90,15 @@ export default function CreateMenuWeeklyGrid({
               badgeClass: styles.badgeHoliday,
               IconComponent: CalendarOff,
             }
-          } else if (hasLunch && hasAfternoon) {
+          } else if (hasAnyDishes && displayMealCodes.length > 0 && missingMealLabels.length === 0) {
             progress = {
               label: "Đủ bữa",
               badgeClass: styles.badgeCompleted,
               IconComponent: CheckCircle2,
             }
-          } else if (hasLunch && !hasAfternoon) {
+          } else if (hasAnyDishes && missingMealLabels.length > 0) {
             progress = {
-              label: "Thiếu bữa xế",
-              badgeClass: styles.badgePartial,
-              IconComponent: AlertCircle,
-            }
-          } else if (!hasLunch && hasAfternoon) {
-            progress = {
-              label: "Thiếu bữa trưa",
+              label: missingMealLabels.length === 1 ? `Thiếu ${missingMealLabels[0]}` : `Thiếu ${missingMealLabels.length} bữa`,
               badgeClass: styles.badgePartial,
               IconComponent: AlertCircle,
             }
@@ -153,7 +142,7 @@ export default function CreateMenuWeeklyGrid({
                         <button
                           type="button"
                           className={styles.dayAddBtn}
-                          onClick={() => openDay(displayMealCodes[0] || "LUNCH")}
+                          onClick={() => openDay(displayMealCodes[0] || "")}
                           title={title}
                           aria-label={editable ? "Sửa thực đơn ngày" : "Thêm thực đơn ngày"}
                         >
@@ -194,24 +183,24 @@ export default function CreateMenuWeeklyGrid({
                   </div>
                 ) : (
                   <div className={styles.dayMealsBody}>
-                    {displayMealCodes.map((mealCode) => {
+                    {displayMealCodes.map((mealCode, mealIdx) => {
                       const dishes = Array.isArray(dayMeals[mealCode]) ? dayMeals[mealCode] : []
                       const hasDishes = dishes.length > 0
                       const isCollapsed = !!collapsedMeals[mealCode]
-                      const isLunch = mealCode === "LUNCH"
-                      const MealIcon = isLunch ? Utensils : Coffee
+                      const isPrimaryTone = mealIdx % 2 === 0
+                      const MealIcon = isPrimaryTone ? Utensils : Coffee
                       const label = mealLabel(mealCode, schoolMeals, dayMeals.mealNames?.[mealCode])
 
                       return (
                         <div key={mealCode} className={styles.mealBlock}>
                           <div
-                            className={isLunch ? styles.lunchBanner : styles.afternoonBanner}
+                            className={isPrimaryTone ? styles.lunchBanner : styles.afternoonBanner}
                             onClick={() => toggleCollapse(mealCode)}
                             title={isCollapsed ? `Mở rộng ${label.toLowerCase()} cả tuần` : `Thu gọn ${label.toLowerCase()} cả tuần`}
                           >
                             <div className={styles.bannerLeft}>
-                              <MealIcon size={13} className={isLunch ? styles.lunchIcon : styles.afternoonIcon} />
-                              <span className={isLunch ? styles.lunchTitle : styles.afternoonTitle}>{label}</span>
+                              <MealIcon size={13} className={isPrimaryTone ? styles.lunchIcon : styles.afternoonIcon} />
+                              <span className={isPrimaryTone ? styles.lunchTitle : styles.afternoonTitle}>{label}</span>
                               {hasDishes && (
                                 <span className={styles.mealCountBadge}>
                                   ({dishes.length})
@@ -240,7 +229,7 @@ export default function CreateMenuWeeklyGrid({
                           {!isCollapsed && (
                             <div className={styles.collapsibleContent}>
                               {hasDishes ? (
-                                <div className={isLunch ? styles.dishesListLunch : styles.dishesListAfternoon}>
+                                <div className={isPrimaryTone ? styles.dishesListLunch : styles.dishesListAfternoon}>
                                   {dishes.map((dish, idx) => {
                                     const dishKey = dish.dishId || dish.id
                                     const sub =
@@ -253,13 +242,13 @@ export default function CreateMenuWeeklyGrid({
                                     return (
                                       <div
                                         key={dishKey || idx}
-                                        className={isLunch ? styles.lunchDishRow : styles.afternoonDishRow}
+                                        className={isPrimaryTone ? styles.lunchDishRow : styles.afternoonDishRow}
                                         onClick={() => openDay(mealCode)}
                                         title={`Món: ${dish.name} — Bấm để chỉnh sửa`}
                                       >
                                         <div className={styles.dishCol}>
                                           <div className={styles.dishLeftWrap}>
-                                            <span className={isLunch ? styles.dishDotLunch : styles.dishDotAfternoon} />
+                                            <span className={isPrimaryTone ? styles.dishDotLunch : styles.dishDotAfternoon} />
                                             <span className={styles.dishName}>
                                               {dish.name}
                                             </span>
@@ -276,7 +265,7 @@ export default function CreateMenuWeeklyGrid({
                                 </div>
                               ) : (
                                 <div
-                                  className={isLunch ? styles.emptySingleMealBox : styles.emptySingleMealBoxSm}
+                                  className={isPrimaryTone ? styles.emptySingleMealBox : styles.emptySingleMealBoxSm}
                                   onClick={() => openDay(mealCode)}
                                   title={`Bấm để thêm món (${label})`}
                                 >
@@ -339,7 +328,7 @@ export default function CreateMenuWeeklyGrid({
                                 key={s.id || idx}
                                 className={styles.seasoningDishRow}
                                 onClick={() =>
-                                  openDay("LUNCH")
+                                  openDay(displayMealCodes[0] || "")
                                 }
                                 title={`Gia vị: ${s.name}`}
                               >
@@ -355,9 +344,9 @@ export default function CreateMenuWeeklyGrid({
                         ) : (
                           <div
                             className={styles.emptySingleMealBoxSm}
-                            onClick={() =>
-                              openDay("LUNCH")
-                            }
+                            onClick={() => {
+                              if (displayMealCodes[0]) openDay(displayMealCodes[0])
+                            }}
                             title="Tự động tính từ các món ăn"
                           >
                             <span className={styles.emptyMealText}>

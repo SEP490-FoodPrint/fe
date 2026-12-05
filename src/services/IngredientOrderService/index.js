@@ -8,6 +8,17 @@ import {
 } from "./urls";
 import { adaptCatalogItem, adaptDeliveryItem } from "./adapter";
 import { batchTypeOf, BATCH_TYPE } from "../../utils/supplyBatch";
+import SchoolMealService from "../SchoolMealService";
+import { firstActiveMealCode } from "../../utils/schoolMeals.js";
+
+const resolveDefaultMealType = async () => {
+  try {
+    const res = await SchoolMealService.list();
+    return firstActiveMealCode(res?.data);
+  } catch {
+    return "";
+  }
+};
 
 export const CATALOG_LOAD_ERROR =
   "Không tải được danh mục nguyên liệu (mạng chậm hoặc máy chủ bận). Vui lòng thử lại.";
@@ -427,17 +438,19 @@ const IngredientOrderService = {
           const queryDate = params?.date
             ? String(params.date).slice(0, 10)
             : getTodayStr();
+          const defaultMealType = await resolveDefaultMealType();
           const [rawEntries, allIngs, attendanceRes] = await Promise.all([
             fetchAllPages("/ingredient-entries"),
             fetchAllPages("/ingredients"),
-            http
-              .get("/v1/daily-meal-portions", {
-                // BE bắt buộc mealType ở /v1/daily-meal-portions; mã "LUNCH" là mã cố định của bữa mặc định dùng để lấy sĩ số lớp toàn trường (không phải nhãn hiển thị).
-                params: { date: queryDate, mealType: "LUNCH" },
-                notifyOnError: false,
-                skipAuthRedirect: true,
-              })
-              .catch(() => null),
+            defaultMealType
+              ? http
+                  .get("/v1/daily-meal-portions", {
+                    params: { date: queryDate, mealType: defaultMealType },
+                    notifyOnError: false,
+                    skipAuthRedirect: true,
+                  })
+                  .catch(() => null)
+              : Promise.resolve(null),
           ]);
 
           entries = rawEntries.map((e) => {
@@ -1527,10 +1540,12 @@ const IngredientOrderService = {
     }
   },
 
-  async getDailyAttendanceSummary({ date, mealType = "LUNCH" }) {
+  async getDailyAttendanceSummary({ date, mealType } = {}) {
     try {
+      const resolvedMealType = mealType || (await resolveDefaultMealType());
+      if (!resolvedMealType) return null;
       const response = await http.get("/v1/daily-meal-portions", {
-        params: { date, mealType },
+        params: { date, mealType: resolvedMealType },
         notifyOnError: false,
         skipAuthRedirect: true,
       });

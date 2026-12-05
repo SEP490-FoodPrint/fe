@@ -63,7 +63,7 @@ export default function KitchenSamplesTable({
                   {/* 2. Bữa ăn */}
                   <td className={styles.td}>
                     <span
-                      className={`${styles.mealBadge} ${row.mealType === "AFTERNOON"
+                      className={`${styles.mealBadge} ${row.mealTone === "secondary"
                           ? styles.mealAfternoon
                           : styles.mealLunch
                         }`}

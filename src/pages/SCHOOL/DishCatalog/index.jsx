@@ -2,7 +2,7 @@ import { NO_DATA_TEXT } from "src/constants/ui"
 import { findMeasurementUnit } from "src/utils/measurementUnits"
 import useMeasurementUnits from "src/hooks/useMeasurementUnits"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
-import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
+import { buildDishPayload, mealLabel, mealTone, orderMealCodes } from "src/utils/schoolMeals"
 import InlineError from "src/components/InlineError"
 import { formatSmallQuantity, smallQuantity } from "src/utils/quantity"
 import React, { useState, useMemo, useCallback, useEffect } from "react"
@@ -26,7 +26,6 @@ import {
   deleteDishRecipe,
   dishCategoryKey,
   groupDishesByCategory,
-  DISH_MEAL_TYPES,
   dishMealLabel,
   dishSchoolMealCodes,
 } from "src/services/DishService"
@@ -102,7 +101,7 @@ const getCategoryBadgeClass = (categoryLabel, categoryKey) => {
 const EMPTY_FORM = {
   name: "",
   category: "",
-  mealType: "",
+  mealCodes: [],
   // Mốc chuẩn của món: định lượng nguyên liệu/gia vị được nhập cho đúng mốc này.
   standardQuantity: "",
   standardUnit: "",
@@ -112,7 +111,7 @@ const PAGE_SIZE = 8
 
 export default function DishCatalogPage() {
   const unitCatalog = useMeasurementUnits()
-  const { meals: schoolMeals, activeMeals } = useSchoolMeals()
+  const { meals: schoolMeals, activeMeals, loading: schoolMealsLoading } = useSchoolMeals()
   const [catalog, setCatalog] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
@@ -352,7 +351,7 @@ export default function DishCatalogPage() {
     setForm({
       name: dish.name || "",
       category: dish.category || "",
-      mealType: dish.mealType || "",
+      mealCodes: dishSchoolMealCodes(dish),
       standardQuantity: dish.standardQuantity ?? "",
       standardUnit: dish.standardUnit ?? "",
     })
@@ -517,8 +516,8 @@ export default function DishCatalogPage() {
       setCatalogError("Vui lòng chọn nhóm món ăn.")
       return
     }
-    if (!DISH_MEAL_TYPES.some(option => option.key === form.mealType)) {
-      setCatalogError("Vui lòng chọn bữa ăn áp dụng cho món.")
+    if (!Array.isArray(form.mealCodes) || form.mealCodes.length === 0) {
+      setCatalogError("Vui lòng chọn ít nhất một bữa ăn áp dụng cho món.")
       return
     }
     if (!gradeProfiles.some(profile => profile.gradeId)) {
@@ -564,16 +563,20 @@ export default function DishCatalogPage() {
     }
     setSaving(true)
     try {
-      const response = await saveDishRecipe(editingDish?.id, {
-        name: form.name.trim(),
-        category: form.category,
-        mealType: form.mealType,
-        description: editingDish?.description || null,
-        standardQuantity: String(standardQuantity).trim(),
-        standardUnit,
-        gradeRecipes: gradePortionPayload(gradeProfiles),
-        lines: recipeLines,
-      })
+      const response = await saveDishRecipe(
+        editingDish?.id,
+        buildDishPayload({
+          name: form.name,
+          category: form.category,
+          mealCodes: form.mealCodes,
+          description: editingDish?.description,
+          standardQuantity,
+          standardUnit,
+          gradeRecipes: gradePortionPayload(gradeProfiles),
+          lines: recipeLines,
+          activeMeals,
+        }),
+      )
       setEditingDish(response.data)
       const rows = await loadDishCatalog()
       setCatalog(rows)
@@ -780,11 +783,19 @@ export default function DishCatalogPage() {
                     </td>
                     {/* Cột Nguyên liệu chính (kèm NCC) */}
                     <td>
-                      <span
-                        className={`${styles.mealBadge} ${dish.mealType === "LUNCH" ? styles.mealLunch : dish.mealType === "AFTERNOON" ? styles.mealAfter : styles.mealBoth}`}
-                      >
-                        {dishMealLabel(dish, schoolMeals)}
-                      </span>
+                      {(() => {
+                        const codes = dishSchoolMealCodes(dish)
+                        const badgeTone = codes.length > 1
+                          ? styles.mealBoth
+                          : mealTone(codes[0], schoolMeals) === "secondary"
+                            ? styles.mealAfter
+                            : styles.mealLunch
+                        return (
+                          <span className={`${styles.mealBadge} ${badgeTone}`}>
+                            {dishMealLabel(dish, schoolMeals)}
+                          </span>
+                        )
+                      })()}
                     </td>
                     <td>
                       <div className={styles.mainIngredientWrap}>
@@ -955,29 +966,59 @@ export default function DishCatalogPage() {
                     </select>
                   </div>
                   <div>
-                    <label
-                      className={styles.formLabel}
-                      htmlFor="dish-meal-type"
-                    >
+                    <span className={styles.formLabel}>
                       Bữa ăn <span className={styles.required}>*</span>
-                    </label>
-                    <select
-                      id="dish-meal-type"
-                      className={styles.formSelect}
-                      value={form.mealType}
-                      disabled={saving}
-                      onChange={event =>
-                        handleFormChange("mealType", event.target.value)
-                      }
-                      required
-                    >
-                      <option value="">Chọn bữa ăn</option>
-                      {DISH_MEAL_TYPES.map(option => (
-                        <option key={option.key} value={option.key}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
+                    </span>
+                    {schoolMealsLoading ? (
+                      <div style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", paddingTop: "var(--space-2)" }}>
+                        Đang tải danh sách bữa ăn...
+                      </div>
+                    ) : activeMeals.length === 0 ? (
+                      <div style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", paddingTop: "var(--space-2)" }}>
+                        Trường chưa cấu hình bữa ăn hoạt động.
+                      </div>
+                    ) : (
+                      <div
+                        role="group"
+                        aria-label="Bữa ăn áp dụng"
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: "var(--space-3)",
+                          paddingTop: "var(--space-2)",
+                        }}
+                      >
+                        {activeMeals.map(meal => {
+                          const checked = (form.mealCodes || []).includes(meal.code)
+                          return (
+                            <label
+                              key={meal.code}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "var(--space-2)",
+                                fontSize: "var(--text-sm)",
+                                color: "var(--text-primary)",
+                                cursor: saving ? "not-allowed" : "pointer",
+                              }}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={saving}
+                                onChange={event => {
+                                  const nextCodes = event.target.checked
+                                    ? [...(form.mealCodes || []), meal.code]
+                                    : (form.mealCodes || []).filter(code => code !== meal.code)
+                                  handleFormChange("mealCodes", nextCodes)
+                                }}
+                              />
+                              <span>{meal.name || meal.code}</span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1473,11 +1514,19 @@ export default function DishCatalogPage() {
                         <h2 className={styles.detailModalTitle}>
                           {viewingDish.name}
                         </h2>
-                        <span
-                          className={`${styles.mealBadge} ${viewingDish.mealType === "LUNCH" ? styles.mealLunch : viewingDish.mealType === "AFTERNOON" ? styles.mealAfter : styles.mealBoth}`}
-                        >
-                          {dishMealLabel(viewingDish, schoolMeals)}
-                        </span>
+                        {(() => {
+                          const codes = dishSchoolMealCodes(viewingDish)
+                          const badgeTone = codes.length > 1
+                            ? styles.mealBoth
+                            : mealTone(codes[0], schoolMeals) === "secondary"
+                              ? styles.mealAfter
+                              : styles.mealLunch
+                          return (
+                            <span className={`${styles.mealBadge} ${badgeTone}`}>
+                              {dishMealLabel(viewingDish, schoolMeals)}
+                            </span>
+                          )
+                        })()}
                         <span
                           className={`${styles.catBadge} ${getCategoryBadgeClass(
                             viewingDish.categoryLabel,

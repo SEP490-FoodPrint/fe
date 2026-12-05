@@ -134,14 +134,16 @@ test("TC19-45: public weekly and daily menus preserve backend meals order and na
     ],
   )
 
-  // Legacy 2-meal shape without `meals` array
-  const legacyDaily = {
-    lunch: { mealName: "Bữa trưa", dishes: [{ id: "d1", name: "Cơm tấm" }] },
-    snack: { mealName: "Bữa xế", dishes: [{ id: "d2", name: "Sữa tươi" }] },
+  // 2-meal shape using `meals` array
+  const twoMealsDaily = {
+    meals: [
+      { mealType: "LUNCH", mealName: "Bữa trưa", dishes: [{ id: "d1", name: "Cơm tấm" }] },
+      { mealType: "AFTERNOON", mealName: "Bữa xế", dishes: [{ id: "d2", name: "Sữa tươi" }] },
+    ],
   }
-  assert.equal(hasDailyMealDishes(legacyDaily), true)
+  assert.equal(hasDailyMealDishes(twoMealsDaily), true)
   assert.deepEqual(
-    getDailyMenuMeals(legacyDaily).map((m) => [m.mealType, m.label]),
+    getDailyMenuMeals(twoMealsDaily).map((m) => [m.mealType, m.label]),
     [
       ["LUNCH", "Bữa trưa"],
       ["AFTERNOON", "Bữa xế"],

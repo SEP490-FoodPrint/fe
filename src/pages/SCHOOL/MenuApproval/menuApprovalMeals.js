@@ -10,22 +10,7 @@ function normalizeDayMeals(day) {
         dishes: Array.isArray(entry.dishes) ? entry.dishes : [],
       }))
   }
-  const fallback = []
-  if (day?.lunch !== undefined) {
-    fallback.push({
-      mealType: "LUNCH",
-      mealName: "",
-      dishes: Array.isArray(day.lunch) ? day.lunch : [],
-    })
-  }
-  if (day?.snack !== undefined) {
-    fallback.push({
-      mealType: "AFTERNOON",
-      mealName: "",
-      dishes: Array.isArray(day.snack) ? day.snack : [],
-    })
-  }
-  return fallback
+  return []
 }
 
 /**

@@ -22,7 +22,7 @@ export default function SelectGradeTraceModal({
   isOpen,
   onClose,
   menuDate,
-  mealType = "LUNCH",
+  mealType = "",
   mealName = "",
   schoolMeals = [],
   gradeIds,

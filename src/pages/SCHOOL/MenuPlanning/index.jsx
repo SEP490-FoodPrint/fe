@@ -8,7 +8,7 @@ import styles from "./index.module.scss"
 import ROUTER from "src/router/ROUTER"
 import MenuService from "src/services/MenuService"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
-import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
+import { firstActiveMealCode, mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import { SCHOOL_DAY_LABELS } from "src/services/MenuService/adapter"
 import {
   filterMenuCardsByGrade,
@@ -362,6 +362,7 @@ export default function MenuPlanning() {
 
   // Xử lý gửi BGH duyệt tuần (khi DRAFT)
   const handleSubmitWeeklyMenu = async weekMenus => {
+    const requiredMealCodes = activeMeals.map(meal => meal.code)
     let missingDays = []
     weekSchoolDays.forEach(sd => {
       if (sd.isHoliday) return
@@ -369,16 +370,20 @@ export default function MenuPlanning() {
       const dayMenus = weekMenus.filter(
         m => m.rawDate === sd.dateISO || m.date === sd.dateVN,
       )
-      const hasLunch = dayMenus.some(m => m.mealType === "LUNCH")
-      const hasAfternoon = dayMenus.some(m => m.mealType === "AFTERNOON")
-      if (!hasLunch || !hasAfternoon) {
+      const isMissing =
+        requiredMealCodes.length === 0
+          ? !dayMenus.some(m => m.dishes?.length > 0)
+          : requiredMealCodes.some(
+              code => !dayMenus.some(m => m.mealType === code && m.dishes?.length > 0),
+            )
+      if (isMissing) {
         missingDays.push(sd.dayLabel)
       }
     })
 
     if (missingDays.length > 0) {
       showToast(
-        `Chưa gửi được: ${missingDays.length} ngày thiếu bữa trưa hoặc xế.`,
+        `Chưa gửi được: ${missingDays.length} ngày chưa đủ các bữa ăn.`,
         "warning",
       )
       return
@@ -508,7 +513,7 @@ export default function MenuPlanning() {
               weekMenus={weekMenusMap}
               grades={gradeOptions}
               onCreate={(weekStartDate, target) =>
-                handleNavigateCreateWithDate(weekStartDate, "LUNCH", target)
+                handleNavigateCreateWithDate(weekStartDate, firstActiveMealCode(activeMeals), target)
               }
             />
           )}
@@ -631,7 +636,7 @@ export default function MenuPlanning() {
               className={styles.createBtn}
               onClick={() =>
                 weekStart
-                  ? handleNavigateCreateWithDate(weekStart, "LUNCH", target)
+                  ? handleNavigateCreateWithDate(weekStart, firstActiveMealCode(activeMeals), target)
                   : handleNavigateCreate()
               }
               title={editAction.title}
@@ -645,7 +650,7 @@ export default function MenuPlanning() {
               className={styles.createBtn}
               onClick={() =>
                 weekStart
-                  ? handleNavigateCreateWithDate(weekStart, "LUNCH", target)
+                  ? handleNavigateCreateWithDate(weekStart, firstActiveMealCode(activeMeals), target)
                   : handleNavigateCreate()
               }
               title="Tạo thực đơn mới"

@@ -65,7 +65,7 @@ export default function MenuDetail() {
       if (!rawMenu?.id) throw new Error("Không tải được đầy đủ thực đơn tuần.")
       const parts = id.split("_")
       setRawWeeklyMenu(rawMenu)
-      setMenu(adaptBackendMenuDetailToView(rawMenu, parts[1] || null, parts[2] || "LUNCH"))
+      setMenu(adaptBackendMenuDetailToView(rawMenu, parts[1] || null, parts[2] || ""))
     } catch (err) {
       setLoadError(err.message || "Không thể tải thông tin chi tiết thực đơn.")
       setMenu(null)
@@ -114,14 +114,12 @@ export default function MenuDetail() {
         return {
           ...found,
           ...mealEntries,
-          LUNCH: found.meals?.LUNCH?.dishes || [],
-          AFTERNOON: found.meals?.AFTERNOON?.dishes || [],
           seasonings: Array.isArray(found.seasonings) ? found.seasonings : [],
-          seasoningsByMeal: found.seasoningsByMeal || { LUNCH: [], AFTERNOON: [] },
+          seasoningsByMeal: found.seasoningsByMeal || {},
         }
       }
     }
-    const mealCode = menu.mealType || "LUNCH"
+    const mealCode = menu.mealType || ""
     const currentDishes = (menu.dishes || []).map((d) => ({
       id: d.dishId || d.id,
       dishId: d.dishId || d.id,
@@ -133,15 +131,9 @@ export default function MenuDetail() {
     }))
     const currentSeasonings = Array.isArray(menu.seasonings) ? menu.seasonings : []
     return {
-      LUNCH: [],
-      AFTERNOON: [],
-      [mealCode]: currentDishes,
+      ...(mealCode ? { [mealCode]: currentDishes } : {}),
       seasonings: currentSeasonings,
-      seasoningsByMeal: {
-        LUNCH: [],
-        AFTERNOON: [],
-        [mealCode]: currentSeasonings,
-      },
+      seasoningsByMeal: mealCode ? { [mealCode]: currentSeasonings } : {},
     }
   }, [menu, rawWeeklyMenu, schoolMeals])
 
@@ -261,7 +253,7 @@ export default function MenuDetail() {
           onClose={() => setIsEditModalOpen(false)}
           dayData={dayData}
           dayMenu={dayMeals}
-          initialMealType={menu.mealType || "LUNCH"}
+          initialMealType={menu.mealType || ""}
           schoolMeals={schoolMeals}
           activeMeals={activeMeals}
           onSaveDay={handleSaveDay}

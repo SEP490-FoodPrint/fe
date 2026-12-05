@@ -90,21 +90,19 @@ function dayMealsForPdf(day, schoolMeals = []) {
       }
     })
   }
-  const items = [{ mealType: "LUNCH", label: mealLabel("LUNCH", schoolMeals), dishes: day?.lunch || [] }]
-  if (day?.snack !== undefined) {
-    items.push({ mealType: "AFTERNOON", label: mealLabel("AFTERNOON", schoolMeals), dishes: day.snack || [] })
-  }
-  return items
+  return []
 }
 
 function menuPage({ menu, school, week, schoolMeals = [] }) {
   const status = STATUS[menu.status] || STATUS.PENDING_APPROVAL
   const days = menu.days || []
   const mealColumns = days.map((day) => dayMealsForPdf(day, schoolMeals))
+  const codesWithDishes = mealColumns.flatMap((items) =>
+    items.filter((item) => item.dishes?.length).map((item) => item.mealType),
+  )
+  const fallbackCodes = mealColumns.flatMap((items) => items.map((item) => item.mealType))
   const orderedMealCodes = orderMealCodes(
-    mealColumns.flatMap((items) =>
-      items.filter((item) => item.dishes?.length || item.mealType === "LUNCH").map((item) => item.mealType),
-    ),
+    codesWithDishes.length ? codesWithDishes : fallbackCodes,
     schoolMeals,
   )
   const mealCount = Math.max(orderedMealCodes.length, 1)
@@ -122,13 +120,13 @@ function menuPage({ menu, school, week, schoolMeals = [] }) {
       const weekday = day.shortLabel || label.weekday
       const dayItems = mealColumns[dayIndex] || []
       const bandsHtml = orderedMealCodes
-        .map((code) => {
+        .map((code, bandIndex) => {
           const item = dayItems.find((entry) => entry.mealType === code) || {
             mealType: code,
             label: mealLabel(code, schoolMeals),
             dishes: [],
           }
-          const bandClass = code === "LUNCH" ? "meal-lunch" : "meal-snack"
+          const bandClass = bandIndex % 2 === 0 ? "meal-lunch" : "meal-snack"
           return `<div class="meal-band ${bandClass}">${escapeHtml(item.label)}</div><div class="meal-body">${dishList(item.dishes)}</div>`
         })
         .join("")
