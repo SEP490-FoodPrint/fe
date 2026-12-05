@@ -202,3 +202,17 @@ test("thông báo lỗi lưu ưu tiên lỗi cụ thể đầu tiên, rồi mess
   assert.equal(parseSaveError({ message: "Không thể kết nối máy chủ." }, "Lỗi").message, "Không thể kết nối máy chủ.")
   assert.equal(parseSaveError(null, "Lỗi").message, "Lỗi")
 })
+
+test("lỗi BE cùng windows.2.time đều hiện tại ô nhận hàng đợt 1", () => {
+  const messages = [
+    'Bữa "Bữa sáng" có mốc nấu 07:30 sớm hơn giờ nhận hàng đợt 1 (08:00).',
+    'Bữa "Bữa phụ" có mốc nấu 07:45 sớm hơn giờ nhận hàng đợt 1 (08:00).',
+  ]
+  const items = messages.map(message => ({ field: "windows.2.time", message }))
+  const fields = { [fieldKey("DELIVERY_RECEIPT_BATCH_1", "time")]: messages.join("\n") }
+  assert.deepEqual(serverFieldErrors(items), fields)
+  assert.deepEqual(parseSaveError({ response: { status: 400, data: { errors: items } } }, "Lỗi"), {
+    message: messages[0],
+    fields,
+  })
+})

@@ -23,7 +23,7 @@ const lunch = {
   isDefault: true,
   inUse: false,
 }
-const newMealForm = { ...toMealForm(), name: "Bữa phụ" }
+const newMealForm = { ...toMealForm(), name: "Bữa phụ", servingStart: "09:00", servingEnd: "10:00" }
 
 test("sắp xếp tăng dần theo thứ tự, giữ thứ tự API khi trùng và không đổi danh sách gốc", () => {
   const meals = [
@@ -43,10 +43,12 @@ test("tên bắt buộc và tối đa 100 ký tự", () => {
   assert.deepEqual(validateMeal({ ...newMealForm, name: "A".repeat(100) }, []), {})
 })
 
-test("giờ tùy chọn, đúng HH:mm và đúng thứ tự", () => {
-  assert.deepEqual(validateMeal(newMealForm, []), {})
-  assert.deepEqual(validateMeal({ ...newMealForm, servingEnd: "12:00" }, []), {})
-  assert.deepEqual(validateMeal({ ...newMealForm, cookCutoff: "10:30" }, []), {})
+test("giờ đúng HH:mm và đúng thứ tự, bữa ẩn được để trống", () => {
+  const hidden = { ...toMealForm(), name: "Bữa phụ", isActive: false }
+  const current = { ...lunch, isDefault: false }
+  for (const patch of [{}, { servingEnd: "12:00" }, { cookCutoff: "10:30" }]) {
+    assert.deepEqual(validateMeal({ ...hidden, ...patch }, [], current), {})
+  }
 
   for (const time of ["7:00", "24:00", "11:60", "11:00:00"]) {
     for (const field of ["servingStart", "servingEnd", "cookCutoff"]) {
@@ -62,13 +64,9 @@ test("giờ tùy chọn, đúng HH:mm và đúng thứ tự", () => {
   }, []), {})
 })
 
-test("thứ tự để trống hoặc là số nguyên từ 1 đến 32767", () => {
-  for (const sortOrder of ["", "1", "32767"]) {
-    assert.deepEqual(validateMeal({ ...newMealForm, sortOrder }, []), {})
-  }
-  for (const sortOrder of ["0", "-1", "32768", "1.5", "1e2", "abc"]) {
-    assert.ok(validateMeal({ ...newMealForm, sortOrder }, []).sortOrder, sortOrder)
-  }
+test("form D9 bỏ thứ tự từ dữ liệu bữa cũ", () => {
+  assert.equal("sortOrder" in toMealForm(lunch), false)
+  assert.equal("sortOrder" in toMealForm(), false)
 })
 
 test("chồng giờ theo nửa khoảng và thông báo tên bữa trùng", () => {
@@ -82,44 +80,45 @@ test("chồng giờ theo nửa khoảng và thông báo tên bữa trùng", () =
   }
 })
 
-test("bỏ qua bữa ẩn, bữa thiếu giờ và chính bữa đang sửa", () => {
+test("kiểm chồng giờ bỏ qua bữa ẩn, bữa khác thiếu giờ và chính bữa đang sửa", () => {
   const form = { ...newMealForm, servingStart: "11:30", servingEnd: "12:30" }
   assert.deepEqual(validateMeal(form, [
     { ...lunch, id: "hidden", isActive: false },
     { ...lunch, id: "no-start", servingStart: null },
     { ...lunch, id: "no-end", servingEnd: null },
   ]), {})
-  assert.deepEqual(validateMeal({ ...form, isActive: false }, [lunch]), {})
-  assert.deepEqual(validateMeal({ ...form, servingEnd: "" }, [lunch]), {})
+  assert.deepEqual(validateMeal({ ...form, isActive: false }, [lunch], { id: "hidden" }), {})
+  assert.equal(findOverlappingMeal({ ...form, servingEnd: "" }, [lunch]), undefined)
+  assert.deepEqual(validateMeal({ ...form, servingEnd: "" }, [lunch]), {
+    servingEnd: "Bữa đang hoạt động phải có giờ kết thúc phát.",
+  })
   assert.deepEqual(validateMeal(toMealForm(lunch), [lunch], lunch), {})
 })
 
 test("payload chuyển giờ trống thành null, không gửi code, chỉ gửi trạng thái khi được sửa", () => {
-  const form = { ...newMealForm, name: " Bữa phụ ", code: "IGNORED" }
-  assert.deepEqual(buildMealPayload(form, [lunch]), {
+  const form = { ...toMealForm(), name: " Bữa phụ ", code: "IGNORED" }
+  assert.deepEqual(buildMealPayload(form), {
     name: "Bữa phụ",
     servingStart: null,
     servingEnd: null,
     cookCutoff: null,
   })
   const snack = { ...lunch, id: "snack", isDefault: false }
-  assert.deepEqual(buildMealPayload({ ...form, sortOrder: "4", isActive: false }, [snack], snack), {
+  assert.deepEqual(buildMealPayload({ ...form, sortOrder: "4", isActive: false }, snack), {
     name: "Bữa phụ",
     servingStart: null,
     servingEnd: null,
     cookCutoff: null,
-    sortOrder: 4,
     isActive: false,
   })
-  assert.equal("isActive" in buildMealPayload(toMealForm(lunch), [lunch], lunch), false)
+  assert.equal("isActive" in buildMealPayload(toMealForm(lunch), lunch), false)
 })
 
-test("xóa thứ tự khi sửa sẽ xếp bữa về cuối danh sách", () => {
-  const form = { ...toMealForm(lunch), sortOrder: "" }
-  const snack = { ...lunch, id: "snack", sortOrder: 8 }
-  assert.equal(buildMealPayload(form, [lunch, snack], lunch).sortOrder, 9)
-  assert.equal(buildMealPayload(form, [lunch], lunch).sortOrder, 1)
-  assert.ok(validateMeal(form, [lunch, { ...snack, sortOrder: 32767 }], lunch).sortOrder)
+test("sửa bữa có thứ tự cũ tối đa vẫn hợp lệ và payload không gửi thứ tự", () => {
+  const meal = { ...lunch, sortOrder: 32767 }
+  const form = toMealForm(meal)
+  assert.deepEqual(validateMeal(form, [meal], meal), {})
+  assert.equal("sortOrder" in buildMealPayload(form, meal), false)
 })
 
 test("hiện nhãn sử dụng theo dữ liệu API", () => {
