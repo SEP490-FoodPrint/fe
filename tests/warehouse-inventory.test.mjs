@@ -69,3 +69,9 @@ test("ngưỡng an toàn từ danh mục (nếu có) vẫn được ưu tiên", 
   const { items: [rice] } = adapter.buildWarehouseInventory([], catalog, [], entries)
   assert.equal(rice.safetyStock, 400)
 })
+
+test("sức chứa tối đa mặc định = 2 × ngưỡng an toàn (≈ 4 tuần dùng)", () => {
+  const catalog = [{ id: RICE, name: "Gạo tẻ", defaultUnit: "kg" }]
+  const { items: [rice] } = adapter.buildWarehouseInventory([], catalog, [], entries)
+  assert.equal(rice.maxCapacity, 3000)
+})

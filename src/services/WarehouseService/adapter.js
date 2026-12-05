@@ -126,6 +126,9 @@ const SAFETY_STOCK_BY_NAME = [
   [["hành", "tỏi"], 10],
 ]
 
+// Sức chứa tối đa mặc định = 2 × ngưỡng an toàn ≈ lượng dùng 4 tuần (1 tháng học).
+const defaultMaxCapacity = safetyStock => safetyStock * 2
+
 const BULK_UNITS = new Set(["kg", "kilogram", "lít", "lit", "l", "liter", "litre"])
 
 const getDefaultSafetyStock = (unit = "kg", name = "") => {
@@ -197,7 +200,7 @@ export const buildWarehouseInventory = (
 
     const unit = ing.defaultUnit || ing.unit || "kg"
     const safetyStock = Number(ing.safetyStock) > 0 ? Number(ing.safetyStock) : getDefaultSafetyStock(unit, ing.name)
-    const maxCapacity = Number(ing.maxCapacity) > 0 ? Number(ing.maxCapacity) : safetyStock * 5
+    const maxCapacity = Number(ing.maxCapacity) > 0 ? Number(ing.maxCapacity) : defaultMaxCapacity(safetyStock)
 
     const supplierObj = suppliers.find(s => s.id === ing.supplierId)
     const supplierName = ing.supplierName || supplierObj?.name || "Tổng kho Lương thực & Gia vị"
@@ -272,7 +275,7 @@ export const buildWarehouseInventory = (
         unit: lot.unit,
         currentStock,
         safetyStock,
-        maxCapacity: safetyStock * 5,
+        maxCapacity: defaultMaxCapacity(safetyStock),
         supplierId: lot.supplierId,
         supplierName: lot.supplierName,
         availableSupplierIds,
