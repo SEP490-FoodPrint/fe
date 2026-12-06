@@ -12,6 +12,7 @@ import DeliveryHeader from "./component/DeliveryHeader"
 import DeliveryStatsRail from "./component/DeliveryStatsRail"
 import DeliveryFilterStrip from "./component/DeliveryFilterStrip"
 import DeliveryTable from "./component/DeliveryTable"
+import { batchNoOf, hasSampleStep, sampleTopUpKey } from "./component/sampleTopUp"
 import DeliveryDetailView from "./component/DeliveryDetailView"
 import CreateDeliveryView from "./component/CreateDeliveryView"
 import WeeklyBatch1View from "./component/WeeklyBatch1View"
@@ -70,37 +71,34 @@ export default function IngredientOrders() {
   const handleConfirmSample = useCallback(
     item => {
       const date = String(item.deliveryDate || "").slice(0, 10)
-      navigate(`${ROUTER.SCHOOL_SUPPLY_ROUND_PLAN}?date=${date}&batchNo=2`)
+      navigate(`${ROUTER.SCHOOL_SUPPLY_ROUND_PLAN}?date=${date}&batchNo=${batchNoOf(item)}`)
     },
     [navigate],
   )
 
   // Dữ liệu Phiếu giao nhận & Thực đơn duyệt
   const [deliveries, setDeliveries] = useState([])
-  // Đợt 2 nấu riêng: theo ngày giao, đợt có món cần bổ sung lưu mẫu hay không (REQUIRED/NOT_REQUIRED/PENDING).
+  // Nấu riêng: theo ngày giao và đợt, đợt có món cần bổ sung lưu mẫu hay không (REQUIRED/NOT_REQUIRED/PENDING).
+  // Đợt 2 luôn có bước này; Đợt 1 chỉ khi có món bữa trước Đợt 2 (TASK-24), các ngày khác BE trả null.
   const [sampleTopUpByDate, setSampleTopUpByDate] = useState({})
   useEffect(() => {
     if (cookingMode !== "SEPARATE_BY_LOT") return undefined
-    const dates = [
+    const keys = [
       ...new Set(
         deliveries
-          .filter(
-            item =>
-              item.batchType === "BATCH_2" &&
-              item.deliveryDate &&
-              !["RECEIVED", "COMPLETED", "CANCELLED"].includes(item.status),
-          )
-          .map(item => String(item.deliveryDate).slice(0, 10)),
+          .filter(item => hasSampleStep(item, cookingMode))
+          .map(item => sampleTopUpKey(item)),
       ),
     ]
-    if (!dates.length) return undefined
+    if (!keys.length) return undefined
     let active = true
     Promise.all(
-      dates.map(date =>
-        SupplyRoundService.get({ date, batchNo: "2" })
-          .then(result => [date, result?.data?.sampleTopUp ?? null])
-          .catch(() => [date, null]),
-      ),
+      keys.map(key => {
+        const [date, batchNo] = key.split("|")
+        return SupplyRoundService.get({ date, batchNo })
+          .then(result => [key, result?.data?.sampleTopUp ?? null])
+          .catch(() => [key, null])
+      }),
     ).then(entries => {
       if (active) setSampleTopUpByDate(Object.fromEntries(entries))
     })

@@ -211,6 +211,8 @@ export default function RoundPlanDetails({ round, working, actionable = true, on
         Chưa có món trong thực đơn đã duyệt ngày này.
       </Alert>
     )
+  // TASK-24: BE chỉ trả trạng thái bổ sung lưu mẫu cho Đợt 1 khi trường nấu riêng và đợt có món bữa trước Đợt 2.
+  const separateBatch1 = round.batchNo === 1 && round.sampleTopUp != null
 
   return (
     <>
@@ -218,7 +220,9 @@ export default function RoundPlanDetails({ round, working, actionable = true, on
         <h2>Kế hoạch theo món</h2>
         {round.batchNo === 1 && (
           <p className={styles.note}>
-            Đợt 1 được hệ thống tự lập mẻ và duyệt, kho không cần duyệt.
+            {separateBatch1
+              ? "Món bữa trước Đợt 2 cần kho duyệt, nhà cung cấp lấy thêm phần lưu mẫu trên lô; các món khác được hệ thống tự lập mẻ và duyệt."
+              : "Đợt 1 được hệ thống tự lập mẻ và duyệt, kho không cần duyệt."}
           </p>
         )}
         <ul className={styles.list}>
@@ -298,7 +302,9 @@ export default function RoundPlanDetails({ round, working, actionable = true, on
           round.batchNo === 1
             ? round.cookingMode === "COMBINE_LOTS"
               ? "Phần lưu mẫu (nấu chung: đặt ở Đợt 2)"
-              : "Đã cắt lưu mẫu trong mẻ (bù ở Đợt 2)"
+              : separateBatch1
+                ? "Lưu mẫu Đợt 1 (món bữa trước Đợt 2: nhà cung cấp lấy thêm; món khác: cắt trong mẻ, bù ở Đợt 2)"
+                : "Đã cắt lưu mẫu trong mẻ (bù ở Đợt 2)"
             : "Lấy thêm từ nhà cung cấp"
         }
         groups={round.topUps}

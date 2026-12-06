@@ -28,6 +28,7 @@ import {
   ClipboardCheck,
 } from "lucide-react"
 import styles from "./DeliveryTable.module.scss"
+import { hasSampleStep, sampleTopUpKey } from "./sampleTopUp"
 
 // Nhãn tiếng Việt cho mọi trạng thái phiếu/chuyến giao (không hiện mã tiếng Anh)
 const STATUS_VI = {
@@ -278,19 +279,15 @@ export default function DeliveryTable({
                 item.status === "REJECTED"
 
               const canAddBatch2 = isBatch1 && !hasBatch2ForDate && !isBatch1Failed
-              // TASK-10 v8 (V10): Đợt 2 của trường nấu riêng cần kho xác nhận lượng bổ sung lưu mẫu.
+              // TASK-10 v8 (V10) + TASK-24: trường nấu riêng cần kho xác nhận lượng bổ sung lưu mẫu ở Đợt 2,
+              // và ở Đợt 1 khi đơn có món bữa trước Đợt 2.
               // UC 23: chỉ hiện khi còn chuyến chờ kho duyệt (đã khai báo lô / chờ kho duyệt).
-              const separateBatch2 =
-                item.batchType === "BATCH_2" &&
-                cookingMode === "SEPARATE_BY_LOT" &&
-                !["RECEIVED", "COMPLETED", "CANCELLED"].includes(item.status)
+              const sampleStep = hasSampleStep(item, cookingMode)
               // BUG-2 3.Q: món không cần bổ sung lưu mẫu được hệ thống tự duyệt, kho không cần xác nhận.
               const noSampleTopUp =
-                separateBatch2 &&
-                sampleTopUpByDate[String(item.deliveryDate || "").slice(0, 10)] ===
-                  "NOT_REQUIRED"
+                sampleStep && sampleTopUpByDate[sampleTopUpKey(item)] === "NOT_REQUIRED"
               const canConfirmSample =
-                separateBatch2 && !noSampleTopUp && Boolean(item.awaitingWarehouse)
+                sampleStep && !noSampleTopUp && Boolean(item.awaitingWarehouse)
 
               return (
                 <TableRow
