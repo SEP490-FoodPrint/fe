@@ -11,7 +11,7 @@ import {
   TableHead,
   TableRow,
   TableCell,
-  TableBody,
+  TableBody,
   Tooltip,
   Dialog,
   DialogTitle,
@@ -20,9 +20,9 @@ import {
   IconButton,
 } from "@mui/material"
 import {
-  ArrowLeft,
-  Truck,
-  QrCode,
+  ArrowLeft,
+  Truck,
+  QrCode,
   Maximize2,
   Copy,
   Check,
@@ -367,6 +367,11 @@ export default function TrackingDetailView({ item, inventoryItems = [], onBack }
             <span>
               {supplierCount} nhà cung cấp · {(item.items || item.deliveryItems || []).length} mặt hàng
             </span>
+            {item.autoSent && (
+              <span>
+                <strong>Hệ thống tự gửi</strong> đúng mốc của Ban Giám hiệu (nhập tự động)
+              </span>
+            )}
           </Box>
         )}
       </Box>
