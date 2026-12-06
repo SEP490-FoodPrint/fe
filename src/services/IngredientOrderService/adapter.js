@@ -416,6 +416,8 @@ export function adaptDeliveryItem(item) {
     deliveryTime,
     batchType,
     batchLabel,
+    // Đơn hệ thống tự gửi đúng mốc BGH (nhập tự động): không sửa/hủy.
+    autoSent: Boolean(item.autoSent),
     maxPortions: Number(item.maxPortions) || 0,
     batch1Portions:
       item.batch1Portions ||
