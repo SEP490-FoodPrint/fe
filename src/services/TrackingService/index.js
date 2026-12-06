@@ -120,6 +120,7 @@ const TrackingService = {
           orderType,
           status: so.status === "ACCEPTED" ? "CONFIRMED" : (so.status === "DRAFT" || so.status === "SENT") ? "CREATED" : so.status,
           rawStatus: so.status,
+          autoSent: Boolean(so.autoSent),
           note: so.note || "",
           deliveryItems,
           items: deliveryItems,
@@ -408,6 +409,8 @@ const TrackingService = {
           statusLabel: masterStatusLabel,
           subOrderIds,
           deliveryIds,
+          // Phiếu gồm đơn hệ thống tự gửi (nhập tự động).
+          autoSent: supplyRequests.some((so) => so.autoSent),
         }
       },
     )
