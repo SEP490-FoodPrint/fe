@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import PropTypes from "prop-types";
 import {
   Check,
+  ChevronDown,
   Copy,
   Link2,
   MapPin,
@@ -11,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
-import { formatStepTime } from "./traceabilityBlockchainAdapter";
+import { LINK_STATUS_LABELS } from "./traceabilityBlockchainAdapter";
 import styles from "./DeliveryRoundModal.module.scss";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -105,6 +106,119 @@ FingerprintValue.propTypes = {
   onNotify: PropTypes.func,
 };
 
+const EVENT_SHORT_LABELS = {
+  DELIVERY_DECLARED: "Khai báo giao hàng",
+  DELIVERY_INSPECTED: "Biên bản kiểm nhận",
+};
+
+/**
+ * Dải bằng chứng của một phiếu giao: mỗi bằng chứng một dòng, mở rộng tại chỗ
+ * (không mở popup thứ hai chồng lên popup đợt nhập).
+ */
+function ProofRows({ proofs, onNotify }) {
+  const [openId, setOpenId] = useState(null);
+  if (!proofs.length) return null;
+
+  return (
+    <div className={styles.proofRows}>
+      {proofs.map((p) => {
+        const isOpen = openId === p.id;
+        return (
+          <div key={p.id} className={styles.proofRowItem}>
+            <button
+              type="button"
+              className={styles.proofRowHead}
+              onClick={() => setOpenId(isOpen ? null : p.id)}
+              aria-expanded={isOpen}
+            >
+              <Link2 size={14} aria-hidden="true" />
+              <span className={styles.proofRowTitle}>
+                {EVENT_SHORT_LABELS[p.eventType] || "Bằng chứng blockchain"}
+              </span>
+              {p.state && (
+                <span
+                  className={`${styles.statusPill} ${styles[`ptone_${p.state.tone}`]}`}
+                >
+                  {p.state.label}
+                </span>
+              )}
+              <ChevronDown
+                size={15}
+                className={`${styles.proofChevron} ${isOpen ? styles.proofChevronOpen : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {isOpen && (
+              <div className={styles.proofDetail}>
+                <dl className={styles.proofDetailGrid}>
+                  <dt>Mã băm dữ liệu (Data Hash)</dt>
+                  <dd>
+                    <FingerprintValue
+                      dataHash={p.dataHash}
+                      shortHash={p.shortHash}
+                      onNotify={onNotify}
+                    />
+                  </dd>
+                  <dt>Mã giao dịch (Tx Hash)</dt>
+                  <dd>
+                    {p.txHash ? (
+                      <FingerprintValue
+                        dataHash={p.txHash}
+                        shortHash={p.shortTxHash}
+                        explorerUrl={p.explorerUrl}
+                        onNotify={onNotify}
+                      />
+                    ) : (
+                      <span className={styles.hashMuted}>Chưa có giao dịch</span>
+                    )}
+                  </dd>
+                  <dt>Trạng thái ghi</dt>
+                  <dd>{p.blockchainStatus}</dd>
+                  <dt>Mạng</dt>
+                  <dd>{p.networkName || "—"}</dd>
+                  <dt>Khối</dt>
+                  <dd>{p.blockNumber ? `#${p.blockNumber}` : "Chưa có"}</dd>
+                  <dt>Thời điểm ghi</dt>
+                  <dd>{p.recordedTime || "Chưa ghi nhận"}</dd>
+                  <dt>Phiên bản</dt>
+                  <dd>{p.version != null ? `v${p.version}` : "—"}</dd>
+                </dl>
+
+                {Array.isArray(p.links) && p.links.length > 0 && (
+                  <ul className={styles.proofLinksList}>
+                    {p.links.map((link) => {
+                      const st =
+                        LINK_STATUS_LABELS[link.status] ||
+                        LINK_STATUS_LABELS.NOT_LINKED;
+                      return (
+                        <li key={link.field}>
+                          Liên kết với {link.label}:{" "}
+                          <strong className={styles[`ptext_${st.tone}`]}>
+                            {st.label}
+                          </strong>
+                          {link.sourceNote ? ` · ${link.sourceNote}` : ""}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+ProofRows.propTypes = {
+  proofs: PropTypes.array.isRequired,
+  onNotify: PropTypes.func,
+};
+
+ProofRows.defaultProps = { onNotify: null };
+
 export default function DeliveryRoundModal({ open, round, onClose, onNotify }) {
   if (!round) return null;
   const items = Array.isArray(round.items) ? round.items : [];
@@ -161,7 +275,6 @@ export default function DeliveryRoundModal({ open, round, onClose, onNotify }) {
               const check = inspectionInfo(del);
               const lots = Array.isArray(del.lots) ? del.lots : [];
               const proofs = [...(declarationProofs || []), ...(inspectionProofs || [])];
-              const primaryProof = proofs.find((p) => p.explorerUrl || p.shortHash) || proofs[0];
               const arrivedTime = hm(del.arrivedAt);
               const arrivedDate = dmy(del.arrivedAt);
               const receivedTime = hm(del.receivedAt);
@@ -288,33 +401,8 @@ export default function DeliveryRoundModal({ open, round, onClose, onNotify }) {
                     )}
                   </div>
 
-                  {/* Bằng chứng Blockchain của đơn giao */}
-                  {primaryProof && (
-                    <div className={styles.proofStrip}>
-                      <div className={styles.proofStatus}>
-                        <Link2 size={14} />
-                        <span>{primaryProof.blockchainStatus || "Đã ghi blockchain"}</span>
-                        {primaryProof.recordedTime && (
-                          <span className={styles.proofTime}>
-                            · {primaryProof.recordedTime || formatStepTime(del.receivedAt)}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className={styles.proofHashGroup}>
-                        <span className={styles.proofHashLabel}>Mã hash:</span>
-                        <FingerprintValue
-                          dataHash={primaryProof.txHash}
-                          shortHash={primaryProof.shortTxHash}
-                          explorerUrl={primaryProof.explorerUrl}
-                          onNotify={onNotify}
-                        />
-                        {primaryProof.blockNumber && (
-                          <span className={styles.blockText}>· Khối #{primaryProof.blockNumber}</span>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  {/* Bằng chứng Blockchain của đơn giao: mỗi bằng chứng một dòng */}
+                  <ProofRows proofs={proofs} onNotify={onNotify} />
                 </article>
               );
             })}
