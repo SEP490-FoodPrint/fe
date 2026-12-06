@@ -124,8 +124,13 @@ const getPublicLocationsApi = async () => {
 const getCookingMode = () => http.get(apiCookingMode);
 const updateCookingMode = cookingMode => http.patch(apiCookingMode, { cookingMode });
 const getBatch1OrderMode = () => http.get(apiBatch1OrderMode, { notifyOnError: false });
-const updateBatch1OrderMode = batch1OrderMode =>
-  http.patch(apiBatch1OrderMode, { batch1OrderMode }, { notifyOnError: false });
+// settings: { batch1OrderMode?, supplyAutoSend? }; chuỗi cũ vẫn được hiểu là batch1OrderMode.
+const updateBatch1OrderMode = settings =>
+  http.patch(
+    apiBatch1OrderMode,
+    typeof settings === "string" ? { batch1OrderMode: settings } : settings,
+    { notifyOnError: false },
+  );
 const getSamplePolicy = () => http.get(apiSamplePolicy, { notifyOnError: false });
 const updateSamplePolicy = payload => http.patch(apiSamplePolicy, payload, { notifyOnError: false });
 
