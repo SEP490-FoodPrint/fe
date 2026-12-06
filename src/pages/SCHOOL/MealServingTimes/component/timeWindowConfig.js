@@ -1,14 +1,22 @@
 // Logic thuần của trang "Khung giờ vận hành": dựng form từ GET /school-time-windows/me,
 // kiểm tra trùng quy tắc backend và dựng body cho PUT. Không import React/MUI để test bằng node --test.
+import {
+  BATCH_PROCESSES,
+  BATCH_PROCESS_LABELS,
+  batchOrderIssues,
+  batchTimes,
+  earlyCookPointMessage,
+  timelineViolations,
+} from "../../../../utils/mealTimeline.js"
 
 /** Sáu quy trình theo đúng thứ tự backend trả về và yêu cầu khi lưu. */
 export const SCHOOL_PROCESSES = [
   "MENU_SUBMISSION",
-  "SUPPLY_REQUEST_BATCH_1",
-  "DELIVERY_RECEIPT_BATCH_1",
+  BATCH_PROCESSES.sr1,
+  BATCH_PROCESSES.dr1,
   "MEAL_ATTENDANCE",
-  "SUPPLY_REQUEST_BATCH_2",
-  "DELIVERY_RECEIPT_BATCH_2",
+  BATCH_PROCESSES.sr2,
+  BATCH_PROCESSES.dr2,
 ]
 
 /** Chỉ mốc nộp thực đơn có thứ trong tuần; các mốc khác là giờ hằng ngày. */
@@ -17,11 +25,8 @@ export const WEEKLY_PROCESS = "MENU_SUBMISSION"
 // Nhãn dự phòng khi API không trả `label`; trùng SCHOOL_PROCESS_LABELS ở backend.
 export const PROCESS_LABELS = {
   MENU_SUBMISSION: "Tạo thực đơn",
-  SUPPLY_REQUEST_BATCH_1: "Tạo yêu cầu nhập hàng đợt 1",
-  DELIVERY_RECEIPT_BATCH_1: "Nhận đơn hàng đợt 1",
+  ...BATCH_PROCESS_LABELS,
   MEAL_ATTENDANCE: "Điểm danh",
-  SUPPLY_REQUEST_BATCH_2: "Tạo yêu cầu nhập hàng đợt 2",
-  DELIVERY_RECEIPT_BATCH_2: "Nhận đơn hàng đợt 2",
 }
 
 export const DAY_OF_WEEK_OPTIONS = [
@@ -42,12 +47,7 @@ export const MAX_SHELF_DAYS = 365
 /** Nhóm quy trình theo khối hiển thị trên trang (khối hạn dùng nhập kho tách riêng). */
 export const SECTION_PROCESSES = {
   menu: ["MENU_SUBMISSION"],
-  supply: [
-    "SUPPLY_REQUEST_BATCH_1",
-    "DELIVERY_RECEIPT_BATCH_1",
-    "SUPPLY_REQUEST_BATCH_2",
-    "DELIVERY_RECEIPT_BATCH_2",
-  ],
+  supply: Object.values(BATCH_PROCESSES),
   attendance: ["MEAL_ATTENDANCE"],
 }
 
@@ -67,6 +67,10 @@ const text = value => (value === null || value === undefined ? "" : String(value
 
 /** Khoá lỗi của một ô: `<PROCESS>.dayOfWeek` hoặc `<PROCESS>.time`. */
 export const fieldKey = (process, part) => `${process}.${part}`
+
+function appendError(errors, key, message) {
+  errors[key] = errors[key] ? `${errors[key]}\n${message}` : message
+}
 
 export const isValidTime = value => TIME_REGEX.test(text(value))
 
@@ -108,7 +112,7 @@ export function labelsFrom(data) {
 }
 
 /** Kiểm tra phía client trùng quy tắc của schoolTimeWindowsBodySchema; trả về { [khoá ô]: thông báo }. */
-export function validateForm(form) {
+export function validateForm(form, meals) {
   const errors = {}
   const windowOf = process => form?.windows?.[process] || {}
 
@@ -128,6 +132,23 @@ export function validateForm(form) {
 
   const shelfDays = text(form?.[SHELF_DAYS_FIELD])
   if (shelfDays && !isValidShelfDays(shelfDays)) errors[SHELF_DAYS_FIELD] = MESSAGES.shelfDays
+
+  const times = batchTimes(SECTION_PROCESSES.supply.map(process => {
+    const time = text(windowOf(process).time)
+    return { process, time: isValidTime(time) ? time : null }
+  }))
+  for (const { process, message } of batchOrderIssues(times)) {
+    appendError(errors, fieldKey(process, "time"), message)
+  }
+  if (Array.isArray(meals)) {
+    for (const violation of timelineViolations(meals, times)) {
+      appendError(
+        errors,
+        fieldKey(violation.process, "time"),
+        violation.message ?? earlyCookPointMessage(violation, "windows"),
+      )
+    }
+  }
 
   return errors
 }
@@ -184,7 +205,7 @@ export function serverFieldErrors(fields) {
     if (match && SCHOOL_PROCESSES[Number(match[1])])
       key = fieldKey(SCHOOL_PROCESSES[Number(match[1])], match[2] === "dayOfWeek" ? "dayOfWeek" : "time")
     else if (field === SHELF_DAYS_FIELD) key = SHELF_DAYS_FIELD
-    if (key && !errors[key]) errors[key] = message
+    if (key) appendError(errors, key, message)
   }
   return errors
 }
@@ -193,6 +214,6 @@ export function serverFieldErrors(fields) {
 export function parseSaveError(failure, fallback) {
   const data = failure?.response?.data
   const fields = serverFieldErrors(data?.error?.fields ?? data?.errors)
-  const message = Object.values(fields)[0] || text(data?.message) || text(failure?.message) || fallback
+  const message = Object.values(fields)[0]?.split("\n", 1)[0] || text(data?.message) || text(failure?.message) || fallback
   return { message, fields }
 }

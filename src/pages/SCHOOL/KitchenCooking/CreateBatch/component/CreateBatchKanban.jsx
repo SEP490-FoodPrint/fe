@@ -1,5 +1,5 @@
 import { batchSampleProgress } from "src/services/KitchenService/adapter";
-import { mealLabel, orderMealCodes } from "src/utils/schoolMeals";
+import { mealLabel, mealTone, orderMealCodes } from "src/utils/schoolMeals";
 import React, { useMemo } from "react";
 import PropTypes from "prop-types";
 import {
@@ -33,7 +33,7 @@ const COLUMN_TITLE = Object.fromEntries(COLUMNS.map((column) => [column.key, col
 
 function MealTag({ mealType, mealName, meals = [] }) {
   const code = String(mealType || "").toUpperCase();
-  const isAfternoon = code === "AFTERNOON";
+  const isAfternoon = mealTone(code, meals) === "secondary";
   const label = mealLabel(code, meals, mealName);
   return (
     <span className={`${styles.mealTag} ${isAfternoon ? styles.mealTagAfternoon : styles.mealTagLunch}`}>

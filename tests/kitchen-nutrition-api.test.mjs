@@ -107,7 +107,7 @@ test("weekly schedule requests and cache distinguish menus for the same week", a
 })
 
 test("approval week loads every grade menu of a week in one request and renders one card per grade", async () => {
-  const menu = (n, status) => ({ id: id(n), title: null, isSchoolWide: false, grades: [{ id: id(50 + n), name: `Khối ${n}` }], status, canDecide: status === "PENDING_APPROVAL", submittedAt: "30/10/2026 08:00", submissionVersion: null, summary: { proposer: "Y tế", supplier: "2 nhà cung cấp" }, days: [{ id: id(90 + n), shortLabel: "Thứ Hai", date: "02/11/2026", portions: 10, lunch: [{ name: `Cơm ${n}` }], snack: [] }], approval: { approver: null, role: "Ban Giám hiệu", note: "", reviewedAt: null } })
+  const menu = (n, status) => ({ id: id(n), title: null, isSchoolWide: false, grades: [{ id: id(50 + n), name: `Khối ${n}` }], status, canDecide: status === "PENDING_APPROVAL", submittedAt: "30/10/2026 08:00", submissionVersion: null, summary: { proposer: "Y tế", supplier: "2 nhà cung cấp" }, days: [{ id: id(90 + n), shortLabel: "Thứ Hai", date: "02/11/2026", portions: 10, meals: [{ mealType: "LUNCH", mealName: "Bữa trưa", dishes: [{ name: `Cơm ${n}` }] }] }], approval: { approver: null, role: "Ban Giám hiệu", note: "", reviewedAt: null } })
   respond = config => {
     assert.equal(config.url, "/v1/menus/approval-week")
     return { weekStartDate: "2026-11-02", weekEndDate: "2026-11-06", weekNumber: 9, weeks: [{ weekStartDate: "2026-11-02", weekEndDate: "2026-11-06", total: 2, pending: 1 }], menus: [menu(1, "PENDING_APPROVAL"), menu(2, "APPROVED")] }
@@ -319,19 +319,31 @@ test("catalog and menu use the saved dish category and backend options without i
 })
 
 test("dish catalogue preserves meal classification and sends it for create and edit", async () => {
-  const { loadDishCatalogData, saveDishRecipe, dishMealTypeLabel } = await server.ssrLoadModule("/src/services/DishService/index.js")
+  const { loadDishCatalogData, saveDishRecipe, dishMealLabel } = await server.ssrLoadModule("/src/services/DishService/index.js")
+  const schoolMeals = [
+    { code: "LUNCH", name: "Bữa trưa", sortOrder: 1 },
+    { code: "AFTERNOON", name: "Bữa xế", sortOrder: 2 },
+  ]
+  const catalogMeals = [
+    [{ code: "LUNCH", name: "Bữa trưa" }],
+    [{ code: "AFTERNOON", name: "Bữa xế" }],
+    [{ code: "LUNCH", name: "Bữa trưa" }, { code: "AFTERNOON", name: "Bữa xế" }],
+    [],
+  ]
   respond = config => {
-    if (config.method === "get") return { categories: [], items: ["LUNCH", "AFTERNOON", "BOTH", null].map((mealType, index) => ({ id: id(40 + index), name: "Món", mealType, lines: [], gradeRecipes: [] })) }
-    assert.equal(JSON.parse(config.data).mealType, config.method === "post" ? "BOTH" : "AFTERNOON")
-    return { id: id(40), ...JSON.parse(config.data) }
+    if (config.method === "get") return { categories: [], items: catalogMeals.map((meals, index) => ({ id: id(40 + index), name: "Món", schoolMeals: meals, lines: [], gradeRecipes: [] })) }
+    const body = JSON.parse(config.data)
+    assert.equal("mealType" in body, false)
+    assert.deepEqual(body.mealCodes, config.method === "post" ? ["LUNCH", "AFTERNOON"] : ["AFTERNOON"])
+    return { id: id(40), ...body }
   }
   const data = await loadDishCatalogData()
-  assert.deepEqual(data.items.map(row => row.mealType), ["LUNCH", "AFTERNOON", "BOTH", null])
-  assert.deepEqual(data.items.map(row => dishMealTypeLabel(row.mealType)), ["Bữa trưa", "Bữa xế", "Cả hai bữa", "Chưa phân loại"])
-  const created = await saveDishRecipe(undefined, { name: "Món", mealType: "BOTH", lines: [] })
-  assert.equal(created.data.mealType, "BOTH")
-  const updated = await saveDishRecipe(id(40), { name: "Món", mealType: "AFTERNOON", lines: [] })
-  assert.equal(updated.data.mealType, "AFTERNOON")
+  assert.deepEqual(data.items.map(row => row.schoolMeals.map(m => m.code)), [["LUNCH"], ["AFTERNOON"], ["LUNCH", "AFTERNOON"], []])
+  assert.deepEqual(data.items.map(row => dishMealLabel(row, schoolMeals)), ["Bữa trưa", "Bữa xế", "Bữa trưa, Bữa xế", "Chưa phân loại"])
+  const created = await saveDishRecipe(undefined, { name: "Món", mealCodes: ["LUNCH", "AFTERNOON"], lines: [] })
+  assert.deepEqual(created.data.mealCodes, ["LUNCH", "AFTERNOON"])
+  const updated = await saveDishRecipe(id(40), { name: "Món", mealCodes: ["AFTERNOON"], lines: [] })
+  assert.deepEqual(updated.data.mealCodes, ["AFTERNOON"])
 })
 
 test("missing backend category options are an API error, not a generated list of dish groups", async () => {
@@ -925,7 +937,7 @@ test("menu PDF has school logo, title, week info, one page per menu and escapes 
   const menu = (id, grades, status) => ({
     id, title: null, isSchoolWide: !grades.length, grades, status,
     summary: { servingPeriod: "23/11 – 27/11/2026", proposer: "Y tế <A>" },
-    days: [{ id: "d1", shortLabel: "Thứ Hai", date: "23/11/2026", portions: 30, lunch: [{ name: "Cơm & canh", description: null, supplier: "NCC 1" }], snack: [] }],
+    days: [{ id: "d1", shortLabel: "Thứ Hai", date: "23/11/2026", portions: 30, meals: [{ mealType: "LUNCH", mealName: "Bữa trưa", dishes: [{ name: "Cơm & canh", description: null, supplier: "NCC 1" }] }] }],
     approval: { approver: "Hiệu trưởng", reviewedAt: "09:00 20/11/26", note: "" },
     medicalReview: { note: "" },
   })
@@ -1429,8 +1441,8 @@ test("new grade authoring cannot inherit dishes or seasonings from an unrelated 
   assert.equal(result.data.weeklyMenuId, null)
   assert.equal(result.data.weeklyMenuStatus, null)
   assert.equal(result.data.days[0].hasMenu, false)
-  assert.deepEqual(result.data.days[0].meals.LUNCH.dishes, [])
-  assert.deepEqual(result.data.days[0].seasoningsByMeal.LUNCH, [])
+  assert.deepEqual(result.data.days[0].meals, {})
+  assert.deepEqual(result.data.days[0].seasoningsByMeal, {})
 })
 
 test("common authoring restores a separate saved snapshot for every selected grade", async () => {

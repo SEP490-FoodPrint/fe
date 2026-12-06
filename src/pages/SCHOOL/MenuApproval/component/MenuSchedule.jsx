@@ -4,6 +4,7 @@ import PropTypes from "prop-types"
 import { Tooltip } from "@mui/material"
 import { Cookie, Users, Utensils } from "lucide-react"
 import { buildApprovalMealRows } from "../menuApprovalMeals"
+import { mealTone } from "src/utils/schoolMeals"
 import styles from "./MenuSchedule.module.scss"
 
 function DishCell({ dishes }) {
@@ -57,8 +58,12 @@ function MenuSchedule({ days, schoolMeals = [], label }) {
           </tr>
         </thead>
         <tbody>
-          {mealRows.map(({ mealType, label: mealRowLabel, dishesByDay }) => {
-            const Icon = mealType === "AFTERNOON" ? Cookie : Utensils
+          {mealRows.map(({ mealType, label: mealRowLabel, dishesByDay }, index) => {
+            const Icon = (schoolMeals.length
+              ? mealTone(mealType, schoolMeals) === "secondary"
+              : index % 2 === 1)
+              ? Cookie
+              : Utensils
             return (
               <tr key={mealType}>
                 <th scope="row" className={styles.mealHead}>

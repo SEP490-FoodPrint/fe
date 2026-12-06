@@ -8,7 +8,7 @@ import {
   apiGetDailyMealMenu,
   apiGetWeeklyMenu,
   apiCookingMode,
-  apiMealTimes,
+  apiBatch1OrderMode,
   apiSamplePolicy,
   apiDeliveryInspectionRoles,
 } from "./urls";
@@ -123,8 +123,14 @@ const getPublicLocationsApi = async () => {
 
 const getCookingMode = () => http.get(apiCookingMode);
 const updateCookingMode = cookingMode => http.patch(apiCookingMode, { cookingMode });
-const getMealTimes = () => http.get(apiMealTimes, { notifyOnError: false });
-const updateMealTimes = payload => http.patch(apiMealTimes, payload, { notifyOnError: false });
+const getBatch1OrderMode = () => http.get(apiBatch1OrderMode, { notifyOnError: false });
+// settings: { batch1OrderMode?, supplyAutoSend? }; chuỗi cũ vẫn được hiểu là batch1OrderMode.
+const updateBatch1OrderMode = settings =>
+  http.patch(
+    apiBatch1OrderMode,
+    typeof settings === "string" ? { batch1OrderMode: settings } : settings,
+    { notifyOnError: false },
+  );
 const getSamplePolicy = () => http.get(apiSamplePolicy, { notifyOnError: false });
 const updateSamplePolicy = payload => http.patch(apiSamplePolicy, payload, { notifyOnError: false });
 
@@ -154,8 +160,8 @@ const SchoolService = {
   getWeeklyMenu: getWeeklyMenuApi,
   getCookingMode,
   updateCookingMode,
-  getMealTimes,
-  updateMealTimes,
+  getBatch1OrderMode,
+  updateBatch1OrderMode,
   getSamplePolicy,
   updateSamplePolicy,
   getDeliveryInspectionRoles,

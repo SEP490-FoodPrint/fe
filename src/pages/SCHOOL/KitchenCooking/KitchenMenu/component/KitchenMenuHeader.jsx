@@ -12,6 +12,7 @@ import {
   Utensils,
 } from "lucide-react"
 import { Button, NativeSelect } from "@mui/material"
+import { mealTone } from "src/utils/schoolMeals"
 import styles from "./KitchenMenuHeader.module.scss"
 
 export default function KitchenMenuHeader({
@@ -193,7 +194,7 @@ export default function KitchenMenuHeader({
                 type="button"
                 className={`${styles.filterSegmentBtn} ${
                   mealTypeFilter === option.code
-                    ? option.code === "AFTERNOON"
+                    ? mealTone(option.code, mealOptions) === "secondary"
                       ? styles.filterSegmentAfternoonActive
                       : styles.filterSegmentLunchActive
                     : ""

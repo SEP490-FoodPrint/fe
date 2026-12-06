@@ -1,7 +1,6 @@
 import React from "react";
 import PropTypes from "prop-types";
 import { ChevronRight } from "lucide-react";
-import { mealLabel } from "src/utils/schoolMeals";
 import styles from "./MealDishesTable.module.scss";
 
 const cleanPortion = (value) =>
@@ -139,31 +138,15 @@ MealPanel.propTypes = {
 
 function MealDishesTable({
   meals,
-  lunchDishes,
-  snackDishes,
   onOpenDishModal,
 }) {
-  const resolvedMeals =
-    Array.isArray(meals) && meals.length > 0
-      ? meals
-      : [
-          {
-            mealType: "LUNCH",
-            label: mealLabel("LUNCH", []),
-            dishes: lunchDishes || [],
-          },
-          {
-            mealType: "AFTERNOON",
-            label: mealLabel("AFTERNOON", []),
-            dishes: snackDishes || [],
-          },
-        ];
+  const resolvedMeals = Array.isArray(meals) ? meals : [];
 
   return (
     <div className={styles.cardContainer}>
       <div className={styles.mealsGrid}>
-        {resolvedMeals.map((meal) => {
-          const isLunch = meal.mealType === "LUNCH";
+        {resolvedMeals.map((meal, index) => {
+          const isLunch = index % 2 === 0;
           return (
             <MealPanel
               key={meal.mealType}

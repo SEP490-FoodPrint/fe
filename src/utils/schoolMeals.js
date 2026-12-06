@@ -75,3 +75,61 @@ export function orderMealCodes(codes = [], meals = []) {
     return String(codeA).localeCompare(String(codeB));
   });
 }
+
+/**
+ * Resolve visual tone ("primary" | "secondary") for a meal code by its position
+ * in the sorted school meals list (`index % 2 === 0` -> "primary", else "secondary").
+ */
+export function mealTone(code, meals = []) {
+  if (!code || !Array.isArray(meals) || meals.length === 0) return "primary";
+  const normalized = meals.map((item) =>
+    typeof item === "string" ? { code: item } : item,
+  );
+  const hasSortOrder = normalized.some((item) =>
+    Number.isFinite(Number(item?.sortOrder)),
+  );
+  const active = hasSortOrder
+    ? activeSchoolMeals(normalized)
+    : normalized.filter((meal) => meal && meal.isActive !== false);
+  let index = active.findIndex((meal) => meal?.code === code);
+  if (index < 0) {
+    const ordered = hasSortOrder ? sortSchoolMeals(normalized) : normalized;
+    index = ordered.findIndex((meal) => meal?.code === code);
+  }
+  if (index < 0) return "primary";
+  return index % 2 === 0 ? "primary" : "secondary";
+}
+
+/**
+ * Return the first active school meal code ordered by `sortOrder`, or `""` if none.
+ */
+export function firstActiveMealCode(meals = []) {
+  const active = activeSchoolMeals(meals);
+  return active[0]?.code || "";
+}
+
+/**
+ * Build dish create/update request body using `mealCodes` (never legacy `mealType`).
+ */
+export function buildDishPayload({
+  name = "",
+  category = "",
+  mealCodes = [],
+  description = null,
+  standardQuantity = "",
+  standardUnit = "",
+  gradeRecipes = [],
+  lines = [],
+  activeMeals = [],
+}) {
+  return {
+    name: String(name || "").trim(),
+    category,
+    mealCodes: orderMealCodes(mealCodes, activeMeals),
+    description: description || null,
+    standardQuantity: String(standardQuantity ?? "").trim(),
+    standardUnit,
+    gradeRecipes,
+    lines,
+  };
+}

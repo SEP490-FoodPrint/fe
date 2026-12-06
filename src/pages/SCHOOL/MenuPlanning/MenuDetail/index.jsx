@@ -5,6 +5,7 @@ import styles from "./index.module.scss"
 import ROUTER from "src/router/ROUTER"
 import MenuService from "src/services/MenuService"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
+import { applicableMeals } from "src/utils/menuMeals"
 import useMenuRevisionReview from "src/services/MenuService/useMenuRevisionReview"
 import { parseDateVNToISO, menuWeekMeals, adaptBackendMenuDetailToView } from "src/services/MenuService/adapter"
 import { academicWeekSearch } from "src/services/MenuService/academicWeekView"
@@ -24,7 +25,11 @@ export default function MenuDetail() {
 
   const [menu, setMenu] = useState(null)
   const [rawWeeklyMenu, setRawWeeklyMenu] = useState(null)
-  const { meals: schoolMeals, activeMeals } = useSchoolMeals()
+  const { meals: schoolMeals } = useSchoolMeals()
+  const menuMeals = useMemo(
+    () => applicableMeals(schoolMeals, rawWeeklyMenu?.optionalMealIds ?? []),
+    [schoolMeals, rawWeeklyMenu?.optionalMealIds],
+  )
   const revisionRequested = rawWeeklyMenu?.status === "REVISION_REQUIRED"
   const { review, loading: reviewLoading, error: reviewError, retry: retryReview } =
     useMenuRevisionReview(rawWeeklyMenu?.id, revisionRequested)
@@ -65,7 +70,7 @@ export default function MenuDetail() {
       if (!rawMenu?.id) throw new Error("Không tải được đầy đủ thực đơn tuần.")
       const parts = id.split("_")
       setRawWeeklyMenu(rawMenu)
-      setMenu(adaptBackendMenuDetailToView(rawMenu, parts[1] || null, parts[2] || "LUNCH"))
+      setMenu(adaptBackendMenuDetailToView(rawMenu, parts[1] || null, parts[2] || ""))
     } catch (err) {
       setLoadError(err.message || "Không thể tải thông tin chi tiết thực đơn.")
       setMenu(null)
@@ -100,11 +105,11 @@ export default function MenuDetail() {
     }
   }, [menu])
 
-  // Lấy danh sách món ăn & gia vị cả 2 ca của ngày đó từ tuần thực đơn
+  // Lấy danh sách món ăn & gia vị các bữa áp dụng của ngày đó từ tuần thực đơn
   const dayMeals = useMemo(() => {
     if (!menu) return null
     if (rawWeeklyMenu) {
-      const days = menuWeekMeals(rawWeeklyMenu, schoolMeals)
+      const days = menuWeekMeals(rawWeeklyMenu, menuMeals)
       const dateISO = menu.rawDate || (menu.date && parseDateVNToISO(menu.date))
       const found = days.find((d) => d.date === dateISO || d.menuDayId === menu.menuDayId)
       if (found) {
@@ -114,14 +119,12 @@ export default function MenuDetail() {
         return {
           ...found,
           ...mealEntries,
-          LUNCH: found.meals?.LUNCH?.dishes || [],
-          AFTERNOON: found.meals?.AFTERNOON?.dishes || [],
           seasonings: Array.isArray(found.seasonings) ? found.seasonings : [],
-          seasoningsByMeal: found.seasoningsByMeal || { LUNCH: [], AFTERNOON: [] },
+          seasoningsByMeal: found.seasoningsByMeal || {},
         }
       }
     }
-    const mealCode = menu.mealType || "LUNCH"
+    const mealCode = menu.mealType || ""
     const currentDishes = (menu.dishes || []).map((d) => ({
       id: d.dishId || d.id,
       dishId: d.dishId || d.id,
@@ -133,17 +136,11 @@ export default function MenuDetail() {
     }))
     const currentSeasonings = Array.isArray(menu.seasonings) ? menu.seasonings : []
     return {
-      LUNCH: [],
-      AFTERNOON: [],
-      [mealCode]: currentDishes,
+      ...(mealCode ? { [mealCode]: currentDishes } : {}),
       seasonings: currentSeasonings,
-      seasoningsByMeal: {
-        LUNCH: [],
-        AFTERNOON: [],
-        [mealCode]: currentSeasonings,
-      },
+      seasoningsByMeal: mealCode ? { [mealCode]: currentSeasonings } : {},
     }
-  }, [menu, rawWeeklyMenu, schoolMeals])
+  }, [menu, rawWeeklyMenu, menuMeals])
 
   // Lưu chỉnh sửa từ Popup trực tiếp lên Backend
   const handleSaveDay = async (updatedDay) => {
@@ -261,9 +258,9 @@ export default function MenuDetail() {
           onClose={() => setIsEditModalOpen(false)}
           dayData={dayData}
           dayMenu={dayMeals}
-          initialMealType={menu.mealType || "LUNCH"}
+          initialMealType={menu.mealType || ""}
           schoolMeals={schoolMeals}
-          activeMeals={activeMeals}
+          activeMeals={menuMeals}
           onSaveDay={handleSaveDay}
           revisionRequested={revisionRequested}
           revisionReview={review}

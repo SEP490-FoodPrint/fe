@@ -13,7 +13,9 @@ import {
 } from "lucide-react"
 import notice from "src/components/Notice"
 import SchoolTimeWindowService from "src/services/SchoolTimeWindowService"
+import SchoolService from "src/services/SchoolService"
 import TimeWindowSection from "./component/TimeWindowSection"
+import useSchoolMeals from "./component/useSchoolMeals"
 import {
   DAY_OF_WEEK_OPTIONS,
   DEFAULT_SHELF_DAYS,
@@ -37,6 +39,7 @@ import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolba
 import "./style.scss"
 
 const errorMessage = (failure, fallback) => failure?.response?.data?.message || fallback
+const multilineHelper = { sx: { whiteSpace: "pre-line" } }
 
 function MealServingTimes() {
   const [labels, setLabels] = useState(PROCESS_LABELS)
@@ -46,6 +49,33 @@ function MealServingTimes() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const meals = useSchoolMeals()
+
+  // Cách nhập hàng Đợt 1 (màn "Nhập hàng Đợt 1"): đổi ý nghĩa hai mốc Đợt 1.
+  const [batch1Mode, setBatch1Mode] = useState("WEEKLY_AUTO")
+
+  useEffect(() => {
+    let active = true
+    SchoolService.getBatch1OrderMode()
+      .then(response => {
+        const mode = response?.data?.batch1OrderMode
+        if (active && mode) setBatch1Mode(mode)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const weeklyBatch1 = batch1Mode !== "DAILY_MANUAL"
+  const PROCESS_HINTS = {
+    SUPPLY_REQUEST_BATCH_1: weeklyBatch1
+      ? "Nhắc tạo yêu cầu cả tuần nếu tuần sau đã duyệt thực đơn mà chưa có yêu cầu"
+      : "Nhắc tạo đơn Đợt 1 mỗi ngày học",
+    DELIVERY_RECEIPT_BATCH_1: weeklyBatch1
+      ? "Hạn giao mọi ngày của yêu cầu tuần; quá giờ này trường không nhận hàng. Áp dụng cho yêu cầu tạo sau khi lưu"
+      : "Nhắc nhà cung cấp giao hàng Đợt 1 mỗi ngày",
+  }
 
   const applyResponse = data => {
     const next = toForm(data)
@@ -73,12 +103,13 @@ function MealServingTimes() {
     }
   }, [])
 
-  const clientErrors = useMemo(() => validateForm(form), [form])
+  const clientErrors = useMemo(() => validateForm(form, meals), [form, meals])
   const errors = { ...serverErrors, ...clientErrors }
   const hasClientErrors = Object.keys(clientErrors).length > 0
   const changed = isFormChanged(form, saved)
   const hasConfigured = hasAnyConfigured(saved)
-  const canSave = !saving && changed && !hasClientErrors
+  const showingSaved = !changed && hasConfigured && !hasClientErrors
+  const canSave = !saving && meals !== undefined && changed && !hasClientErrors
 
   const updateForm = update => {
     setServerErrors({})
@@ -124,9 +155,9 @@ function MealServingTimes() {
         value={form.windows[process].time}
         disabled={saving}
         error={Boolean(errors[key])}
-        helperText={errors[key]}
+        helperText={errors[key] || PROCESS_HINTS[process]}
         onChange={event => setWindow(process, "time", event.target.value)}
-        slotProps={{ inputLabel: { shrink: true } }}
+        slotProps={{ inputLabel: { shrink: true }, formHelperText: multilineHelper }}
       />
     )
   }
@@ -138,8 +169,10 @@ function MealServingTimes() {
       <header>
         <PageTitleBar icon={<Clock size={20} />} title="Khung giờ vận hành" />
         <p className={lt.intro}>
-          Các mốc dưới đây chỉ dùng để gửi email nhắc trước giờ, không mở hay chặn thao tác nào. Để trống mốc nào thì
-          không nhắc mốc đó. Mốc hằng ngày chỉ nhắc vào ngày học từ Thứ Hai đến Thứ Sáu.
+          Các mốc dưới đây dùng để gửi email nhắc trước giờ. Để trống mốc nào thì không nhắc mốc đó.
+          Mốc hằng ngày chỉ nhắc vào ngày học từ Thứ Hai đến Thứ Sáu.
+          Khi lưu, giờ nhập và nhận hàng phải đúng thứ tự. Nếu đã đặt giờ nhận hàng, mọi bữa đang hoạt động
+          phải nấu từ giờ nhận hàng đợt 1 và phải còn ít nhất một bữa nấu từ giờ nhận hàng đợt 2.
         </p>
         <p className={lt.intro} style={{ marginTop: 0 }}>
           Giờ phát và giờ kết thúc của từng bữa được thiết lập tại trang Bữa ăn.{" "}
@@ -150,6 +183,10 @@ function MealServingTimes() {
       {loading && <Skeleton variant="rounded" height={480} />}
 
       {!loading && error && <Alert severity="error">{error}</Alert>}
+
+      {!loading && !error && meals === null && (
+        <Alert severity="info">Không tải được danh sách bữa, máy chủ sẽ kiểm tra khi lưu.</Alert>
+      )}
 
       {!loading && !error && (
         <Paper component="form" variant="outlined" className="meal-times-page__card" onSubmit={save} noValidate>
@@ -168,7 +205,7 @@ function MealServingTimes() {
               error={Boolean(errors[menuDayKey])}
               helperText={errors[menuDayKey]}
               onChange={event => setWindow(WEEKLY_PROCESS, "dayOfWeek", event.target.value)}
-              slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+              slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true }, formHelperText: multilineHelper }}
             >
               <MenuItem value="">Không đặt mốc</MenuItem>
               {DAY_OF_WEEK_OPTIONS.map(option => (
@@ -186,7 +223,15 @@ function MealServingTimes() {
             icon={Truck}
             title="Nhập hàng & nhận hàng"
             status={sectionStatus(SECTION_PROCESSES.supply, form, saved)}
-            note="Nhắc nhận đơn hàng được gửi cho nhà cung cấp có đơn giao đúng đợt trong ngày."
+            note={
+              <>
+                Nhắc nhận đơn hàng được gửi cho nhà cung cấp có đơn giao đúng đợt trong ngày. Trường đang nhập hàng Đợt 1{" "}
+                <strong>{weeklyBatch1 ? "tự động theo tuần" : "xác nhận từng ngày"}</strong>.{" "}
+                <Link component={RouterLink} to={ROUTER.SCHOOL_BATCH1_ORDER_MODE}>
+                  Đổi cách nhập hàng Đợt 1
+                </Link>
+              </>
+            }
           >
             {SECTION_PROCESSES.supply.map(process => timeField(process))}
           </TimeWindowSection>
@@ -226,13 +271,14 @@ function MealServingTimes() {
                 inputLabel: { shrink: true },
                 htmlInput: { inputMode: "numeric", autoComplete: "off" },
                 input: { endAdornment: <InputAdornment position="end">ngày</InputAdornment> },
+                formHelperText: multilineHelper,
               }}
             />
           </TimeWindowSection>
 
           <div className="meal-times-page__footer">
             <div className="meal-times-page__status-info">
-              {changed && hasClientErrors && (
+              {hasClientErrors && (
                 <span className="meal-times-page__status-text warning">
                   <AlertCircle size={16} /> Kiểm tra lại các ô báo lỗi trước khi lưu.
                 </span>
@@ -242,12 +288,12 @@ function MealServingTimes() {
                   <AlertCircle size={16} /> Có thay đổi chưa lưu. Nhấn &quot;Lưu cấu hình&quot; để áp dụng.
                 </span>
               )}
-              {!changed && hasConfigured && (
+              {showingSaved && (
                 <span className="meal-times-page__status-text success">
                   <CheckCircle2 size={16} /> Cấu hình đã lưu đang được áp dụng.
                 </span>
               )}
-              {!changed && !hasConfigured && <span>Chưa có mốc nào được thiết lập.</span>}
+              {!changed && !hasConfigured && !hasClientErrors && <span>Chưa có mốc nào được thiết lập.</span>}
             </div>
             <div className="meal-times-page__actions">
               {changed && (
@@ -266,9 +312,9 @@ function MealServingTimes() {
                 type="submit"
                 variant="contained"
                 disabled={!canSave}
-                startIcon={!changed && hasConfigured ? <CheckCircle2 size={16} /> : undefined}
+                startIcon={showingSaved ? <CheckCircle2 size={16} /> : undefined}
               >
-                {saving ? "Đang lưu..." : !changed && hasConfigured ? "Đã lưu cấu hình" : "Lưu cấu hình"}
+                {saving ? "Đang lưu..." : showingSaved ? "Đã lưu cấu hình" : "Lưu cấu hình"}
               </Button>
             </div>
           </div>

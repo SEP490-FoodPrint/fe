@@ -4,6 +4,7 @@ import KitchenMenuDishCard from "./KitchenMenuDishCard"
 // Dùng chung giao diện thẻ ngày với màn Danh sách thực đơn của nhân viên dinh dưỡng
 import nv from "src/pages/SCHOOL/MenuPlanning/component/MenuListWeeklyVerticalView.module.scss"
 import { dayTintStyle } from "src/utils/dayTint"
+import { mealTone } from "src/utils/schoolMeals"
 
 export default function KitchenMenuDayCard({
   dayData,
@@ -74,21 +75,22 @@ export default function KitchenMenuDayCard({
       ) : (
         <div className={nv.dayMealsBody}>
           {visibleMeals.map((option) => {
-            const isAfternoon = option.code === "AFTERNOON"
+            const tone = mealTone(option.code, mealOptions)
+            const isSecondary = tone === "secondary"
             const dishes = dayData?.meals?.[option.code]?.dishes || []
-            const emptyBoxClass = isAfternoon
+            const emptyBoxClass = isSecondary
               ? nv.emptySingleMealBoxSm
               : nv.emptySingleMealBox
             return (
               <div key={option.code} className={nv.mealBlock}>
-                <div className={isAfternoon ? nv.afternoonBanner : nv.lunchBanner}>
+                <div className={isSecondary ? nv.afternoonBanner : nv.lunchBanner}>
                   <div className={nv.bannerLeft}>
-                    {isAfternoon ? (
+                    {isSecondary ? (
                       <Coffee size={13} className={nv.afternoonIcon} />
                     ) : (
                       <Utensils size={13} className={nv.lunchIcon} />
                     )}
-                    <span className={isAfternoon ? nv.afternoonTitle : nv.lunchTitle}>
+                    <span className={isSecondary ? nv.afternoonTitle : nv.lunchTitle}>
                       {option.label.toUpperCase()}
                     </span>
                   </div>
@@ -96,14 +98,14 @@ export default function KitchenMenuDayCard({
                 {dishes.length > 0 ? (
                   <div
                     className={
-                      isAfternoon ? nv.dishesListAfternoon : nv.dishesListLunch
+                      isSecondary ? nv.dishesListAfternoon : nv.dishesListLunch
                     }
                   >
                     {dishes.map((dish) => (
                       <KitchenMenuDishCard
                         key={dish.id || dish.name}
                         dish={dish}
-                        mealType={option.code}
+                        tone={tone}
                       />
                     ))}
                   </div>

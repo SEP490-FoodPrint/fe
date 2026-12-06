@@ -62,8 +62,8 @@ export async function loadGradeAuthoringWeek(date, gradeIds) {
           menuDayId: null,
           status: "DRAFT",
           seasonings: [],
-          seasoningsByMeal: { LUNCH: [], AFTERNOON: [] },
-          meals: { LUNCH: { dishes: [] }, AFTERNOON: { dishes: [] } },
+          seasoningsByMeal: {},
+          meals: {},
         })),
       },
     }
@@ -99,7 +99,7 @@ export async function loadGradeAuthoringWeek(date, gradeIds) {
               [
                 gradeId,
                 Object.fromEntries(
-                  (stored.mealOrder || Object.keys(stored.meals || { LUNCH: {}, AFTERNOON: {} })).map((type) => [
+                  (stored.mealOrder || Object.keys(stored.meals || {})).map((type) => [
                     type,
                     {
                       dishes: [

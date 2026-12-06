@@ -124,8 +124,8 @@ function WeeklyDayCard({ day, schoolCode, activeGroupId }) {
       </div>
 
       <div className={styles.body}>
-        {mealSections.map((meal) => {
-          const isLunch = meal.mealType === "LUNCH";
+        {mealSections.map((meal, mealIndex) => {
+          const isLunch = mealIndex % 2 === 0;
           const Icon = isLunch ? Utensils : Coffee;
           return (
             <div key={meal.mealType} className={nv.mealBlock}>

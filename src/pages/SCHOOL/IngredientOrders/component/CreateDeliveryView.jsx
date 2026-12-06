@@ -270,6 +270,8 @@ export default function CreateDeliveryView({
   initialDate,
   onBack,
   onOpenWeekly,
+  batch1Mode = "WEEKLY_AUTO",
+  onSubmitBatch1,
   onSubmitBatch2,
 }) {
   const { meals } = useSchoolMeals();
@@ -315,7 +317,6 @@ export default function CreateDeliveryView({
       try {
         const summary = await IngredientOrderService.getDailyAttendanceSummary({
           date: d,
-          mealType: "LUNCH",
         });
         if (summary) {
           setAttendanceSummary(summary);
@@ -1200,6 +1201,98 @@ export default function CreateDeliveryView({
   };
 
   // Submit Đợt 2
+  // Submit Đợt 1 theo ngày (trường chọn "Xác nhận từng ngày")
+  const handleSubmitBatch1 = async () => {
+    if (!onSubmitBatch1) return;
+    if (demandError) {
+      notice({ msg: demandError, isSuccess: false });
+      return;
+    }
+    if (dateError) {
+      notice({ msg: dateError, isSuccess: false });
+      return;
+    }
+    if (!hasMenusInWeek || !activeMenus || activeMenus.length === 0) {
+      notice({ msg: "Tuần này chưa có thực đơn được duyệt.", isSuccess: false });
+      return;
+    }
+    if (!isOrderAllowed) {
+      notice({
+        msg: `Còn ${menuCompleteness.missingGrades.length} khối chưa có thực đơn duyệt: ${shortList(menuCompleteness.missingGrades)}`,
+        isSuccess: false,
+      });
+      return;
+    }
+    // Nguyên liệu làm tròn xuống còn 0 không đặt ở Đợt 1; toàn bộ đã chuyển sang Đợt 2.
+    const batch1Items = itemsState.filter(
+      (it) => !(it.fromServerDemand && Number(it.batchQty) === 0),
+    );
+    if (batch1Items.length === 0) {
+      notice({ msg: "Chưa có nguyên liệu để đặt.", isSuccess: false });
+      return;
+    }
+    const invalidItem = batch1Items.find(
+      (item) =>
+        quantityError(item.batchQty) || quantityError(item.standardQtyInput),
+    );
+    if (invalidItem) {
+      notice({
+        msg: `${invalidItem.name}: số lượng phải lớn hơn 0, tối đa 3 số lẻ`,
+        isSuccess: false,
+      });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await onSubmitBatch1({
+        menuId: activeMenus[0].id,
+        menuIds: activeMenus.map((m) => m.id),
+        menus: activeMenus,
+        menusSummary: activeMenus.map((m) => ({
+          id: m.id,
+          name: m.name,
+          title: m.title,
+          targetScope: m.targetScope,
+          maxPortions: m.maxPortions,
+        })),
+        plannedPortions: totalBatch1Portions,
+        maxPortions: totalMaxPortions,
+        targetScope: activeMenus
+          .map((m) => m.targetScope)
+          .filter(Boolean)
+          .join(" & "),
+        orderDate,
+        note,
+        items: batch1Items.map((it) => ({
+          ingredientEntryId: it.ingredientEntryId || it.id,
+          ingredientId: it.ingredientId || it.id,
+          ingredientName: it.name,
+          handlingType: it.handlingType || "DIRECT_USE",
+          unit: it.unit,
+          qtyPerPortion: it.qtyPerPortion || 0,
+          standardQty: it.standardQty || 0,
+          orderedQty: it.batchQty,
+          supplierId: it.supplierId,
+          supplierName: it.supplierName,
+          isCustomized: it.isCustomized || false,
+          defaultQtyPerPortion: it.defaultQtyPerPortion,
+          breakdown: it.breakdown || null,
+        })),
+      });
+    } catch (error) {
+      // Ví dụ: nguyên liệu không có trong danh mục trường hoặc trùng tên nhiều NCC; không đơn nào được tạo.
+      notice({
+        msg:
+          error?.response?.data?.message ||
+          error?.message ||
+          "Không tạo được đơn đặt hàng.",
+        isSuccess: false,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmitBatch2 = async () => {
     if (batch2NotNeeded) {
       notice({ msg: "Đợt 2 không cần đặt thêm hàng.", isSuccess: false });
@@ -1309,7 +1402,9 @@ export default function CreateDeliveryView({
           mode === "BATCH_2"
             ? "Tạo đơn Đợt 2"
             : mode === "BATCH_1"
-              ? "Đợt 1 tạo theo tuần"
+              ? batch1Mode === "DAILY_MANUAL"
+                ? "Tạo đơn Đợt 1"
+                : "Đợt 1 tạo theo tuần"
               : "Trạng thái đơn theo ngày"
         }
       />
@@ -1531,7 +1626,7 @@ export default function CreateDeliveryView({
       {/* =====================================================================
           CASE 1: CHƯA CÓ ĐỢT 1 → ĐỢT 1 TẠO THEO TUẦN (specs/weekly-batch1-order)
           ===================================================================== */}
-      {mode === "BATCH_1" && (
+      {mode === "BATCH_1" && batch1Mode !== "DAILY_MANUAL" && (
         <Paper className={styles.completedCard} elevation={0}>
           <Box className={styles.completedHeader}>
             <AlertTriangle size={36} color="#d97706" />
@@ -1555,6 +1650,192 @@ export default function CreateDeliveryView({
             </Button>
           </Box>
         </Paper>
+      )}
+
+      {/* =====================================================================
+          CASE 1b: ĐỢT 1 THEO NGÀY (trường chọn "Xác nhận từng ngày")
+          ===================================================================== */}
+      {mode === "BATCH_1" && batch1Mode === "DAILY_MANUAL" && (
+        <>
+          <Section
+            title={
+              isTableLoading
+                ? "Nguyên liệu Đợt 1"
+                : `Nguyên liệu Đợt 1 (${itemsState.length})`
+            }
+          >
+            <Box className={lt.tableWrap}>
+              <Table size="small" className={`${lt.dataTable} ${styles.b2Table}`}>
+                <colgroup>
+                  <col style={{ width: "34%" }} />
+                  <col style={{ width: "22%" }} />
+                  <col style={{ width: "20%" }} />
+                  <col style={{ width: "24%" }} />
+                </colgroup>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Nguyên liệu</TableCell>
+                    <TableCell align="right">Theo suất · lẻ sang Đợt 2</TableCell>
+                    <TableCell align="right">Số lượng Đợt 1</TableCell>
+                    <TableCell>Nhà cung cấp</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {isTableLoading ? (
+                    <TableRow>
+                      <TableCell colSpan={4} align="center" sx={{ py: 5 }}>
+                        <Box className={styles.b2Empty}>
+                          <FoodPrintLoading size="large" />
+                          Đang tải nguyên liệu theo thực đơn...
+                        </Box>
+                      </TableCell>
+                    </TableRow>
+                  ) : itemsState.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} align="center" sx={{ py: 5 }}>
+                        <Box className={styles.b2Empty}>
+                          Không có nguyên liệu tươi sống nào cho ngày này.
+                        </Box>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    itemsState.map((ing) => {
+                      const isDiscrete = isDiscreteUnit(ing.unit);
+                      const isMulti = Boolean(ing.breakdown && ing.breakdown.length > 1);
+                      const isExpanded = Boolean(expandedRows[ing.id]);
+                      return (
+                        <React.Fragment key={ing.id}>
+                          <TableRow hover>
+                            <TableCell>
+                              <span className={lt.strong}>{ing.name}</span>
+                              {isMulti && (
+                                <button
+                                  type="button"
+                                  className={styles.b2Expand}
+                                  onClick={() => toggleExpandRow(ing.id)}
+                                >
+                                  {`${ing.breakdown.length} thực đơn`}
+                                  {isExpanded ? " ▲" : " ▼"}
+                                </button>
+                              )}
+                            </TableCell>
+                            <TableCell align="right" className={lt.num}>
+                              {ing.computedQty ?? ing.standardQty}{" "}
+                              <span className={lt.muted}>{ing.unit}</span>
+                              {ing.carryToBatch2 > 0 && (
+                                <span className={styles.b2Sub}>
+                                  → Đợt 2: {ing.carryToBatch2} {ing.unit}
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell align="right" className={lt.num}>
+                              {Number(ing.standardQty) === 0 ? (
+                                <span className={lt.muted}>0 · chuyển hết sang Đợt 2</span>
+                              ) : (
+                                <>
+                                  <span className={styles.b2Total}>{ing.standardQty}</span>{" "}
+                                  <span className={lt.muted}>{ing.unit}</span>
+                                </>
+                              )}
+                            </TableCell>
+                            <TableCell>{ing.supplierName}</TableCell>
+                          </TableRow>
+                          {isExpanded && isMulti && (
+                            <TableRow>
+                              <TableCell colSpan={4} className={styles.b2BreakdownCell}>
+                                <Box className={styles.b2Breakdown}>
+                                  {ing.breakdown.map((b, bIdx) => (
+                                    <span key={bIdx}>
+                                      <strong>{b.targetScope || b.menuName}</strong>: {b.portions} suất ×{" "}
+                                      {formatPortionRate(b.qtyPerPortion, b.unit || ing.unit)}/suất ={" "}
+                                      <strong>
+                                        {b.calculatedQty} {isDiscrete ? b.unit || ing.unit : "kg"}
+                                      </strong>
+                                    </span>
+                                  ))}
+                                </Box>
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </React.Fragment>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </Box>
+          </Section>
+
+          <Section title="Ghi chú gửi nhà cung cấp">
+            <TextField
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              multiline
+              minRows={2}
+              fullWidth
+              size="small"
+              placeholder="Ví dụ: giao đúng giờ hẹn, kiểm tra niêm phong xe lạnh..."
+            />
+          </Section>
+
+          <Box className={styles.footerWrap}>
+            <Box className={styles.b2Summary}>
+              {isTableLoading ? (
+                "Đang tải..."
+              ) : (
+                <>
+                  <strong>{itemsState.length}</strong> mặt hàng · Đợt 1{" "}
+                  <strong>{demandTotals ? demandTotals.batch1 : batch1Portions}</strong> suất
+                </>
+              )}
+            </Box>
+            <Box className={styles.footerActions}>
+              <Button onClick={onBack} variant="outlined" color="inherit">
+                Hủy bỏ
+              </Button>
+              <Tooltip
+                title={
+                  dateError
+                    ? dateError
+                    : !hasMenusInWeek
+                      ? "Tuần này chưa có thực đơn được duyệt"
+                      : !isOrderAllowed
+                        ? `Chưa đủ thực đơn toàn trường (còn thiếu: ${menuCompleteness.missingGrades.join(", ")})`
+                        : itemsState.length === 0
+                          ? "Không có nguyên liệu tươi sống nào để tạo đơn"
+                          : ""
+                }
+              >
+                <span style={{ display: "inline-block" }}>
+                  <Button
+                    onClick={handleSubmitBatch1}
+                    variant="contained"
+                    disableElevation
+                    startIcon={
+                      submitting ? (
+                        <CircularProgress size={16} color="inherit" />
+                      ) : (
+                        <Send size={18} />
+                      )
+                    }
+                    disabled={
+                      submitting ||
+                      Boolean(dateError) ||
+                      Boolean(demandError) ||
+                      !hasMenusInWeek ||
+                      !isOrderAllowed ||
+                      activeMenus.length === 0 ||
+                      itemsState.length === 0 ||
+                      isTableLoading
+                    }
+                  >
+                    {submitting ? "Đang gửi..." : "Tạo đơn Đợt 1"}
+                  </Button>
+                </span>
+              </Tooltip>
+            </Box>
+          </Box>
+        </>
       )}
 
       {/* =====================================================================
@@ -2122,5 +2403,7 @@ CreateDeliveryView.propTypes = {
   initialDate: PropTypes.string,
   onBack: PropTypes.func.isRequired,
   onOpenWeekly: PropTypes.func.isRequired,
+  batch1Mode: PropTypes.oneOf(["WEEKLY_AUTO", "DAILY_MANUAL"]),
+  onSubmitBatch1: PropTypes.func,
   onSubmitBatch2: PropTypes.func.isRequired,
 };

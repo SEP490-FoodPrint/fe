@@ -1,14 +1,23 @@
 import React, { useState } from "react"
 import {
+  Alert,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
   FormControlLabel,
+  FormHelperText,
+  FormLabel,
+  Link,
+  Radio,
+  RadioGroup,
   Switch,
   TextField,
 } from "@mui/material"
+import { Link as RouterLink } from "react-router-dom"
+import ROUTER from "src/router/ROUTER"
 import {
   INVALID_TIME_MESSAGE,
   MEAL_NAME_MAX_LENGTH,
@@ -19,18 +28,21 @@ import {
 import styles from "./SchoolMealForm.module.scss"
 
 const timeFields = [
-  { name: "servingStart", label: "Giờ bắt đầu phát" },
-  { name: "servingEnd", label: "Giờ kết thúc phát" },
-  { name: "cookCutoff", label: "Hạn nấu xong" },
+  { name: "servingStart", label: "Giờ bắt đầu" },
+  { name: "servingEnd", label: "Giờ kết thúc" },
 ]
 
-export default function SchoolMealForm({ meal, meals, busy, onClose, onSave }) {
+export default function SchoolMealForm({ meal, meals, times, serverErrors, clearServerErrors, busy, onClose, onSave }) {
   const [form, setForm] = useState(() => toMealForm(meal))
   const [submitted, setSubmitted] = useState(false)
   const [invalidTimes, setInvalidTimes] = useState({})
-  const errors = submitted ? { ...validateMeal(form, meals, meal), ...invalidTimes } : {}
+  const clientErrors = submitted ? { ...validateMeal(form, meals, meal, times), ...invalidTimes } : {}
+  const errors = { ...clientErrors, ...serverErrors }
 
-  const change = (name, value) => setForm(current => ({ ...current, [name]: value }))
+  const change = (name, value) => {
+    if (serverErrors) clearServerErrors()
+    setForm(current => ({ ...current, [name]: value }))
+  }
 
   const submit = event => {
     event.preventDefault()
@@ -44,8 +56,8 @@ export default function SchoolMealForm({ meal, meals, busy, onClose, onSave }) {
     }
     setInvalidTimes(nextInvalidTimes)
     setSubmitted(true)
-    if (Object.keys({ ...validateMeal(form, meals, meal), ...nextInvalidTimes }).length === 0) {
-      void onSave(buildMealPayload(form, meals, meal))
+    if (Object.keys({ ...validateMeal(form, meals, meal, times), ...nextInvalidTimes }).length === 0) {
+      void onSave(buildMealPayload(form, meal))
     }
   }
 
@@ -60,6 +72,19 @@ export default function SchoolMealForm({ meal, meals, busy, onClose, onSave }) {
     >
       <DialogTitle id="school-meal-form-title">{meal ? "Sửa bữa ăn" : "Thêm bữa"}</DialogTitle>
       <DialogContent dividers className={styles.fields}>
+        {errors.timeline?.length > 0 && (
+          <Alert severity="error">
+            <ul className={styles.timelineErrors}>
+              {errors.timeline.map((message, index) => <li key={index}>{message}</li>)}
+            </ul>
+            {errors.timeline.length >= 2 && (
+              <>
+                Có thể sửa giờ nhận hàng ở trang{" "}
+                <Link component={RouterLink} to={ROUTER.SCHOOL_MEAL_TIMES}>Khung giờ vận hành</Link>.
+              </>
+            )}
+          </Alert>
+        )}
         <TextField
           label="Tên bữa ăn"
           value={form.name}
@@ -99,28 +124,42 @@ export default function SchoolMealForm({ meal, meals, busy, onClose, onSave }) {
             />
           ))}
         </div>
-        <TextField
-          label="Thứ tự"
-          value={form.sortOrder}
-          onChange={event => change("sortOrder", event.target.value)}
-          error={Boolean(errors.sortOrder)}
-          helperText={errors.sortOrder || "Để trống để xếp cuối danh sách."}
-          disabled={busy}
-          fullWidth
-          slotProps={{ htmlInput: { inputMode: "numeric" } }}
-        />
+        <FormControl error={Boolean(errors.isRequired)} disabled={busy || Boolean(meal?.isDefault)}>
+          <FormLabel id="school-meal-required-label">Loại bữa</FormLabel>
+          <RadioGroup
+            row
+            aria-labelledby="school-meal-required-label"
+            name="isRequired"
+            value={form.isRequired ? "true" : "false"}
+            onChange={event => change("isRequired", event.target.value === "true")}
+          >
+            <FormControlLabel value="true" control={<Radio />} label="Bắt buộc" />
+            <FormControlLabel value="false" control={<Radio />} label="Tùy chọn" />
+          </RadioGroup>
+          {(errors.isRequired || meal?.isDefault) && (
+            <FormHelperText>
+              {errors.isRequired || "Bữa mặc định luôn là bữa bắt buộc."}
+            </FormHelperText>
+          )}
+          <FormHelperText error={false} className={styles.requirementHint}>
+            Bữa bắt buộc có trong thực đơn của mọi khối; bữa tùy chọn do từng thực đơn chọn.
+          </FormHelperText>
+        </FormControl>
         {meal && (
-          <FormControlLabel
-            className={styles.active}
-            label="Đang dùng"
-            control={
-              <Switch
-                checked={form.isActive}
-                onChange={event => change("isActive", event.target.checked)}
-                disabled={busy || meal.isDefault}
-              />
-            }
-          />
+          <FormControl className={styles.active} error={Boolean(errors.isActive)}>
+            <FormControlLabel
+              label="Đang dùng"
+              control={
+                <Switch
+                  checked={form.isActive}
+                  onChange={event => change("isActive", event.target.checked)}
+                  disabled={busy || meal.isDefault}
+                  slotProps={{ input: { "aria-describedby": errors.isActive ? "school-meal-active-error" : undefined } }}
+                />
+              }
+            />
+            {errors.isActive && <FormHelperText id="school-meal-active-error">{errors.isActive}</FormHelperText>}
+          </FormControl>
         )}
       </DialogContent>
       <DialogActions>

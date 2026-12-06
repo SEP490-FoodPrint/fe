@@ -1,7 +1,7 @@
 import React from "react";
 import PropTypes from "prop-types";
 import { Sun, Sunset, CalendarDays, Layers } from "lucide-react";
-import { mealLabel } from "src/utils/schoolMeals";
+import { mealLabel, mealTone } from "src/utils/schoolMeals";
 import styles from "./TraceabilityHero.module.scss";
 
 const formatMealDate = (d) => {
@@ -30,7 +30,7 @@ export default function TraceabilityHero({ data, activeDish, schoolMeals = [] })
   const school = data.school || {};
   const grade = data.grade || {};
   const meal = data.meal || {};
-  const isAfternoon = meal.mealType === "AFTERNOON";
+  const isAfternoon = mealTone(meal.mealType, schoolMeals) === "secondary";
   const MealIcon = isAfternoon ? Sunset : Sun;
   const gradeName = grade.name || "Khối";
   const weekday = weekdayOf(meal.mealDate);

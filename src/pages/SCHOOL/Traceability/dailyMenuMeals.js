@@ -6,35 +6,15 @@ import { mealLabel, orderMealCodes } from "../../../utils/schoolMeals.js";
 export function buildDailyMenuMealSections(dailyMenu, schoolMeals = []) {
   if (!dailyMenu) return [];
 
-  let entries = [];
-  if (Array.isArray(dailyMenu.meals)) {
-    entries = dailyMenu.meals
-      .filter((entry) => entry?.mealType)
-      .map((entry) => ({
-        mealType: entry.mealType,
-        mealName: entry.mealName || "",
-        dishes: Array.isArray(entry.dishes) ? entry.dishes : [],
-      }));
-  } else {
-    if (dailyMenu.lunch) {
-      entries.push({
-        mealType: "LUNCH",
-        mealName: dailyMenu.lunch.mealName || "",
-        dishes: Array.isArray(dailyMenu.lunch.dishes)
-          ? dailyMenu.lunch.dishes
-          : [],
-      });
-    }
-    if (dailyMenu.snack) {
-      entries.push({
-        mealType: "AFTERNOON",
-        mealName: dailyMenu.snack.mealName || "",
-        dishes: Array.isArray(dailyMenu.snack.dishes)
-          ? dailyMenu.snack.dishes
-          : [],
-      });
-    }
-  }
+  const entries = Array.isArray(dailyMenu.meals)
+    ? dailyMenu.meals
+        .filter((entry) => entry?.mealType)
+        .map((entry) => ({
+          mealType: entry.mealType,
+          mealName: entry.mealName || "",
+          dishes: Array.isArray(entry.dishes) ? entry.dishes : [],
+        }))
+    : [];
 
   const byCode = new Map(entries.map((entry) => [entry.mealType, entry]));
   const orderedCodes =

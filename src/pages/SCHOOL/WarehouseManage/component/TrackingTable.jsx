@@ -179,6 +179,20 @@ export default function TrackingTable({ orders = [], onViewDetail, loading = fal
                 <Typography className={styles.orderNo}>
                   {String(item.orderNo || item.deliveryNo || "PN-UNKNOWN").replace(/^PO-/, "PN-").replace(/-\d+$/, "")}
                 </Typography>
+                {item.autoSent && (
+                  <Chip
+                    label="Hệ thống tự gửi"
+                    size="small"
+                    sx={{
+                      mt: 0.5,
+                      height: 20,
+                      fontSize: "0.7rem",
+                      fontWeight: 600,
+                      bgcolor: "#eef2ff",
+                      color: "#3730a3",
+                    }}
+                  />
+                )}
                 {Array.isArray(item.suppliers) && item.suppliers.length > 1 && (
                   <Typography variant="caption" sx={{ color: "#64748b", display: "block", fontSize: "0.725rem", mt: 0.25 }}>
                     Gồm {item.suppliers.length} NCC

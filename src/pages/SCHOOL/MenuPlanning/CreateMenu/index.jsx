@@ -1,6 +1,21 @@
 import InlineError from "src/components/InlineError"
-import { Alert } from "@mui/material"
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+} from "@mui/material"
 import { isPastMenuDay } from "src/utils/menuDays"
+import {
+  applicableMeals,
+  daysUsingMeal,
+  missingMealCodes,
+  optionalSchoolMeals,
+  removeMealFromDays,
+} from "src/utils/menuMeals"
 import { MENU_PENDING_LOCK_MESSAGE } from "../menuEditable"
 import React, { useEffect, useState, useMemo, useCallback, useRef } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
@@ -46,6 +61,7 @@ import CreateMenuWeeklyGrid from "./CreateMenuWeeklyGrid"
 import CreateMenuDayModal from "./CreateMenuDayModal"
 import MenuAllergyReport from "../component/MenuAllergyReport"
 import MenuRevisionNotice from "../component/MenuRevisionNotice"
+import OptionalMealPicker from "../component/OptionalMealPicker"
 
 export default function CreateMenu() {
   const [allergyReport, setAllergyReport] = useState(null)
@@ -128,6 +144,7 @@ export default function CreateMenu() {
     userManualGradesRef.current = false
     autoAppliedTargetRef.current = ""
     setSelectedGrades([])
+    setOptionalMealIds([])
     setCurrentDateVN(getInitialDateFormatted(initialDate))
   }, [location.key, initialDate, getInitialDateFormatted])
 
@@ -142,11 +159,26 @@ export default function CreateMenu() {
   }, [])
   const [isGradeDropdownOpen, setIsGradeDropdownOpen] = useState(false)
   const gradeDropdownRef = useRef(null)
-  const { meals: schoolMeals, activeMeals } = useSchoolMeals()
-  const activeMealCodes = useMemo(
-    () => (activeMeals.length ? activeMeals.map((m) => m.code) : ["LUNCH", "AFTERNOON"]),
-    [activeMeals],
+  const { meals: schoolMeals } = useSchoolMeals()
+  const [optionalMealIds, setOptionalMealIds] = useState([])
+  const [pendingRemoveMeal, setPendingRemoveMeal] = useState(null)
+  const menuMeals = useMemo(
+    () => applicableMeals(schoolMeals, optionalMealIds),
+    [schoolMeals, optionalMealIds],
   )
+  const menuMealCodes = useMemo(
+    () => menuMeals.map((m) => m.code),
+    [menuMeals],
+  )
+
+  useEffect(() => {
+    if (!schoolMeals.length) return
+    const validSet = new Set(optionalSchoolMeals(schoolMeals).map((m) => m.id))
+    setOptionalMealIds((prev) => {
+      const next = prev.filter((id) => validSet.has(id))
+      return next.length === prev.length ? prev : next
+    })
+  }, [schoolMeals])
 
   // Tính toán nhãn hiển thị cho Đối tượng áp dụng
   const targetScopeText = useMemo(() => {
@@ -218,7 +250,7 @@ export default function CreateMenu() {
   const [dayModalState, setDayModalState] = useState({
     isOpen: false,
     dayData: null,
-    mealType: initialMealType || "LUNCH",
+    mealType: initialMealType || "",
     tab: "DISHES",
   })
 
@@ -227,6 +259,7 @@ export default function CreateMenu() {
   const [isCopying, setIsCopying] = useState(false)
   const [showCopyConfirmModal, setShowCopyConfirmModal] = useState(false)
   const [preCopyMealsSnapshot, setPreCopyMealsSnapshot] = useState(null)
+  const [preCopyOptionalMealIds, setPreCopyOptionalMealIds] = useState(null)
   const [hasCopiedPreviousWeek, setHasCopiedPreviousWeek] = useState(false)
   const [toast, setToast] = useState(null)
 
@@ -246,11 +279,13 @@ export default function CreateMenu() {
     setLoadingSchedule(true)
     setScheduleError("")
     setWeeklyMeals({})
+    setOptionalMealIds([])
     setHasUnsavedChanges(false)
     setDayModalState(prev => ({ ...prev, isOpen: false }))
     setAcademicWeek(null)
     setHasCopiedPreviousWeek(false)
     setPreCopyMealsSnapshot(null)
+    setPreCopyOptionalMealIds(null)
     const scheduleRequest = selectedGrades.length
       ? loadGradeAuthoringWeek(weekStart, selectedGrades)
       : MenuService.getWeekSchedule(weekStart)
@@ -258,24 +293,39 @@ export default function CreateMenu() {
       .then((res) => {
         if (!active) return
         setAcademicWeek(selectedGrades.length ? res.data : { ...res.data, weeklyMenuId: null, weeklyMenuStatus: null, weeklyMenuTitle: null })
+        const incomingOptionalIds = Array.isArray(res?.data?.optionalMealIds)
+          ? res.data.optionalMealIds
+          : []
+        const validOptionalSet = new Set(optionalSchoolMeals(schoolMeals).map((m) => m.id))
+        const resolvedOptionalIds = schoolMeals.length
+          ? incomingOptionalIds.filter((id) => validOptionalSet.has(id))
+          : incomingOptionalIds
+        setOptionalMealIds(resolvedOptionalIds)
         if (!selectedGrades.length) return
+        const resolvedMenuCodes = applicableMeals(schoolMeals, resolvedOptionalIds).map((m) => m.code)
         const days = res?.data?.days || []
         const mapped = {}
         days.forEach((day) => {
           if (day.date) {
+            const dayCodes = orderMealCodes(
+              [...resolvedMenuCodes, ...(day.mealOrder || []), ...Object.keys(day.meals || {})],
+              schoolMeals,
+            )
             const mealDishMap = Object.fromEntries(
-              Object.entries(day.meals || {}).map(([code, m]) => [code, m?.dishes || []]),
+              dayCodes.map((code) => [code, day.meals?.[code]?.dishes || []]),
             )
             mapped[day.date] = {
               ...day,
               ...mealDishMap,
-              LUNCH: day.meals?.LUNCH?.dishes || [],
-              AFTERNOON: day.meals?.AFTERNOON?.dishes || [],
               seasonings: Array.isArray(day.seasonings) ? day.seasonings : [],
-              seasoningsByMeal: day.seasoningsByMeal || { LUNCH: [], AFTERNOON: [] },
+              seasoningsByMeal:
+                day.seasoningsByMeal ||
+                Object.fromEntries(dayCodes.map((code) => [code, []])),
               portionGroupsByMeal: day.portionGroupsByMeal || {},
               substituteDish: day.substituteDish || null,
-              substitutesByMeal: day.substitutesByMeal || { LUNCH: {}, AFTERNOON: {} },
+              substitutesByMeal:
+                day.substitutesByMeal ||
+                Object.fromEntries(dayCodes.map((code) => [code, {}])),
             }
           }
         })
@@ -283,8 +333,7 @@ export default function CreateMenu() {
         schoolDays.forEach((sd) => {
           if (!mapped[sd.dateISO]) {
             mapped[sd.dateISO] = {
-              LUNCH: [],
-              AFTERNOON: [],
+              ...Object.fromEntries(resolvedMenuCodes.map((code) => [code, []])),
               seasonings: [],
             }
           }
@@ -373,12 +422,101 @@ export default function CreateMenu() {
     }
     setCurrentDateVN(newDateVN)
     setAcademicWeek(null)
+    setOptionalMealIds([])
     setHasCopiedPreviousWeek(false)
     setPreCopyMealsSnapshot(null)
+    setPreCopyOptionalMealIds(null)
   }, [currentDateVN, saving, loadingSchedule, hasUnsavedChanges])
 
+  const isEditableDay = useCallback(
+    (dateISO, day) => {
+      const sd = schoolDays.find((d) => d.dateISO === dateISO)
+      if (sd?.isHoliday) return false
+      if (isPastMenuDay(dateISO)) return false
+      if (
+        day?.canEdit === false ||
+        day?.approvalStatus === "APPROVED" ||
+        day?.weeklyStatus === "APPROVED"
+      ) {
+        return false
+      }
+      return true
+    },
+    [schoolDays],
+  )
+
+  const handleToggleOptionalMeal = useCallback(
+    (meal) => {
+      if (loadingSchedule || saving || Boolean(scheduleError) || weekReadOnly) return
+      if (!meal?.id) return
+      const isSelected = optionalMealIds.includes(meal.id)
+      if (!isSelected) {
+        setOptionalMealIds((prev) => (prev.includes(meal.id) ? prev : [...prev, meal.id]))
+        setHasUnsavedChanges(true)
+        return
+      }
+
+      const usingDates = daysUsingMeal(weeklyMeals, meal.code)
+      if (usingDates.length === 0) {
+        const { weeklyMeals: cleaned } = removeMealFromDays(
+          weeklyMeals,
+          meal.code,
+          isEditableDay,
+        )
+        setWeeklyMeals(cleaned)
+        setOptionalMealIds((prev) => prev.filter((id) => id !== meal.id))
+        setHasUnsavedChanges(true)
+        return
+      }
+
+      const hasBlockedDay = usingDates.some(
+        (dateISO) => !isEditableDay(dateISO, weeklyMeals[dateISO]),
+      )
+      if (hasBlockedDay) {
+        showToast(
+          `Không bỏ được bữa ${meal.name || meal.code}: ngày đã qua còn món ở bữa này.`,
+          "warning",
+        )
+        return
+      }
+
+      setPendingRemoveMeal({ meal, count: usingDates.length })
+    },
+    [
+      loadingSchedule,
+      saving,
+      scheduleError,
+      weekReadOnly,
+      optionalMealIds,
+      weeklyMeals,
+      isEditableDay,
+    ],
+  )
+
+  const handleConfirmRemoveOptionalMeal = useCallback(() => {
+    if (!pendingRemoveMeal?.meal) return
+    const { meal } = pendingRemoveMeal
+    const { weeklyMeals: nextMeals, blockedDates } = removeMealFromDays(
+      weeklyMeals,
+      meal.code,
+      isEditableDay,
+    )
+    if (blockedDates.length > 0) {
+      showToast(
+        `Không bỏ được bữa ${meal.name || meal.code}: ngày đã qua còn món ở bữa này.`,
+        "warning",
+      )
+      setPendingRemoveMeal(null)
+      return
+    }
+    setWeeklyMeals(nextMeals)
+    setOptionalMealIds((prev) => prev.filter((id) => id !== meal.id))
+    setHasUnsavedChanges(true)
+    setPendingRemoveMeal(null)
+  }, [pendingRemoveMeal, weeklyMeals, isEditableDay])
+
   // Mở Popup Modal Chi tiết ngày (50/50)
-  const handleOpenDayModal = useCallback((dayData, mealType = "LUNCH", tab = "DISHES") => {
+  const handleOpenDayModal = useCallback((dayData, mealType = menuMealCodes[0] || "", tab = "DISHES") => {
     if (!selectedGrades.length) { showToast("Chọn khối áp dụng trước khi chọn món.", "warning"); return }
     const stored = weeklyMeals[dayData.dateISO]
     if (loadingSchedule || scheduleError || saving || dayData.isHoliday || isPastMenuDay(dayData.dateISO) || weekReadOnly || stored?.canEdit === false || stored?.approvalStatus === "APPROVED") return
@@ -388,7 +526,7 @@ export default function CreateMenu() {
       mealType,
       tab,
     })
-  }, [weeklyMeals, loadingSchedule, scheduleError, academicWeek, saving, selectedGrades])
+  }, [weeklyMeals, loadingSchedule, scheduleError, academicWeek, saving, selectedGrades, menuMealCodes])
 
   const handleCloseDayModal = useCallback(() => {
     setDayModalState((prev) => ({ ...prev, isOpen: false }))
@@ -418,26 +556,23 @@ export default function CreateMenu() {
   const totalWeeklyDishesCount = useMemo(() => {
     let count = 0
     Object.values(weeklyMeals).forEach((day) => {
-      const codes = orderMealCodes(
-        [...activeMealCodes, ...(day?.mealOrder || []), ...Object.keys(day?.meals || {})],
-        schoolMeals,
-      )
-      for (const code of codes) {
+      for (const code of menuMealCodes) {
         if (Array.isArray(day?.[code])) count += day[code].length
       }
     })
     return count
-  }, [weeklyMeals, activeMealCodes, schoolMeals])
+  }, [weeklyMeals, menuMealCodes])
 
 
-  // Ngày học chưa đủ 2 bữa -> chưa được gửi duyệt
+  // Ngày học chưa đủ các bữa -> chưa được gửi duyệt
   const missingDayLabels = useMemo(() => schoolDays
     .filter((sd) => {
       if (sd.isHoliday) return false
       const dayData = weeklyMeals[sd.dateISO] || {}
-      return !(dayData.LUNCH?.length > 0 && dayData.AFTERNOON?.length > 0)
+      if (!menuMeals.length) return true
+      return missingMealCodes(dayData, menuMeals).length > 0
     })
-    .map((sd) => sd.dayLabel), [schoolDays, weeklyMeals])
+    .map((sd) => sd.dayLabel), [schoolDays, weeklyMeals, menuMeals])
   const missingDaysMessage = missingDayLabels.length
     ? `Chưa đủ thực đơn. Còn thiếu: ${missingDayLabels.join(", ")}.`
     : ""
@@ -471,6 +606,7 @@ export default function CreateMenu() {
 
       // Lưu snapshot của thực đơn hiện tại trước khi thực hiện sao chép
       const currentSnapshot = JSON.parse(JSON.stringify(weeklyMeals))
+      const currentOptionalSnapshot = [...optionalMealIds]
 
       // Tính ngày Thứ Hai tuần trước (-7 ngày)
       const prevDate = new Date(`${currentMondayISO}T00:00:00Z`)
@@ -478,19 +614,21 @@ export default function CreateMenu() {
       const prevMondayISO = prevDate.toISOString().slice(0, 10)
 
       let sourceDays = []
+      let sourceOptionalIds = []
       let sourceLabel = "tuần trước"
 
       // Bước 1: Thử lấy lịch thực đơn tuần trước qua MenuService.getWeekSchedule
       try {
         const prevScheduleRes = await loadGradeAuthoringWeek(prevMondayISO, selectedGrades)
         const days = prevScheduleRes?.data?.days || []
-        const hasAnyDishes = days.some(
-          (d) =>
-            (d.meals?.LUNCH?.dishes?.length || 0) > 0 ||
-            (d.meals?.AFTERNOON?.dishes?.length || 0) > 0
+        const hasAnyDishes = days.some((d) =>
+          Object.values(d.meals || {}).some((meal) => (meal?.dishes?.length || 0) > 0),
         )
         if (hasAnyDishes) {
           sourceDays = days
+          sourceOptionalIds = Array.isArray(prevScheduleRes?.data?.optionalMealIds)
+            ? prevScheduleRes.data.optionalMealIds
+            : []
           sourceLabel = prevScheduleRes?.data?.weekLabel || "tuần trước"
         }
       } catch (err) {
@@ -516,7 +654,10 @@ export default function CreateMenu() {
               notifyOnError: false,
             })
             if (detailRes?.data) {
-              sourceDays = menuWeekMeals(detailRes.data)
+              sourceDays = menuWeekMeals(detailRes.data, schoolMeals)
+              sourceOptionalIds = Array.isArray(detailRes.data.optionalMealIds)
+                ? detailRes.data.optionalMealIds
+                : []
               sourceLabel = prevMenu.title || `thực đơn ${prevMenu.weekStartDate}`
             }
           }
@@ -534,6 +675,12 @@ export default function CreateMenu() {
         return
       }
 
+      const validOptionalSet = new Set(optionalSchoolMeals(schoolMeals).map((m) => m.id))
+      const nextOptionalMealIds = sourceOptionalIds.filter((id) => validOptionalSet.has(id))
+      const nextApplicableCodes = applicableMeals(schoolMeals, nextOptionalMealIds).map(
+        (m) => m.code,
+      )
+
       // Bước 3: Ánh xạ thực đơn theo các thứ trong tuần (Thứ Hai -> Thứ Sáu)
       const newWeeklyMeals = { ...weeklyMeals }
       let copiedCount = 0
@@ -547,10 +694,7 @@ export default function CreateMenu() {
           sourceDays.find((d) => d.targetDayOfWeek === (index + 2))
         if (!srcDay) return
 
-        const srcMealCodes = orderMealCodes(
-          [...activeMealCodes, ...(srcDay.mealOrder || []), ...Object.keys(srcDay.meals || {})],
-          schoolMeals,
-        )
+        const srcMealCodes = orderMealCodes(nextApplicableCodes, schoolMeals)
         const mealDishMap = Object.fromEntries(
           srcMealCodes.map((code) => [code, (srcDay.meals?.[code]?.dishes || []).map((d) => ({ ...d }))]),
         )
@@ -569,15 +713,19 @@ export default function CreateMenu() {
         newWeeklyMeals[sd.dateISO] = {
           ...weeklyMeals[sd.dateISO],
           ...mealDishMap,
-          LUNCH: mealDishMap.LUNCH || [],
-          AFTERNOON: mealDishMap.AFTERNOON || [],
           mealOrder: srcMealCodes,
           seasonings,
           seasoningsByMeal,
-          portionGroupsByMeal: Object.fromEntries(Object.entries(srcDay.portionGroupsByMeal || {}).map(([mealType, groups]) => [mealType, groups.map(({ id, ...group }) => group)])),
+          portionGroupsByMeal: Object.fromEntries(
+            Object.entries(srcDay.portionGroupsByMeal || {})
+              .filter(([mealType]) => srcMealCodes.includes(mealType))
+              .map(([mealType, groups]) => [mealType, groups.map(({ id, ...group }) => group)]),
+          ),
           persistedMeals: undefined,
           useDishRecipes: true,
-          substitutesByMeal: srcDay.substitutesByMeal || { LUNCH: {}, AFTERNOON: {} },
+          substitutesByMeal: Object.fromEntries(
+            srcMealCodes.map((code) => [code, srcDay.substitutesByMeal?.[code] || {}]),
+          ),
           substituteDish: srcDay.substituteDish || null,
         }
 
@@ -586,8 +734,10 @@ export default function CreateMenu() {
 
       preCopyDirty.current = hasUnsavedChanges
       setHasUnsavedChanges(true)
+      setOptionalMealIds(nextOptionalMealIds)
       setWeeklyMeals(newWeeklyMeals)
       setPreCopyMealsSnapshot(currentSnapshot)
+      setPreCopyOptionalMealIds(currentOptionalSnapshot)
       setHasCopiedPreviousWeek(true)
       showToast(
         `Đã sao chép ${copiedCount} món`,
@@ -609,8 +759,12 @@ export default function CreateMenu() {
     if (!preCopyMealsSnapshot) return
     setHasUnsavedChanges(preCopyDirty.current)
     setWeeklyMeals(preCopyMealsSnapshot)
+    if (Array.isArray(preCopyOptionalMealIds)) {
+      setOptionalMealIds(preCopyOptionalMealIds)
+    }
     setHasCopiedPreviousWeek(false)
     setPreCopyMealsSnapshot(null)
+    setPreCopyOptionalMealIds(null)
     showToast("Đã hoàn tác sao chép", "info")
   }
 
@@ -619,11 +773,11 @@ export default function CreateMenu() {
     gradeIds: selectedGrades,
     weekStartDate: schoolDays[0]?.dateISO,
     title: menuTitle.trim(),
+    optionalMealIds,
     days: schoolDays.flatMap(sd => {
       const day = weeklyMeals[sd.dateISO]
       if (!day) return []
-      const codes = orderMealCodes([...activeMealCodes, ...(day.mealOrder || [])], schoolMeals)
-      const payload = menuDayWrite({ ...day, dateISO: sd.dateISO }, codes)
+      const payload = menuDayWrite({ ...day, dateISO: sd.dateISO }, menuMealCodes)
       return payload.meals.length ? [payload] : []
     }),
   })
@@ -666,7 +820,10 @@ export default function CreateMenu() {
         navigate(ROUTER.SCHOOL_MENU_PLANNING)
       }, 1000)
     } catch (err) {
-      showToast(err.message || "Không lưu được. Vui lòng thử lại.", "warning")
+      showToast(
+        err?.response?.data?.message || err?.message || "Không lưu được. Vui lòng thử lại.",
+        "warning",
+      )
     } finally {
       saveLock.current = false
       setSaving(false)
@@ -731,7 +888,8 @@ export default function CreateMenu() {
         navigate(ROUTER.SCHOOL_MENU_PLANNING)
       }, 1200)
     } catch (err) {
-      const message = err.message || "Không thể gửi thực đơn."
+      const message =
+        err?.response?.data?.message || err?.message || "Không thể gửi thực đơn."
       showToast(draftSaved ? `Đã lưu bản nháp. ${message}` : message, "warning")
     } finally {
       saveLock.current = false
@@ -973,6 +1131,13 @@ export default function CreateMenu() {
               </div>
             </div>
           </div>
+
+          <OptionalMealPicker
+            schoolMeals={schoolMeals}
+            optionalMealIds={optionalMealIds}
+            disabled={loadingSchedule || saving || Boolean(scheduleError) || weekReadOnly}
+            onToggleOptionalMeal={handleToggleOptionalMeal}
+          />
         </div>
 
         {/* 2. 1 HÀNG DÀI THỰC ĐƠN TUẦN (WEEKLY GRID: 5 CỘT T2 - T6) */}
@@ -981,7 +1146,7 @@ export default function CreateMenu() {
             schoolDays={schoolDays}
             weeklyMeals={weeklyMeals}
             schoolMeals={schoolMeals}
-            activeMeals={activeMeals}
+            activeMeals={menuMeals}
             onOpenDayModal={handleOpenDayModal}
             readOnly={loadingSchedule || saving || Boolean(scheduleError) || weekReadOnly}
           />
@@ -1026,7 +1191,7 @@ export default function CreateMenu() {
         initialMealType={dayModalState.mealType}
         initialTab={dayModalState.tab}
         schoolMeals={schoolMeals}
-        activeMeals={activeMeals}
+        activeMeals={menuMeals}
         onSaveDay={handleSaveDayFromModal}
         submitText="Cập nhật"
       />
@@ -1091,6 +1256,33 @@ export default function CreateMenu() {
           </div>
         </div>
       )}
+      {/* Modal xác nhận bỏ bữa tùy chọn còn món */}
+      <Dialog
+        open={Boolean(pendingRemoveMeal)}
+        onClose={() => setPendingRemoveMeal(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>
+          Bỏ bữa {pendingRemoveMeal?.meal?.name || pendingRemoveMeal?.meal?.code}?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Món và gia vị của bữa này ở {pendingRemoveMeal?.count || 0} ngày sẽ bị xóa khỏi bản nháp.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPendingRemoveMeal(null)}>Hủy</Button>
+          <Button
+            color="error"
+            variant="contained"
+            disableElevation
+            onClick={handleConfirmRemoveOptionalMeal}
+          >
+            Xác nhận bỏ
+          </Button>
+        </DialogActions>
+      </Dialog>
     </div>
   )
 }

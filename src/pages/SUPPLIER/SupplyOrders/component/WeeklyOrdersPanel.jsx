@@ -25,24 +25,34 @@ import SupplyWeekService, {
   dayLabel,
   errorMessage,
   formatDMY,
+  formatPhone,
   formatQty,
+  normalizePhone,
+  validateTransport,
 } from "src/services/SupplyWeekService"
 
 const cardSx = { p: 2, mb: 1.5, borderRadius: 3, border: "1px solid #e2e8f0" }
 const headCellSx = { fontWeight: 700, bgcolor: "#f8fafc", whiteSpace: "nowrap" }
 
 /**
- * Một yêu cầu Đợt 1 theo tuần: NCC chọn cơ sở cung ứng từng nguyên liệu và biển số xe rồi tiếp nhận cả tuần.
+ * Một yêu cầu Đợt 1 theo tuần: NCC chọn cơ sở cung ứng từng nguyên liệu, nhập biển số xe, tên và số điện thoại
+ * tài xế rồi tiếp nhận cả tuần.
  * Số lượng do trường đặt theo thực đơn từng ngày, NCC không sửa. Đồ tươi hạn dùng là ngày giao.
  */
 function WeekCard({ week, facilities, onUpdated }) {
   const [open, setOpen] = useState(week.status === "WAITING_SUPPLIER")
   const [plate, setPlate] = useState(week.vehiclePlate || "")
+  const [driverName, setDriverName] = useState(week.driverName || "")
+  const [driverPhone, setDriverPhone] = useState(week.driverPhone || "")
+  const [transportErrors, setTransportErrors] = useState({})
   const [sources, setSources] = useState({})
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     setPlate(week.vehiclePlate || "")
+    setDriverName(week.driverName || "")
+    setDriverPhone(week.driverPhone || "")
+    setTransportErrors({})
     setSources(
       Object.fromEntries(
         week.items
@@ -60,8 +70,10 @@ function WeekCard({ week, facilities, onUpdated }) {
     week.days.find(day => day.date === date)?.items.find(item => item.ingredientEntryId === entryId)?.quantity
 
   const handleAccept = async () => {
-    if (!plate.trim()) {
-      notice({ msg: "Nhập biển số xe giao hàng.", isSuccess: false })
+    const errors = validateTransport({ plate, driverName, driverPhone })
+    setTransportErrors(errors)
+    if (Object.keys(errors).length) {
+      notice({ msg: "Kiểm tra lại thông tin vận chuyển.", isSuccess: false })
       return
     }
     const missing = week.items.filter(item => pendingEntries.has(item.ingredientEntryId) && !sources[item.ingredientEntryId])
@@ -73,6 +85,8 @@ function WeekCard({ week, facilities, onUpdated }) {
     try {
       const updated = await SupplyWeekService.accept(week.id, {
         vehiclePlate: plate.trim(),
+        driverName: driverName.trim().replace(/\s+/g, " "),
+        driverPhone: normalizePhone(driverPhone),
         sources: week.items
           .filter(item => pendingEntries.has(item.ingredientEntryId))
           .map(item => ({ ingredientEntryId: item.ingredientEntryId, sourceFacilityId: sources[item.ingredientEntryId] })),
@@ -117,7 +131,7 @@ function WeekCard({ week, facilities, onUpdated }) {
             <TableHead>
               <TableRow>
                 <TableCell sx={headCellSx}>Ngày giao</TableCell>
-                <TableCell sx={headCellSx}>Giờ giao</TableCell>
+                <TableCell sx={headCellSx}>Hạn giao</TableCell>
                 <TableCell sx={headCellSx}>Trạng thái</TableCell>
                 <TableCell sx={headCellSx}>Phiếu giao</TableCell>
               </TableRow>
@@ -197,25 +211,73 @@ function WeekCard({ week, facilities, onUpdated }) {
         </TableContainer>
 
         {needsAccept ? (
-          <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap", mt: 2 }}>
-            <TextField
-              size="small"
-              label="Biển số xe giao hàng"
-              value={plate}
-              onChange={e => setPlate(e.target.value)}
-              inputProps={{ maxLength: 40 }}
-            />
-            <Typography variant="body2" sx={{ color: "#64748b", flex: 1, minWidth: 220 }}>
-              Số lượng theo thực đơn từng ngày của trường. Hạn dùng đồ tươi là ngày giao.
+          <Box sx={{ mt: 2 }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+              Thông tin vận chuyển
             </Typography>
-            <Button variant="contained" disabled={submitting} onClick={handleAccept}>
-              {submitting ? "Đang tiếp nhận..." : week.acceptedAt ? "Tiếp nhận lại" : "Tiếp nhận cả tuần"}
-            </Button>
+            <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start", flexWrap: "wrap" }}>
+              <TextField
+                size="small"
+                required
+                label="Biển số xe giao hàng"
+                value={plate}
+                onChange={e => {
+                  setPlate(e.target.value)
+                  setTransportErrors(prev => ({ ...prev, plate: undefined }))
+                }}
+                error={Boolean(transportErrors.plate)}
+                helperText={transportErrors.plate || " "}
+                inputProps={{ maxLength: 40 }}
+              />
+              <TextField
+                size="small"
+                required
+                label="Tên tài xế"
+                value={driverName}
+                onChange={e => {
+                  setDriverName(e.target.value)
+                  setTransportErrors(prev => ({ ...prev, driverName: undefined }))
+                }}
+                error={Boolean(transportErrors.driverName)}
+                helperText={transportErrors.driverName || " "}
+                inputProps={{ maxLength: 100 }}
+              />
+              <TextField
+                size="small"
+                required
+                label="Số điện thoại tài xế"
+                placeholder="0912345678"
+                value={driverPhone}
+                onChange={e => {
+                  setDriverPhone(e.target.value)
+                  setTransportErrors(prev => ({ ...prev, driverPhone: undefined }))
+                }}
+                error={Boolean(transportErrors.driverPhone)}
+                helperText={transportErrors.driverPhone || " "}
+                inputProps={{ maxLength: 20, inputMode: "tel" }}
+              />
+            </Box>
+            <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap" }}>
+              <Typography variant="body2" sx={{ color: "#64748b", flex: 1, minWidth: 220 }}>
+                Số lượng theo thực đơn từng ngày của trường. Hạn dùng đồ tươi là ngày giao. Trường xem được thông tin
+                tài xế.
+              </Typography>
+              <Button variant="contained" disabled={submitting} onClick={handleAccept}>
+                {submitting ? "Đang tiếp nhận..." : week.acceptedAt ? "Tiếp nhận lại" : "Tiếp nhận cả tuần"}
+              </Button>
+            </Box>
           </Box>
         ) : (
           week.vehiclePlate && (
             <Typography variant="body2" sx={{ mt: 2, color: "#475569" }}>
               Biển số xe: <strong>{week.vehiclePlate}</strong>
+              {week.driverName ? (
+                <>
+                  {" · Tài xế: "}
+                  <strong>{week.driverName}</strong>
+                </>
+              ) : null}
+              {week.driverPhone ? ` · ${formatPhone(week.driverPhone)}` : ""}
               {week.acceptedByName ? ` · Tiếp nhận bởi ${week.acceptedByName}` : ""}
             </Typography>
           )
