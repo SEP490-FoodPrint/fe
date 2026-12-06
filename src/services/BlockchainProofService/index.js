@@ -2,6 +2,7 @@ import http from "../01_axios"
 import { proofVersion } from "./adapter"
 import { gradeMeal, mealChain, parseMealKey } from "./chainAdapter"
 import { LOOKUP_NOT_FOUND_MESSAGE, lookupResult, normalizeHash } from "./lookupAdapter"
+import { traceCandidates, traceResult } from "./traceAdapter"
 import {
   apiAnchorProofVersion,
   apiGetGradeChain,
@@ -10,6 +11,8 @@ import {
   apiGetPublicGradeMeals,
   apiGetProofVersions,
   apiLookupProof,
+  apiTrace,
+  apiTraceSearch,
   apiVerifyProofVersion,
 } from "./urls"
 
@@ -65,6 +68,31 @@ const lookup = async (hash, { signal } = {}) => {
     // Only the backend's own "unknown hash" answer means not found; another 404 is an outdated server.
     wrapped.notFound = error?.response?.status === 404 && error?.response?.data?.message === LOOKUP_NOT_FOUND_MESSAGE
     throw wrapped
+  }
+}
+
+/** Entry points matching a business code the board typed; 0, 1 or many to pick from. */
+const traceSearch = async (type, q, { signal } = {}) => {
+  try {
+    const response = checkResponse(await http.get(apiTraceSearch, { ...options(signal), params: { type, q } }))
+    return traceCandidates(response?.data)
+  } catch (error) {
+    throw wrap(error)
+  }
+}
+
+/**
+ * Investigation trace around one record: sources above, uses below, the scope to
+ * check, and every proof in reach. `verify` re-checks each proof against the chain.
+ */
+const trace = async (nodeType, id, { verify: check = false, signal } = {}) => {
+  try {
+    const response = checkResponse(
+      await http.get(apiTrace(nodeType, id), { ...options(signal), params: { verify: check ? "true" : "false" } }),
+    )
+    return traceResult(response.data)
+  } catch (error) {
+    throw wrap(error)
   }
 }
 
@@ -134,4 +162,6 @@ export default {
   listPublicGradeMeals,
   getPublicGradeChain,
   lookup,
+  traceSearch,
+  trace,
 }
