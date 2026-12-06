@@ -36,6 +36,10 @@ const errorMessage = (failure, fallback) =>
 const fromResponse = data => ({
   mode: data.batch1OrderMode,
   autoSend: Boolean(data.supplyAutoSend),
+  // Bật nhập tự động nhưng BGH chưa đặt đủ mốc: hệ thống chưa tự gửi được đợt tương ứng.
+  missingMilestones: Array.isArray(data.autoSendMissingMilestones)
+    ? data.autoSendMissingMilestones
+    : [],
 })
 
 /**
@@ -129,6 +133,14 @@ function Batch1OrderMode() {
             Đang áp dụng: <strong>{batch1OrderModeLabel(saved.mode)}</strong> · Nhập
             tự động: <strong>{autoSendLabel(saved.autoSend)}</strong>
           </p>
+
+          {saved.missingMilestones.length > 0 && (
+            <Alert severity="warning">
+              Nhập tự động đang bật nhưng chưa đặt đủ mốc nên hệ thống chưa tự gửi được đơn.
+              Cần đặt: <strong>{saved.missingMilestones.join(", ")}</strong> ở màn cấu hình
+              mốc thời gian.
+            </Alert>
+          )}
 
           {weeklyLocked && (
             <Alert severity="info" icon={<Lock size={18} />}>
