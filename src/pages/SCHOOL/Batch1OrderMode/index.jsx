@@ -7,14 +7,22 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControlLabel,
   Skeleton,
+  Switch,
 } from "@mui/material"
-import { CalendarClock, CalendarCheck, Truck } from "lucide-react"
+import { CalendarClock, CalendarCheck, Lock, Truck } from "lucide-react"
 import notice from "src/components/Notice"
 import SchoolService from "src/services/SchoolService"
 import { PageTitleBar } from "src/components/ListToolbar"
 import optionStyles from "../CookingMode/component/CookingModeOptions.module.scss"
-import { BATCH1_ORDER_MODES, batch1OrderModeLabel } from "./batch1OrderModeConfig"
+import {
+  BATCH1_ORDER_MODES,
+  WEEKLY_LOCKED_HINT,
+  autoSendDescription,
+  autoSendLabel,
+  batch1OrderModeLabel,
+} from "./batch1OrderModeConfig"
 import "../CookingMode/style.scss"
 
 const ICONS = {
@@ -25,10 +33,19 @@ const ICONS = {
 const errorMessage = (failure, fallback) =>
   failure?.response?.data?.message || fallback
 
-/** BGH chọn cách nhập hàng Đợt 1 đồ tươi: tự động theo tuần hoặc xác nhận từng ngày. */
+const fromResponse = data => ({
+  mode: data.batch1OrderMode,
+  autoSend: Boolean(data.supplyAutoSend),
+})
+
+/**
+ * BGH chọn cách nhập hàng Đợt 1 đồ tươi (tự động theo tuần hoặc xác nhận từng ngày) và bật/tắt
+ * "Nhập tự động" (specs/batch1-auto-send). Trường có bữa sáng bị khóa lựa chọn theo tuần.
+ */
 function Batch1OrderMode() {
   const [saved, setSaved] = useState(null)
   const [selected, setSelected] = useState(null)
+  const [weeklyLocked, setWeeklyLocked] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -43,8 +60,9 @@ function Batch1OrderMode() {
     SchoolService.getBatch1OrderMode()
       .then(response => {
         if (!active) return
-        setSaved(response.data.batch1OrderMode)
-        setSelected(response.data.batch1OrderMode)
+        setSaved(fromResponse(response.data))
+        setSelected(fromResponse(response.data))
+        setWeeklyLocked(Boolean(response.data.weeklyLocked))
       })
       .catch(failure => {
         if (active) setError(errorMessage(failure, "Không thể tải cấu hình nhập hàng Đợt 1."))
@@ -57,19 +75,27 @@ function Batch1OrderMode() {
     }
   }, [retry])
 
+  const modeChanged = Boolean(saved && selected && selected.mode !== saved.mode)
+  const autoChanged = Boolean(saved && selected && selected.autoSend !== saved.autoSend)
+  const changed = modeChanged || autoChanged
+
   const save = async () => {
-    if (savingRef.current || !selected || selected === saved) return
+    if (savingRef.current || !changed) return
     savingRef.current = true
     setSaving(true)
     try {
-      const response = await SchoolService.updateBatch1OrderMode(selected)
-      setSaved(response.data.batch1OrderMode)
-      setSelected(response.data.batch1OrderMode)
+      const response = await SchoolService.updateBatch1OrderMode({
+        ...(modeChanged ? { batch1OrderMode: selected.mode } : {}),
+        ...(autoChanged ? { supplyAutoSend: selected.autoSend } : {}),
+      })
+      setSaved(fromResponse(response.data))
+      setSelected(fromResponse(response.data))
+      setWeeklyLocked(Boolean(response.data.weeklyLocked))
       setConfirmOpen(false)
-      notice({ msg: "Đã lưu cách nhập hàng Đợt 1" })
+      notice({ msg: "Đã lưu cấu hình nhập hàng" })
     } catch (failure) {
       notice({
-        msg: "Không thể lưu cách nhập hàng Đợt 1",
+        msg: "Không thể lưu cấu hình nhập hàng",
         desc: failure?.response?.data?.message,
         isSuccess: false,
       })
@@ -78,8 +104,6 @@ function Batch1OrderMode() {
       setSaving(false)
     }
   }
-
-  const changed = Boolean(selected && selected !== saved)
 
   return (
     <div className="cooking-mode-page">
@@ -98,38 +122,69 @@ function Batch1OrderMode() {
           {error}
         </Alert>
       )}
-      {!loading && !error && (
+      {!loading && !error && saved && selected && (
         <>
           <p className="cooking-mode-page__status" aria-live="polite">
             <span aria-hidden="true" />
-            Đang áp dụng: <strong>{batch1OrderModeLabel(saved)}</strong>
+            Đang áp dụng: <strong>{batch1OrderModeLabel(saved.mode)}</strong> · Nhập
+            tự động: <strong>{autoSendLabel(saved.autoSend)}</strong>
           </p>
+
+          {weeklyLocked && (
+            <Alert severity="info" icon={<Lock size={18} />}>
+              {WEEKLY_LOCKED_HINT}
+            </Alert>
+          )}
 
           <fieldset className={optionStyles.options} disabled={saving}>
             <legend className={optionStyles.srOnly}>Chọn cách nhập hàng Đợt 1</legend>
             {BATCH1_ORDER_MODES.map(({ value: option, label, description }) => {
               const Icon = ICONS[option]
+              const locked = weeklyLocked && option === "WEEKLY_AUTO"
               return (
                 <label
                   key={option}
-                  className={`${optionStyles.option} ${selected === option ? optionStyles.selected : ""} ${saving ? optionStyles.disabled : ""}`}
+                  className={`${optionStyles.option} ${selected.mode === option ? optionStyles.selected : ""} ${saving || locked ? optionStyles.disabled : ""}`}
                 >
                   <input
                     type="radio"
                     name="batch1OrderMode"
                     value={option}
-                    checked={selected === option}
-                    onChange={() => setSelected(option)}
+                    checked={selected.mode === option}
+                    disabled={locked}
+                    onChange={() => setSelected(current => ({ ...current, mode: option }))}
                   />
-                  <span className={optionStyles.icon}><Icon size={20} /></span>
+                  <span className={optionStyles.icon}>
+                    {locked ? <Lock size={20} /> : <Icon size={20} />}
+                  </span>
                   <span className={optionStyles.content}>
                     <strong className={optionStyles.label}>{label}</strong>
-                    <span className={optionStyles.description}>{description}</span>
+                    <span className={optionStyles.description}>
+                      {locked ? WEEKLY_LOCKED_HINT : description}
+                    </span>
                   </span>
                 </label>
               )
             })}
           </fieldset>
+
+          <div className={optionStyles.option}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={selected.autoSend}
+                  disabled={saving}
+                  onChange={event =>
+                    setSelected(current => ({ ...current, autoSend: event.target.checked }))
+                  }
+                />
+              }
+              label={<strong className={optionStyles.label}>Nhập tự động</strong>}
+            />
+            <span className={optionStyles.description}>
+              {autoSendDescription(selected.mode, selected.autoSend)}
+            </span>
+          </div>
 
           <div className="cooking-mode-page__footer">
             <span className="cooking-mode-page__hint">
@@ -152,12 +207,22 @@ function Batch1OrderMode() {
             maxWidth="xs"
             fullWidth
           >
-            <DialogTitle>Đổi cách nhập hàng Đợt 1</DialogTitle>
+            <DialogTitle>Lưu cấu hình nhập hàng</DialogTitle>
             <DialogContent>
-              <DialogContentText>
-                Đổi từ <strong>{batch1OrderModeLabel(saved)}</strong> sang{" "}
-                <strong>{batch1OrderModeLabel(selected)}</strong>. Các ngày đã có
-                đơn Đợt 1 hoặc thuộc yêu cầu tuần đã tạo không thay đổi.
+              <DialogContentText component="div">
+                {modeChanged && (
+                  <p>
+                    Đổi cách nhập Đợt 1 từ <strong>{batch1OrderModeLabel(saved.mode)}</strong>{" "}
+                    sang <strong>{batch1OrderModeLabel(selected.mode)}</strong>. Các ngày đã
+                    có đơn Đợt 1 hoặc thuộc yêu cầu tuần đã tạo không thay đổi.
+                  </p>
+                )}
+                {autoChanged && (
+                  <p>
+                    {selected.autoSend ? "Bật" : "Tắt"} nhập tự động.{" "}
+                    {autoSendDescription(selected.mode, selected.autoSend)}
+                  </p>
+                )}
               </DialogContentText>
             </DialogContent>
             <DialogActions>
