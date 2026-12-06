@@ -110,6 +110,11 @@ export default function MenuListWeeklyVerticalView({
     )
   }, [menuApplicableMeals, allMenus, schoolMeals])
 
+  const visibleMealCodes = useMemo(
+    () => displayMealCodes.filter((code) => mealTypeFilter === "all" || mealTypeFilter === code),
+    [displayMealCodes, mealTypeFilter],
+  )
+
   // Đánh giá dữ liệu & tiến độ nhập liệu của từng ngày
   const dayEvaluations = useMemo(() => {
     const map = {}
@@ -365,7 +370,10 @@ export default function MenuListWeeklyVerticalView({
 
       {/* 3. LƯỚI 5 CỘT THỰC ĐƠN DỌC - CÁC BỮA THẲNG HÀNG NHAU 100% */}
       <div className={styles.weeklyGridWrapper}>
-        <div className={`${styles.weeklyGrid} ${mealTypeFilter !== "all" ? styles.singleMealGrid : ""}`}>
+        <div
+          className={`${styles.weeklyGrid} ${mealTypeFilter !== "all" ? styles.singleMealGrid : ""}`}
+          style={{ "--menu-grid-rows": visibleMealCodes.length + 2 }}
+        >
           {schoolDays.map((sd) => {
             const dayData = dayEvaluations[sd.dayOfWeek] || {}
             const {
@@ -442,9 +450,7 @@ export default function MenuListWeeklyVerticalView({
                     </div>
                   ) : (
                     <div className={styles.dayMealsBody}>
-                      {displayMealCodes
-                        .filter((mealCode) => mealTypeFilter === "all" || mealTypeFilter === mealCode)
-                        .map((mealCode, mealIdx) => {
+                      {visibleMealCodes.map((mealCode, mealIdx) => {
                           const mealEntry = mealsByCode[mealCode] || { menu: null, dishes: [], hasDishes: false }
                           const resolvedMenu = mealEntry.menu
                           const mealDishes = mealEntry.dishes || []
