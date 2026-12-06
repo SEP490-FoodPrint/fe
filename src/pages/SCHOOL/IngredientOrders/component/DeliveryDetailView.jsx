@@ -52,6 +52,7 @@ import {
   listToolbarStyles,
 } from "src/components/ListToolbar";
 import styles from "./DeliveryDetailView.module.scss";
+import { batchNoOf, hasSampleStep } from "./sampleTopUp";
 
 // Helper format ngày theo chuẩn Việt Nam DD/MM/YYYY
 const formatDateVN = (dateInput) => {
@@ -140,17 +141,18 @@ export default function DeliveryDetailView({
   const delivery = internalDelivery || propDelivery;
   const navigate = useNavigate();
 
-  // BUG-2 3.Q: Đợt 2 nấu riêng không có món cần bổ sung lưu mẫu thì kho không cần xác nhận.
+  // BUG-2 3.Q: đợt nấu riêng không có món cần bổ sung lưu mẫu thì kho không cần xác nhận.
+  // TASK-24: Đợt 1 có bước này khi đơn có món bữa trước Đợt 2 (chuyến đang chờ kho duyệt).
   const roundDate = delivery?.deliveryDate
     ? String(delivery.deliveryDate).slice(0, 10)
     : "";
-  const separateBatch2 =
-    delivery?.batchType === "BATCH_2" && cookingMode === "SEPARATE_BY_LOT";
+  const roundBatchNo = batchNoOf(delivery);
+  const sampleStep = hasSampleStep(delivery, cookingMode);
   const [sampleTopUp, setSampleTopUp] = useState(null);
   useEffect(() => {
-    if (!separateBatch2 || !roundDate) return undefined;
+    if (!sampleStep || !roundDate) return undefined;
     let active = true;
-    SupplyRoundService.get({ date: roundDate, batchNo: "2" })
+    SupplyRoundService.get({ date: roundDate, batchNo: String(roundBatchNo) })
       .then((result) => {
         if (active) setSampleTopUp(result?.data?.sampleTopUp ?? null);
       })
@@ -160,7 +162,7 @@ export default function DeliveryDetailView({
     return () => {
       active = false;
     };
-  }, [separateBatch2, roundDate]);
+  }, [sampleStep, roundDate, roundBatchNo]);
 
   const [attendanceInput, setAttendanceInput] = useState(
     delivery?.actualAttendance || 820,
@@ -707,13 +709,10 @@ export default function DeliveryDetailView({
 
   const isBatch1 = delivery.batchType === "BATCH_1";
   const isBatch2 = delivery.batchType === "BATCH_2";
-  const openRound2 =
-    separateBatch2 &&
-    !["RECEIVED", "COMPLETED", "CANCELLED"].includes(delivery.status);
-  const noSampleTopUp = openRound2 && sampleTopUp === "NOT_REQUIRED";
+  const noSampleTopUp = sampleStep && sampleTopUp === "NOT_REQUIRED";
   // UC 23: chỉ mời "Xác nhận lưu mẫu" khi trường nấu riêng và còn chuyến chờ kho duyệt.
   const canConfirmSample =
-    openRound2 && !noSampleTopUp && Boolean(delivery.awaitingWarehouse);
+    sampleStep && !noSampleTopUp && Boolean(delivery.awaitingWarehouse);
   const isWaitingAttendance = delivery.status === "WAITING_ATTENDANCE";
   const approvals = delivery.approvals || {};
   const isCancelled =
@@ -769,15 +768,13 @@ export default function DeliveryDetailView({
                   startIcon={<Layers size={16} />}
                   onClick={() =>
                     navigate(
-                      `${ROUTER.SCHOOL_SUPPLY_ROUND_PLAN}?date=${String(delivery.deliveryDate).slice(0, 10)}&batchNo=${isBatch2 ? 2 : 1}`,
+                      `${ROUTER.SCHOOL_SUPPLY_ROUND_PLAN}?date=${String(delivery.deliveryDate).slice(0, 10)}&batchNo=${roundBatchNo}`,
                     )
                   }
                 >
-                  {isBatch2
-                    ? canConfirmSample
-                      ? "Xác nhận lưu mẫu Đợt 2"
-                      : "Kế hoạch mẻ Đợt 2"
-                    : "Kế hoạch mẻ Đợt 1"}
+                  {canConfirmSample
+                    ? `Xác nhận lưu mẫu Đợt ${roundBatchNo}`
+                    : `Kế hoạch mẻ Đợt ${roundBatchNo}`}
                 </Button>
               )}
             </>

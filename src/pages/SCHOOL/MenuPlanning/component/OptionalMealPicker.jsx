@@ -1,6 +1,6 @@
 import React, { useMemo } from "react"
 import { Chip } from "@mui/material"
-import { Check, Plus } from "lucide-react"
+import { Check, Lock, Plus } from "lucide-react"
 import { sortSchoolMeals } from "src/utils/schoolMeals"
 import { isOptionalMeal, optionalSchoolMeals } from "src/utils/menuMeals"
 import styles from "./OptionalMealPicker.module.scss"
@@ -38,9 +38,10 @@ export default function OptionalMealPicker({
             return (
               <Chip
                 key={meal.id || meal.code}
-                size="small"
+                className={styles.mealChip}
                 variant="filled"
                 color="default"
+                icon={<Lock size={14} />}
                 label={label}
                 title="Bữa bắt buộc"
                 aria-label={`${label} (Bữa bắt buộc)`}
@@ -54,11 +55,11 @@ export default function OptionalMealPicker({
           return (
             <Chip
               key={meal.id || meal.code}
-              size="small"
+              className={styles.mealChip}
               label={label}
               variant={selected ? "filled" : "outlined"}
               color={selected ? "primary" : "default"}
-              icon={selected ? <Check size={14} /> : <Plus size={14} />}
+              icon={selected ? <Check size={16} /> : <Plus size={16} />}
               clickable={!disabled}
               disabled={disabled}
               onClick={() => {

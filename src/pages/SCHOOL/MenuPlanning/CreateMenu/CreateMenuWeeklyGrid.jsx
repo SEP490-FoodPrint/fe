@@ -51,7 +51,10 @@ export default function CreateMenuWeeklyGrid({
 
   return (
     <div className={styles.weeklyGridWrapper}>
-      <div className={styles.weeklyGrid}>
+      <div
+        className={styles.weeklyGrid}
+        style={{ "--menu-grid-rows": displayMealCodes.length + 2 }}
+      >
         {schoolDays.map((sd) => {
           const dayMeals = weeklyMeals[sd.dateISO] || {}
           const canEdit = !readOnly && !sd.isHoliday && !isPastMenuDay(sd.dateISO) && dayMeals.canEdit !== false && dayMeals.approvalStatus !== "APPROVED" && dayMeals.weeklyStatus !== "APPROVED"
