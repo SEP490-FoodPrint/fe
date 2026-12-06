@@ -39,7 +39,7 @@ import styles from "./WeeklyBatch1View.module.scss"
 
 /** Trùng thông báo backend khi Ban Giám hiệu chưa đặt mốc nhận hàng Đợt 1. */
 const RECEIPT_TIME_MISSING =
-  'Ban Giám hiệu chưa cấu hình mốc "Nhận đơn hàng đợt 1" ở màn Khung giờ vận hành. Nhờ Ban Giám hiệu cấu hình rồi tạo yêu cầu tuần.'
+  'Ban Giám hiệu chưa cấu hình mốc "Nhận đơn hàng đợt 1" ở màn Lịch nhắc việc. Nhờ Ban Giám hiệu cấu hình rồi tạo yêu cầu tuần.'
 const PAST_REASON = "Đã qua hoặc là hôm nay"
 
 const WEEKDAYS = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"]
@@ -467,7 +467,7 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
             {deliveryTime ? (
               <Alert severity="info" variant="outlined" icon={<Clock size={18} />} className={styles.notice}>
                 Hạn giao mọi ngày trong tuần: <strong>{deliveryTime}</strong>, theo mốc &quot;Nhận đơn hàng Đợt 1&quot;
-                Ban Giám hiệu đặt ở màn Khung giờ vận hành. Nhà cung cấp giao đúng hoặc sớm hơn; quá hạn trường không nhận
+                Ban Giám hiệu đặt ở màn Lịch nhắc việc. Nhà cung cấp giao đúng hoặc sớm hơn; quá hạn trường không nhận
                 hàng.
               </Alert>
             ) : (

@@ -1,8 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  isOptionalMeal,
-  optionalSchoolMeals,
   applicableMeals,
   mealHasContent,
   daysUsingMeal,
@@ -12,52 +10,35 @@ import {
 } from "../src/utils/menuMeals.js";
 
 const MEALS = [
-  { id: "id-a", code: "BREAKFAST", name: "Bữa sáng", sortOrder: 1, isActive: true, isRequired: true },
-  { id: "id-c", code: "MORNING_SNACK", name: "Phụ sáng", sortOrder: 2, isActive: true, isRequired: false },
-  { id: "id-b", code: "LUNCH", name: "Bữa trưa", sortOrder: 3, isActive: true, isRequired: true },
-  { id: "id-d", code: "AFTERNOON", name: "Bữa xế", sortOrder: 4, isActive: true, isRequired: false },
-  { id: "id-hidden", code: "LATE_SNACK", name: "Bữa tối", sortOrder: 5, isActive: false, isRequired: false },
+  { id: "id-a", code: "BREAKFAST", name: "Bữa sáng", sortOrder: 1, isActive: true },
+  { id: "id-c", code: "MORNING_SNACK", name: "Phụ sáng", sortOrder: 2, isActive: true },
+  { id: "id-b", code: "LUNCH", name: "Bữa trưa", sortOrder: 3, isActive: true },
+  { id: "id-d", code: "AFTERNOON", name: "Bữa xế", sortOrder: 4, isActive: true },
+  { id: "id-hidden", code: "LATE_SNACK", name: "Bữa tối", sortOrder: 5, isActive: false },
 ];
 
-test("isOptionalMeal identifies optional vs required meals", () => {
-  assert.equal(isOptionalMeal(MEALS[0]), false);
-  assert.equal(isOptionalMeal(MEALS[1]), true);
-  assert.equal(isOptionalMeal({ isRequired: undefined }), false);
-});
-
-test("optionalSchoolMeals returns only active optional meals in sortOrder", () => {
-  const result = optionalSchoolMeals(MEALS);
+test("applicableMeals returns only selected active meals in chronological sortOrder", () => {
+  assert.deepEqual(applicableMeals(MEALS, []), []);
   assert.deepEqual(
-    result.map((m) => m.code),
-    ["MORNING_SNACK", "AFTERNOON"],
-  );
-});
-
-test("applicableMeals returns required meals and selected optional meals in chronological sortOrder", () => {
-  assert.deepEqual(
-    applicableMeals(MEALS, []).map((m) => m.code),
-    ["BREAKFAST", "LUNCH"],
+    applicableMeals(MEALS, ["id-c", "id-a"]).map((m) => m.code),
+    ["BREAKFAST", "MORNING_SNACK"],
   );
   assert.deepEqual(
-    applicableMeals(MEALS, ["id-c"]).map((m) => m.code),
-    ["BREAKFAST", "MORNING_SNACK", "LUNCH"],
-  );
-  assert.deepEqual(
-    applicableMeals(MEALS, ["id-d"]).map((m) => m.code),
+    applicableMeals(MEALS, ["id-d", "id-b", "id-a"]).map((m) => m.code),
     ["BREAKFAST", "LUNCH", "AFTERNOON"],
   );
 });
 
 test("applicableMeals excludes inactive meals even if selected", () => {
   assert.deepEqual(
-    applicableMeals(MEALS, ["id-hidden", "id-c"]).map((m) => m.code),
+    applicableMeals(MEALS, ["id-hidden", "id-c", "id-a", "id-b"]).map((m) => m.code),
     ["BREAKFAST", "MORNING_SNACK", "LUNCH"],
   );
 });
 
 test("missingMealCodes checks only applicable meals", () => {
-  const appWithC = applicableMeals(MEALS, ["id-c"]);
-  const appRequiredOnly = applicableMeals(MEALS, []);
+  const appWithC = applicableMeals(MEALS, ["id-a", "id-c", "id-b"]);
+  const appTwoMeals = applicableMeals(MEALS, ["id-a", "id-b"]);
 
   assert.deepEqual(
     missingMealCodes(
@@ -76,7 +57,7 @@ test("missingMealCodes checks only applicable meals", () => {
   assert.deepEqual(
     missingMealCodes(
       { BREAKFAST: [{ id: "1" }], LUNCH: [{ id: "3" }] },
-      appRequiredOnly,
+      appTwoMeals,
     ),
     [],
   );

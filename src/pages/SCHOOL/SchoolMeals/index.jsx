@@ -121,7 +121,7 @@ export default function SchoolMeals() {
       <header>
         <PageTitleBar
           icon={<UtensilsCrossed size={20} />}
-          title="Bữa ăn của trường"
+          title="Khung giờ vận hành"
           actions={
             !loading && !error && (
               <Button variant="contained" disableElevation startIcon={<AddIcon />} onClick={() => setDialog({ type: "form" })}>
@@ -137,7 +137,7 @@ export default function SchoolMeals() {
 
       {timesError && (
         <Alert severity="warning" action={<Button color="inherit" size="small" onClick={reloadTimes}>Thử lại</Button>}>
-          Không tải được khung giờ vận hành, máy chủ sẽ kiểm tra khi lưu.
+          Không tải được lịch nhắc việc, máy chủ sẽ kiểm tra khi lưu.
         </Alert>
       )}
 

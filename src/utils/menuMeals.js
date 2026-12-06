@@ -1,25 +1,8 @@
 import { sortSchoolMeals } from "./schoolMeals.js";
 
 /**
- * Return true if the school meal is optional (`isRequired === false`).
- */
-export function isOptionalMeal(meal) {
-  return Boolean(meal && meal.isRequired === false);
-}
-
-/**
- * Return active optional school meals sorted by `sortOrder`, then `code`.
- */
-export function optionalSchoolMeals(meals = []) {
-  if (!Array.isArray(meals)) return [];
-  return sortSchoolMeals(
-    meals.filter((meal) => meal && meal.isActive !== false && isOptionalMeal(meal)),
-  );
-}
-
-/**
- * Return active meals applicable to a menu: all required active meals plus
- * active optional meals whose `id` is in `optionalMealIds`, sorted by `sortOrder`.
+ * Return active meals applicable to a menu: active meals whose `id` is in
+ * `optionalMealIds`, sorted by `sortOrder`.
  */
 export function applicableMeals(meals = [], optionalMealIds = []) {
   if (!Array.isArray(meals)) return [];
@@ -31,7 +14,8 @@ export function applicableMeals(meals = [], optionalMealIds = []) {
       (meal) =>
         meal &&
         meal.isActive !== false &&
-        (!isOptionalMeal(meal) || (meal.id && selectedIds.has(meal.id))),
+        Boolean(meal.id) &&
+        selectedIds.has(meal.id),
     ),
   );
 }

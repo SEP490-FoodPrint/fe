@@ -13,7 +13,6 @@ import {
   applicableMeals,
   daysUsingMeal,
   missingMealCodes,
-  optionalSchoolMeals,
   removeMealFromDays,
 } from "src/utils/menuMeals"
 import { MENU_PENDING_LOCK_MESSAGE } from "../menuEditable"
@@ -136,6 +135,11 @@ export default function CreateMenu() {
   const userManualGradesRef = useRef(false)
   const autoAppliedTargetRef = useRef("")
   const lastLocationKeyRef = useRef(location.key)
+  const { meals: schoolMeals } = useSchoolMeals()
+  const activeSchoolMealIds = useMemo(
+    () => schoolMeals.filter((m) => m && m.isActive !== false && m.id).map((m) => m.id),
+    [schoolMeals],
+  )
 
   useEffect(() => {
     if (lastLocationKeyRef.current === location.key) return
@@ -144,9 +148,9 @@ export default function CreateMenu() {
     userManualGradesRef.current = false
     autoAppliedTargetRef.current = ""
     setSelectedGrades([])
-    setOptionalMealIds([])
+    setOptionalMealIds(activeSchoolMealIds)
     setCurrentDateVN(getInitialDateFormatted(initialDate))
-  }, [location.key, initialDate, getInitialDateFormatted])
+  }, [location.key, initialDate, getInitialDateFormatted, activeSchoolMealIds])
 
   useEffect(() => {
     let active = true
@@ -159,7 +163,6 @@ export default function CreateMenu() {
   }, [])
   const [isGradeDropdownOpen, setIsGradeDropdownOpen] = useState(false)
   const gradeDropdownRef = useRef(null)
-  const { meals: schoolMeals } = useSchoolMeals()
   const [optionalMealIds, setOptionalMealIds] = useState([])
   const [pendingRemoveMeal, setPendingRemoveMeal] = useState(null)
   const menuMeals = useMemo(
@@ -172,13 +175,14 @@ export default function CreateMenu() {
   )
 
   useEffect(() => {
-    if (!schoolMeals.length) return
-    const validSet = new Set(optionalSchoolMeals(schoolMeals).map((m) => m.id))
+    if (!activeSchoolMealIds.length) return
+    const validSet = new Set(activeSchoolMealIds)
     setOptionalMealIds((prev) => {
       const next = prev.filter((id) => validSet.has(id))
-      return next.length === prev.length ? prev : next
+      if (next.length > 0) return next.length === prev.length ? prev : next
+      return activeSchoolMealIds
     })
-  }, [schoolMeals])
+  }, [activeSchoolMealIds])
 
   // Tính toán nhãn hiển thị cho Đối tượng áp dụng
   const targetScopeText = useMemo(() => {
@@ -296,10 +300,13 @@ export default function CreateMenu() {
         const incomingOptionalIds = Array.isArray(res?.data?.optionalMealIds)
           ? res.data.optionalMealIds
           : []
-        const validOptionalSet = new Set(optionalSchoolMeals(schoolMeals).map((m) => m.id))
-        const resolvedOptionalIds = schoolMeals.length
-          ? incomingOptionalIds.filter((id) => validOptionalSet.has(id))
+        const validSet = new Set(activeSchoolMealIds)
+        const filteredIncoming = activeSchoolMealIds.length
+          ? incomingOptionalIds.filter((id) => validSet.has(id))
           : incomingOptionalIds
+        const resolvedOptionalIds = filteredIncoming.length
+          ? filteredIncoming
+          : activeSchoolMealIds
         setOptionalMealIds(resolvedOptionalIds)
         if (!selectedGrades.length) return
         const resolvedMenuCodes = applicableMeals(schoolMeals, resolvedOptionalIds).map((m) => m.code)
@@ -455,6 +462,10 @@ export default function CreateMenu() {
         setHasUnsavedChanges(true)
         return
       }
+      if (menuMeals.length <= 1) {
+        showToast("Thực đơn cần ít nhất một bữa.", "warning")
+        return
+      }
 
       const usingDates = daysUsingMeal(weeklyMeals, meal.code)
       if (usingDates.length === 0) {
@@ -488,6 +499,7 @@ export default function CreateMenu() {
       scheduleError,
       weekReadOnly,
       optionalMealIds,
+      menuMeals.length,
       weeklyMeals,
       isEditableDay,
     ],
@@ -675,8 +687,11 @@ export default function CreateMenu() {
         return
       }
 
-      const validOptionalSet = new Set(optionalSchoolMeals(schoolMeals).map((m) => m.id))
-      const nextOptionalMealIds = sourceOptionalIds.filter((id) => validOptionalSet.has(id))
+      const validSet = new Set(activeSchoolMealIds)
+      const filteredSourceIds = sourceOptionalIds.filter((id) => validSet.has(id))
+      const nextOptionalMealIds = filteredSourceIds.length
+        ? filteredSourceIds
+        : activeSchoolMealIds
       const nextApplicableCodes = applicableMeals(schoolMeals, nextOptionalMealIds).map(
         (m) => m.code,
       )
@@ -1256,7 +1271,7 @@ export default function CreateMenu() {
           </div>
         </div>
       )}
-      {/* Modal xác nhận bỏ bữa tùy chọn còn món */}
+      {/* Modal xác nhận bỏ bữa còn món */}
       <Dialog
         open={Boolean(pendingRemoveMeal)}
         onClose={() => setPendingRemoveMeal(null)}

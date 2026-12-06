@@ -1,7 +1,7 @@
 import React from "react"
 import { Button, Chip, Paper, Tooltip } from "@mui/material"
 import { AlertTriangle, UtensilsCrossed } from "lucide-react"
-import { formatServingWindow, mealRequirementLabel, mealUsageLabel } from "./schoolMealRules"
+import { formatServingWindow, mealUsageLabel } from "./schoolMealRules"
 import styles from "./SchoolMealCard.module.scss"
 
 const inUseText = "Bữa đang được thực đơn sử dụng"
@@ -25,11 +25,6 @@ export default function SchoolMealCard({ meal, warnings = [], onEdit, onDelete }
           </span>
           <span className={styles.name}>{meal.name}</span>
           {meal.isDefault && <Chip size="small" label="Mặc định" className={styles.defaultChip} />}
-          <Chip
-            size="small"
-            label={mealRequirementLabel(meal.isRequired)}
-            className={meal.isRequired ? styles.requiredChip : styles.optionalChip}
-          />
           {!meal.isActive && <Chip size="small" label="Đang ẩn" className={styles.hiddenChip} />}
           <span className={`${styles.usageBadge} ${meal.inUse ? styles.usageActive : styles.usageIdle}`}>
             {mealUsageLabel(meal.inUse)}

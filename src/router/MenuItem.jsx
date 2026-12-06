@@ -241,13 +241,13 @@ export const MenuItemSchool = () => [
       },
       {
         key: ROUTER.SCHOOL_MEALS,
-        label: "Bữa ăn",
+        label: "Khung giờ vận hành",
         icon: <RestaurantMenuOutlinedIcon />,
         roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
       },
       {
         key: ROUTER.SCHOOL_MEAL_TIMES,
-        label: "Khung giờ vận hành",
+        label: "Lịch nhắc việc",
         icon: <ScheduleOutlinedIcon />,
         roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
       },
