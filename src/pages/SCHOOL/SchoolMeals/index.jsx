@@ -131,7 +131,7 @@ export default function SchoolMeals() {
           }
         />
         <p className={lt.intro}>
-          Thứ tự bữa được tự động xếp theo giờ phát. Bữa đang được thực đơn sử dụng thì không sửa giờ hoặc xóa được. Bữa trưa và bữa xế là bữa mặc định, không xóa được.
+          Thứ tự bữa được tự động xếp theo giờ bắt đầu. Bữa đang được thực đơn sử dụng thì không sửa giờ hoặc xóa được. Bữa trưa và bữa xế là bữa mặc định, không xóa được.
         </p>
       </header>
 

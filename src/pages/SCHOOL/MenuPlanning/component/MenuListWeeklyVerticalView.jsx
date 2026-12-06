@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react"
 import { dayTintStyle } from "src/utils/dayTint"
 import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
+import { applicableMeals } from "src/utils/menuMeals"
 import {
   Calendar,
   Utensils,
@@ -87,12 +88,27 @@ export default function MenuListWeeklyVerticalView({
     }
   }
 
+  const menuOptionalMealIds = useMemo(() => {
+    const ids = allMenus.flatMap((m) =>
+      Array.isArray(m?.optionalMealIds) ? m.optionalMealIds : [],
+    )
+    return [...new Set(ids)]
+  }, [allMenus])
+
+  const menuApplicableMeals = useMemo(() => {
+    if (!schoolMeals.length) return activeMeals
+    return applicableMeals(schoolMeals, menuOptionalMealIds)
+  }, [schoolMeals, activeMeals, menuOptionalMealIds])
+
   const displayMealCodes = useMemo(() => {
     return orderMealCodes(
-      [...activeMeals.map((m) => m.code), ...allMenus.map((m) => m.mealType)],
+      [
+        ...menuApplicableMeals.map((m) => m.code),
+        ...allMenus.filter((m) => m.dishes?.length > 0).map((m) => m.mealType),
+      ],
       schoolMeals,
     )
-  }, [activeMeals, allMenus, schoolMeals])
+  }, [menuApplicableMeals, allMenus, schoolMeals])
 
   // Đánh giá dữ liệu & tiến độ nhập liệu của từng ngày
   const dayEvaluations = useMemo(() => {
@@ -121,8 +137,8 @@ export default function MenuListWeeklyVerticalView({
         (m) => m.rawDate === sd.dateISO || m.date === sd.dateVN
       )
       const savedDayMenus = allMenus.filter(m => m.rawDate === sd.dateISO || m.date === sd.dateVN)
-      const requiredCodes = activeMeals.length
-        ? activeMeals.map((m) => m.code)
+      const requiredCodes = menuApplicableMeals.length
+        ? menuApplicableMeals.map((m) => m.code)
         : displayMealCodes
       const missingMeals = requiredCodes.filter(
         (code) => !savedDayMenus.some((m) => m.mealType === code && m.dishes?.length),
@@ -165,7 +181,7 @@ export default function MenuListWeeklyVerticalView({
       }
     })
     return map
-  }, [schoolDays, menus, allMenus, displayMealCodes, activeMeals, schoolMeals])
+  }, [schoolDays, menus, allMenus, displayMealCodes, menuApplicableMeals, schoolMeals])
 
   // Thống kê tiến độ nhập liệu của tuần (bỏ qua ngày nghỉ BGH)
   const weekProgressStats = useMemo(() => {
