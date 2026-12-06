@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react"
 import { dayTintStyle } from "src/utils/dayTint"
 import { isPastMenuDay } from "src/utils/menuDays"
 import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
+import { mealHasContent } from "src/utils/menuMeals"
 import {
   Utensils,
   Coffee,
@@ -28,10 +29,13 @@ export default function CreateMenuWeeklyGrid({
   const [collapsedMeals, setCollapsedMeals] = useState({})
 
   const displayMealCodes = useMemo(() => {
-    const dataCodes = Object.values(weeklyMeals).flatMap((day) => [
-      ...(day?.mealOrder || []),
-      ...Object.keys(day?.meals || {}),
-    ])
+    const dataCodes = Object.values(weeklyMeals).flatMap((day) => {
+      const candidateCodes = [
+        ...(day?.mealOrder || []),
+        ...Object.keys(day?.meals || {}),
+      ]
+      return candidateCodes.filter((code) => mealHasContent(day, code))
+    })
     return orderMealCodes(
       [...activeMeals.map((m) => m.code), ...dataCodes],
       schoolMeals,

@@ -63,6 +63,20 @@
   font-weight: var(--font-medium);
 }
 
+.requiredChip {
+  background-color: var(--color-info-bg);
+  color: var(--color-info);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+}
+
+.optionalChip {
+  background-color: var(--bg-muted);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+}
+
 .hiddenChip {
   background-color: var(--bg-disabled);
   color: var(--text-secondary);

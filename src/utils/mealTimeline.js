@@ -12,8 +12,9 @@ export const BATCH_PROCESS_LABELS = {
   [BATCH_PROCESSES.dr2]: "Nhận đơn hàng đợt 2",
 }
 
+/** Mốc so với giờ nhận hàng (TASK-22: chỉ còn giờ bắt đầu của bữa). */
 export function mealCookPoint(meal) {
-  return meal.cookCutoff || meal.servingStart || null
+  return meal.servingStart || null
 }
 
 export function batchTimes(windows) {
@@ -49,19 +50,19 @@ export function batchOrderIssues(times) {
 export function missingServingTimes(meal) {
   const issues = []
   if (meal.isActive && !meal.servingStart) {
-    issues.push({ field: "servingStart", message: "Bữa đang hoạt động phải có giờ bắt đầu phát." })
+    issues.push({ field: "servingStart", message: "Bữa đang hoạt động phải có giờ bắt đầu." })
   }
   if (meal.isActive && !meal.servingEnd) {
-    issues.push({ field: "servingEnd", message: "Bữa đang hoạt động phải có giờ kết thúc phát." })
+    issues.push({ field: "servingEnd", message: "Bữa đang hoạt động phải có giờ kết thúc." })
   }
   return issues
 }
 
 export function earlyCookPointMessage({ meal, cookPoint, receiptTime }, context) {
   const detail = `${cookPoint} sớm hơn giờ nhận hàng đợt 1 (${receiptTime}).`
-  if (context === "currentMeal") return `Mốc nấu ${detail}`
-  if (context === "otherMeal") return `Cần sửa trước: bữa "${meal.name}" có mốc nấu ${detail}`
-  return `Bữa "${meal.name}" có mốc nấu ${detail}`
+  if (context === "currentMeal") return `Giờ bắt đầu ${detail}`
+  if (context === "otherMeal") return `Cần sửa trước: bữa "${meal.name}" có giờ bắt đầu ${detail}`
+  return `Bữa "${meal.name}" có giờ bắt đầu ${detail}`
 }
 
 /** Chỉ nhận các bữa chưa xóa. */
@@ -75,12 +76,12 @@ export function timelineViolations(meals, { dr1, dr2 }) {
     if (dr1 && cookPoint < dr1) {
       violations.push({ process: BATCH_PROCESSES.dr1, meal, cookPoint, receiptTime: dr1 })
     }
-    if (dr2 && cookPoint >= dr2) hasSecondBatchMeal = true
+    if (dr2 && meal.isRequired && cookPoint >= dr2) hasSecondBatchMeal = true
   }
   if (dr2 && !hasSecondBatchMeal) {
     violations.push({
       process: BATCH_PROCESSES.dr2,
-      message: `Cần ít nhất một bữa đang hoạt động có mốc nấu từ ${dr2} (giờ nhận hàng đợt 2) trở đi.`,
+      message: `Cần ít nhất một bữa bắt buộc đang hoạt động có giờ bắt đầu từ ${dr2} (giờ nhận hàng đợt 2) trở đi.`,
     })
   }
   return violations
@@ -151,8 +152,8 @@ export function mealWarnings(meals, times) {
 
   for (const meal of meals ?? []) {
     if (meal.isActive && (!meal.servingStart || !meal.servingEnd)) {
-      messages.push(`Bữa "${meal.name}" chưa có giờ phát.`)
-      addBadge(meal.id, "Chưa có giờ phát")
+      messages.push(`Bữa "${meal.name}" chưa có giờ bắt đầu và kết thúc.`)
+      addBadge(meal.id, "Chưa có giờ")
     }
   }
 

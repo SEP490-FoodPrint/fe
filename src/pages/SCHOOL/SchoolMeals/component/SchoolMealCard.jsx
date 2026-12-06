@@ -1,8 +1,7 @@
 import React from "react"
 import { Button, Chip, Paper, Tooltip } from "@mui/material"
 import { AlertTriangle, UtensilsCrossed } from "lucide-react"
-import { NO_DATA_TEXT } from "src/constants/ui"
-import { formatServingWindow, mealUsageLabel } from "./schoolMealRules"
+import { formatServingWindow, mealRequirementLabel, mealUsageLabel } from "./schoolMealRules"
 import styles from "./SchoolMealCard.module.scss"
 
 const inUseText = "Bữa đang được thực đơn sử dụng"
@@ -26,6 +25,11 @@ export default function SchoolMealCard({ meal, warnings = [], onEdit, onDelete }
           </span>
           <span className={styles.name}>{meal.name}</span>
           {meal.isDefault && <Chip size="small" label="Mặc định" className={styles.defaultChip} />}
+          <Chip
+            size="small"
+            label={mealRequirementLabel(meal.isRequired)}
+            className={meal.isRequired ? styles.requiredChip : styles.optionalChip}
+          />
           {!meal.isActive && <Chip size="small" label="Đang ẩn" className={styles.hiddenChip} />}
           <span className={`${styles.usageBadge} ${meal.inUse ? styles.usageActive : styles.usageIdle}`}>
             {mealUsageLabel(meal.inUse)}
@@ -34,15 +38,8 @@ export default function SchoolMealCard({ meal, warnings = [], onEdit, onDelete }
 
         <div className={styles.meta}>
           <span className={styles.metaItem}>
-            <span className={styles.metaLabel}>Khung phát:</span>{" "}
+            <span className={styles.metaLabel}>Khung giờ:</span>{" "}
             <strong className={styles.metaValue}>{formatServingWindow(meal)}</strong>
-          </span>
-          <span className={styles.metaDivider} aria-hidden="true">·</span>
-          <span className={styles.metaItem}>
-            <span className={styles.metaLabel}>Hạn nấu:</span>{" "}
-            <strong className={meal.cookCutoff ? styles.metaValue : styles.metaMuted}>
-              {meal.cookCutoff ?? NO_DATA_TEXT}
-            </strong>
           </span>
         </div>
 

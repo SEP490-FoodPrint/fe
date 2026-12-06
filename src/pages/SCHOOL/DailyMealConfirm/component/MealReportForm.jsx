@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import {
   Alert,
   Button,
@@ -17,6 +17,7 @@ import { CheckCircle2, Clock, MessageSquarePlus, Send } from "lucide-react"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import notice from "src/components/Notice"
 import MealPortionService from "src/services/MealPortionService"
+import { classMealsForDay } from "src/utils/menuMeals"
 import {
   allergyGroupLabel,
   groupAllergyRows,
@@ -74,11 +75,16 @@ function MealReportForm({
       )
       setContexts(next)
 
-      const open = mealList
+      // Chỉ các bữa lớp có thực đơn đã duyệt trong ngày (hoặc đã có bản ghi).
+      const applicable = classMealsForDay(mealList, next)
+      const open = applicable
         .map(meal => meal.type)
         .filter(type => next[type]?.submission?.status !== "FINALIZED")
-      setSelected(Object.fromEntries(mealList.map(meal => [meal.type, false])))
-      const firstContext = next[mealList[0]?.type] || Object.values(next)[0]
+      setSelected(Object.fromEntries(applicable.map(meal => [meal.type, false])))
+      const firstContext =
+        next[applicable[0]?.type] ||
+        next[mealList[0]?.type] ||
+        Object.values(next)[0]
       onClass?.(firstContext?.class || null)
       // Điền sẵn: bản nháp đang dở, nếu không có thì sĩ số đăng ký (giả định đủ lớp).
       const draft = open.map(type => next[type]?.submission).find(Boolean)
@@ -135,13 +141,20 @@ function MealReportForm({
     : null
   const registered = Number(klass?.registeredMealPortions || 0)
   const allergies = klass?.classAllergies || []
-  const submissions = Object.fromEntries(
-    mealList.map(meal => [meal.type, contexts?.[meal.type]?.submission || null]),
+  const applicableMeals = useMemo(
+    () => classMealsForDay(mealList, contexts),
+    [mealList, contexts],
   )
-  const sentMeals = mealList.filter(
+  const submissions = Object.fromEntries(
+    applicableMeals.map(meal => [
+      meal.type,
+      contexts?.[meal.type]?.submission || null,
+    ]),
+  )
+  const sentMeals = applicableMeals.filter(
     meal => submissions[meal.type]?.status === "FINALIZED",
   )
-  const openMeals = mealList.filter(
+  const openMeals = applicableMeals.filter(
     meal => submissions[meal.type]?.status !== "FINALIZED",
   )
   const chosen = openMeals.map(meal => meal.type).filter(type => selected[type])
@@ -258,6 +271,13 @@ function MealReportForm({
 
       {!loading && contexts && (
         <>
+          {applicableMeals.length === 0 && (
+            <div className="meal-report__card meal-report__rest">
+              {dayText === "hôm nay" ? "Hôm nay" : `Ngày ${dayText}`} lớp chưa có
+              thực đơn đã duyệt.
+            </div>
+          )}
+
           {sendErrors.length > 0 && (
             <Alert severity="error">
               {sendErrors.map(item => (
@@ -275,9 +295,9 @@ function MealReportForm({
                 <strong>
                   {openMeals.length
                     ? "Đã gửi bếp"
-                    : mealList.length === 1
+                    : applicableMeals.length === 1
                       ? "Đã gửi bếp"
-                      : mealList.length === 2
+                      : applicableMeals.length === 2
                         ? "Đã gửi bếp cả hai bữa"
                         : "Đã gửi bếp tất cả các bữa"}
                 </strong>

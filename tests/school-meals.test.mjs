@@ -5,6 +5,7 @@ import {
   buildMealPayload,
   findOverlappingMeal,
   formatServingWindow,
+  mealRequirementLabel,
   mealUsageLabel,
   sortMeals,
   toMealForm,
@@ -17,10 +18,10 @@ const lunch = {
   name: "Bữa trưa",
   servingStart: "11:00",
   servingEnd: "12:00",
-  cookCutoff: "10:30",
   sortOrder: 1,
   isActive: true,
   isDefault: true,
+  isRequired: true,
   inUse: false,
 }
 const newMealForm = { ...toMealForm(), name: "Bữa phụ", servingStart: "09:00", servingEnd: "10:00" }
@@ -46,22 +47,20 @@ test("tên bắt buộc và tối đa 100 ký tự", () => {
 test("giờ đúng HH:mm và đúng thứ tự, bữa ẩn được để trống", () => {
   const hidden = { ...toMealForm(), name: "Bữa phụ", isActive: false }
   const current = { ...lunch, isDefault: false }
-  for (const patch of [{}, { servingEnd: "12:00" }, { cookCutoff: "10:30" }]) {
+  for (const patch of [{}, { servingEnd: "12:00" }]) {
     assert.deepEqual(validateMeal({ ...hidden, ...patch }, [], current), {})
   }
 
   for (const time of ["7:00", "24:00", "11:60", "11:00:00"]) {
-    for (const field of ["servingStart", "servingEnd", "cookCutoff"]) {
+    for (const field of ["servingStart", "servingEnd"]) {
       assert.ok(validateMeal({ ...newMealForm, [field]: time }, [])[field], time)
     }
   }
   for (const servingEnd of ["10:59", "11:00"]) {
     assert.ok(validateMeal({ ...newMealForm, servingStart: "11:00", servingEnd }, []).servingEnd)
   }
-  assert.ok(validateMeal({ ...newMealForm, servingStart: "11:00", cookCutoff: "11:01" }, []).cookCutoff)
-  assert.deepEqual(validateMeal({
-    ...newMealForm, servingStart: "11:00", servingEnd: "12:00", cookCutoff: "11:00",
-  }, []), {})
+  assert.deepEqual(validateMeal({ ...newMealForm, servingStart: "11:00", servingEnd: "12:00" }, []), {})
+  assert.equal("cookCutoff" in toMealForm(lunch), false)
 })
 
 test("form D9 bỏ thứ tự từ dữ liệu bữa cũ", () => {
@@ -90,7 +89,7 @@ test("kiểm chồng giờ bỏ qua bữa ẩn, bữa khác thiếu giờ và ch
   assert.deepEqual(validateMeal({ ...form, isActive: false }, [lunch], { id: "hidden" }), {})
   assert.equal(findOverlappingMeal({ ...form, servingEnd: "" }, [lunch]), undefined)
   assert.deepEqual(validateMeal({ ...form, servingEnd: "" }, [lunch]), {
-    servingEnd: "Bữa đang hoạt động phải có giờ kết thúc phát.",
+    servingEnd: "Bữa đang hoạt động phải có giờ kết thúc.",
   })
   assert.deepEqual(validateMeal(toMealForm(lunch), [lunch], lunch), {})
 })
@@ -101,14 +100,14 @@ test("payload chuyển giờ trống thành null, không gửi code, chỉ gửi
     name: "Bữa phụ",
     servingStart: null,
     servingEnd: null,
-    cookCutoff: null,
+    isRequired: true,
   })
   const snack = { ...lunch, id: "snack", isDefault: false }
   assert.deepEqual(buildMealPayload({ ...form, sortOrder: "4", isActive: false }, snack), {
     name: "Bữa phụ",
     servingStart: null,
     servingEnd: null,
-    cookCutoff: null,
+    isRequired: true,
     isActive: false,
   })
   assert.equal("isActive" in buildMealPayload(toMealForm(lunch), lunch), false)
@@ -131,4 +130,20 @@ test("hiện khung phát theo các mốc giờ có sẵn", () => {
   assert.equal(formatServingWindow({ ...lunch, servingEnd: null }), "Từ 11:00")
   assert.equal(formatServingWindow({ ...lunch, servingStart: null }), "Đến 12:00")
   assert.equal(formatServingWindow({ servingStart: null, servingEnd: null }), NO_DATA_TEXT)
+})
+
+test("loại bữa Bắt buộc / Tùy chọn trong form, payload, validateMeal và nhãn", () => {
+  assert.equal(toMealForm(undefined).isRequired, true)
+  assert.equal(toMealForm({ ...lunch, isRequired: false }).isRequired, false)
+
+  const snack = { ...lunch, id: "snack", isDefault: false, isRequired: false }
+  assert.equal(buildMealPayload({ ...toMealForm(snack), isRequired: false }, snack).isRequired, false)
+  assert.equal(buildMealPayload({ ...toMealForm(lunch), isRequired: false }, lunch).isRequired, true)
+
+  assert.deepEqual(validateMeal({ ...toMealForm(lunch), isRequired: false }, [lunch], lunch), {
+    isRequired: "Bữa mặc định luôn là bữa bắt buộc.",
+  })
+
+  assert.equal(mealRequirementLabel(true), "Bắt buộc")
+  assert.equal(mealRequirementLabel(false), "Tùy chọn")
 })
