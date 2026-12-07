@@ -5,7 +5,9 @@ import {
   buildVerificationSummary,
   recordStateCode,
   worstStateCode,
+  storedHashNote,
   RECORD_STATES,
+  LINK_STATUS_LABELS,
 } from "../src/pages/SCHOOL/MealTraceability/component/traceabilityBlockchainAdapter.js"
 
 const HASH = `0x${"a".repeat(64)}`
@@ -44,7 +46,7 @@ const delivery = (id, over = {}) => ({
   ...over,
 })
 
-function traceData({ nodes = [], deliveries = [], error = null } = {}) {
+function traceData({ nodes = [], deliveries = [], error = null, verification = null } = {}) {
   return {
     school: { id: "s1", name: "Trường A" },
     grade: { id: "g1", name: "Khối 1" },
@@ -58,7 +60,7 @@ function traceData({ nodes = [], deliveries = [], error = null } = {}) {
         process: { deliver: {} },
       },
     ],
-    blockchainProof: { nodes, intact: true },
+    blockchainProof: { nodes, intact: true, ...(verification ? { verification } : {}) },
     blockchainProofError: error,
   }
 }
@@ -301,4 +303,138 @@ test("tổng quan xác thực: ba câu kết luận và số đếm", () => {
   )
   assert.equal(rpcDown.tone, "warning")
   assert.equal(rpcDown.headline, "Chưa thể kiểm chứng")
+})
+
+// BC-05 đợt 2: giao diện đọc `verification.dataResult` (7 giá trị) và `chainResult`
+// của backend, thay cho cột `verificationStatus` 4 giá trị và cờ `intact`.
+
+test("BC05-2 bằng chứng không hợp lệ có nhãn riêng, không gộp vào dữ liệu không khớp", () => {
+  const invalid = node({
+    verificationStatus: "MISMATCH",
+    verification: { dataResult: "INVALID_PROOF", storedHashDiverged: false },
+  })
+  assert.equal(recordStateCode(invalid, true), "INVALID_PROOF")
+  assert.equal(RECORD_STATES.INVALID_PROOF.tone, "error")
+  assert.notEqual(
+    RECORD_STATES.INVALID_PROOF.label,
+    RECORD_STATES.MISMATCH.label,
+  )
+
+  const changed = node({
+    verificationStatus: "MISMATCH",
+    verification: { dataResult: "MISMATCH", storedHashDiverged: false },
+  })
+  assert.equal(recordStateCode(changed, true), "MISMATCH")
+})
+
+test("BC05-2 cả bảy giá trị dataResult đều có nhãn", () => {
+  const map = {
+    MATCH: "VERIFIED",
+    MISMATCH: "MISMATCH",
+    INVALID_PROOF: "INVALID_PROOF",
+    UNVERIFIABLE: "UNVERIFIABLE",
+    PENDING: "PENDING",
+    MISSING_PROOF: "MISSING",
+    NOT_ANCHORED: "PENDING",
+  }
+  for (const [dataResult, expected] of Object.entries(map)) {
+    const code = recordStateCode(node({ verification: { dataResult } }), true)
+    assert.equal(code, expected, dataResult)
+    assert.ok(RECORD_STATES[code], `thiếu nhãn cho ${code}`)
+  }
+})
+
+test("BC05-2 chưa bấm kiểm chứng thì dataResult không được tin", () => {
+  const verified = node({ verification: { dataResult: "MATCH" } })
+  assert.equal(recordStateCode(verified, false), "UNCHECKED")
+  // Cả bản ghi đã bị sửa cũng không được hiện là sai khi chưa kiểm: kết quả lưu
+  // trong cơ sở dữ liệu có thể cũ hoặc đã bị sửa.
+  const broken = node({ verification: { dataResult: "MISMATCH" } })
+  assert.equal(recordStateCode(broken, false), "UNCHECKED")
+})
+
+test("BC05-2 bản sao mã băm bị sửa được nói ra nhưng không hạ nhãn bản ghi", () => {
+  const diverged = node({
+    verificationStatus: "VERIFIED",
+    verification: { dataResult: "MATCH", storedHashDiverged: true },
+  })
+  assert.equal(recordStateCode(diverged, true), "VERIFIED")
+  assert.match(storedHashNote(diverged, true), /bản sao mã băm/)
+  // Chưa kiểm thì không nói gì.
+  assert.equal(storedHashNote(diverged, false), null)
+  assert.equal(
+    storedHashNote(node({ verification: { dataResult: "MATCH" } }), true),
+    null,
+  )
+})
+
+test("BC05-2 tổng quan dùng chainResult của backend, không tự suy ra", () => {
+  const nodes = [node({ verification: { dataResult: "MATCH" } })]
+  const violation = buildVerificationSummary(
+    traceData({
+      nodes,
+      verification: {
+        chainResult: "INTEGRITY_VIOLATION",
+        reason: "Liên kết giữa các công đoạn không khớp blockchain",
+        linkIntegrity: { ok: 0, broken: 1, notLinked: 0, unverifiable: 0 },
+        coverage: { proofs: 1, anchored: 1, pending: [], missing: [] },
+        corrections: [],
+      },
+    }),
+    { checked: true },
+  )
+  // Node khớp, nhưng liên kết đứt: chuỗi vẫn phải báo sai lệch.
+  assert.equal(violation.tone, "error")
+  assert.equal(violation.chainResult, "INTEGRITY_VIOLATION")
+  assert.match(violation.headline, /liên kết/i)
+})
+
+test("BC05-2 chuỗi VERIFIED nói rõ toàn bộ khớp, và điều chỉnh không làm mất hiệu lực", () => {
+  const summary = buildVerificationSummary(
+    traceData({
+      nodes: [node({ verification: { dataResult: "MATCH" } })],
+      verification: {
+        chainResult: "VERIFIED",
+        reason: "Mọi công đoạn khớp bản ghi trên blockchain",
+        linkIntegrity: { ok: 1, broken: 0, notLinked: 0, unverifiable: 0 },
+        coverage: { proofs: 1, anchored: 1, pending: [], missing: [] },
+        corrections: [{ kind: "deliveries", recordId: null, version: 2 }],
+      },
+    }),
+    { checked: true },
+  )
+  assert.equal(summary.tone, "success")
+  assert.equal(summary.chainResult, "VERIFIED")
+  assert.equal(summary.corrections, 1)
+  assert.match(summary.detail, /không làm chuỗi mất hiệu lực/)
+})
+
+test("BC05-2 backend chưa trả verification thì giữ nguyên cách đếm cũ", () => {
+  const summary = buildVerificationSummary(
+    traceData({
+      nodes: [node({ verificationStatus: "MISMATCH" })],
+    }),
+    { checked: true },
+  )
+  assert.equal(summary.tone, "error")
+  assert.equal(summary.chainResult, null)
+  assert.equal(summary.counts.mismatched, 1)
+})
+
+test("BC05-2 mọi kết quả liên kết đều có nhãn, và chỉ ba loại là lỗi đỏ", () => {
+  const results = [
+    "MATCH",
+    "MISMATCH",
+    "WRONG_SOURCE",
+    "MISSING_LINK",
+    "EXTRA_LINK",
+    "SOURCE_MISSING",
+    "SOURCE_PENDING",
+    "NOT_LINKED",
+    "UNVERIFIABLE",
+  ]
+  for (const result of results)
+    assert.ok(LINK_STATUS_LABELS[result], `thiếu nhãn cho ${result}`)
+  const red = results.filter((r) => LINK_STATUS_LABELS[r].tone === "error")
+  assert.deepEqual(red, ["MISMATCH", "WRONG_SOURCE", "MISSING_LINK", "EXTRA_LINK"])
 })
