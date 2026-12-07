@@ -286,7 +286,7 @@ export default function IngredientOrders() {
     setSelectedDelivery(null)
   }
 
-  // Cách nhập hàng Đợt 1 do BGH cấu hình: WEEKLY_AUTO (theo tuần) | DAILY_MANUAL (từng ngày như cũ)
+  // Cách nhập hàng Đợt 1 do BGH cấu hình: WEEKLY_AUTO (theo tuần) | DAILY_MANUAL (theo ngày)
   const [batch1Mode, setBatch1Mode] = useState("WEEKLY_AUTO")
   useEffect(() => {
     let active = true
@@ -308,7 +308,7 @@ export default function IngredientOrders() {
     setDeliverySubView("weekly")
   }
 
-  // 1b. ĐỢT 1 TẠO TỪNG NGÀY (trường chọn "Xác nhận từng ngày")
+  // 1b. ĐỢT 1 TẠO TỪNG NGÀY (trường chọn "Đặt theo ngày")
   const openDailyBatch1 = () => {
     setCreateTargetDate(todayStr)
     setDeliverySubView("create")

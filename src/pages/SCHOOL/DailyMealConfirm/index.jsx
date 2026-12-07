@@ -25,9 +25,10 @@ const dayName = date =>
   `${WEEKDAYS[dayjs(date).day()]} ${dayjs(date).format("DD/MM/YYYY")}`
 
 /**
- * GVCN báo số suất ăn cho bếp. Bữa thường báo trong ngày; bữa giữa Đợt 1 và Đợt 2 (bữa sáng) điểm danh
- * từ hôm trước cho ngày học kế tiếp, đóng 1 tiếng trước mốc "Tạo yêu cầu nhập hàng đợt 1" của BGH
- * (specs/batch1-meal-attendance). Quá hạn thì hệ thống tự lấy đủ sĩ số bán trú.
+ * GVCN báo số suất ăn cho bếp. Trường không có bữa sáng báo trong ngày; trường có bữa giữa Đợt 1 và Đợt 2
+ * (bữa sáng) điểm danh mọi bữa của ngày D: mở khi ngày học trước D phân bổ xong, đóng 30 phút trước
+ * mốc "Tạo yêu cầu nhập hàng đợt 1" của chính ngày D theo BGH (specs/next-day-attendance).
+ * Quá hạn thì hệ thống tự lấy đủ sĩ số bán trú.
  */
 function DailyMealConfirm() {
   const today = useMemo(() => dayjs().format("YYYY-MM-DD"), [])
@@ -95,7 +96,7 @@ function DailyMealConfirm() {
     const early = all.filter(meal => meal.schedule?.nextDay)
     return {
       todayMeals,
-      // Bữa sáng hôm sau: cùng một ngày ăn và một hạn (theo mốc chung của trường).
+      // Ngày học kế tiếp: cùng một ngày ăn, một hạn và một lúc mở (theo mốc chung của trường).
       nextDay: early.filter(meal => meal.schedule.configured && meal.schedule.date),
       unconfigured: early.filter(meal => !meal.schedule.configured),
       noSchoolDay: early.filter(
@@ -184,12 +185,31 @@ function DailyMealConfirm() {
               )
             )}
 
-            {nextInfo && (
+            {nextInfo && nextInfo.opened === false && (
+              <section
+                className="meal-report__day"
+                aria-label="Ngày học kế tiếp"
+              >
+                <div className="meal-report__day-head">
+                  <h2>Điểm danh · {dayName(nextInfo.date)}</h2>
+                </div>
+                <div className="meal-report__card meal-report__rest">
+                  Điểm danh các bữa {dayName(nextInfo.date)} mở sau khi phân bổ
+                  xong các bữa của ngày học trước đó
+                  {nextInfo.deadline
+                    ? `, hạn ${dayjs(nextInfo.deadline).format("HH:mm [ngày] DD/MM/YYYY")}`
+                    : ""}
+                  .
+                </div>
+              </section>
+            )}
+
+            {nextInfo && nextInfo.opened !== false && (
               <MealReportForm
                 key={nextInfo.date}
                 date={nextInfo.date}
                 dayText={dayName(nextInfo.date)}
-                title={`Bữa sáng hôm sau · ${dayName(nextInfo.date)}`}
+                title={`Điểm danh · ${dayName(nextInfo.date)}`}
                 mealList={plan.nextDay}
                 labelOf={labelOf}
                 joinMeals={joinMeals}
