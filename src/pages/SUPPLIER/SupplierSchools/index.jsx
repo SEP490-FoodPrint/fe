@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { useParams } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import { Button } from "@mui/material"
 import { ErrorOutlineOutlined, ReplayOutlined } from "@mui/icons-material"
 import notice from "src/components/Notice"
+import RequestTerminationDialog from "src/components/ContractTermination/RequestTerminationDialog"
+import ROUTER from "src/router/ROUTER"
+import ContractTerminationService from "src/services/ContractTerminationService"
 import SupplierSchoolService, {
   extractApiError,
   extractBlobError,
@@ -49,6 +52,22 @@ function SupplierSchools() {
   const [previewTarget, setPreviewTarget] = useState(null)
   const [downloadingDocId, setDownloadingDocId] = useState(null)
   const [docErrors, setDocErrors] = useState({})
+  // specs/supplier-contract-termination: yêu cầu chấm dứt đang chờ và hợp đồng đang mở hộp thoại chấm dứt
+  const [pendingTerminations, setPendingTerminations] = useState([])
+  const [terminating, setTerminating] = useState(null)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!isDetailView) return undefined
+    const controller = new AbortController()
+    ContractTerminationService.list({ status: "PENDING" }, controller.signal)
+      .then(response => {
+        if (!controller.signal.aborted)
+          setPendingTerminations(response.data || [])
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [isDetailView, id])
 
   useEffect(() => {
     if (isDetailView) return undefined
@@ -283,6 +302,26 @@ function SupplierSchools() {
           }
           onPreviewDocument={handlePreviewDocument}
           onDownloadDocument={handleDownloadDocument}
+          pendingTerminations={pendingTerminations}
+          onRequestTermination={setTerminating}
+        />
+
+        <RequestTerminationDialog
+          open={Boolean(terminating)}
+          contract={terminating}
+          partnerName={detailSchool?.name}
+          side="SUPPLIER"
+          onClose={() => setTerminating(null)}
+          onDone={detail => {
+            setTerminating(null)
+            notice({ msg: "Đã gửi yêu cầu chấm dứt hợp đồng", isSuccess: true })
+            navigate(
+              ROUTER.SUPPLIER_CONTRACT_TERMINATION_DETAIL.replace(
+                ":id",
+                detail.id,
+              ),
+            )
+          }}
         />
 
         <DocumentPreviewModal

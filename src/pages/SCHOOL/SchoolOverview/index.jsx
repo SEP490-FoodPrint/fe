@@ -9,6 +9,7 @@ import { displayName } from "src/lib/displayName"
 import AnalyticsGrid from "./component/AnalyticsGrid"
 import OverviewHeader from "./component/OverviewHeader"
 import "./style.scss"
+import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
 
 const labels = {
   DRAFT: "Bản nháp",
@@ -80,6 +81,7 @@ function SchoolOverview() {
   return (
     <div className="schoolOverviewPage">
       <OverviewHeader />
+      <TerminationNotices />
       {loading && <Skeleton variant="rounded" height={300} />}
       {error && (
         <Alert

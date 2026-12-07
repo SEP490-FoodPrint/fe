@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
 import { displayName } from "src/lib/displayName"
 import {
   Alert,
@@ -59,6 +60,12 @@ import {
   toHandlingMap,
 } from "src/lib/ingredientHandling"
 import DateFieldVN from "src/components/Common/DateFieldVN"
+import RequestTerminationDialog from "src/components/ContractTermination/RequestTerminationDialog"
+import { ROLES } from "src/constants/roles"
+import { StoreContext } from "src/contexts"
+import { dayText } from "src/lib/contractTermination"
+import ROUTER from "src/router/ROUTER"
+import ContractTerminationService from "src/services/ContractTerminationService"
 
 const dateText = (value) =>
   value ? new Date(value).toLocaleDateString("vi-VN") : "—"
@@ -109,6 +116,8 @@ const actionLabels = {
   LINKED: "Thiết lập liên kết",
   CONTRACT_ACTIVATED: "Kích hoạt hợp đồng",
   CONTRACT_CLOSED: "Đóng hợp đồng",
+  CONTRACT_TERMINATION_REQUESTED: "Yêu cầu chấm dứt hợp đồng",
+  CONTRACT_TERMINATION_WITHDRAWN: "Rút yêu cầu chấm dứt",
   SUSPENDED: "Tạm dừng hợp tác",
   RESUMED: "Khôi phục hợp tác",
   UNLINKED: "Ngừng liên kết",
@@ -155,6 +164,11 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
   const [decision, setDecision] = useState(null)
   const [reason, setReason] = useState("")
   const [confirmLeave, setConfirmLeave] = useState(false)
+  // specs/supplier-contract-termination: yêu cầu chấm dứt đang chờ của từng hợp đồng
+  const [pendingTerminations, setPendingTerminations] = useState([])
+  const [terminating, setTerminating] = useState(false)
+  const { userStore } = useContext(StoreContext)
+  const navigate = useNavigate()
   const lock = useRef(false)
 
   const selectContract = (value) => {
@@ -196,6 +210,17 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
       active = false
     }
   }, [supplierId, intent])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    ContractTerminationService.list({ status: "PENDING" }, controller.signal)
+      .then((response) => {
+        if (!controller.signal.aborted)
+          setPendingTerminations(response.data || [])
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [supplierId])
 
   const refresh = async (id) => {
     const response = await Service.getDetail(supplierId)
@@ -260,6 +285,9 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
   const datesInvalid = Boolean(dateErrors.signedOn || dateErrors.endsOn)
   const currentRelationship = data?.relationships.find((item) =>
     ["ACTIVE", "SUSPENDED"].includes(item.status),
+  )
+  const pendingTermination = pendingTerminations.find(
+    (item) => item.contract.id === contract?.id,
   )
   const startsLater =
     contract?.startsOn && contract.startsOn.slice(0, 10) > today
@@ -385,14 +413,11 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
   const decide = () =>
     run(async () => {
       if (!reason.trim()) throw new Error("Vui lòng nhập lý do.")
-      if (decision.type === "close")
-        await Service.closeContract(decision.id, reason.trim())
-      else
-        await Service.changeRelationship(
-          decision.id,
-          decision.type,
-          reason.trim(),
-        )
+      await Service.changeRelationship(
+        decision.id,
+        decision.type,
+        reason.trim(),
+      )
       await refresh(contract?.id)
       setDecision(null)
       setReason("")
@@ -1266,24 +1291,40 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                           </Alert>
                         )}
 
-                        {data.canManage && contract?.status === "ACTIVE" && (
-                          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                            <Button
-                              color="error"
-                              variant="outlined"
-                              disabled={busy}
-                              onClick={() =>
-                                openDecision(
-                                  "close",
-                                  contract.id,
-                                  "Đóng hợp đồng",
-                                )
-                              }
-                            >
-                              Đóng hợp đồng này
-                            </Button>
-                          </div>
+                        {contract?.status === "ACTIVE" && pendingTermination && (
+                          <Alert
+                            severity={pendingTermination.urgent ? "error" : "warning"}
+                            action={
+                              <Button
+                                component={Link}
+                                to={ROUTER.SCHOOL_CONTRACT_TERMINATION_DETAIL.replace(
+                                  ":id",
+                                  pendingTermination.id,
+                                )}
+                              >
+                                Xem chi tiết
+                              </Button>
+                            }
+                          >
+                            {pendingTermination.urgent
+                              ? "Hợp đồng đang được chấm dứt khẩn, kết thúc ngay hôm nay sau khi bếp phân bổ suất ăn xong bữa cuối cùng."
+                              : `Hợp đồng đang được chấm dứt, dùng được đến hết ngày ${dayText(pendingTermination.effectiveOn)}.`}
+                          </Alert>
                         )}
+                        {data.canManage &&
+                          contract?.status === "ACTIVE" &&
+                          !pendingTermination && (
+                            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                              <Button
+                                color="error"
+                                variant="outlined"
+                                disabled={busy}
+                                onClick={() => setTerminating(true)}
+                              >
+                                Chấm dứt hợp đồng này
+                              </Button>
+                            </div>
+                          )}
                         {contract?.status === "CLOSED" && (
                           <Alert severity="info">
                             Hợp đồng đã đóng ngày {dateText(contract.closedAt)}. Lý do:{" "}
@@ -1435,6 +1476,24 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <RequestTerminationDialog
+        open={terminating}
+        contract={contract}
+        partnerName={data?.supplier?.name}
+        side="SCHOOL"
+        canUrgent={userStore?.user?.role === ROLES.SCHOOL_MANAGEMENT_BOARD}
+        onClose={() => setTerminating(false)}
+        onDone={(detail) => {
+          setTerminating(false)
+          notice({ msg: "Đã gửi yêu cầu chấm dứt hợp đồng", isSuccess: true })
+          onChanged()
+          onClose()
+          navigate(
+            ROUTER.SCHOOL_CONTRACT_TERMINATION_DETAIL.replace(":id", detail.id),
+          )
+        }}
+      />
 
       <Dialog
         open={confirmActivate}

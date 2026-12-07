@@ -64,6 +64,8 @@ const ROUTER = {
   SUPPLIER_SCHOOL_DETAIL: "/supplier/schools/:id",
   SUPPLIER_COMPLAINTS: "/supplier/complaints",
   SUPPLIER_COMPLAINT_DETAIL: "/supplier/complaints/:id",
+  SUPPLIER_CONTRACT_TERMINATIONS: "/supplier/contract-terminations",
+  SUPPLIER_CONTRACT_TERMINATION_DETAIL: "/supplier/contract-terminations/:id",
 
   // Phân hệ SCHOOL (Dành cho 7 roles thuộc Trường)
   SCHOOL: "/school",
@@ -119,6 +121,8 @@ const ROUTER = {
   SCHOOL_INCIDENTS: "/school/incidents",                   // Sự cố ATTP (Phụ huynh, GVCN, BGH)
   SCHOOL_INCIDENT_DETAIL: "/school/incidents/:id",
   SCHOOL_SUPPLIERS: "/school/suppliers",
+  SCHOOL_CONTRACT_TERMINATIONS: "/school/contract-terminations", // BGH, Hành chính, Dinh dưỡng
+  SCHOOL_CONTRACT_TERMINATION_DETAIL: "/school/contract-terminations/:id",
   SCHOOL_CLASS_ASSIGNMENT: "/school/class-assignment",   // BGH phân công GVCN
   SCHOOL_GRADES: "/school/grades",
   SCHOOL_BATCH1_ORDER_MODE: "/school/batch1-order-mode",   // BGH cấu hình cách nhập hàng Đợt 1

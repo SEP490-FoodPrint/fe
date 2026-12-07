@@ -513,3 +513,10 @@
     height: 44px;
   }
 }
+
+// Nút chấm dứt hợp đồng (specs/supplier-contract-termination)
+.terminationRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+}
