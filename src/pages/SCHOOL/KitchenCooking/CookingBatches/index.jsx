@@ -365,7 +365,7 @@ export default function CookingBatches() {
             label: `Tiến độ ${batchKind} hôm nay`,
             icon: Plus,
             title: COOKING_MODES[school?.cookingMode]
-              ? "Hôm nay chưa có lô: hệ thống tự lập sau khi Đợt 1 nhận đủ hàng"
+              ? "Chưa có lô, chờ nhập Đợt 1"
               : "Chưa có cấu hình chế biến",
           };
   const CreateIcon = createButton.icon;

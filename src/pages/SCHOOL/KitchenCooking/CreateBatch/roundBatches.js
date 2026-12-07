@@ -12,9 +12,9 @@ const servesDish = (batch, dish) =>
   (batch.batchDishIds || [batch.dishId]).some((id) => id && (id === dish.dishId || id === dish.id));
 
 function waitReason(waiting) {
-  if (waiting.some((batch) => batch.status === "PENDING_APPROVAL")) return "Lô đã lập, chờ kho duyệt";
-  if (waiting.length) return "Kho đã duyệt lô, chờ chính thức sau Đợt 2";
-  return "Chưa có lô: hệ thống tự lập sau khi Đợt 1 nhận đủ hàng";
+  if (waiting.some((batch) => batch.status === "PENDING_APPROVAL")) return "Chờ kho duyệt lô";
+  if (waiting.length) return "Chờ chốt sau Đợt 2";
+  return "Chưa có lô, chờ nhập Đợt 1";
 }
 
 /**
