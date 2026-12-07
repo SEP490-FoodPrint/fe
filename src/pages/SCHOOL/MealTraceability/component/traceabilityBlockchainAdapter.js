@@ -1,9 +1,25 @@
 import { mealLabel } from "../../../../utils/schoolMeals.js";
+import { safeExplorerUrl } from "../../../../services/BlockchainProofService/adapter.js";
+import {
+  RECORD_STATES,
+  recordStateCode,
+  storedHashNote,
+  worstStateCode,
+  linkLabel,
+  LINK_STATUS_LABELS,
+  LINK_RESULT_NOTES,
+  LINK_SOURCE_NOTES,
+} from "../../../../services/BlockchainProofService/verification.js";
 
 /**
  * Chuẩn hóa `traceData` (GET /meal-traceability/grade) thành 5 chặng cho
  * TraceabilityBlockchainCard. Chỉ dùng dữ liệu thật: chặng chưa có bằng chứng
  * thì hiện "Chưa ghi nhận", không bao giờ điền hash / số khối giả.
+ *
+ * `checked = true` nghĩa là dữ liệu vừa được kiểm chứng trực tiếp với
+ * blockchain trong lượt xem này (`verify=true`). Khi `checked = false`, kết
+ * quả kiểm chứng lưu sẵn trong DB bị bỏ qua — chỉ lượt kiểm vừa chạy mới được
+ * phép nói "đã xác thực".
  */
 
 export function formatStepTime(isoString) {
@@ -65,25 +81,91 @@ const TX_STATUS_LABELS = {
   FAILED: "Ghi lên blockchain thất bại",
 };
 
-function toRecord(node, label) {
+/**
+ * Bảng nhãn, bảy trạng thái bằng chứng và chín kết quả liên kết nay nằm ở
+ * `services/BlockchainProofService/verification.js`: màn truy xuất ngược đọc
+ * cùng dữ liệu nên phải đọc cùng một bộ nhãn. Re-export để các component của
+ * màn này không phải đổi đường import.
+ */
+export {
+  RECORD_STATES,
+  recordStateCode,
+  storedHashNote,
+  worstStateCode,
+  LINK_STATUS_LABELS,
+  LINK_RESULT_NOTES,
+  LINK_SOURCE_NOTES,
+};
+
+function toLinks(node) {
+  if (!Array.isArray(node.links)) return [];
+  const links = node.links.map((link) => {
+    // `result` là kết quả nên đọc; `status` chỉ có ba giá trị và là trường cũ.
+    const result = LINK_STATUS_LABELS[link.result] ? link.result : link.status;
+    return {
+      field: link.field,
+      label: linkLabel(link.field, node.kind),
+      status: link.status,
+      result,
+      sourceState: link.sourceState || null,
+      sourceNote:
+        LINK_RESULT_NOTES[result] || LINK_SOURCE_NOTES[link.sourceState] || null,
+      // Nguồn đã có phiên bản mới hơn phiên bản được niêm phong. Liên kết vẫn
+      // hợp lệ: niêm phong một phiên bản cũ là đúng.
+      supersededNote: link.supersededBy
+        ? `Nguồn đã được điều chỉnh, nay là phiên bản ${link.supersededBy.version}`
+        : null,
+    };
+  });
+  // Nhiều lô cùng trỏ về biên bản kiểm nhận: đánh số để phân biệt, không lộ id nội bộ.
+  const counts = new Map();
+  links.forEach((l) => counts.set(l.label, (counts.get(l.label) || 0) + 1));
+  const seen = new Map();
+  return links.map((l) => {
+    if ((counts.get(l.label) || 0) <= 1) return l;
+    const n = (seen.get(l.label) || 0) + 1;
+    seen.set(l.label, n);
+    return { ...l, label: `${l.label} (lô ${n})` };
+  });
+}
+
+function toRecord(node, label, checked) {
+  const stateCode = recordStateCode(node, checked);
   return {
     id: node.id,
     label,
+    stateCode,
+    state: RECORD_STATES[stateCode],
     blockchainStatus:
       TX_STATUS_LABELS[node.transactionStatus] || node.transactionStatus,
+    transactionStatus: node.transactionStatus,
+    eventType: node.eventType,
+    version: Number.isInteger(node.version) ? node.version : null,
     recordedTime: formatStepTime(node.recordedAt || node.createdAt),
     dataHash: node.dataHash,
     shortHash: formatShortHash(node.dataHash),
     txHash: node.transactionHash || null,
     shortTxHash: formatShortHash(node.transactionHash || ""),
     blockNumber: node.blockNumber,
-    explorerUrl: node.explorerUrl,
+    networkName: node.networkName || null,
+    explorerUrl: safeExplorerUrl(node.explorerUrl),
+    verificationStatus: checked ? node.verificationStatus || null : null,
+    verificationResult: checked ? node.verificationResult || null : null,
+    verifiedAt: checked ? node.verifiedAt || null : null,
+    dataResult: checked ? node.verification?.dataResult || null : null,
+    storedHashNote: storedHashNote(node, checked),
+    links: toLinks(node),
   };
 }
 
 const unique = (values) => [...new Set(values.filter(Boolean))];
 
-function buildDeliveryRounds(suppliers, declaredNodes, inspectedNodes) {
+/**
+ * Phân đợt nhập theo dữ liệu thật: mỗi `batchNo` có thật là một đợt; phiếu
+ * không có `batchNo` gom vào một nhóm "Giao hàng". Không tạo thẻ đợt rỗng,
+ * không chia đôi danh sách theo thời gian nữa (BC-05 Q5).
+ */
+function buildDeliveryRounds(suppliers, declaredNodes, inspectedNodes, checked) {
   const entries = [];
   suppliers.forEach((supplier) => {
     (supplier.deliveries || []).forEach((delivery) => {
@@ -99,10 +181,10 @@ function buildDeliveryRounds(suppliers, declaredNodes, inspectedNodes) {
         },
         declarationProofs: declaredNodes
           .filter((n) => n.recordId === delivery.id)
-          .map((n) => toRecord(n, label)),
+          .map((n) => toRecord(n, label, checked)),
         inspectionProofs: inspectedNodes
           .filter((n) => n.recordId === delivery.id)
-          .map((n) => toRecord(n, label)),
+          .map((n) => toRecord(n, label, checked)),
       });
     });
   });
@@ -117,39 +199,44 @@ function buildDeliveryRounds(suppliers, declaredNodes, inspectedNodes) {
     String(timeKey(a)).localeCompare(String(timeKey(b))),
   );
 
-  const hasExplicitRound = sorted.some(
-    (e) => e.delivery.batchNo === 1 || e.delivery.batchNo === 2,
-  );
+  const byBatch = new Map();
+  const noBatch = [];
+  sorted.forEach((entry) => {
+    const batchNo = entry.delivery.batchNo;
+    if (Number.isInteger(batchNo) && batchNo > 0) {
+      if (!byBatch.has(batchNo)) byBatch.set(batchNo, []);
+      byBatch.get(batchNo).push(entry);
+    } else {
+      noBatch.push(entry);
+    }
+  });
 
-  const round1 = [];
-  const round2 = [];
-
-  if (hasExplicitRound) {
-    sorted.forEach((entry) => {
-      if (entry.delivery.batchNo === 2) {
-        round2.push(entry);
-      } else {
-        round1.push(entry);
-      }
+  const rounds = [...byBatch.keys()]
+    .sort((a, b) => a - b)
+    .map((batchNo) => ({
+      key: `round-${batchNo}`,
+      roundNumber: batchNo,
+      title: `Đợt nhập hàng ${batchNo}`,
+      items: byBatch.get(batchNo),
+    }));
+  if (noBatch.length > 0) {
+    rounds.push({
+      key: "round-none",
+      roundNumber: null,
+      title: byBatch.size > 0 ? "Giao hàng khác" : "Giao hàng",
+      items: noBatch,
     });
-  } else if (sorted.length > 1) {
-    const splitAt = Math.ceil(sorted.length / 2);
-    sorted.forEach((entry, idx) => {
-      if (idx < splitAt) round1.push(entry);
-      else round2.push(entry);
-    });
-  } else if (sorted.length === 1) {
-    round1.push(sorted[0]);
   }
-
-  return [
-    { roundNumber: 1, title: "Đợt nhập hàng 1", items: round1 },
-    { roundNumber: 2, title: "Đợt nhập hàng 2", items: round2 },
-  ];
+  return rounds;
 }
 
 /** 5 chặng blockchain của món đang chọn, chung cho mọi lớp của khối. */
-export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
+export function buildBlockchainSteps(
+  traceData,
+  activeDish,
+  schoolMeals = [],
+  { checked = false } = {},
+) {
   if (!traceData) return [];
 
   const chain = traceData.blockchainProof;
@@ -168,6 +255,13 @@ export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
   const deliveryIds = [...deliveries.keys()];
   const batchIds = unique(batches.map((b) => b?.cookingBatchId));
   const samples = batches.map((b) => b?.retainedSample).filter(Boolean);
+  // Số lô nguyên liệu khác nhau đã dùng cho món này, không cộng trùng khi một lô
+  // được dùng ở nhiều mẻ.
+  const batchLotCount = unique(
+    batches.flatMap((b) =>
+      (Array.isArray(b?.lots) ? b.lots : []).map((l) => l?.ingredientLotId),
+    ),
+  ).length;
   const sampleIds = unique(samples.map((s) => s.id));
 
   const pick = (kind, ids, eventTypes) =>
@@ -199,10 +293,8 @@ export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
   const declared = pick("delivery-declarations", deliveryIds);
   const inspected = pick("deliveries", deliveryIds);
   const cooked = pick("cooking-batches", batchIds);
-  const sampled = pick("retained-samples", sampleIds, [
-    "SAMPLE_STORED",
-    "SAMPLE_DISPOSED",
-  ]);
+  const stored = pick("retained-samples", sampleIds, ["SAMPLE_STORED"]);
+  const disposed = pick("retained-samples", sampleIds, ["SAMPLE_DISPOSED"]);
   const distributed = pick("meal-distributions", null);
 
   const deliveryList = [...deliveries.values()];
@@ -212,7 +304,7 @@ export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
       deliveryList.some((d) => d.status === "RECEIVED" || d.receivedAt) ||
       inspected.length > 0,
     cooked: batches.some((b) => b?.completedAt) || cooked.length > 0,
-    sampled: samples.length > 0 || sampled.length > 0,
+    sampled: samples.length > 0 || stored.length > 0,
     distributed: Boolean(deliver.distributed || deliver.firstDistributedAt),
   };
 
@@ -257,7 +349,7 @@ export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
 
   const deliveryRounds =
     suppliers.length > 0
-      ? buildDeliveryRounds(suppliers, declared, inspected)
+      ? buildDeliveryRounds(suppliers, declared, inspected, checked)
       : [];
   const supplierVehicles = suppliers.map((s) => ({
     id: s.id || s.name,
@@ -265,8 +357,18 @@ export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
     plates: unique((s.deliveries || []).map((d) => d.vehiclePlate)),
   }));
 
+  const withStepState = (step) => {
+    const records = Array.isArray(step.records) ? step.records : [];
+    const code = worstStateCode(records.map((r) => r.stateCode));
+    return {
+      ...step,
+      stepStateCode: code,
+      stepState: code ? RECORD_STATES[code] : null,
+    };
+  };
+
   return [
-    {
+    withStepState({
       id: "step-1",
       done: done.delivered,
       emptyTimeText: "Chưa có thời gian giao hàng",
@@ -282,9 +384,11 @@ export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
       iconType: "truck",
       innerTitle: "Nhà cung cấp khai báo giao hàng",
       deliveryRounds,
-      records: declared.map((n) => toRecord(n, deliveryLabel(n.recordId))),
-    },
-    {
+      records: declared.map((n) =>
+        toRecord(n, deliveryLabel(n.recordId), checked),
+      ),
+    }),
+    withStepState({
       id: "step-2",
       done: done.inspected,
       emptyTimeText: "Chưa kiểm nhận",
@@ -299,9 +403,11 @@ export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
       iconType: "check",
       innerTitle: "",
       photos: inspectionPhotos,
-      records: inspected.map((n) => toRecord(n, deliveryLabel(n.recordId))),
-    },
-    {
+      records: inspected.map((n) =>
+        toRecord(n, deliveryLabel(n.recordId), checked),
+      ),
+    }),
+    withStepState({
       id: "step-3",
       done: done.cooked,
       emptyTimeText: "Chưa chế biến xong",
@@ -309,14 +415,17 @@ export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
       title: "Bếp hoàn thành chế biến",
       subtitle: dishName,
       badges: [
-        batches.length > 0 ? `${batches.length} lô` : "Chưa chế biến",
-      ],
+        // `batches` là mẻ nấu, không phải lô. Nhãn cũ ghi "N lô" nên người đọc
+        // hiểu sai thành số lô nguyên liệu — nay lô thật đã hiện trên trang.
+        batches.length > 0 ? `${batches.length} mẻ` : "Chưa chế biến",
+        batchLotCount > 0 ? `${batchLotCount} lô nguyên liệu` : null,
+      ].filter(Boolean),
       timeStr: formatStepTime(earliest(batches.map((b) => b?.completedAt))),
       iconType: "cooking",
       innerTitle: "Bếp chế biến hoàn thành lô nấu",
-      records: cooked.map((n) => toRecord(n, batchLabel(n.recordId))),
-    },
-    {
+      records: cooked.map((n) => toRecord(n, batchLabel(n.recordId), checked)),
+    }),
+    withStepState({
       id: "step-4",
       done: done.sampled,
       emptyTimeText: "Chưa lưu mẫu",
@@ -330,11 +439,15 @@ export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
       iconType: "sample",
       innerTitle: "Niêm phong lưu mẫu thức ăn",
       photos: samplePhotos,
-      records: sampled.map((n) =>
-        toRecord(n, sampleLabel(n, n.eventType)),
-      ),
-    },
-    {
+      // Tiêu hủy mẫu là các dòng riêng sau các dòng lưu mẫu, không trộn thứ tự.
+      records: [
+        ...stored.map((n) => toRecord(n, sampleLabel(n, n.eventType), checked)),
+        ...disposed.map((n) =>
+          toRecord(n, sampleLabel(n, n.eventType), checked),
+        ),
+      ],
+    }),
+    withStepState({
       id: "step-5",
       done: done.distributed,
       emptyTimeText: "Chưa phân bổ",
@@ -358,7 +471,140 @@ export function buildBlockchainSteps(traceData, activeDish, schoolMeals = []) {
           ? ` ngày ${String(meal.mealDate).split("-").reverse().join("/")}`
           : ""
       } (bao gồm ${gradeName})`,
-      records: distributed.map((n) => toRecord(n, "Toàn trường")),
-    },
+      records: distributed.map((n) => toRecord(n, "Toàn trường", checked)),
+    }),
   ];
+}
+
+/**
+ * Tổng quan xác thực toàn chuỗi (đợt 1): chỉ đếm theo nhãn, không tự suy ra
+ * "VERIFIED" từ cờ `intact` (cờ này bỏ sót bằng chứng thiếu). Một trong ba
+ * câu: phát hiện sai lệch / chưa thể kiểm chứng / các bằng chứng đã kiểm đều
+ * khớp.
+ */
+export function buildVerificationSummary(traceData, { checked = false } = {}) {
+  const error = traceData?.blockchainProofError || null;
+  const nodes = Array.isArray(traceData?.blockchainProof?.nodes)
+    ? traceData.blockchainProof.nodes
+    : [];
+  // Backend tổng hợp bốn chiều và một `chainResult` (specs/blockchain-verification).
+  // Dùng kết quả đó thay vì tự suy ra từ các con số đếm được, để giao diện và API
+  // không nói khác nhau. Khi backend chưa trả, quay về cách đếm cũ.
+  const chain = traceData?.blockchainProof?.verification || null;
+
+  const counts = {
+    verified: 0,
+    mismatched: 0,
+    unverifiable: 0,
+    pending: 0,
+    missing: 0,
+    unchecked: 0,
+  };
+  let lastVerifiedAt = null;
+  nodes.forEach((node) => {
+    const code = recordStateCode(node, checked);
+    if (code === "VERIFIED") counts.verified += 1;
+    // "Bằng chứng không hợp lệ" và "dữ liệu không khớp" là hai nhãn khác nhau trên
+    // giao diện, nhưng với người đọc tổng quan thì cùng là một sai lệch.
+    else if (code === "MISMATCH" || code === "INVALID_PROOF")
+      counts.mismatched += 1;
+    else if (code === "UNVERIFIABLE") counts.unverifiable += 1;
+    else if (code === "PENDING") counts.pending += 1;
+    else if (code === "MISSING") counts.missing += 1;
+    else counts.unchecked += 1;
+    if (checked && node.verifiedAt) {
+      if (!lastVerifiedAt || node.verifiedAt > lastVerifiedAt)
+        lastVerifiedAt = node.verifiedAt;
+    }
+  });
+
+  const summaryOf = (tone, headline, detail, withTime = true) => ({
+    checked,
+    tone,
+    headline,
+    detail,
+    counts,
+    total: nodes.length,
+    chainResult: chain?.chainResult || null,
+    coverage: chain?.coverage || null,
+    corrections: chain?.corrections?.length || 0,
+    verifiedAtText: withTime ? formatStepTime(lastVerifiedAt) : "",
+  });
+
+  if (error)
+    return summaryOf(
+      "warning",
+      "Chưa thể kiểm chứng với blockchain",
+      error,
+      false,
+    );
+  if (nodes.length === 0)
+    return summaryOf(
+      "neutral",
+      "Chưa có bằng chứng blockchain cho bữa này",
+      null,
+      false,
+    );
+  if (!checked)
+    return summaryOf(
+      "neutral",
+      "Chưa kiểm chứng với blockchain",
+      "Bấm Kiểm chứng để đối chiếu dữ liệu đang hiển thị với bằng chứng đã ghi trên blockchain.",
+      false,
+    );
+
+  const leftovers = () => {
+    const parts = [];
+    if (counts.pending > 0) parts.push(`${counts.pending} đang ghi nhận`);
+    if (counts.missing > 0) parts.push(`${counts.missing} thiếu bằng chứng`);
+    if (counts.unverifiable > 0)
+      parts.push(`${counts.unverifiable} chưa kiểm được`);
+    return parts.length > 0 ? `Còn ${parts.join(" · ")}.` : null;
+  };
+
+  if (chain?.chainResult) {
+    if (chain.chainResult === "INTEGRITY_VIOLATION")
+      return summaryOf(
+        "error",
+        // Một liên kết đứt mà dữ liệu từng chặng vẫn khớp là một câu chuyện khác
+        // với dữ liệu bị sửa; nói đúng cái nào để người đọc biết đi tìm ở đâu.
+        chain.linkIntegrity?.broken > 0 && counts.mismatched === 0
+          ? "Phát hiện sai lệch liên kết giữa các chặng"
+          : "Phát hiện sai lệch dữ liệu",
+        `${chain.reason}. Xem chi tiết ở từng chặng bên dưới.`,
+      );
+    if (chain.chainResult === "UNVERIFIABLE")
+      return summaryOf("warning", "Chưa thể kiểm chứng", chain.reason);
+    if (chain.chainResult === "PARTIALLY_VERIFIED")
+      return summaryOf(
+        "success",
+        "Các bằng chứng đã kiểm đều khớp",
+        leftovers() || chain.reason,
+      );
+    return summaryOf(
+      "success",
+      "Toàn bộ chuỗi khớp Blockchain",
+      chain.corrections?.length
+        ? `Có ${chain.corrections.length} bản ghi đã được điều chỉnh; điều chỉnh không làm chuỗi mất hiệu lực.`
+        : null,
+    );
+  }
+
+  if (counts.mismatched > 0)
+    return summaryOf(
+      "error",
+      "Phát hiện sai lệch dữ liệu",
+      "Dữ liệu hiện tại không khớp với bằng chứng đã ghi trên blockchain. Xem chi tiết ở từng chặng bên dưới.",
+    );
+  if (counts.verified === 0 && counts.unverifiable > 0)
+    return summaryOf(
+      "warning",
+      "Chưa thể kiểm chứng",
+      "Không đối chiếu được với blockchain. Vui lòng thử lại sau.",
+    );
+  return summaryOf(
+    "success",
+    "Các bằng chứng đã kiểm đều khớp",
+    leftovers(),
+  );
 }

@@ -26,7 +26,6 @@ const breakfast = {
   id: "breakfast",
   name: "Bữa sáng",
   isActive: true,
-  isRequired: true,
   servingStart: "07:30",
   servingEnd: "08:30",
 }
@@ -34,7 +33,6 @@ const lunch = {
   id: "lunch",
   name: "Bữa trưa",
   isActive: true,
-  isRequired: true,
   servingStart: "10:30",
   servingEnd: "12:00",
 }
@@ -45,7 +43,7 @@ const afternoon = {
   servingStart: "13:30",
   servingEnd: "15:00",
 }
-const missingBatch2 = "Cần ít nhất một bữa bắt buộc đang hoạt động có giờ bắt đầu từ 10:30 (giờ nhận hàng đợt 2) trở đi."
+const missingBatch2 = "Cần ít nhất một bữa đang hoạt động có giờ bắt đầu từ 10:30 (giờ nhận hàng đợt 2) trở đi."
 
 test("D1: đọc giờ theo mã quy trình, mốc trống hoặc chưa có là null", () => {
   assert.deepEqual(batchTimes(windowsFrom(standard).reverse()), standard)
@@ -81,7 +79,7 @@ test("D4 và D13: kiểm mọi bữa khi đổi giờ hoặc chỉ đổi hạn 
   assert.deepEqual(validateForm(lateReceipt, meals), earlyCook)
   assert.deepEqual(validateForm({ ...lateReceipt, dryStockMinShelfDays: "14" }, meals), earlyCook)
   assert.deepEqual(validateForm(windowsForm({ dr2: "12:00" }), meals), {
-    [timeKey(dr2)]: "Cần ít nhất một bữa bắt buộc đang hoạt động có giờ bắt đầu từ 12:00 (giờ nhận hàng đợt 2) trở đi.",
+    [timeKey(dr2)]: "Cần ít nhất một bữa đang hoạt động có giờ bắt đầu từ 12:00 (giờ nhận hàng đợt 2) trở đi.",
   })
   assert.deepEqual(validateForm(windowsForm({ dr1: "07:30" }), meals), {})
   assert.deepEqual(validateForm(lateReceipt, null), {})
@@ -236,48 +234,38 @@ test("mealWarnings: tổng hợp D2 (context windows), D3, D6 và bỏ qua bữa
   assert.deepEqual(noTimes.messages, ['Bữa "Bữa thiếu giờ" chưa có giờ bắt đầu và kết thúc.'])
 })
 
-test("D3 chỉ tính bữa bắt buộc, D2 vẫn áp bữa tùy chọn, validateMealRemoval chặn khi chỉ còn bữa tùy chọn", () => {
-  const optionalLate = {
+test("D3 tính mọi bữa đang hoạt động; bữa ẩn không tính; validateMealRemoval chặn khi xóa bữa cuối thỏa D3", () => {
+  const lateActive = {
     ...afternoon,
-    id: "optional-late",
-    name: "Bữa tối tùy chọn",
-    isRequired: false,
+    id: "late-active",
+    name: "Bữa tối",
     servingStart: "16:30",
     servingEnd: "18:00",
   }
-  const requiredEarly = { ...breakfast, servingStart: "08:00" }
+  const lateHidden = {
+    ...lateActive,
+    id: "late-hidden",
+    isActive: false,
+  }
+  const earlyActive = { ...breakfast, servingStart: "08:00" }
 
   assert.deepEqual(
-    validateMeal(toMealForm(optionalLate), [requiredEarly, optionalLate], optionalLate, standard),
-    { timeline: [missingBatch2] },
-  )
-  assert.deepEqual(
-    validateMeal(toMealForm(optionalLate), [requiredEarly, lunch, optionalLate], optionalLate, standard),
+    validateMeal(toMealForm(lateActive), [earlyActive, lateActive], lateActive, standard),
     {},
   )
   assert.deepEqual(
-    validateMeal({ ...toMealForm(afternoon), isRequired: false }, [requiredEarly, afternoon], afternoon, standard),
+    validateMeal(toMealForm(earlyActive), [earlyActive, lateHidden], earlyActive, standard),
     { timeline: [missingBatch2] },
   )
-
-  const optionalEarly = { ...optionalLate, servingStart: "06:59", servingEnd: "08:00" }
-  assert.deepEqual(validateMeal(toMealForm(optionalEarly), [lunch, optionalEarly], optionalEarly, standard), {
-    servingStart: "Giờ bắt đầu 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00).",
-  })
-
-  assert.deepEqual(validateMealRemoval([lunch, optionalLate], lunch, standard), [missingBatch2])
+  assert.deepEqual(
+    validateMeal({ ...toMealForm(lateActive), isActive: false }, [earlyActive, lateActive], lateActive, standard),
+    { timeline: [missingBatch2] },
+  )
+  assert.deepEqual(validateMealRemoval([earlyActive, lateActive], lateActive, standard), [missingBatch2])
+  assert.deepEqual(validateMealRemoval([earlyActive, lunch, lateActive], lunch, standard), [])
 })
 
-test("mealServerErrors xử lý lỗi 422 DEFAULT_MEAL_REQUIRED và bỏ qua 422 code khác", () => {
-  assert.deepEqual(
-    mealServerErrors({
-      response: {
-        status: 422,
-        data: { message: "Bữa mặc định luôn là bữa bắt buộc.", error: { code: "DEFAULT_MEAL_REQUIRED" } },
-      },
-    }),
-    { isRequired: "Bữa mặc định luôn là bữa bắt buộc." },
-  )
+test("mealServerErrors bỏ qua lỗi 422 và trường isRequired không còn dùng", () => {
   assert.deepEqual(
     mealServerErrors({
       response: { status: 422, data: { message: "Lỗi khác", error: { code: "OTHER_CODE" } } },
@@ -291,6 +279,6 @@ test("mealServerErrors xử lý lỗi 422 DEFAULT_MEAL_REQUIRED và bỏ qua 422
         data: { error: { fields: [{ field: "isRequired", message: "Loại bữa không hợp lệ." }] } },
       },
     }),
-    { isRequired: "Loại bữa không hợp lệ." },
+    {},
   )
 })

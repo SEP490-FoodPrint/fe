@@ -1,0 +1,459 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import {
+  buildBlockchainSteps,
+  buildVerificationSummary,
+  recordStateCode,
+  worstStateCode,
+  storedHashNote,
+  RECORD_STATES,
+  LINK_STATUS_LABELS,
+} from "../src/pages/SCHOOL/MealTraceability/component/traceabilityBlockchainAdapter.js"
+
+const HASH = `0x${"a".repeat(64)}`
+const TX = `0x${"b".repeat(64)}`
+
+const node = (over = {}) => ({
+  id: over.id || "proof-1",
+  kind: over.kind || "deliveries",
+  recordId: over.recordId || "del-1",
+  eventType: over.eventType || "DELIVERY_INSPECTED",
+  version: 3,
+  dataHash: HASH,
+  transactionStatus: "CONFIRMED",
+  transactionHash: TX,
+  blockNumber: "123",
+  networkName: "sepolia",
+  explorerUrl: `https://sepolia.etherscan.io/tx/${TX}`,
+  recordedAt: "2026-12-05T03:00:00.000Z",
+  createdAt: "2026-12-05T02:59:00.000Z",
+  verificationStatus: "NOT_VERIFIED",
+  verificationResult: null,
+  verifiedAt: null,
+  links: [],
+  ...over,
+})
+
+const delivery = (id, over = {}) => ({
+  id,
+  deliveryNo: `PG-${id}`,
+  batchNo: null,
+  status: "RECEIVED",
+  receivedAt: "2026-12-05T01:00:00.000Z",
+  arrivedAt: "2026-12-05T00:30:00.000Z",
+  approvals: [],
+  lots: [],
+  ...over,
+})
+
+function traceData({ nodes = [], deliveries = [], error = null, verification = null, batches = [] } = {}) {
+  return {
+    school: { id: "s1", name: "Trường A" },
+    grade: { id: "g1", name: "Khối 1" },
+    meal: { mealDate: "2026-12-05", mealType: "LUNCH", mealName: null },
+    dishes: [
+      {
+        dishId: "dish-1",
+        dishName: "Gà kho",
+        suppliers: [{ id: "sup-1", name: "NCC A", deliveries }],
+        batches,
+        process: { deliver: {} },
+      },
+    ],
+    blockchainProof: { nodes, intact: true, ...(verification ? { verification } : {}) },
+    blockchainProofError: error,
+  }
+}
+
+const stepsOf = (data, opts) =>
+  buildBlockchainSteps(data, data.dishes[0], [], opts)
+
+test("trạng thái bản ghi: chỉ tin kết quả kiểm khi checked", () => {
+  // Kết quả kiểm lưu sẵn trong DB không được phép nói "đã xác thực".
+  const confirmedVerified = node({ verificationStatus: "VERIFIED" })
+  assert.equal(recordStateCode(confirmedVerified, false), "UNCHECKED")
+  assert.equal(recordStateCode(confirmedVerified, true), "VERIFIED")
+
+  assert.equal(
+    recordStateCode(node({ verificationStatus: "MISMATCH" }), true),
+    "MISMATCH",
+  )
+  assert.equal(
+    recordStateCode(node({ verificationStatus: "FAILED" }), true),
+    "UNVERIFIABLE",
+  )
+  // Trạng thái gửi thắng kết quả kiểm cũ.
+  assert.equal(
+    recordStateCode(node({ transactionStatus: "PREPARED" }), true),
+    "PENDING",
+  )
+  assert.equal(
+    recordStateCode(node({ transactionStatus: "SUBMITTED" }), false),
+    "PENDING",
+  )
+  assert.equal(
+    recordStateCode(node({ transactionStatus: "FAILED" }), true),
+    "MISSING",
+  )
+})
+
+test("huy hiệu chặng lấy trạng thái nặng nhất, không còn 'một cái tốt che tất cả'", () => {
+  assert.equal(worstStateCode(["VERIFIED", "MISMATCH"]), "MISMATCH")
+  assert.equal(worstStateCode(["VERIFIED", "PENDING"]), "PENDING")
+  assert.equal(worstStateCode(["VERIFIED"]), "VERIFIED")
+  assert.equal(worstStateCode([]), null)
+  assert.ok(RECORD_STATES.MISMATCH.label.includes("không khớp"))
+
+  const data = traceData({
+    deliveries: [delivery("del-1"), delivery("del-2")],
+    nodes: [
+      node({ id: "p1", recordId: "del-1", verificationStatus: "VERIFIED" }),
+      node({ id: "p2", recordId: "del-2", verificationStatus: "MISMATCH" }),
+    ],
+  })
+  const step2 = stepsOf(data, { checked: true })[1]
+  assert.equal(step2.stepStateCode, "MISMATCH")
+  assert.equal(step2.records.length, 2)
+  assert.equal(step2.records[0].stateCode, "VERIFIED")
+})
+
+test("bản ghi giữ đủ trường từng bị bỏ và lọc explorerUrl lạ", () => {
+  const data = traceData({
+    deliveries: [delivery("del-1")],
+    nodes: [
+      node({
+        id: "p1",
+        recordId: "del-1",
+        explorerUrl: "https://evil.example.com/tx/abc",
+        links: [
+          { field: "declarationHash", status: "MATCH", sourceState: "CONFIRMED" },
+        ],
+      }),
+    ],
+  })
+  const record = stepsOf(data, { checked: false })[1].records[0]
+  assert.equal(record.version, 3)
+  assert.equal(record.networkName, "sepolia")
+  assert.equal(record.dataHash, HASH)
+  assert.equal(record.txHash, TX)
+  // URL không phải etherscan.io bị loại, không render href lạ.
+  assert.equal(record.explorerUrl, null)
+  assert.equal(record.links.length, 1)
+  assert.equal(record.links[0].label, "Khai báo giao hàng của nhà cung cấp")
+  assert.equal(record.links[0].status, "MATCH")
+  assert.equal(record.links[0].sourceNote, null)
+})
+
+test("nhiều lô cùng trỏ về kiểm nhận: đánh số, không lộ id nội bộ", () => {
+  const data = traceData({
+    deliveries: [delivery("del-1")],
+    nodes: [
+      node({
+        id: "p1",
+        kind: "cooking-batches",
+        recordId: "cb-1",
+        eventType: "COOKING_COMPLETED",
+        links: [
+          {
+            field: "lots.1111.deliveryInspectionHash",
+            status: "MATCH",
+            sourceState: "CONFIRMED",
+          },
+          {
+            field: "lots.2222.deliveryInspectionHash",
+            status: "MISMATCH",
+            sourceState: "PENDING",
+          },
+        ],
+      }),
+    ],
+  })
+  data.dishes[0].batches = [
+    { cookingBatchId: "cb-1", batchCode: "CB-001", completedAt: "2026-12-05T04:00:00.000Z" },
+  ]
+  const record = stepsOf(data, { checked: false })[2].records[0]
+  assert.deepEqual(
+    record.links.map(l => l.label),
+    [
+      "Biên bản kiểm nhận nguyên liệu (lô 1)",
+      "Biên bản kiểm nhận nguyên liệu (lô 2)",
+    ],
+  )
+  assert.ok(!record.links.some(l => l.label.includes("1111")))
+  assert.equal(
+    record.links[1].sourceNote,
+    "Bằng chứng nguồn đang chờ ghi lên blockchain",
+  )
+})
+
+test("phân đợt nhập theo batchNo thật, không chia đôi theo thời gian, không đợt rỗng", () => {
+  // Không phiếu nào có batchNo: một nhóm "Giao hàng" duy nhất.
+  const noBatch = traceData({
+    deliveries: [delivery("del-1"), delivery("del-2"), delivery("del-3")],
+  })
+  const rounds1 = stepsOf(noBatch, {})[0].deliveryRounds
+  assert.equal(rounds1.length, 1)
+  assert.equal(rounds1[0].title, "Giao hàng")
+  assert.equal(rounds1[0].items.length, 3)
+
+  // batchNo 1 và 2 thật: hai đợt đúng số; phiếu lẻ vào "Giao hàng khác".
+  const mixed = traceData({
+    deliveries: [
+      delivery("del-1", { batchNo: 2 }),
+      delivery("del-2", { batchNo: 1 }),
+      delivery("del-3"),
+    ],
+  })
+  const rounds2 = stepsOf(mixed, {})[0].deliveryRounds
+  assert.deepEqual(
+    rounds2.map(r => r.title),
+    ["Đợt nhập hàng 1", "Đợt nhập hàng 2", "Giao hàng khác"],
+  )
+  assert.ok(rounds2.every(r => r.items.length === 1))
+
+  // Chỉ một batchNo: không sinh thẻ đợt 2 rỗng.
+  const single = traceData({ deliveries: [delivery("del-1", { batchNo: 1 })] })
+  const rounds3 = stepsOf(single, {})[0].deliveryRounds
+  assert.equal(rounds3.length, 1)
+  assert.equal(rounds3[0].title, "Đợt nhập hàng 1")
+})
+
+test("lưu mẫu và tiêu hủy mẫu là các dòng riêng, lưu trước, hủy sau", () => {
+  const data = traceData({ deliveries: [delivery("del-1")] })
+  data.dishes[0].batches = [
+    {
+      cookingBatchId: "cb-1",
+      batchCode: "CB-001",
+      completedAt: "2026-12-05T04:00:00.000Z",
+      retainedSample: { id: "sm-1", sampledAt: "2026-12-05T04:30:00.000Z" },
+    },
+  ]
+  data.blockchainProof.nodes = [
+    node({
+      id: "p-disposed",
+      kind: "retained-samples",
+      recordId: "sm-1",
+      eventType: "SAMPLE_DISPOSED",
+    }),
+    node({
+      id: "p-stored",
+      kind: "retained-samples",
+      recordId: "sm-1",
+      eventType: "SAMPLE_STORED",
+    }),
+  ]
+  const step4 = stepsOf(data, {})[3]
+  assert.deepEqual(
+    step4.records.map(r => r.label),
+    ["Lưu mẫu · CB-001", "Tiêu huỷ mẫu · CB-001"],
+  )
+})
+
+test("tổng quan xác thực: ba câu kết luận và số đếm", () => {
+  // Chưa bấm kiểm chứng: trung tính, không màu xanh.
+  const idle = buildVerificationSummary(
+    traceData({ deliveries: [delivery("del-1")], nodes: [node({})] }),
+    { checked: false },
+  )
+  assert.equal(idle.tone, "neutral")
+  assert.equal(idle.headline, "Chưa kiểm chứng với blockchain")
+  assert.equal(idle.counts.unchecked, 1)
+
+  // Backend không dựng được chuỗi: không che lỗi nữa.
+  const broken = buildVerificationSummary(
+    traceData({ error: "Chuỗi bằng chứng đang tạm ngắt" }),
+    { checked: false },
+  )
+  assert.equal(broken.tone, "warning")
+  assert.equal(broken.detail, "Chuỗi bằng chứng đang tạm ngắt")
+
+  // Có sai lệch: kết luận sai lệch thắng mọi số đếm khác.
+  const bad = buildVerificationSummary(
+    traceData({
+      nodes: [
+        node({ id: "p1", verificationStatus: "VERIFIED", verifiedAt: "2026-12-05T05:00:00.000Z" }),
+        node({ id: "p2", verificationStatus: "MISMATCH", verifiedAt: "2026-12-05T05:00:00.000Z" }),
+      ],
+    }),
+    { checked: true },
+  )
+  assert.equal(bad.tone, "error")
+  assert.equal(bad.headline, "Phát hiện sai lệch dữ liệu")
+  assert.equal(bad.counts.mismatched, 1)
+  assert.equal(bad.counts.verified, 1)
+
+  // Mọi bằng chứng đã kiểm đều khớp, còn một cái đang chờ: vẫn nêu rõ phần chờ.
+  const good = buildVerificationSummary(
+    traceData({
+      nodes: [
+        node({ id: "p1", verificationStatus: "VERIFIED", verifiedAt: "2026-12-05T05:00:00.000Z" }),
+        node({ id: "p2", transactionStatus: "PREPARED", transactionHash: null }),
+      ],
+    }),
+    { checked: true },
+  )
+  assert.equal(good.tone, "success")
+  assert.equal(good.headline, "Các bằng chứng đã kiểm đều khớp")
+  assert.ok(good.detail.includes("1 đang ghi nhận"))
+
+  // Không kiểm được cái nào: "chưa thể kiểm chứng", không phải sai lệch.
+  const rpcDown = buildVerificationSummary(
+    traceData({ nodes: [node({ id: "p1", verificationStatus: "FAILED" })] }),
+    { checked: true },
+  )
+  assert.equal(rpcDown.tone, "warning")
+  assert.equal(rpcDown.headline, "Chưa thể kiểm chứng")
+})
+
+// BC-05 đợt 2: giao diện đọc `verification.dataResult` (7 giá trị) và `chainResult`
+// của backend, thay cho cột `verificationStatus` 4 giá trị và cờ `intact`.
+
+test("BC05-2 bằng chứng không hợp lệ có nhãn riêng, không gộp vào dữ liệu không khớp", () => {
+  const invalid = node({
+    verificationStatus: "MISMATCH",
+    verification: { dataResult: "INVALID_PROOF", storedHashDiverged: false },
+  })
+  assert.equal(recordStateCode(invalid, true), "INVALID_PROOF")
+  assert.equal(RECORD_STATES.INVALID_PROOF.tone, "error")
+  assert.notEqual(
+    RECORD_STATES.INVALID_PROOF.label,
+    RECORD_STATES.MISMATCH.label,
+  )
+
+  const changed = node({
+    verificationStatus: "MISMATCH",
+    verification: { dataResult: "MISMATCH", storedHashDiverged: false },
+  })
+  assert.equal(recordStateCode(changed, true), "MISMATCH")
+})
+
+test("BC05-2 cả bảy giá trị dataResult đều có nhãn", () => {
+  const map = {
+    MATCH: "VERIFIED",
+    MISMATCH: "MISMATCH",
+    INVALID_PROOF: "INVALID_PROOF",
+    UNVERIFIABLE: "UNVERIFIABLE",
+    PENDING: "PENDING",
+    MISSING_PROOF: "MISSING",
+    NOT_ANCHORED: "PENDING",
+  }
+  for (const [dataResult, expected] of Object.entries(map)) {
+    const code = recordStateCode(node({ verification: { dataResult } }), true)
+    assert.equal(code, expected, dataResult)
+    assert.ok(RECORD_STATES[code], `thiếu nhãn cho ${code}`)
+  }
+})
+
+test("BC05-2 chưa bấm kiểm chứng thì dataResult không được tin", () => {
+  const verified = node({ verification: { dataResult: "MATCH" } })
+  assert.equal(recordStateCode(verified, false), "UNCHECKED")
+  // Cả bản ghi đã bị sửa cũng không được hiện là sai khi chưa kiểm: kết quả lưu
+  // trong cơ sở dữ liệu có thể cũ hoặc đã bị sửa.
+  const broken = node({ verification: { dataResult: "MISMATCH" } })
+  assert.equal(recordStateCode(broken, false), "UNCHECKED")
+})
+
+test("BC05-2 bản sao mã băm bị sửa được nói ra nhưng không hạ nhãn bản ghi", () => {
+  const diverged = node({
+    verificationStatus: "VERIFIED",
+    verification: { dataResult: "MATCH", storedHashDiverged: true },
+  })
+  assert.equal(recordStateCode(diverged, true), "VERIFIED")
+  assert.match(storedHashNote(diverged, true), /bản sao mã băm/)
+  // Chưa kiểm thì không nói gì.
+  assert.equal(storedHashNote(diverged, false), null)
+  assert.equal(
+    storedHashNote(node({ verification: { dataResult: "MATCH" } }), true),
+    null,
+  )
+})
+
+test("BC05-2 tổng quan dùng chainResult của backend, không tự suy ra", () => {
+  const nodes = [node({ verification: { dataResult: "MATCH" } })]
+  const violation = buildVerificationSummary(
+    traceData({
+      nodes,
+      verification: {
+        chainResult: "INTEGRITY_VIOLATION",
+        reason: "Liên kết giữa các công đoạn không khớp blockchain",
+        linkIntegrity: { ok: 0, broken: 1, notLinked: 0, unverifiable: 0 },
+        coverage: { proofs: 1, anchored: 1, pending: [], missing: [] },
+        corrections: [],
+      },
+    }),
+    { checked: true },
+  )
+  // Node khớp, nhưng liên kết đứt: chuỗi vẫn phải báo sai lệch.
+  assert.equal(violation.tone, "error")
+  assert.equal(violation.chainResult, "INTEGRITY_VIOLATION")
+  assert.match(violation.headline, /liên kết/i)
+})
+
+test("BC05-2 chuỗi VERIFIED nói rõ toàn bộ khớp, và điều chỉnh không làm mất hiệu lực", () => {
+  const summary = buildVerificationSummary(
+    traceData({
+      nodes: [node({ verification: { dataResult: "MATCH" } })],
+      verification: {
+        chainResult: "VERIFIED",
+        reason: "Mọi công đoạn khớp bản ghi trên blockchain",
+        linkIntegrity: { ok: 1, broken: 0, notLinked: 0, unverifiable: 0 },
+        coverage: { proofs: 1, anchored: 1, pending: [], missing: [] },
+        corrections: [{ kind: "deliveries", recordId: null, version: 2 }],
+      },
+    }),
+    { checked: true },
+  )
+  assert.equal(summary.tone, "success")
+  assert.equal(summary.chainResult, "VERIFIED")
+  assert.equal(summary.corrections, 1)
+  assert.match(summary.detail, /không làm chuỗi mất hiệu lực/)
+})
+
+test("BC05-2 backend chưa trả verification thì giữ nguyên cách đếm cũ", () => {
+  const summary = buildVerificationSummary(
+    traceData({
+      nodes: [node({ verificationStatus: "MISMATCH" })],
+    }),
+    { checked: true },
+  )
+  assert.equal(summary.tone, "error")
+  assert.equal(summary.chainResult, null)
+  assert.equal(summary.counts.mismatched, 1)
+})
+
+test("BC05-2 mọi kết quả liên kết đều có nhãn, và chỉ ba loại là lỗi đỏ", () => {
+  const results = [
+    "MATCH",
+    "MISMATCH",
+    "WRONG_SOURCE",
+    "MISSING_LINK",
+    "EXTRA_LINK",
+    "SOURCE_MISSING",
+    "SOURCE_PENDING",
+    "NOT_LINKED",
+    "UNVERIFIABLE",
+  ]
+  for (const result of results)
+    assert.ok(LINK_STATUS_LABELS[result], `thiếu nhãn cho ${result}`)
+  const red = results.filter((r) => LINK_STATUS_LABELS[r].tone === "error")
+  assert.deepEqual(red, ["MISMATCH", "WRONG_SOURCE", "MISSING_LINK", "EXTRA_LINK"])
+})
+
+// specs/grade-batch-lots: nhãn cũ ghi "N lô" cho số mẻ nấu. Nay lô nguyên liệu
+// thật đã hiện trên trang nên chữ đó làm người đọc hiểu sai.
+test("bước chế biến nói số mẻ và số lô, không gọi mẻ là lô", () => {
+  const lot = (id, code) => ({ ingredientLotId: id, lotCode: code, ingredientName: "Gà", deliveryNo: "FP-DE-1", supplierName: "NCC A" })
+  const data = traceData({
+    batches: [
+      { cookingBatchId: "b1", batchCode: "FP-CB-1", completedAt: "2026-12-05T04:00:00Z", retainedSample: null, lots: [lot("l1", "LOT-A"), lot("l2", "LOT-B")] },
+      // Lô l1 dùng ở cả hai mẻ: đếm một lần.
+      { cookingBatchId: "b2", batchCode: "FP-CB-2", completedAt: "2026-12-05T05:00:00Z", retainedSample: null, lots: [lot("l1", "LOT-A")] },
+    ],
+  })
+  const step = stepsOf(data).find(s => s.shortLabel === "Chế biến")
+  assert.deepEqual(step.badges, ["2 mẻ", "2 lô nguyên liệu"])
+
+  // Mẻ chưa ghi nhận lô nào thì không hiện nhãn lô rỗng.
+  const noLots = traceData({ batches: [{ cookingBatchId: "b1", batchCode: "FP-CB-1", retainedSample: null, lots: [] }] })
+  assert.deepEqual(stepsOf(noLots).find(s => s.shortLabel === "Chế biến").badges, ["1 mẻ"])
+})

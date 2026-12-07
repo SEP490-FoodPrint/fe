@@ -26,6 +26,7 @@ import {
   resolveAcademicWeekView,
 } from "src/services/MenuService/academicWeekView"
 import { buildMenuAuthoringUrl } from "src/services/MenuService/authoringTarget"
+import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
 
 export default function MenuPlanning() {
   const navigate = useNavigate()
@@ -564,6 +565,7 @@ export default function MenuPlanning() {
 
   return (
     <div className={styles.menuListPage}>
+      <TerminationNotices />
       {/* Toast Notification */}
       {toast && (
         <div className={`${styles.toastNotice} ${styles[toast.type]}`}>

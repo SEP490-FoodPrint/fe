@@ -1201,7 +1201,7 @@ export default function CreateDeliveryView({
   };
 
   // Submit Đợt 2
-  // Submit Đợt 1 theo ngày (trường chọn "Xác nhận từng ngày")
+  // Submit Đợt 1 theo ngày (trường chọn "Đặt theo ngày")
   const handleSubmitBatch1 = async () => {
     if (!onSubmitBatch1) return;
     if (demandError) {
@@ -1653,7 +1653,7 @@ export default function CreateDeliveryView({
       )}
 
       {/* =====================================================================
-          CASE 1b: ĐỢT 1 THEO NGÀY (trường chọn "Xác nhận từng ngày")
+          CASE 1b: ĐỢT 1 THEO NGÀY (trường chọn "Đặt theo ngày")
           ===================================================================== */}
       {mode === "BATCH_1" && batch1Mode === "DAILY_MANUAL" && (
         <>

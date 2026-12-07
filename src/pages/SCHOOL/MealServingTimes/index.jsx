@@ -51,7 +51,7 @@ function MealServingTimes() {
   const [error, setError] = useState("")
   const meals = useSchoolMeals()
 
-  // Cách nhập hàng Đợt 1 (màn "Nhập hàng Đợt 1"): đổi ý nghĩa hai mốc Đợt 1.
+  // Cách nhập hàng Đợt 1 (màn "Cách nhập hàng đồ tươi"): đổi ý nghĩa hai mốc Đợt 1.
   const [batch1Mode, setBatch1Mode] = useState("WEEKLY_AUTO")
 
   useEffect(() => {
@@ -92,7 +92,7 @@ function MealServingTimes() {
         const response = await SchoolTimeWindowService.getMine()
         if (active) applyResponse(response?.data)
       } catch (failure) {
-        if (active) setError(errorMessage(failure, "Không thể tải khung giờ vận hành."))
+        if (active) setError(errorMessage(failure, "Không thể tải lịch nhắc việc."))
       } finally {
         if (active) setLoading(false)
       }
@@ -135,9 +135,9 @@ function MealServingTimes() {
       const response = await SchoolTimeWindowService.updateMine(buildPayload(form))
       if (Array.isArray(response?.data?.windows)) applyResponse(response.data)
       else setSaved(form)
-      notice({ msg: "Đã lưu khung giờ vận hành" })
+      notice({ msg: "Đã lưu lịch nhắc việc" })
     } catch (failure) {
-      const { message, fields } = parseSaveError(failure, "Không thể lưu khung giờ vận hành.")
+      const { message, fields } = parseSaveError(failure, "Không thể lưu lịch nhắc việc.")
       setServerErrors(fields)
       notice({ msg: message, isSuccess: false })
     } finally {
@@ -167,7 +167,7 @@ function MealServingTimes() {
   return (
     <div className="meal-times-page">
       <header>
-        <PageTitleBar icon={<Clock size={20} />} title="Khung giờ vận hành" />
+        <PageTitleBar icon={<Clock size={20} />} title="Lịch nhắc việc" />
         <p className={lt.intro}>
           Các mốc dưới đây dùng để gửi email nhắc trước giờ. Để trống mốc nào thì không nhắc mốc đó.
           Mốc hằng ngày chỉ nhắc vào ngày học từ Thứ Hai đến Thứ Sáu.
@@ -175,7 +175,7 @@ function MealServingTimes() {
           phải nấu từ giờ nhận hàng đợt 1 và phải còn ít nhất một bữa nấu từ giờ nhận hàng đợt 2.
         </p>
         <p className={lt.intro} style={{ marginTop: 0 }}>
-          Giờ phát và giờ kết thúc của từng bữa được thiết lập tại trang Bữa ăn.{" "}
+          Giờ phát và giờ kết thúc của từng bữa được thiết lập tại trang Khung giờ vận hành.{" "}
           <Link component={RouterLink} to={ROUTER.SCHOOL_MEALS}>Cấu hình giờ bữa ăn</Link>
         </p>
       </header>
@@ -225,10 +225,10 @@ function MealServingTimes() {
             status={sectionStatus(SECTION_PROCESSES.supply, form, saved)}
             note={
               <>
-                Nhắc nhận đơn hàng được gửi cho nhà cung cấp có đơn giao đúng đợt trong ngày. Trường đang nhập hàng Đợt 1{" "}
-                <strong>{weeklyBatch1 ? "tự động theo tuần" : "xác nhận từng ngày"}</strong>.{" "}
+                Nhắc nhận đơn hàng được gửi cho nhà cung cấp có đơn giao đúng đợt trong ngày. Trường đang đặt Đợt 1{" "}
+                <strong>{weeklyBatch1 ? "theo tuần" : "theo ngày"}</strong>.{" "}
                 <Link component={RouterLink} to={ROUTER.SCHOOL_BATCH1_ORDER_MODE}>
-                  Đổi cách nhập hàng Đợt 1
+                  Đổi cách đặt Đợt 1
                 </Link>
               </>
             }

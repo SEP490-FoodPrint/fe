@@ -9,10 +9,7 @@ import {
   FormControl,
   FormControlLabel,
   FormHelperText,
-  FormLabel,
   Link,
-  Radio,
-  RadioGroup,
   Switch,
   TextField,
 } from "@mui/material"
@@ -80,7 +77,7 @@ export default function SchoolMealForm({ meal, meals, times, serverErrors, clear
             {errors.timeline.length >= 2 && (
               <>
                 Có thể sửa giờ nhận hàng ở trang{" "}
-                <Link component={RouterLink} to={ROUTER.SCHOOL_MEAL_TIMES}>Khung giờ vận hành</Link>.
+                <Link component={RouterLink} to={ROUTER.SCHOOL_MEAL_TIMES}>Lịch nhắc việc</Link>.
               </>
             )}
           </Alert>
@@ -124,27 +121,6 @@ export default function SchoolMealForm({ meal, meals, times, serverErrors, clear
             />
           ))}
         </div>
-        <FormControl error={Boolean(errors.isRequired)} disabled={busy || Boolean(meal?.isDefault)}>
-          <FormLabel id="school-meal-required-label">Loại bữa</FormLabel>
-          <RadioGroup
-            row
-            aria-labelledby="school-meal-required-label"
-            name="isRequired"
-            value={form.isRequired ? "true" : "false"}
-            onChange={event => change("isRequired", event.target.value === "true")}
-          >
-            <FormControlLabel value="true" control={<Radio />} label="Bắt buộc" />
-            <FormControlLabel value="false" control={<Radio />} label="Tùy chọn" />
-          </RadioGroup>
-          {(errors.isRequired || meal?.isDefault) && (
-            <FormHelperText>
-              {errors.isRequired || "Bữa mặc định luôn là bữa bắt buộc."}
-            </FormHelperText>
-          )}
-          <FormHelperText error={false} className={styles.requirementHint}>
-            Bữa bắt buộc có trong thực đơn của mọi khối; bữa tùy chọn do từng thực đơn chọn.
-          </FormHelperText>
-        </FormControl>
         {meal && (
           <FormControl className={styles.active} error={Boolean(errors.isActive)}>
             <FormControlLabel

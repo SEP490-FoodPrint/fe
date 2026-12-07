@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react"
 import PropTypes from "prop-types"
 import { Link } from "react-router-dom"
-import { Button, CircularProgress } from "@mui/material"
+import { Alert, Button, CircularProgress } from "@mui/material"
 import {
   CheckCircleOutlineOutlined,
   DescriptionOutlined,
@@ -13,6 +13,7 @@ import {
   SchoolOutlined,
 } from "@mui/icons-material"
 import ROUTER from "src/router/ROUTER"
+import { dayText } from "src/lib/contractTermination"
 import {
   formatDateTimeVi,
   formatSchoolCode,
@@ -52,6 +53,8 @@ function SchoolDetailView({
   onContractPageChange,
   onPreviewDocument,
   onDownloadDocument,
+  pendingTerminations = [],
+  onRequestTermination,
 }) {
   const [logoFailed, setLogoFailed] = useState(false)
   const [coverFailed, setCoverFailed] = useState(false)
@@ -415,6 +418,45 @@ function SchoolDetailView({
                     onPreviewDocument={onPreviewDocument}
                     onDownloadDocument={onDownloadDocument}
                   />
+                  {contract.status === "ACTIVE" &&
+                    (() => {
+                      const pending = pendingTerminations.find(
+                        item => item.contract.id === contract.id,
+                      )
+                      if (pending)
+                        return (
+                          <Alert
+                            severity={pending.urgent ? "error" : "warning"}
+                            action={
+                              <Button
+                                component={Link}
+                                to={ROUTER.SUPPLIER_CONTRACT_TERMINATION_DETAIL.replace(
+                                  ":id",
+                                  pending.id,
+                                )}
+                              >
+                                Xem chi tiết
+                              </Button>
+                            }
+                          >
+                            {pending.urgent
+                              ? "Nhà trường đã chấm dứt khẩn hợp đồng này, kết thúc ngay hôm nay."
+                              : `Hợp đồng đang được chấm dứt, dùng được đến hết ngày ${dayText(pending.effectiveOn)}.`}
+                          </Alert>
+                        )
+                      return onRequestTermination ? (
+                        <div className={styles.terminationRow}>
+                          <Button
+                            color="error"
+                            variant="outlined"
+                            size="small"
+                            onClick={() => onRequestTermination(contract)}
+                          >
+                            Chấm dứt hợp đồng này
+                          </Button>
+                        </div>
+                      ) : null
+                    })()}
                 </article>
               ))}
             </div>
@@ -506,6 +548,8 @@ SchoolDetailView.propTypes = {
   onRetryDetail: PropTypes.func,
   onRetryContracts: PropTypes.func,
   onContractPageChange: PropTypes.func,
+  pendingTerminations: PropTypes.arrayOf(PropTypes.object),
+  onRequestTermination: PropTypes.func,
   onPreviewDocument: PropTypes.func,
   onDownloadDocument: PropTypes.func,
 }

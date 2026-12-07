@@ -164,6 +164,12 @@ export const MenuItemSupplier = () => [
     roles: [ROLES.INGREDIENT_SUPPLIER_ADMIN],
   },
   {
+    key: ROUTER.SUPPLIER_CONTRACT_TERMINATIONS,
+    label: "Chấm dứt hợp đồng",
+    icon: <GavelOutlinedIcon />,
+    roles: [ROLES.INGREDIENT_SUPPLIER_ADMIN],
+  },
+  {
     key: ROUTER.SUPPLIER_ORDERS,
     label: "Đơn hàng Cung ứng",
     icon: <ReceiptLongOutlinedIcon />,
@@ -235,19 +241,19 @@ export const MenuItemSchool = () => [
       },
       {
         key: ROUTER.SCHOOL_BATCH1_ORDER_MODE,
-        label: "Nhập hàng Đợt 1",
+        label: "Cách nhập hàng đồ tươi",
         icon: <LocalShippingOutlinedIcon />,
         roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
       },
       {
         key: ROUTER.SCHOOL_MEALS,
-        label: "Bữa ăn",
+        label: "Khung giờ vận hành",
         icon: <RestaurantMenuOutlinedIcon />,
         roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
       },
       {
         key: ROUTER.SCHOOL_MEAL_TIMES,
-        label: "Khung giờ vận hành",
+        label: "Lịch nhắc việc",
         icon: <ScheduleOutlinedIcon />,
         roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
       },
@@ -295,6 +301,16 @@ export const MenuItemSchool = () => [
     label: "Nhà cung cấp",
     icon: <LocalShippingOutlinedIcon />,
     roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+  },
+  {
+    key: ROUTER.SCHOOL_CONTRACT_TERMINATIONS,
+    label: "Chấm dứt hợp đồng",
+    icon: <GavelOutlinedIcon />,
+    roles: [
+      ROLES.SCHOOL_MANAGEMENT_BOARD,
+      ROLES.SCHOOL_ADMINISTRATION,
+      ROLES.SCHOOL_NUTRITION_OFFICER,
+    ],
   },
   {
     key: ROUTER.SCHOOL_MENU_APPROVAL,

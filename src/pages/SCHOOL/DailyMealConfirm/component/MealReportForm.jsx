@@ -30,10 +30,12 @@ const errorMessage = (failure, fallback) =>
 
 /**
  * Một thẻ báo suất ăn cho một ngày: điền sẵn sĩ số đăng ký, chỉnh số em vắng bằng −/+, tích bữa cần báo
- * rồi bấm "Gửi bếp". Dùng cho bữa hôm nay và bữa sáng hôm sau (specs/batch1-meal-attendance).
+ * rồi bấm "Gửi bếp". Dùng cho bữa hôm nay và ngày học kế tiếp (specs/next-day-attendance).
  *
  * props: date (YYYY-MM-DD), dayText ("hôm nay" | "Thứ Năm 05/11/2026"), title, mealList [{ type, label }],
- * labelOf, joinMeals, deadline (ISO | null: hạn điểm danh bữa sáng hôm sau), closed, onClass(klass), onSent().
+ * labelOf, joinMeals, deadline (ISO | null: hạn điểm danh ngày học kế tiếp), closed, onClass(klass), onSent().
+ * Có hạn và chưa đóng (trường có bữa sáng): bữa đã gửi bếp vẫn "Gửi lại" được tới hạn
+ * (specs/next-day-attendance).
  */
 function MealReportForm({
   date,
@@ -60,6 +62,9 @@ function MealReportForm({
   const [sending, setSending] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [sendErrors, setSendErrors] = useState([])
+  // Trường có bữa sáng: trước hạn được gửi lại bữa đã gửi bếp.
+  const resendable = Boolean(deadline) && !closed
+  const [editing, setEditing] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -86,8 +91,12 @@ function MealReportForm({
         next[mealList[0]?.type] ||
         Object.values(next)[0]
       onClass?.(firstContext?.class || null)
-      // Điền sẵn: bản nháp đang dở, nếu không có thì sĩ số đăng ký (giả định đủ lớp).
-      const draft = open.map(type => next[type]?.submission).find(Boolean)
+      // Điền sẵn: bản nháp đang dở; trước hạn thì lấy số đã gửi bếp; không có thì sĩ số đăng ký.
+      const draft =
+        open.map(type => next[type]?.submission).find(Boolean) ||
+        (resendable
+          ? applicable.map(meal => next[meal.type]?.submission).find(Boolean)
+          : null)
       const registered = Number(firstContext?.class?.registeredMealPortions || 0)
       // Bản nháp không ghi dòng 0 suất: nhóm không có dòng nào trong bản nháp nghĩa là đã nhập 0.
       const savedGroups = groupAllergyRows(
@@ -130,7 +139,7 @@ function MealReportForm({
     }
     // onClass chỉ báo tên lớp lên trang, không cần tải lại khi đổi hàm.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, mealList])
+  }, [date, mealList, resendable])
 
   useEffect(() => {
     load()
@@ -157,7 +166,9 @@ function MealReportForm({
   const openMeals = applicableMeals.filter(
     meal => submissions[meal.type]?.status !== "FINALIZED",
   )
-  const chosen = openMeals.map(meal => meal.type).filter(type => selected[type])
+  // Đang gửi lại: mọi bữa của ngày đều chọn được.
+  const formMeals = editing ? applicableMeals : openMeals
+  const chosen = formMeals.map(meal => meal.type).filter(type => selected[type])
   // Nhóm dị ứng của lớp: ví dụ "Sữa": 1, "Lạc": 1, "Sữa + Lạc": 1 -> 3 em dị ứng
   const allergyGroups = groupAllergyRows(allergies)
   const allergyStudents = totalAllergyCount(allergies)
@@ -232,6 +243,7 @@ function MealReportForm({
       notice({ msg: `Đã gửi bếp ${portionCount} suất ${joinMeals(done)} ${dayText}` })
     setSendErrors(failed)
     setSending(false)
+    setEditing(false)
     await load()
     onSent?.()
   }
@@ -323,7 +335,21 @@ function MealReportForm({
                   )
                 })}
               </ul>
-              {!openMeals.length && (
+              {resendable && !editing && (
+                <div className="meal-report__actions">
+                  <Button
+                    variant="outlined"
+                    startIcon={<Send size={16} aria-hidden />}
+                    onClick={() => setEditing(true)}
+                  >
+                    Gửi lại
+                  </Button>
+                  <p className="meal-report__hint">
+                    Còn điều chỉnh được tới {deadlineText}.
+                  </p>
+                </div>
+              )}
+              {!resendable && !openMeals.length && (
                 <p className="meal-report__hint">
                   Cần thay đổi sau khi đã gửi? Vui lòng báo Ban giám hiệu để
                   điều chỉnh với bếp.
@@ -339,11 +365,11 @@ function MealReportForm({
             </div>
           )}
 
-          {openMeals.length > 0 && !closed && (
+          {formMeals.length > 0 && !closed && (
             <div className="meal-report__card" aria-busy={sending}>
               <fieldset className="meal-report__meals">
-                <legend>Báo cho bữa</legend>
-                {openMeals.map(meal => (
+                <legend>{editing ? "Gửi lại cho bữa" : "Báo cho bữa"}</legend>
+                {formMeals.map(meal => (
                   <FormControlLabel
                     key={meal.type}
                     className={`meal-report__meal ${selected[meal.type] ? "meal-report__meal--on" : ""}`}
@@ -364,8 +390,10 @@ function MealReportForm({
                         {meal.label}
                         {submissions[meal.type] && (
                           <small>
-                            Có bản nháp {submissions[meal.type].totalPortions}{" "}
-                            suất
+                            {submissions[meal.type].status === "FINALIZED"
+                              ? "Đã gửi"
+                              : "Có bản nháp"}{" "}
+                            {submissions[meal.type].totalPortions} suất
                           </small>
                         )}
                       </span>
@@ -466,6 +494,11 @@ function MealReportForm({
               )}
 
               <div className="meal-report__actions">
+                {editing && (
+                  <Button disabled={sending} onClick={() => setEditing(false)}>
+                    Hủy
+                  </Button>
+                )}
                 <Button
                   fullWidth
                   size="large"
@@ -513,8 +546,9 @@ function MealReportForm({
               {absent > 0 ? ` (vắng ${absent} em)` : ""}.
             </p>
             <p>
-              Sau khi gửi sẽ không tự sửa được, cần thay đổi thì báo Ban giám
-              hiệu.
+              {resendable
+                ? `Trước ${deadlineText} vẫn gửi lại được; sau đó sẽ khóa.`
+                : "Sau khi gửi sẽ không tự sửa được, cần thay đổi thì báo Ban giám hiệu."}
             </p>
           </DialogContentText>
         </DialogContent>

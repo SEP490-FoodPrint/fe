@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  dayText,
+  endText,
+  outcomeGroups,
+  replacementChanges,
+  sameHandling,
+  statusMeta,
+} from "../src/lib/contractTermination.js";
+
+const row = (entryId, replacement = null) => ({ entryId, replacement });
+
+test("dayText đổi ngày yyyy-mm-dd sang dd/mm/yyyy", () => {
+  assert.equal(dayText("2026-12-11"), "11/12/2026");
+  assert.equal(dayText("2026-12-11T00:00:00.000Z"), "11/12/2026");
+  assert.equal(dayText(null), "—");
+});
+
+test("statusMeta: khẩn, thường, đã rút, đã kết thúc", () => {
+  assert.equal(statusMeta({ status: "PENDING", urgent: true }).label, "Đang chấm dứt khẩn");
+  assert.equal(statusMeta({ status: "PENDING", urgent: false }).label, "Sắp kết thúc");
+  assert.equal(statusMeta({ status: "WITHDRAWN" }).label, "Đã rút");
+  assert.equal(statusMeta({ status: "COMPLETED", urgent: true }).label, "Đã kết thúc");
+});
+
+test("endText không dùng chữ hiệu lực", () => {
+  assert.match(endText({ urgent: false, effectiveOn: "2026-12-11" }), /dùng được đến hết ngày 11\/12\/2026/);
+  assert.match(endText({ urgent: true, effectiveOn: "2026-12-09" }), /phân bổ suất ăn xong bữa cuối cùng/);
+});
+
+test("sameHandling so cả loại đồ khô / gia vị", () => {
+  assert.ok(sameHandling({ handlingType: "DIRECT_USE" }, { handlingType: "DIRECT_USE", dryStockKind: null }));
+  assert.ok(!sameHandling(
+    { handlingType: "DRY_STOCK", dryStockKind: "DRY_GOODS" },
+    { handlingType: "DRY_STOCK", dryStockKind: "SEASONING" },
+  ));
+});
+
+test("replacementChanges chỉ gửi dòng đổi khác đã lưu, bỏ dòng đã đổi xong", () => {
+  const affected = [
+    row("a"),
+    row("b", { toEntryId: "x" }),
+    row("c", { toEntryId: "y", appliedAt: "2026-12-12T00:00:00Z" }),
+    row("d", { toEntryId: "z" }),
+  ];
+  const changes = replacementChanges(affected, { a: "n1", b: "", c: "n2", d: "z" });
+  assert.deepEqual(changes, [
+    { fromEntryId: "a", toEntryId: "n1" },
+    { fromEntryId: "b", toEntryId: null },
+  ]);
+});
+
+test("outcomeGroups bỏ nhóm rỗng và ghi rõ tự đổi vì trùng tên", () => {
+  const groups = outcomeGroups(
+    {
+      replaced: [{ from: "Cá basa", to: "Cá basa", supplierName: "NCC B", auto: true }],
+      removedDishes: ["Mực xào"],
+      reopenedMenuDays: ["2026-12-14"],
+      hiddenAllergies: [],
+      returnedLots: [],
+      cancelledOrders: [],
+      keptOrders: [],
+      skipped: [],
+    },
+    "NCC A",
+  );
+  assert.deepEqual(groups.map(group => group.key), ["menus", "dishes", "replaced"]);
+  assert.equal(groups[0].items[0], "Thực đơn ngày 14/12/2026");
+  assert.match(groups[2].items[0], /hệ thống tự đổi vì trùng tên/);
+  for (const group of groups)
+    for (const text of [group.title, group.hint, ...group.items])
+      assert.doesNotMatch(text, /ghép|khôi phục|hiệu lực/);
+});

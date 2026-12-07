@@ -19,6 +19,7 @@ import SchoolService from "src/services/SchoolService"
 import { StoreContext } from "src/contexts"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
 import "./style.scss"
+import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
 
 const EMPTY_WEEK = {
   weekStartDate: null,
@@ -261,6 +262,7 @@ function MenuApproval() {
 
   return (
     <div className="menu-approval-page">
+      <TerminationNotices />
       <MenuApprovalHeader
         week={week}
         pendingCount={pendingCount}

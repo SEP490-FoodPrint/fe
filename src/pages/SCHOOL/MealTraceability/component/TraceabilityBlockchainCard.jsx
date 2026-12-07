@@ -7,11 +7,15 @@ import {
   CookingPot,
   FlaskConical,
   UtensilsCrossed,
-  ChevronDown,
   ChevronRight,
   Package,
+  ShieldCheck,
+  ShieldAlert,
+  Clock3,
+  HelpCircle,
 } from "lucide-react";
-import DeliveryRoundModal, { FingerprintValue } from "./DeliveryRoundModal";
+import DeliveryRoundModal from "./DeliveryRoundModal";
+import TraceabilityProofDialog from "./TraceabilityProofDialog";
 import TraceabilityEvidencePhoto, {
   PhotoThumb,
 } from "./TraceabilityEvidencePhoto";
@@ -25,9 +29,38 @@ const STEP_ICONS = {
   distribution: UtensilsCrossed,
 };
 
+const STATE_ICONS = {
+  success: ShieldCheck,
+  error: ShieldAlert,
+  warning: ShieldAlert,
+  info: Clock3,
+  neutral: HelpCircle,
+};
+
+/** Trạng thái bằng chứng: biểu tượng + chữ, không chỉ dựa vào màu. */
+export function RecordStatePill({ state }) {
+  if (!state) return null;
+  const Icon = STATE_ICONS[state.tone] || HelpCircle;
+  return (
+    <span className={`${styles.statePill} ${styles[`tone_${state.tone}`]}`}>
+      <Icon size={13} aria-hidden="true" />
+      <span>{state.label}</span>
+    </span>
+  );
+}
+
+RecordStatePill.propTypes = {
+  state: PropTypes.shape({
+    tone: PropTypes.string,
+    label: PropTypes.string,
+  }),
+};
+
+RecordStatePill.defaultProps = { state: null };
+
 export default function TraceabilityBlockchainCard({ steps, onNotify }) {
-  const [expandedMap, setExpandedMap] = useState({});
   const [selectedRound, setSelectedRound] = useState(null);
+  const [selectedProof, setSelectedProof] = useState(null);
   const [zoomPhoto, setZoomPhoto] = useState(null);
   const [highlightedStepId, setHighlightedStepId] = useState(null);
   const [showBackToStepper, setShowBackToStepper] = useState(false);
@@ -81,9 +114,6 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
 
   if (!Array.isArray(steps) || steps.length === 0) return null;
 
-  const toggleExpand = (stepId) =>
-    setExpandedMap((prev) => ({ ...prev, [stepId]: !prev[stepId] }));
-
   const scrollToStep = (stepId) => {
     const target = stepRowRefs.current[stepId];
     if (!target) return;
@@ -125,14 +155,10 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
       <div className={styles.timelineSection}>
         {steps.map((step, idx) => {
           const IconComp = STEP_ICONS[step.iconType] || Truck;
-          const isExpanded = Boolean(expandedMap[step.id]);
           const isLast = idx === steps.length - 1;
           // Đường nối chỉ xanh khi cả chặng này và chặng sau đều đã có dữ liệu.
           const lineDone = step.done && Boolean(steps[idx + 1]?.done);
           const records = Array.isArray(step.records) ? step.records : [];
-          const sealed = records.some(
-            (r) => r.blockchainStatus === "Đã ghi lên blockchain",
-          );
           const deliveryRounds = Array.isArray(step.deliveryRounds)
             ? step.deliveryRounds
             : [];
@@ -143,9 +169,8 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
             ? step.supplierNames
             : [];
           const stepPhotos = Array.isArray(step.photos) ? step.photos : [];
-          // Chặng 1 (Nhà cung cấp xuất hàng) xem chi tiết qua 2 đợt nhập, bỏ nút Chi tiết niêm phong.
-          const hideSealingDetail =
-            step.id === "step-1" || deliveryRounds.length > 0;
+          // Chặng 1 (Nhà cung cấp xuất hàng) xem bằng chứng trong popup đợt nhập.
+          const hideRecordRows = step.id === "step-1" && deliveryRounds.length > 0;
 
           return (
             <div
@@ -175,15 +200,13 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
               >
                 <div className={styles.cardHeaderRow}>
                   <h4 className={styles.cardTitle}>{step.title}</h4>
-                  <span
-                    className={`${styles.badgeSealed} ${sealed ? "" : styles.pending}`}
-                  >
-                    {records.length === 0
-                      ? "Chưa ghi nhận"
-                      : sealed
-                        ? "Đã niêm phong"
-                        : "Chưa niêm phong"}
-                  </span>
+                  {records.length === 0 ? (
+                    <span className={`${styles.statePill} ${styles.tone_neutral}`}>
+                      Chưa ghi nhận
+                    </span>
+                  ) : (
+                    <RecordStatePill state={step.stepState} />
+                  )}
                 </div>
 
                 {supplierVehicles.length > 0 ? (
@@ -223,33 +246,28 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                   </div>
                 )}
 
-                {/* Chặng 1 (NCC xuất hàng): 2 đợt nhập hàng bấm để mở popup chi tiết */}
+                {/* Chặng 1 (NCC xuất hàng): các đợt nhập hàng bấm để mở popup chi tiết */}
                 {deliveryRounds.length > 0 && (
                   <div className={styles.roundsGrid}>
-                    {deliveryRounds.map((round) => {
-                      const items = round.items || [];
-                      return (
-                        <button
-                          key={round.roundNumber}
-                          type="button"
-                          className={`${styles.roundCardBtn} ${
-                            items.length === 0 ? styles.roundCardEmpty : ""
-                          }`}
-                          onClick={() => setSelectedRound(round)}
-                        >
-                          <div className={styles.roundCardTop}>
-                            <span className={styles.roundBadge}>
-                              <Package size={15} />
-                              <span>{round.title}</span>
-                            </span>
-                            <span className={styles.roundActionHint}>
-                              <span>Xem chi tiết</span>
-                              <ChevronRight size={15} />
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
+                    {deliveryRounds.map((round) => (
+                      <button
+                        key={round.key}
+                        type="button"
+                        className={styles.roundCardBtn}
+                        onClick={() => setSelectedRound(round)}
+                      >
+                        <div className={styles.roundCardTop}>
+                          <span className={styles.roundBadge}>
+                            <Package size={15} />
+                            <span>{round.title}</span>
+                          </span>
+                          <span className={styles.roundActionHint}>
+                            <span>Xem chi tiết</span>
+                            <ChevronRight size={15} />
+                          </span>
+                        </div>
+                      </button>
+                    ))}
                   </div>
                 )}
 
@@ -279,92 +297,22 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                   </div>
                 )}
 
-                {!hideSealingDetail && (
-                  <button
-                    type="button"
-                    className={styles.btnExpand}
-                    onClick={() => toggleExpand(step.id)}
-                    aria-expanded={isExpanded}
-                  >
-                    <span>Chi tiết niêm phong</span>
-                    <ChevronDown
-                      size={16}
-                      className={`${styles.expandChevron} ${
-                        isExpanded ? styles.expandChevronOpen : ""
-                      }`}
-                    />
-                  </button>
-                )}
-
-                {!hideSealingDetail && (
-                  <div
-                    className={`${styles.detailCollapse} ${
-                      isExpanded ? styles.detailCollapseOpen : ""
-                    }`}
-                    aria-hidden={!isExpanded}
-                  >
-                    <div className={styles.detailCollapseInner}>
-                      <div className={styles.detailBox}>
-                        {step.innerTitle && (
-                          <div className={styles.detailHeader}>
-                            <span className={styles.detailTitle}>
-                              {step.innerTitle}
-                            </span>
-                          </div>
-                        )}
-
-                        {records.length === 0 && (
-                          <p className={styles.emptyRecord}>
-                            Chưa có bằng chứng blockchain cho chặng này.
-                          </p>
-                        )}
-
-                        {records.map((r) => (
-                          <div key={r.id} className={styles.recordBlock}>
-                            <div className={styles.detailHeader}>
-                              <span className={styles.detailTitle}>
-                                {r.label}
-                              </span>
-                            </div>
-                            <div className={styles.detailList}>
-                              <div className={styles.detailRow}>
-                                <span className={styles.detailLabel}>
-                                  Trạng thái
-                                </span>
-                                <span className={styles.detailVal}>
-                                  {r.blockchainStatus}
-                                </span>
-                              </div>
-                              <div className={styles.detailRow}>
-                                <span className={styles.detailLabel}>
-                                  Thời điểm ghi
-                                </span>
-                                <span className={styles.detailVal}>
-                                  {r.recordedTime || "Chưa ghi nhận"}
-                                </span>
-                              </div>
-                              <div className={styles.detailRow}>
-                                <span className={styles.detailLabel}>
-                                  Mã hash
-                                </span>
-                                <FingerprintValue
-                                  dataHash={r.txHash}
-                                  shortHash={r.shortTxHash}
-                                  explorerUrl={r.explorerUrl}
-                                  onNotify={onNotify}
-                                />
-                              </div>
-                              <div className={styles.detailRow}>
-                                <span className={styles.detailLabel}>Khối</span>
-                                <span className={styles.detailVal}>
-                                  {r.blockNumber ? `#${r.blockNumber}` : "Chưa có"}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
+                {/* Mỗi bằng chứng một dòng: nhãn nghiệp vụ, trạng thái, nút xem */}
+                {!hideRecordRows && records.length > 0 && (
+                  <div className={styles.recordsList}>
+                    {records.map((r) => (
+                      <div key={r.id} className={styles.recordRow}>
+                        <span className={styles.recordLabel}>{r.label}</span>
+                        <RecordStatePill state={r.state} />
+                        <button
+                          type="button"
+                          className={styles.recordViewBtn}
+                          onClick={() => setSelectedProof(r)}
+                        >
+                          Xem bằng chứng
+                        </button>
                       </div>
-                    </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -377,6 +325,12 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
         open={Boolean(selectedRound)}
         round={selectedRound}
         onClose={() => setSelectedRound(null)}
+        onNotify={onNotify}
+      />
+
+      <TraceabilityProofDialog
+        proof={selectedProof}
+        onClose={() => setSelectedProof(null)}
         onNotify={onNotify}
       />
 

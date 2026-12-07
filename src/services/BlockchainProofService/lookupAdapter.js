@@ -1,4 +1,5 @@
 // Reverse trace: a blockchain transaction hash back to the sealed business step (be/specs/blockchain-hash-lookup).
+import { DATA_RESULT_VERDICTS } from "./verification.js"
 import { EVENT_LABELS } from "./adapter.js"
 
 const HASH_PATTERN = /^0x[0-9a-fA-F]{64}$/
@@ -56,6 +57,17 @@ export const STATUS_LABELS = {
   CONFIRMED: "Đã niêm phong",
   FAILED: "Ghi chưa thành công",
 }
+
+/**
+ * Hai trong ba phép kiểm **có** đọc blockchain (`chain`, `transaction`), nên
+ * câu cũ — "chỉ đối chiếu các bản ghi bên trong hệ thống" — là sai và đã sửa.
+ *
+ * Điều không phép nào trong ba làm được là băm lại dữ liệu nghiệp vụ đang sống:
+ * cả ba chỉ đối chiếu những thứ đã niêm phong với nhau. Nói ra để người đọc
+ * không coi ba dấu "Khớp" là kết luận — kết luận nằm ở `verification`.
+ */
+export const CHECKS_NOTE =
+  "Ba phép kiểm này đối chiếu bản đã niêm phong với mã băm và giao dịch của nó. Không phép nào băm lại dữ liệu hiện tại, nên kết luận nằm ở phần trên."
 
 const text = value => (typeof value === "string" && value ? value : null)
 const array = value => (Array.isArray(value) ? value : [])
@@ -124,6 +136,19 @@ export function lookupResult(value) {
       recordedAt: text(proof.recordedAt),
     },
     checks: array(value.checks).map(check),
+    // Kết quả đọc trực tiếp từ hợp đồng; `verdict` ở trên không đọc blockchain.
+    verification: value.verification
+      ? {
+          dataResult: text(value.verification.dataResult) || "UNVERIFIABLE",
+          reason: text(value.verification.reason) || "",
+          recomputedHash: text(value.verification.recomputedHash),
+          onChainHash: text(value.verification.onChainHash),
+          storedHashDiverged: value.verification.storedHashDiverged === true,
+          transactionCheck: text(value.verification.transactionCheck) || "NOT_CHECKED",
+          changedFields: array(value.verification.changedFields).filter(text),
+          live: value.verification.live === true,
+        }
+      : null,
     summary: {
       title: text(value.summary.title) || "",
       subtitle: text(value.summary.subtitle),
@@ -136,6 +161,19 @@ export function lookupResult(value) {
     },
     related: array(value.related).map(related),
   }
+}
+
+/**
+ * Thẻ kết luận của màn tra cứu. Ưu tiên `verification` vì đó là lần đọc hợp
+ * đồng thật; `verdict` chỉ là kết quả so các bản sao nội bộ và sẽ nói "khớp"
+ * cả khi dữ liệu đã bị sửa cùng với bản sao mã băm của nó.
+ */
+export function lookupVerdict(result) {
+  const live = result?.verification
+  const fromCore = live ? DATA_RESULT_VERDICTS[live.dataResult] : null
+  if (fromCore) return { ...fromCore, dataResult: live.dataResult, live: live.live === true }
+  const fallback = VERDICTS[result?.verdict] || VERDICTS.UNCHECKED
+  return { ...fallback, dataResult: null, live: false }
 }
 
 /** Neighbours in reading order, empty groups left out. */
