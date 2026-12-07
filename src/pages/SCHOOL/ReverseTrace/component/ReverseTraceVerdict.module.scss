@@ -98,6 +98,14 @@
   transition: transform 0.2s ease;
 }
 
+/* Ba phép kiểm chỉ so các bản sao nội bộ; câu này đứng trên chúng để không ai
+   đọc ba dấu "Khớp" thành kết luận với blockchain. */
+.checksNote {
+  margin: 0 0 var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
 .checks {
   display: flex;
   flex-direction: column;

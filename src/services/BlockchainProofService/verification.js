@@ -1,0 +1,196 @@
+// Từ vựng kiểm chứng blockchain dùng chung cho mọi màn đọc bằng chứng
+// (be/specs/blockchain-verification). Để ở tầng service vì cả màn truy xuất
+// theo bữa và màn truy xuất ngược đều đọc cùng một bộ giá trị của backend;
+// hai bảng nhãn song song sẽ trôi khỏi nhau và nói khác nhau về cùng một dữ liệu.
+
+/**
+ * Trạng thái một bằng chứng. Câu chữ không quy kết: "không khớp" chứ không
+ * phải "gian lận". Thứ tự trong RECORD_SEVERITY quyết định huy hiệu của cả
+ * chặng (nặng nhất thắng).
+ */
+export const RECORD_STATES = {
+  MISMATCH: { tone: "error", label: "Dữ liệu không khớp Blockchain" },
+  INVALID_PROOF: { tone: "error", label: "Bằng chứng Blockchain không hợp lệ" },
+  MISSING: { tone: "warning", label: "Thiếu bằng chứng Blockchain" },
+  UNVERIFIABLE: { tone: "warning", label: "Chưa thể kiểm chứng" },
+  PENDING: { tone: "info", label: "Đang ghi nhận bằng chứng" },
+  UNCHECKED: { tone: "neutral", label: "Chưa kiểm chứng" },
+  VERIFIED: { tone: "success", label: "Đã xác thực Blockchain" },
+}
+
+const RECORD_SEVERITY = ["MISMATCH", "INVALID_PROOF", "MISSING", "UNVERIFIABLE", "PENDING", "UNCHECKED", "VERIFIED"]
+
+/**
+ * Bảy giá trị `verification.dataResult` của backend ánh xạ sang nhãn trên giao
+ * diện. Cột `verificationStatus` chỉ có bốn giá trị nên không phân biệt được
+ * "bằng chứng không hợp lệ" với "dữ liệu bị sửa" — hai việc khác nhau với
+ * người đọc, nên ưu tiên `dataResult` khi backend trả về.
+ */
+const DATA_RESULT_STATES = {
+  MATCH: "VERIFIED",
+  MISMATCH: "MISMATCH",
+  INVALID_PROOF: "INVALID_PROOF",
+  UNVERIFIABLE: "UNVERIFIABLE",
+  PENDING: "PENDING",
+  MISSING_PROOF: "MISSING",
+  NOT_ANCHORED: "PENDING",
+}
+
+/** Mã trạng thái của một nút bằng chứng; chỉ tin kết quả kiểm khi `checked`. */
+export function recordStateCode(node, checked) {
+  if (node.transactionStatus === "PREPARED" || node.transactionStatus === "SUBMITTED") return "PENDING"
+  if (node.transactionStatus === "FAILED") return "MISSING"
+  if (!checked) return "UNCHECKED"
+  const fromCore = DATA_RESULT_STATES[node.verification?.dataResult]
+  if (fromCore) return fromCore
+  if (node.verificationStatus === "VERIFIED") return "VERIFIED"
+  if (node.verificationStatus === "MISMATCH") return "MISMATCH"
+  if (node.verificationStatus === "FAILED") return "UNVERIFIABLE"
+  return "UNCHECKED"
+}
+
+/**
+ * Dữ liệu còn nguyên nhưng bản sao hash lưu trong hệ thống đã bị sửa. Không hạ
+ * trạng thái bản ghi — dữ liệu vẫn khớp blockchain — nhưng phải nói ra, vì đó
+ * là dấu hiệu có người sửa cơ sở dữ liệu.
+ */
+export function storedHashNote(node, checked) {
+  if (!checked || !node.verification?.storedHashDiverged) return null
+  return "Dữ liệu khớp blockchain, nhưng bản sao mã băm lưu trong hệ thống đã bị sửa"
+}
+
+/** Huy hiệu chặng: trạng thái nặng nhất trong các bản ghi, không còn "có một cái tốt là tốt". */
+export function worstStateCode(codes) {
+  for (const code of RECORD_SEVERITY) {
+    if (codes.includes(code)) return code
+  }
+  return null
+}
+
+/** Nhãn liên kết nguồn theo đoạn cuối của tên trường trong payload. */
+export function linkLabel(field, kind) {
+  const tail = String(field || "").split(".").pop()
+  if (tail === "declarationHash") return "Khai báo giao hàng của nhà cung cấp"
+  if (tail === "deliveryInspectionHash") return "Biên bản kiểm nhận nguyên liệu"
+  if (tail === "cookingCompletedHash") return "Bằng chứng mẻ nấu"
+  if (tail === "previousHash")
+    return kind === "meal-distributions" ? "Lần phân bổ suất trước đó" : "Lần lưu mẫu trước đó"
+  return tail || field
+}
+
+/** Chín giá trị `link.result`; `status` cũ chỉ có ba nên không đủ để đọc. */
+export const LINK_STATUS_LABELS = {
+  MATCH: { tone: "success", label: "Khớp" },
+  MISMATCH: { tone: "error", label: "Không khớp" },
+  NOT_LINKED: { tone: "neutral", label: "Chưa liên kết" },
+  WRONG_SOURCE: { tone: "error", label: "Trỏ sai nguồn" },
+  MISSING_LINK: { tone: "error", label: "Thiếu trong bằng chứng" },
+  EXTRA_LINK: { tone: "error", label: "Dư trong bằng chứng" },
+  SOURCE_MISSING: { tone: "warning", label: "Không còn nguồn" },
+  SOURCE_PENDING: { tone: "info", label: "Nguồn đang ghi nhận" },
+  UNVERIFIABLE: { tone: "warning", label: "Chưa kiểm được" },
+}
+
+/** Câu giải thích cho các kết quả liên kết mà nhãn ngắn chưa nói đủ. */
+export const LINK_RESULT_NOTES = {
+  WRONG_SOURCE: "Tham chiếu trỏ tới bằng chứng của một bản ghi khác",
+  MISSING_LINK: "Có trong dữ liệu hiện tại nhưng không có trong bằng chứng đã niêm phong",
+  EXTRA_LINK: "Có trong bằng chứng đã niêm phong nhưng không còn trong dữ liệu hiện tại",
+  UNVERIFIABLE: "Chưa đối chiếu được liên kết này với blockchain",
+}
+
+export const LINK_SOURCE_NOTES = {
+  CONFIRMED: null,
+  PENDING: "Bằng chứng nguồn đang chờ ghi lên blockchain",
+  FAILED: "Bằng chứng nguồn ghi lên blockchain chưa thành công",
+  MISSING: "Không còn tìm thấy bằng chứng nguồn",
+  NOT_LINKED: null,
+}
+
+/** Kết quả nên đọc của một `link`; `status` chỉ là trường cũ giữ cho tương thích. */
+export const linkResultCode = link => (LINK_STATUS_LABELS[link?.result] ? link.result : link?.status || "NOT_LINKED")
+
+/**
+ * Bản ghi nguồn có phiên bản mới hơn phiên bản đã được pin. Liên kết vẫn hợp
+ * lệ: pin một phiên bản cũ là đúng, và điều chỉnh không phải vi phạm.
+ */
+export function supersededNote(link) {
+  const version = link?.supersededBy?.version
+  if (!Number.isFinite(version)) return null
+  const pinned = Number.isFinite(link?.sourceVersion) ? `phiên bản ${link.sourceVersion}` : "phiên bản đã pin"
+  return `Nguồn đã có phiên bản ${version} mới hơn ${pinned}; liên kết vẫn hợp lệ`
+}
+
+/** Bốn giá trị `chainResult` của backend cho một phạm vi bằng chứng. */
+export const CHAIN_RESULT_STATES = {
+  INTEGRITY_VIOLATION: { tone: "error", label: "Phát hiện sai lệch" },
+  UNVERIFIABLE: { tone: "warning", label: "Chưa thể kiểm chứng" },
+  PARTIALLY_VERIFIED: { tone: "success", label: "Các bằng chứng đã kiểm đều khớp" },
+  VERIFIED: { tone: "success", label: "Toàn bộ phạm vi khớp Blockchain" },
+}
+
+/**
+ * Một câu kết luận cho cả phạm vi, dựng từ `ChainSummary` của backend. Một
+ * danh sách từng bằng chứng không trả lời được câu hỏi của người đi điều tra
+ * ("trong phạm vi này có gì bị sửa không"), nên phần tổng hợp phải nói trước.
+ *
+ * `broken > 0` mà dữ liệu từng chặng vẫn khớp là một câu chuyện khác với dữ
+ * liệu bị sửa; nói đúng cái nào để người đọc biết đi tìm ở đâu.
+ */
+export function chainScopeNote(scope) {
+  if (!scope?.chainResult) return null
+  const state = CHAIN_RESULT_STATES[scope.chainResult]
+  if (!state) return null
+  const mismatched = (scope.dataIntegrity?.mismatch || 0) + (scope.dataIntegrity?.invalidProof || 0)
+  if (scope.chainResult === "INTEGRITY_VIOLATION")
+    return {
+      tone: "error",
+      label: mismatched === 0 && scope.linkIntegrity?.broken > 0 ? "Phát hiện sai lệch liên kết giữa các chặng" : state.label,
+      text: `${scope.reason}. Hãy báo quản trị viên trước khi kết luận.`,
+    }
+  return { tone: state.tone, label: state.label, text: scope.reason }
+}
+
+/**
+ * Kết luận cho màn tra cứu một mã. Trường `verdict` của backend chỉ dựng từ ba
+ * phép so các bản sao bên trong hệ thống, nên không phép nào trong đó phát hiện
+ * được dữ liệu bị sửa sau khi neo (be/specs/blockchain-verification, T22). Khi
+ * có `verification` — kết quả đọc trực tiếp từ hợp đồng — thì đọc bảng này.
+ */
+export const DATA_RESULT_VERDICTS = {
+  MATCH: {
+    tone: "success",
+    title: "Khớp với blockchain",
+    description: "Dữ liệu hiện tại dựng lại ra đúng mã băm mà hợp đồng đang giữ.",
+  },
+  MISMATCH: {
+    tone: "error",
+    title: "Không khớp với blockchain",
+    description: "Dữ liệu hiện tại khác bản đã neo lên blockchain. Hãy báo cho quản trị viên.",
+  },
+  INVALID_PROOF: {
+    tone: "error",
+    title: "Bằng chứng trên blockchain không hợp lệ",
+    description: "Bản ghi tự nói đã niêm phong nhưng hợp đồng không giữ bằng chứng tương ứng.",
+  },
+  UNVERIFIABLE: {
+    tone: "warning",
+    title: "Chưa kiểm chứng được",
+    description: "Lúc này chưa đọc được blockchain. Đây không phải dấu hiệu dữ liệu bị sửa.",
+  },
+  PENDING: {
+    tone: "info",
+    title: "Đang chờ ghi lên blockchain",
+    description: "Dữ liệu đã chốt trong hệ thống và đang trên đường lên blockchain.",
+  },
+  MISSING_PROOF: {
+    tone: "warning",
+    title: "Thiếu bằng chứng blockchain",
+    description: "Công đoạn này không có bằng chứng trên blockchain để đối chiếu.",
+  },
+  NOT_ANCHORED: {
+    tone: "info",
+    title: "Chưa tới mốc niêm phong",
+    description: "Công đoạn này chưa đến lúc được ghi lên blockchain.",
+  },
+}

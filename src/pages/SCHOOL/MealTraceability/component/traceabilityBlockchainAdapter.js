@@ -1,5 +1,15 @@
 import { mealLabel } from "../../../../utils/schoolMeals.js";
 import { safeExplorerUrl } from "../../../../services/BlockchainProofService/adapter.js";
+import {
+  RECORD_STATES,
+  recordStateCode,
+  storedHashNote,
+  worstStateCode,
+  linkLabel,
+  LINK_STATUS_LABELS,
+  LINK_RESULT_NOTES,
+  LINK_SOURCE_NOTES,
+} from "../../../../services/BlockchainProofService/verification.js";
 
 /**
  * Chuẩn hóa `traceData` (GET /meal-traceability/grade) thành 5 chặng cho
@@ -72,121 +82,19 @@ const TX_STATUS_LABELS = {
 };
 
 /**
- * Trạng thái một bằng chứng theo bảng nhãn BC-05 (đợt 1). Câu chữ không quy
- * kết: "không khớp" chứ không phải "gian lận". Thứ tự trong RECORD_SEVERITY
- * quyết định huy hiệu của cả chặng (nặng nhất thắng).
+ * Bảng nhãn, bảy trạng thái bằng chứng và chín kết quả liên kết nay nằm ở
+ * `services/BlockchainProofService/verification.js`: màn truy xuất ngược đọc
+ * cùng dữ liệu nên phải đọc cùng một bộ nhãn. Re-export để các component của
+ * màn này không phải đổi đường import.
  */
-export const RECORD_STATES = {
-  MISMATCH: { tone: "error", label: "Dữ liệu không khớp Blockchain" },
-  INVALID_PROOF: { tone: "error", label: "Bằng chứng Blockchain không hợp lệ" },
-  MISSING: { tone: "warning", label: "Thiếu bằng chứng Blockchain" },
-  UNVERIFIABLE: { tone: "warning", label: "Chưa thể kiểm chứng" },
-  PENDING: { tone: "info", label: "Đang ghi nhận bằng chứng" },
-  UNCHECKED: { tone: "neutral", label: "Chưa kiểm chứng" },
-  VERIFIED: { tone: "success", label: "Đã xác thực Blockchain" },
-};
-
-const RECORD_SEVERITY = [
-  "MISMATCH",
-  "INVALID_PROOF",
-  "MISSING",
-  "UNVERIFIABLE",
-  "PENDING",
-  "UNCHECKED",
-  "VERIFIED",
-];
-
-/**
- * Bảy giá trị `verification.dataResult` của backend ánh xạ sang nhãn trên giao
- * diện. Cột `verificationStatus` chỉ có bốn giá trị nên không phân biệt được
- * "bằng chứng không hợp lệ" với "dữ liệu bị sửa" — hai việc khác nhau với người
- * đọc: một cái là bằng chứng không dùng được, một cái là dữ liệu đã đổi.
- */
-const DATA_RESULT_STATES = {
-  MATCH: "VERIFIED",
-  MISMATCH: "MISMATCH",
-  INVALID_PROOF: "INVALID_PROOF",
-  UNVERIFIABLE: "UNVERIFIABLE",
-  PENDING: "PENDING",
-  MISSING_PROOF: "MISSING",
-  NOT_ANCHORED: "PENDING",
-};
-
-/** Mã trạng thái của một nút bằng chứng; chỉ tin kết quả kiểm khi `checked`. */
-export function recordStateCode(node, checked) {
-  if (node.transactionStatus === "PREPARED" || node.transactionStatus === "SUBMITTED")
-    return "PENDING";
-  if (node.transactionStatus === "FAILED") return "MISSING";
-  if (!checked) return "UNCHECKED";
-  // `verification` là trường nên đọc; `verificationStatus` là cột bốn giá trị và
-  // chỉ dùng khi backend chưa trả `verification`.
-  const fromCore = DATA_RESULT_STATES[node.verification?.dataResult];
-  if (fromCore) return fromCore;
-  if (node.verificationStatus === "VERIFIED") return "VERIFIED";
-  if (node.verificationStatus === "MISMATCH") return "MISMATCH";
-  if (node.verificationStatus === "FAILED") return "UNVERIFIABLE";
-  return "UNCHECKED";
-}
-
-/**
- * Dữ liệu còn nguyên nhưng bản sao hash lưu trong hệ thống đã bị sửa. Không hạ
- * trạng thái bản ghi — dữ liệu vẫn khớp blockchain — nhưng phải nói ra, vì đó là
- * dấu hiệu có người sửa cơ sở dữ liệu.
- */
-export function storedHashNote(node, checked) {
-  if (!checked || !node.verification?.storedHashDiverged) return null;
-  return "Dữ liệu khớp blockchain, nhưng bản sao mã băm lưu trong hệ thống đã bị sửa";
-}
-
-/** Huy hiệu chặng: trạng thái nặng nhất trong các bản ghi, không còn "có một cái tốt là tốt". */
-export function worstStateCode(codes) {
-  for (const code of RECORD_SEVERITY) {
-    if (codes.includes(code)) return code;
-  }
-  return null;
-}
-
-/** Nhãn liên kết nguồn theo đoạn cuối của tên trường trong payload. */
-function linkLabel(field, kind) {
-  const tail = String(field || "").split(".").pop();
-  if (tail === "declarationHash") return "Khai báo giao hàng của nhà cung cấp";
-  if (tail === "deliveryInspectionHash") return "Biên bản kiểm nhận nguyên liệu";
-  if (tail === "cookingCompletedHash") return "Bằng chứng mẻ nấu";
-  if (tail === "previousHash")
-    return kind === "meal-distributions"
-      ? "Lần phân bổ suất trước đó"
-      : "Lần lưu mẫu trước đó";
-  return tail || field;
-}
-
-export const LINK_STATUS_LABELS = {
-  MATCH: { tone: "success", label: "Khớp" },
-  MISMATCH: { tone: "error", label: "Không khớp" },
-  NOT_LINKED: { tone: "neutral", label: "Chưa liên kết" },
-  WRONG_SOURCE: { tone: "error", label: "Trỏ sai nguồn" },
-  MISSING_LINK: { tone: "error", label: "Thiếu trong bằng chứng" },
-  EXTRA_LINK: { tone: "error", label: "Dư trong bằng chứng" },
-  SOURCE_MISSING: { tone: "warning", label: "Không còn nguồn" },
-  SOURCE_PENDING: { tone: "info", label: "Nguồn đang ghi nhận" },
-  UNVERIFIABLE: { tone: "warning", label: "Chưa kiểm được" },
-};
-
-/** Câu giải thích cho các kết quả liên kết mà nhãn ngắn chưa nói đủ. */
-export const LINK_RESULT_NOTES = {
-  WRONG_SOURCE: "Tham chiếu trỏ tới bằng chứng của một bản ghi khác",
-  MISSING_LINK:
-    "Có trong dữ liệu hiện tại nhưng không có trong bằng chứng đã niêm phong",
-  EXTRA_LINK:
-    "Có trong bằng chứng đã niêm phong nhưng không còn trong dữ liệu hiện tại",
-  UNVERIFIABLE: "Chưa đối chiếu được liên kết này với blockchain",
-};
-
-export const LINK_SOURCE_NOTES = {
-  CONFIRMED: null,
-  PENDING: "Bằng chứng nguồn đang chờ ghi lên blockchain",
-  FAILED: "Bằng chứng nguồn ghi lên blockchain chưa thành công",
-  MISSING: "Không còn tìm thấy bằng chứng nguồn",
-  NOT_LINKED: null,
+export {
+  RECORD_STATES,
+  recordStateCode,
+  storedHashNote,
+  worstStateCode,
+  LINK_STATUS_LABELS,
+  LINK_RESULT_NOTES,
+  LINK_SOURCE_NOTES,
 };
 
 function toLinks(node) {

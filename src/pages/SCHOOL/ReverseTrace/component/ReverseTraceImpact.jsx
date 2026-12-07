@@ -1,6 +1,6 @@
 import React from "react"
 import PropTypes from "prop-types"
-import { Alert, Button, CircularProgress } from "@mui/material"
+import { Alert, AlertTitle, Button, CircularProgress } from "@mui/material"
 import { ShieldCheck } from "lucide-react"
 import { IMPACT_NOTE, formatDay, impactRows, mealLabel } from "src/services/BlockchainProofService/traceAdapter"
 import styles from "./ReverseTraceImpact.module.scss"
@@ -85,6 +85,8 @@ export default function ReverseTraceImpact({ result, onVerify, verifying = false
 
       {verificationNote && (
         <Alert severity={verificationNote.tone} className={styles.alert}>
+          {/* Kết luận cho cả phạm vi đứng trước; chi tiết từng bằng chứng ở dưới. */}
+          {verificationNote.headline && <AlertTitle>{verificationNote.headline}</AlertTitle>}
           {verificationNote.text}
         </Alert>
       )}

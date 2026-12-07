@@ -2,6 +2,14 @@
 // cần kiểm tra (be/specs/reverse-trace-graph).
 import { EVENT_LABELS } from "./adapter.js"
 import { STATUS_LABELS, formatDateTime } from "./lookupAdapter.js"
+import {
+  LINK_RESULT_NOTES,
+  LINK_SOURCE_NOTES,
+  chainScopeNote,
+  linkLabel,
+  linkResultCode,
+  supersededNote,
+} from "./verification.js"
 
 const text = value => (typeof value === "string" && value ? value : null)
 const array = value => (Array.isArray(value) ? value : [])
@@ -135,6 +143,42 @@ const batch = value => ({
   classes: array(value.classes).map(classRow),
 })
 
+const verificationOf = value => {
+  if (!value || typeof value !== "object") return null
+  return {
+    dataResult: text(value.dataResult) || "UNVERIFIABLE",
+    reason: text(value.reason) || "",
+    // Ba mã băm để cạnh nhau: bản dựng lại từ dữ liệu hiện tại, bản hợp đồng
+    // đang giữ, và bản sao lưu trong hệ thống (`proof.dataHash`). Người điều tra
+    // cần thấy cả ba mới biết cái nào lệch.
+    recomputedHash: text(value.recomputedHash),
+    onChainHash: text(value.onChainHash),
+    storedHashDiverged: value.storedHashDiverged === true,
+    transactionCheck: text(value.transactionCheck) || "NOT_CHECKED",
+    changedFields: array(value.changedFields).filter(text),
+    live: value.live === true,
+  }
+}
+
+const proofLink = (link, kind) => {
+  const result = linkResultCode(link)
+  return {
+    field: text(link.field) || "",
+    label: linkLabel(link.field, kind),
+    status: text(link.status) || "",
+    result,
+    sourceState: text(link.sourceState) || "",
+    // Phiên bản nguồn đã được pin; cần nói ra vì một liên kết trỏ đúng nhưng
+    // tới phiên bản cũ là chuyện bình thường, không phải sai lệch.
+    sourceVersion: Number.isFinite(link.sourceVersion) ? Number(link.sourceVersion) : null,
+    note: LINK_RESULT_NOTES[result] || LINK_SOURCE_NOTES[text(link.sourceState)] || null,
+    supersededNote: supersededNote(link),
+    includedHash: text(link.includedHash),
+    sourceOnChainHash: text(link.sourceOnChainHash),
+    live: link.live === true,
+  }
+}
+
 const proof = value => ({
   id: value.id,
   kind: value.kind,
@@ -154,11 +198,11 @@ const proof = value => ({
   verificationStatus: text(value.verificationStatus) || "NOT_VERIFIED",
   verificationResult: text(value.verificationResult),
   verifiedAt: text(value.verifiedAt),
-  links: array(value.links).map(link => ({
-    field: text(link.field) || "",
-    status: text(link.status) || "",
-    sourceState: text(link.sourceState) || "",
-  })),
+  // Kết quả kiểm chứng của lượt vừa chạy (be/specs/blockchain-verification).
+  // Bảy giá trị, và quan trọng hơn: so dữ liệu dựng lại với hash trong hợp đồng
+  // chứ không với bản sao hash lưu trong hệ thống.
+  verification: verificationOf(value.verification),
+  links: array(value.links).map(link => proofLink(link, value.kind)),
 })
 
 /** Kết quả tìm theo mã nghiệp vụ: 0, 1 hay nhiều điểm vào để BGH chọn. */
@@ -224,27 +268,49 @@ export function truncationNote(truncated) {
   return `Dữ liệu quá lớn nên chỉ hiển thị một phần (${parts.join(" · ")}). Hãy tra cứu từ một bản ghi hẹp hơn để xem đủ.`
 }
 
-/** Câu kết quả của lần kiểm chứng vừa chạy; null khi người dùng chưa bấm kiểm chứng. */
+/**
+ * Câu kết quả của lần kiểm chứng vừa chạy; null khi người dùng chưa bấm kiểm chứng.
+ *
+ * Ưu tiên `verification.scope`: một người đi điều tra hỏi "trong phạm vi này có
+ * gì bị sửa không", và một danh sách từng bằng chứng không trả lời được câu đó —
+ * một dòng MISMATCH lẫn giữa hàng chục dòng khớp rất dễ bị đọc qua.
+ */
 export function verificationNote(result) {
   if (!result.verification) return null
-  const { verifiedCount, truncated } = result.verification
+  const { verifiedCount, truncated, scope } = result.verification
+  // `scope` chỉ kết luận trên những bằng chứng lượt này đã kiểm. Khi lượt bị cắt
+  // vì vượt giới hạn, "không phát hiện sai lệch" không có nghĩa là cả phạm vi sạch.
+  const capNote = truncated
+    ? " Số bằng chứng vượt giới hạn mỗi lượt nên kết luận này chỉ tính phần đã kiểm; hãy tra cứu từ bản ghi hẹp hơn để kiểm hết."
+    : ""
+  const fromScope = chainScopeNote(scope)
+  if (fromScope)
+    return {
+      tone: fromScope.tone,
+      headline: fromScope.label,
+      text: `${fromScope.text}. Đã kiểm ${verifiedCount} bằng chứng.${capNote}`,
+    }
+
+  // Backend chưa trả `scope`: đếm theo nhãn từng bằng chứng như trước.
   const mismatched = result.proofs.filter(item => item.verificationStatus === "MISMATCH")
   if (mismatched.length)
     return {
       tone: "error",
+      headline: "Phát hiện sai lệch",
       text: `Phát hiện ${mismatched.length} bằng chứng không khớp blockchain. Hãy báo quản trị viên trước khi kết luận.`,
     }
   const failed = result.proofs.filter(item => item.verificationStatus === "FAILED")
   if (failed.length)
     return {
       tone: "warning",
+      headline: "Chưa thể kiểm chứng hết",
       text: `Đã kiểm ${verifiedCount} bằng chứng, ${failed.length} bằng chứng chưa đọc được blockchain. Đây không phải dấu hiệu dữ liệu bị sửa.`,
     }
-  const extra = truncated ? " Số bằng chứng vượt giới hạn mỗi lượt, hãy tra cứu từ bản ghi hẹp hơn để kiểm hết." : ""
   return {
     tone: verifiedCount ? "success" : "info",
+    headline: verifiedCount ? "Các bằng chứng đã kiểm đều khớp" : "Chưa có gì để kiểm chứng",
     text: verifiedCount
-      ? `Đã kiểm ${verifiedCount} bằng chứng, tất cả đều khớp blockchain.${extra}`
+      ? `Đã kiểm ${verifiedCount} bằng chứng, tất cả đều khớp blockchain.${capNote}`
       : "Chưa có bằng chứng nào đã niêm phong để kiểm chứng.",
   }
 }
@@ -269,7 +335,11 @@ export function traceResult(value) {
     impact: impactOf(value.impact),
     truncated: array(value.truncated).map(row => ({ layer: text(row.layer) || "", total: count(row.total) })),
     verification: value.verification
-      ? { verifiedCount: count(value.verification.verifiedCount), truncated: value.verification.truncated === true }
+      ? {
+          verifiedCount: count(value.verification.verifiedCount),
+          truncated: value.verification.truncated === true,
+          scope: value.verification.scope || null,
+        }
       : null,
   }
   result.truncationNote = truncationNote(result.truncated)
