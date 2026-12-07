@@ -1,4 +1,4 @@
-// Logic thuần của trang "Khung giờ vận hành": dựng form từ GET /school-time-windows/me,
+// Logic thuần của trang "Lịch nhắc việc": dựng form từ GET /school-time-windows/me,
 // kiểm tra trùng quy tắc backend và dựng body cho PUT. Không import React/MUI để test bằng node --test.
 import {
   BATCH_PROCESSES,

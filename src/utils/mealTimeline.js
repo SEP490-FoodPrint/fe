@@ -76,12 +76,12 @@ export function timelineViolations(meals, { dr1, dr2 }) {
     if (dr1 && cookPoint < dr1) {
       violations.push({ process: BATCH_PROCESSES.dr1, meal, cookPoint, receiptTime: dr1 })
     }
-    if (dr2 && meal.isRequired && cookPoint >= dr2) hasSecondBatchMeal = true
+    if (dr2 && cookPoint >= dr2) hasSecondBatchMeal = true
   }
   if (dr2 && !hasSecondBatchMeal) {
     violations.push({
       process: BATCH_PROCESSES.dr2,
-      message: `Cần ít nhất một bữa bắt buộc đang hoạt động có giờ bắt đầu từ ${dr2} (giờ nhận hàng đợt 2) trở đi.`,
+      message: `Cần ít nhất một bữa đang hoạt động có giờ bắt đầu từ ${dr2} (giờ nhận hàng đợt 2) trở đi.`,
     })
   }
   return violations

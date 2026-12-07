@@ -57,7 +57,7 @@ export default function BatchCard({ batch, sr, dr, configured }) {
           variant="outlined"
           className={styles.linkBtn}
         >
-          Sửa ở Khung giờ vận hành
+          Sửa ở Lịch nhắc việc
         </Button>
       </div>
     </Paper>
