@@ -6,6 +6,10 @@ import {
 import {
   SEARCH_TYPES, formatDay, impactRows, isCodeSearch, mealLabel, traceCandidates, traceResult,
 } from "../src/services/BlockchainProofService/traceAdapter.js"
+import { lookupVerdict } from "../src/services/BlockchainProofService/lookupAdapter.js"
+import {
+  RECORD_STATES, chainScopeNote, recordStateCode, storedHashNote, supersededNote,
+} from "../src/services/BlockchainProofService/verification.js"
 import { apiLookupProof, apiTrace, apiTraceSearch } from "../src/services/BlockchainProofService/urls.js"
 
 const hash = char => `0x${char.repeat(64)}`
@@ -259,4 +263,150 @@ void test("ô tìm kiếm có đủ bốn loại mã, chỉ mã giao dịch khô
   assert.equal(isCodeSearch("hash"), false)
   assert.equal(isCodeSearch("lot"), true)
   assert.equal(isCodeSearch("menu"), false)
+})
+
+/** `verification.scope` của backend: một kết luận cho cả phạm vi (be/specs/reverse-trace-chain-verification). */
+const scope = (extra = {}) => ({
+  chainResult: "VERIFIED",
+  reason: "Toàn bộ chuỗi khớp với blockchain",
+  dataIntegrity: { match: 3, mismatch: 0, invalidProof: 0, unverifiable: 0, pending: 0, missingProof: 0 },
+  linkIntegrity: { ok: 2, broken: 0, notLinked: 0, unverifiable: 0 },
+  coverage: { proofs: 3, anchored: 3, pending: [], missing: [] },
+  corrections: [],
+  ...extra,
+})
+
+void test("kết luận cho cả phạm vi đứng trước danh sách từng bằng chứng", () => {
+  const ok = traceResult(traceResponse({ verification: { verifiedCount: 3, truncated: false, scope: scope() } }))
+  assert.equal(ok.verificationNote.tone, "success")
+  assert.equal(ok.verificationNote.headline, "Toàn bộ phạm vi khớp Blockchain")
+  assert.match(ok.verificationNote.text, /Đã kiểm 3 bằng chứng/)
+
+  // Một dòng MISMATCH lẫn giữa hàng chục dòng khớp là lý do phần tổng hợp tồn tại.
+  const broken = traceResult(traceResponse({
+    verification: {
+      verifiedCount: 3,
+      truncated: false,
+      scope: scope({
+        chainResult: "INTEGRITY_VIOLATION",
+        reason: "Dữ liệu một bản ghi khác bản đã neo",
+        dataIntegrity: { match: 2, mismatch: 1, invalidProof: 0, unverifiable: 0, pending: 0, missingProof: 0 },
+      }),
+    },
+  }))
+  assert.equal(broken.verificationNote.tone, "error")
+  assert.equal(broken.verificationNote.headline, "Phát hiện sai lệch")
+  assert.match(broken.verificationNote.text, /báo quản trị viên/)
+})
+
+void test("liên kết đứt mà dữ liệu từng chặng vẫn khớp được gọi đúng tên", () => {
+  // Hai chuyện khác nhau: dữ liệu bị sửa, và liên kết giữa hai chặng không còn
+  // khớp. Người đọc cần biết đi tìm ở đâu.
+  const note = chainScopeNote(scope({
+    chainResult: "INTEGRITY_VIOLATION",
+    reason: "Một liên kết giữa các chặng không khớp",
+    linkIntegrity: { ok: 1, broken: 1, notLinked: 0, unverifiable: 0 },
+  }))
+  assert.equal(note.label, "Phát hiện sai lệch liên kết giữa các chặng")
+  assert.equal(chainScopeNote(null), null)
+  assert.equal(chainScopeNote({ chainResult: "LẠ" }), null)
+})
+
+void test("lượt bị cắt thì kết luận chỉ tính phần đã kiểm", () => {
+  const capped = traceResult(traceResponse({ verification: { verifiedCount: 60, truncated: true, scope: scope() } }))
+  assert.match(capped.verificationNote.text, /chỉ tính phần đã kiểm/)
+})
+
+void test("bằng chứng mang bảy trạng thái của backend, không còn bốn", () => {
+  const withResult = result => {
+    const payload = traceResponse()
+    payload.proofs[0].verification = {
+      dataResult: result, reason: "lý do", recomputedHash: hash("1"), onChainHash: hash("2"),
+      storedHashDiverged: false, transactionCheck: "CONFIRMED", changedFields: ["quantity"], live: true,
+    }
+    return traceResult(payload).proofs[0]
+  }
+
+  // "Bằng chứng không hợp lệ" và "dữ liệu bị sửa" là hai việc khác nhau; cột
+  // verificationStatus bốn giá trị gộp cả hai thành MISMATCH.
+  assert.equal(recordStateCode(withResult("INVALID_PROOF"), true), "INVALID_PROOF")
+  assert.equal(recordStateCode(withResult("MISMATCH"), true), "MISMATCH")
+  assert.equal(recordStateCode(withResult("MATCH"), true), "VERIFIED")
+  assert.equal(recordStateCode(withResult("MISSING_PROOF"), true), "MISSING")
+  assert.equal(RECORD_STATES[recordStateCode(withResult("INVALID_PROOF"), true)].tone, "error")
+
+  const proof = withResult("MISMATCH")
+  assert.deepEqual(proof.verification.changedFields, ["quantity"])
+  // Ba mã băm cạnh nhau: bản đã lưu, bản dựng lại, bản trên hợp đồng.
+  assert.equal(proof.dataHash, hash("a"))
+  assert.equal(proof.verification.recomputedHash, hash("1"))
+  assert.equal(proof.verification.onChainHash, hash("2"))
+
+  // Chưa bấm kiểm chứng thì kết quả lưu sẵn trong DB không được đọc là đã xác thực.
+  assert.equal(recordStateCode(withResult("MATCH"), false), "UNCHECKED")
+})
+
+void test("bản sao mã băm trong hệ thống bị sửa không hạ trạng thái nhưng phải nói ra", () => {
+  const payload = traceResponse()
+  payload.proofs[0].verification = {
+    dataResult: "MATCH", reason: "khớp", recomputedHash: hash("1"), onChainHash: hash("1"),
+    storedHashDiverged: true, transactionCheck: "CONFIRMED", changedFields: [], live: true,
+  }
+  const proof = traceResult(payload).proofs[0]
+  assert.equal(recordStateCode(proof, true), "VERIFIED")
+  assert.match(storedHashNote(proof, true), /bản sao mã băm lưu trong hệ thống đã bị sửa/)
+  // Chưa kiểm chứng thì không có gì để nói.
+  assert.equal(storedHashNote(proof, false), null)
+})
+
+void test("liên kết đọc kết quả chín giá trị, kèm phiên bản nguồn đã pin", () => {
+  const payload = traceResponse()
+  payload.proofs[0].links = [
+    {
+      field: "declarationHash", status: "MATCH", sourceState: "CONFIRMED", result: "WRONG_SOURCE",
+      reason: "trỏ sai", sourceVersion: 2, includedHash: hash("1"), sourceOnChainHash: hash("2"),
+      supersededBy: null, live: true,
+    },
+    {
+      field: "cookingCompletedHash", status: "MATCH", sourceState: "CONFIRMED", result: "MATCH",
+      sourceVersion: 1, supersededBy: { proofId: "p9", version: 3 }, live: true,
+    },
+  ]
+  const links = traceResult(payload).proofs[0].links
+  assert.equal(links[0].result, "WRONG_SOURCE")
+  assert.equal(links[0].label, "Khai báo giao hàng của nhà cung cấp")
+  assert.match(links[0].note, /bằng chứng của một bản ghi khác/)
+  assert.equal(links[0].sourceVersion, 2)
+  // Nguồn đã được điều chỉnh: liên kết vẫn hợp lệ, pin một phiên bản cũ là đúng.
+  assert.equal(links[1].result, "MATCH")
+  assert.match(links[1].supersededNote, /phiên bản 3 mới hơn phiên bản 1/)
+  assert.equal(supersededNote({ supersededBy: null }), null)
+
+  // Lượt không kiểm chứng: `status` ba giá trị vẫn đọc được, không vỡ.
+  const legacy = traceResult(traceResponse()).proofs[0].links[0]
+  assert.equal(legacy.result, "MATCH")
+  assert.equal(legacy.live, false)
+})
+
+void test("tra cứu một mã kết luận theo lần đọc hợp đồng, không theo ba phép so bản sao", () => {
+  // `verdict` MATCH chỉ nói các bản sao bên trong hệ thống trùng nhau — sửa dữ
+  // liệu cùng với bản sao mã băm của nó thì cả ba phép kiểm vẫn "Khớp".
+  const payload = response({
+    verification: {
+      dataResult: "MISMATCH", reason: "Dữ liệu hiện tại khác bản đã neo", recomputedHash: hash("1"),
+      onChainHash: hash("2"), storedHashDiverged: false, transactionCheck: "CONFIRMED",
+      changedFields: ["quantity"], live: true,
+    },
+  })
+  const result = lookupResult(payload)
+  assert.equal(result.verdict, "MATCH")
+  const verdict = lookupVerdict(result)
+  assert.equal(verdict.tone, "error")
+  assert.equal(verdict.dataResult, "MISMATCH")
+  assert.equal(result.verification.onChainHash, hash("2"))
+
+  // Backend chưa trả `verification`: quay về kết luận cũ, không vỡ.
+  const old = lookupVerdict(lookupResult(response()))
+  assert.equal(old.tone, "success")
+  assert.equal(old.dataResult, null)
 })

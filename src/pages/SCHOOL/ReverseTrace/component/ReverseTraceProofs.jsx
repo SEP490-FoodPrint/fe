@@ -2,22 +2,20 @@ import React, { useState } from "react"
 import PropTypes from "prop-types"
 import { ChevronDown } from "lucide-react"
 import { formatDay } from "src/services/BlockchainProofService/traceAdapter"
+import {
+  LINK_STATUS_LABELS,
+  RECORD_STATES,
+  recordStateCode,
+  storedHashNote,
+} from "src/services/BlockchainProofService/verification"
 import HashLine from "./HashLine"
 import styles from "./ReverseTraceProofs.module.scss"
 
-/** Only states the board can act on; a stored result it has not re-checked reads "chưa kiểm". */
-const VERIFICATION = {
-  VERIFIED: { tone: "success", label: "Khớp blockchain" },
-  MISMATCH: { tone: "error", label: "Không khớp blockchain" },
-  FAILED: { tone: "warning", label: "Chưa đọc được blockchain" },
-  NOT_VERIFIED: { tone: "neutral", label: "Chưa kiểm chứng" },
-}
-
-const LINK_STATUS = {
-  MATCH: { tone: "success", label: "Khớp bước trước" },
-  MISMATCH: { tone: "error", label: "Lệch với bước trước" },
-  MISSING: { tone: "warning", label: "Thiếu liên kết bước trước" },
-  NOT_LINKED: { tone: "neutral", label: "Chưa liên kết" },
+/** Câu giải thích cho giao dịch neo; chỉ hiện khi có gì đó không đúng. */
+const TRANSACTION_NOTES = {
+  WRONG_CONTRACT: "Giao dịch được dẫn ra lại gọi vào một hợp đồng khác",
+  WRONG_RECORD: "Giao dịch được dẫn ra ghi một bản ghi khác",
+  MISSING: "Không đọc được giao dịch neo trên blockchain",
 }
 
 function Pill({ tone, children }) {
@@ -26,11 +24,31 @@ function Pill({ tone, children }) {
 
 Pill.propTypes = { tone: PropTypes.string.isRequired, children: PropTypes.node.isRequired }
 
+function LinkRow({ link }) {
+  const state = LINK_STATUS_LABELS[link.result] || LINK_STATUS_LABELS.NOT_LINKED
+  return (
+    <li className={styles.link}>
+      <div className={styles.linkHead}>
+        <span className={styles.linkLabel}>{link.label || link.field}</span>
+        <Pill tone={state.tone}>{state.label}</Pill>
+      </div>
+      {link.sourceVersion !== null && <span className={styles.linkMeta}>Nguồn phiên bản {link.sourceVersion}</span>}
+      {link.note && <p className={styles.linkNote}>{link.note}</p>}
+      {link.supersededNote && <p className={styles.linkNote}>{link.supersededNote}</p>}
+    </li>
+  )
+}
+
+LinkRow.propTypes = { link: PropTypes.object.isRequired }
+
 function ProofRow({ proof, checked }) {
   const [open, setOpen] = useState(false)
   // A stored verification result the board has not re-checked in this view is not
   // presented as proof of anything: it reads "chưa kiểm chứng" until it re-checks.
-  const state = checked ? VERIFICATION[proof.verificationStatus] || VERIFICATION.NOT_VERIFIED : VERIFICATION.NOT_VERIFIED
+  const state = RECORD_STATES[recordStateCode(proof, checked)] || RECORD_STATES.UNCHECKED
+  const live = checked ? proof.verification : null
+  const hashNote = storedHashNote(proof, checked)
+  const transactionNote = live ? TRANSACTION_NOTES[live.transactionCheck] : null
 
   return (
     <li className={styles.row}>
@@ -50,9 +68,16 @@ function ProofRow({ proof, checked }) {
         </button>
       </div>
 
+      {hashNote && <p className={styles.warning}>{hashNote}</p>}
+
       {open && (
         <div className={styles.detail}>
-          <HashLine label="Mã băm dữ liệu" value={proof.dataHash} />
+          {/* Ba mã băm cạnh nhau. Chỉ hiện bản dựng lại và bản trên hợp đồng khi
+              lượt này thật sự đọc blockchain — nếu không thì chỉ còn bản sao lưu
+              trong hệ thống, và bản sao đó không chứng minh được điều gì. */}
+          <HashLine label="Mã băm đã lưu trong hệ thống" value={proof.dataHash} />
+          {live && <HashLine label="Mã băm dựng lại từ dữ liệu hiện tại" value={live.recomputedHash} />}
+          {live && <HashLine label="Mã băm trên blockchain" value={live.onChainHash} />}
           <HashLine label="Mã giao dịch" value={proof.transactionHash} href={proof.explorerUrl} />
           <dl className={styles.facts}>
             {proof.networkName && (
@@ -74,19 +99,19 @@ function ProofRow({ proof, checked }) {
               </div>
             )}
           </dl>
-          {checked && proof.verificationResult && state.tone !== "success" && (
-            <p className={styles.reason}>{proof.verificationResult}</p>
+          {transactionNote && <p className={styles.reason}>{transactionNote}</p>}
+          {state.tone !== "success" && (
+            <p className={styles.reason}>{live?.reason || (checked ? proof.verificationResult : null)}</p>
+          )}
+          {/* Trường nào đã đổi so với bản đã neo: trả lời "sai lệch ở đâu". */}
+          {live?.changedFields.length > 0 && (
+            <p className={styles.reason}>Trường đã thay đổi: {live.changedFields.join(", ")}</p>
           )}
           {proof.links.length > 0 && (
             <ul className={styles.links}>
-              {proof.links.map(link => {
-                const status = LINK_STATUS[link.status] || LINK_STATUS.NOT_LINKED
-                return (
-                  <li key={`${link.field}:${link.status}`}>
-                    <Pill tone={status.tone}>{status.label}</Pill>
-                  </li>
-                )
-              })}
+              {proof.links.map(link => (
+                <LinkRow key={`${link.field}:${link.result}`} link={link} />
+              ))}
             </ul>
           )}
         </div>
