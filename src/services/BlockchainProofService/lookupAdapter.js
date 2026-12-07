@@ -59,12 +59,15 @@ export const STATUS_LABELS = {
 }
 
 /**
- * Ba phép kiểm dưới đây chỉ so các bản sao bên trong hệ thống với nhau, nên
- * không phép nào phát hiện được dữ liệu bị sửa sau khi neo. Nói ra để người đọc
- * không coi ba dấu "Khớp" là bằng chứng — kết luận nằm ở `verification`.
+ * Hai trong ba phép kiểm **có** đọc blockchain (`chain`, `transaction`), nên
+ * câu cũ — "chỉ đối chiếu các bản ghi bên trong hệ thống" — là sai và đã sửa.
+ *
+ * Điều không phép nào trong ba làm được là băm lại dữ liệu nghiệp vụ đang sống:
+ * cả ba chỉ đối chiếu những thứ đã niêm phong với nhau. Nói ra để người đọc
+ * không coi ba dấu "Khớp" là kết luận — kết luận nằm ở `verification`.
  */
 export const CHECKS_NOTE =
-  "Ba phép kiểm này đối chiếu các bản ghi bên trong hệ thống với nhau. Kết luận với blockchain nằm ở phần trên."
+  "Ba phép kiểm này đối chiếu bản đã niêm phong với mã băm và giao dịch của nó. Không phép nào băm lại dữ liệu hiện tại, nên kết luận nằm ở phần trên."
 
 const text = value => (typeof value === "string" && value ? value : null)
 const array = value => (Array.isArray(value) ? value : [])
