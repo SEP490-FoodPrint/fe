@@ -74,6 +74,13 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
             {readableResult(proof.verificationResult)}
           </p>
         )}
+        {/* Dữ liệu vẫn khớp blockchain, nên không hạ nhãn; nhưng bản sao mã băm
+            trong hệ thống bị sửa là việc phải nói ra. */}
+        {proof.storedHashNote && (
+          <p className={`${styles.resultText} ${styles.text_warning}`}>
+            {proof.storedHashNote}
+          </p>
+        )}
 
         {/* Thông tin bằng chứng */}
         <div className={styles.sectionTitle}>Bằng chứng</div>
@@ -133,6 +140,7 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
             <ul className={styles.linksList}>
               {proof.links.map((link) => {
                 const st =
+                  LINK_STATUS_LABELS[link.result] ||
                   LINK_STATUS_LABELS[link.status] ||
                   LINK_STATUS_LABELS.NOT_LINKED;
                 return (
@@ -142,6 +150,11 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
                       <span className={styles.linkLabel}>{link.label}</span>
                       {link.sourceNote && (
                         <span className={styles.linkNote}>{link.sourceNote}</span>
+                      )}
+                      {link.supersededNote && (
+                        <span className={styles.linkNote}>
+                          {link.supersededNote}
+                        </span>
                       )}
                     </div>
                     <span
@@ -183,6 +196,7 @@ TraceabilityProofDialog.propTypes = {
     version: PropTypes.number,
     blockchainStatus: PropTypes.string,
     verificationResult: PropTypes.string,
+    storedHashNote: PropTypes.string,
     verifiedAt: PropTypes.string,
     links: PropTypes.array,
   }),

@@ -78,6 +78,7 @@ const TX_STATUS_LABELS = {
  */
 export const RECORD_STATES = {
   MISMATCH: { tone: "error", label: "Dữ liệu không khớp Blockchain" },
+  INVALID_PROOF: { tone: "error", label: "Bằng chứng Blockchain không hợp lệ" },
   MISSING: { tone: "warning", label: "Thiếu bằng chứng Blockchain" },
   UNVERIFIABLE: { tone: "warning", label: "Chưa thể kiểm chứng" },
   PENDING: { tone: "info", label: "Đang ghi nhận bằng chứng" },
@@ -87,6 +88,7 @@ export const RECORD_STATES = {
 
 const RECORD_SEVERITY = [
   "MISMATCH",
+  "INVALID_PROOF",
   "MISSING",
   "UNVERIFIABLE",
   "PENDING",
@@ -94,16 +96,46 @@ const RECORD_SEVERITY = [
   "VERIFIED",
 ];
 
+/**
+ * Bảy giá trị `verification.dataResult` của backend ánh xạ sang nhãn trên giao
+ * diện. Cột `verificationStatus` chỉ có bốn giá trị nên không phân biệt được
+ * "bằng chứng không hợp lệ" với "dữ liệu bị sửa" — hai việc khác nhau với người
+ * đọc: một cái là bằng chứng không dùng được, một cái là dữ liệu đã đổi.
+ */
+const DATA_RESULT_STATES = {
+  MATCH: "VERIFIED",
+  MISMATCH: "MISMATCH",
+  INVALID_PROOF: "INVALID_PROOF",
+  UNVERIFIABLE: "UNVERIFIABLE",
+  PENDING: "PENDING",
+  MISSING_PROOF: "MISSING",
+  NOT_ANCHORED: "PENDING",
+};
+
 /** Mã trạng thái của một nút bằng chứng; chỉ tin kết quả kiểm khi `checked`. */
 export function recordStateCode(node, checked) {
   if (node.transactionStatus === "PREPARED" || node.transactionStatus === "SUBMITTED")
     return "PENDING";
   if (node.transactionStatus === "FAILED") return "MISSING";
   if (!checked) return "UNCHECKED";
+  // `verification` là trường nên đọc; `verificationStatus` là cột bốn giá trị và
+  // chỉ dùng khi backend chưa trả `verification`.
+  const fromCore = DATA_RESULT_STATES[node.verification?.dataResult];
+  if (fromCore) return fromCore;
   if (node.verificationStatus === "VERIFIED") return "VERIFIED";
   if (node.verificationStatus === "MISMATCH") return "MISMATCH";
   if (node.verificationStatus === "FAILED") return "UNVERIFIABLE";
   return "UNCHECKED";
+}
+
+/**
+ * Dữ liệu còn nguyên nhưng bản sao hash lưu trong hệ thống đã bị sửa. Không hạ
+ * trạng thái bản ghi — dữ liệu vẫn khớp blockchain — nhưng phải nói ra, vì đó là
+ * dấu hiệu có người sửa cơ sở dữ liệu.
+ */
+export function storedHashNote(node, checked) {
+  if (!checked || !node.verification?.storedHashDiverged) return null;
+  return "Dữ liệu khớp blockchain, nhưng bản sao mã băm lưu trong hệ thống đã bị sửa";
 }
 
 /** Huy hiệu chặng: trạng thái nặng nhất trong các bản ghi, không còn "có một cái tốt là tốt". */
@@ -131,6 +163,22 @@ export const LINK_STATUS_LABELS = {
   MATCH: { tone: "success", label: "Khớp" },
   MISMATCH: { tone: "error", label: "Không khớp" },
   NOT_LINKED: { tone: "neutral", label: "Chưa liên kết" },
+  WRONG_SOURCE: { tone: "error", label: "Trỏ sai nguồn" },
+  MISSING_LINK: { tone: "error", label: "Thiếu trong bằng chứng" },
+  EXTRA_LINK: { tone: "error", label: "Dư trong bằng chứng" },
+  SOURCE_MISSING: { tone: "warning", label: "Không còn nguồn" },
+  SOURCE_PENDING: { tone: "info", label: "Nguồn đang ghi nhận" },
+  UNVERIFIABLE: { tone: "warning", label: "Chưa kiểm được" },
+};
+
+/** Câu giải thích cho các kết quả liên kết mà nhãn ngắn chưa nói đủ. */
+export const LINK_RESULT_NOTES = {
+  WRONG_SOURCE: "Tham chiếu trỏ tới bằng chứng của một bản ghi khác",
+  MISSING_LINK:
+    "Có trong dữ liệu hiện tại nhưng không có trong bằng chứng đã niêm phong",
+  EXTRA_LINK:
+    "Có trong bằng chứng đã niêm phong nhưng không còn trong dữ liệu hiện tại",
+  UNVERIFIABLE: "Chưa đối chiếu được liên kết này với blockchain",
 };
 
 export const LINK_SOURCE_NOTES = {
@@ -143,13 +191,24 @@ export const LINK_SOURCE_NOTES = {
 
 function toLinks(node) {
   if (!Array.isArray(node.links)) return [];
-  const links = node.links.map((link) => ({
-    field: link.field,
-    label: linkLabel(link.field, node.kind),
-    status: link.status,
-    sourceState: link.sourceState || null,
-    sourceNote: LINK_SOURCE_NOTES[link.sourceState] || null,
-  }));
+  const links = node.links.map((link) => {
+    // `result` là kết quả nên đọc; `status` chỉ có ba giá trị và là trường cũ.
+    const result = LINK_STATUS_LABELS[link.result] ? link.result : link.status;
+    return {
+      field: link.field,
+      label: linkLabel(link.field, node.kind),
+      status: link.status,
+      result,
+      sourceState: link.sourceState || null,
+      sourceNote:
+        LINK_RESULT_NOTES[result] || LINK_SOURCE_NOTES[link.sourceState] || null,
+      // Nguồn đã có phiên bản mới hơn phiên bản được niêm phong. Liên kết vẫn
+      // hợp lệ: niêm phong một phiên bản cũ là đúng.
+      supersededNote: link.supersededBy
+        ? `Nguồn đã được điều chỉnh, nay là phiên bản ${link.supersededBy.version}`
+        : null,
+    };
+  });
   // Nhiều lô cùng trỏ về biên bản kiểm nhận: đánh số để phân biệt, không lộ id nội bộ.
   const counts = new Map();
   links.forEach((l) => counts.set(l.label, (counts.get(l.label) || 0) + 1));
@@ -185,6 +244,8 @@ function toRecord(node, label, checked) {
     verificationStatus: checked ? node.verificationStatus || null : null,
     verificationResult: checked ? node.verificationResult || null : null,
     verifiedAt: checked ? node.verifiedAt || null : null,
+    dataResult: checked ? node.verification?.dataResult || null : null,
+    storedHashNote: storedHashNote(node, checked),
     links: toLinks(node),
   };
 }
@@ -508,6 +569,10 @@ export function buildVerificationSummary(traceData, { checked = false } = {}) {
   const nodes = Array.isArray(traceData?.blockchainProof?.nodes)
     ? traceData.blockchainProof.nodes
     : [];
+  // Backend tổng hợp bốn chiều và một `chainResult` (specs/blockchain-verification).
+  // Dùng kết quả đó thay vì tự suy ra từ các con số đếm được, để giao diện và API
+  // không nói khác nhau. Khi backend chưa trả, quay về cách đếm cũ.
+  const chain = traceData?.blockchainProof?.verification || null;
 
   const counts = {
     verified: 0,
@@ -521,7 +586,10 @@ export function buildVerificationSummary(traceData, { checked = false } = {}) {
   nodes.forEach((node) => {
     const code = recordStateCode(node, checked);
     if (code === "VERIFIED") counts.verified += 1;
-    else if (code === "MISMATCH") counts.mismatched += 1;
+    // "Bằng chứng không hợp lệ" và "dữ liệu không khớp" là hai nhãn khác nhau trên
+    // giao diện, nhưng với người đọc tổng quan thì cùng là một sai lệch.
+    else if (code === "MISMATCH" || code === "INVALID_PROOF")
+      counts.mismatched += 1;
     else if (code === "UNVERIFIABLE") counts.unverifiable += 1;
     else if (code === "PENDING") counts.pending += 1;
     else if (code === "MISSING") counts.missing += 1;
@@ -532,75 +600,93 @@ export function buildVerificationSummary(traceData, { checked = false } = {}) {
     }
   });
 
-  if (error) {
-    return {
-      checked,
-      tone: "warning",
-      headline: "Chưa thể kiểm chứng với blockchain",
-      detail: error,
-      counts,
-      total: nodes.length,
-      verifiedAtText: "",
-    };
-  }
-  if (nodes.length === 0) {
-    return {
-      checked,
-      tone: "neutral",
-      headline: "Chưa có bằng chứng blockchain cho bữa này",
-      detail: null,
-      counts,
-      total: 0,
-      verifiedAtText: "",
-    };
-  }
-  if (!checked) {
-    return {
-      checked,
-      tone: "neutral",
-      headline: "Chưa kiểm chứng với blockchain",
-      detail:
-        "Bấm Kiểm chứng để đối chiếu dữ liệu đang hiển thị với bằng chứng đã ghi trên blockchain.",
-      counts,
-      total: nodes.length,
-      verifiedAtText: "",
-    };
-  }
-  if (counts.mismatched > 0) {
-    return {
-      checked,
-      tone: "error",
-      headline: "Phát hiện sai lệch dữ liệu",
-      detail:
-        "Dữ liệu hiện tại không khớp với bằng chứng đã ghi trên blockchain. Xem chi tiết ở từng chặng bên dưới.",
-      counts,
-      total: nodes.length,
-      verifiedAtText: formatStepTime(lastVerifiedAt),
-    };
-  }
-  if (counts.verified === 0 && counts.unverifiable > 0) {
-    return {
-      checked,
-      tone: "warning",
-      headline: "Chưa thể kiểm chứng",
-      detail: "Không đối chiếu được với blockchain. Vui lòng thử lại sau.",
-      counts,
-      total: nodes.length,
-      verifiedAtText: formatStepTime(lastVerifiedAt),
-    };
-  }
-  const leftovers = [];
-  if (counts.pending > 0) leftovers.push(`${counts.pending} đang ghi nhận`);
-  if (counts.missing > 0) leftovers.push(`${counts.missing} thiếu bằng chứng`);
-  if (counts.unverifiable > 0)
-    leftovers.push(`${counts.unverifiable} chưa kiểm được`);
-  return {
+  const summaryOf = (tone, headline, detail, withTime = true) => ({
     checked,
-    tone: "success",
-    headline: "Các bằng chứng đã kiểm đều khớp",
-    detail: leftovers.length > 0 ? `Còn ${leftovers.join(" · ")}.` : null,
+    tone,
+    headline,
+    detail,
     counts,
     total: nodes.length,
-    verifiedAtText: formatStepTime(lastVerifiedAt),
+    chainResult: chain?.chainResult || null,
+    coverage: chain?.coverage || null,
+    corrections: chain?.corrections?.length || 0,
+    verifiedAtText: withTime ? formatStepTime(lastVerifiedAt) : "",
+  });
+
+  if (error)
+    return summaryOf(
+      "warning",
+      "Chưa thể kiểm chứng với blockchain",
+      error,
+      false,
+    );
+  if (nodes.length === 0)
+    return summaryOf(
+      "neutral",
+      "Chưa có bằng chứng blockchain cho bữa này",
+      null,
+      false,
+    );
+  if (!checked)
+    return summaryOf(
+      "neutral",
+      "Chưa kiểm chứng với blockchain",
+      "Bấm Kiểm chứng để đối chiếu dữ liệu đang hiển thị với bằng chứng đã ghi trên blockchain.",
+      false,
+    );
+
+  const leftovers = () => {
+    const parts = [];
+    if (counts.pending > 0) parts.push(`${counts.pending} đang ghi nhận`);
+    if (counts.missing > 0) parts.push(`${counts.missing} thiếu bằng chứng`);
+    if (counts.unverifiable > 0)
+      parts.push(`${counts.unverifiable} chưa kiểm được`);
+    return parts.length > 0 ? `Còn ${parts.join(" · ")}.` : null;
   };
+
+  if (chain?.chainResult) {
+    if (chain.chainResult === "INTEGRITY_VIOLATION")
+      return summaryOf(
+        "error",
+        // Một liên kết đứt mà dữ liệu từng chặng vẫn khớp là một câu chuyện khác
+        // với dữ liệu bị sửa; nói đúng cái nào để người đọc biết đi tìm ở đâu.
+        chain.linkIntegrity?.broken > 0 && counts.mismatched === 0
+          ? "Phát hiện sai lệch liên kết giữa các chặng"
+          : "Phát hiện sai lệch dữ liệu",
+        `${chain.reason}. Xem chi tiết ở từng chặng bên dưới.`,
+      );
+    if (chain.chainResult === "UNVERIFIABLE")
+      return summaryOf("warning", "Chưa thể kiểm chứng", chain.reason);
+    if (chain.chainResult === "PARTIALLY_VERIFIED")
+      return summaryOf(
+        "success",
+        "Các bằng chứng đã kiểm đều khớp",
+        leftovers() || chain.reason,
+      );
+    return summaryOf(
+      "success",
+      "Toàn bộ chuỗi khớp Blockchain",
+      chain.corrections?.length
+        ? `Có ${chain.corrections.length} bản ghi đã được điều chỉnh; điều chỉnh không làm chuỗi mất hiệu lực.`
+        : null,
+    );
+  }
+
+  if (counts.mismatched > 0)
+    return summaryOf(
+      "error",
+      "Phát hiện sai lệch dữ liệu",
+      "Dữ liệu hiện tại không khớp với bằng chứng đã ghi trên blockchain. Xem chi tiết ở từng chặng bên dưới.",
+    );
+  if (counts.verified === 0 && counts.unverifiable > 0)
+    return summaryOf(
+      "warning",
+      "Chưa thể kiểm chứng",
+      "Không đối chiếu được với blockchain. Vui lòng thử lại sau.",
+    );
+  return summaryOf(
+    "success",
+    "Các bằng chứng đã kiểm đều khớp",
+    leftovers(),
+  );
 }
