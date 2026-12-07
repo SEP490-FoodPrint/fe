@@ -51,7 +51,7 @@ function MealServingTimes() {
   const [error, setError] = useState("")
   const meals = useSchoolMeals()
 
-  // Cách nhập hàng Đợt 1 (màn "Nhập hàng Đợt 1"): đổi ý nghĩa hai mốc Đợt 1.
+  // Cách nhập hàng Đợt 1 (màn "Cách nhập hàng đồ tươi"): đổi ý nghĩa hai mốc Đợt 1.
   const [batch1Mode, setBatch1Mode] = useState("WEEKLY_AUTO")
 
   useEffect(() => {
@@ -225,10 +225,10 @@ function MealServingTimes() {
             status={sectionStatus(SECTION_PROCESSES.supply, form, saved)}
             note={
               <>
-                Nhắc nhận đơn hàng được gửi cho nhà cung cấp có đơn giao đúng đợt trong ngày. Trường đang nhập hàng Đợt 1{" "}
-                <strong>{weeklyBatch1 ? "tự động theo tuần" : "xác nhận từng ngày"}</strong>.{" "}
+                Nhắc nhận đơn hàng được gửi cho nhà cung cấp có đơn giao đúng đợt trong ngày. Trường đang đặt Đợt 1{" "}
+                <strong>{weeklyBatch1 ? "theo tuần" : "theo ngày"}</strong>.{" "}
                 <Link component={RouterLink} to={ROUTER.SCHOOL_BATCH1_ORDER_MODE}>
-                  Đổi cách nhập hàng Đợt 1
+                  Đổi cách đặt Đợt 1
                 </Link>
               </>
             }

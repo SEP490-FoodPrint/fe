@@ -43,7 +43,7 @@ const fromResponse = data => ({
 })
 
 /**
- * BGH chọn cách nhập hàng Đợt 1 đồ tươi (tự động theo tuần hoặc xác nhận từng ngày) và bật/tắt
+ * BGH chọn cách đặt Đợt 1 đồ tươi (đặt theo tuần hoặc đặt theo ngày) và bật/tắt
  * "Nhập tự động" (specs/batch1-auto-send). Trường có bữa sáng bị khóa lựa chọn theo tuần.
  */
 function Batch1OrderMode() {
@@ -111,7 +111,7 @@ function Batch1OrderMode() {
 
   return (
     <div className="cooking-mode-page">
-      <PageTitleBar icon={<Truck size={20} />} title="Nhập hàng Đợt 1" />
+      <PageTitleBar icon={<Truck size={20} />} title="Cách nhập hàng đồ tươi" />
 
       {loading && <Skeleton variant="rounded" height={300} />}
       {!loading && error && (
@@ -149,7 +149,7 @@ function Batch1OrderMode() {
           )}
 
           <fieldset className={optionStyles.options} disabled={saving}>
-            <legend className={optionStyles.srOnly}>Chọn cách nhập hàng Đợt 1</legend>
+            <legend className={optionStyles.srOnly}>Chọn cách đặt Đợt 1</legend>
             {BATCH1_ORDER_MODES.map(({ value: option, label, description }) => {
               const Icon = ICONS[option]
               const locked = weeklyLocked && option === "WEEKLY_AUTO"
@@ -224,7 +224,7 @@ function Batch1OrderMode() {
               <DialogContentText component="div">
                 {modeChanged && (
                   <p>
-                    Đổi cách nhập Đợt 1 từ <strong>{batch1OrderModeLabel(saved.mode)}</strong>{" "}
+                    Đổi cách đặt Đợt 1 từ <strong>{batch1OrderModeLabel(saved.mode)}</strong>{" "}
                     sang <strong>{batch1OrderModeLabel(selected.mode)}</strong>. Các ngày đã
                     có đơn Đợt 1 hoặc thuộc yêu cầu tuần đã tạo không thay đổi.
                   </p>

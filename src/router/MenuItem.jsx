@@ -235,7 +235,7 @@ export const MenuItemSchool = () => [
       },
       {
         key: ROUTER.SCHOOL_BATCH1_ORDER_MODE,
-        label: "Nhập hàng Đợt 1",
+        label: "Cách nhập hàng đồ tươi",
         icon: <LocalShippingOutlinedIcon />,
         roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
       },
