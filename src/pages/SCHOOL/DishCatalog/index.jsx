@@ -6,6 +6,7 @@ import { buildDishPayload, mealLabel, mealTone, orderMealCodes } from "src/utils
 import InlineError from "src/components/InlineError"
 import { formatSmallQuantity, smallQuantity } from "src/utils/quantity"
 import React, { useState, useMemo, useCallback, useEffect } from "react"
+import { Alert, Snackbar } from "@mui/material"
 import {
   Pencil,
   Trash2,
@@ -17,6 +18,7 @@ import {
   Layers,
   Sparkles,
   Utensils,
+  Info,
 } from "lucide-react"
 import {
   loadDishCatalog,
@@ -31,6 +33,13 @@ import {
 } from "src/services/DishService"
 import IngredientPickerModal from "src/pages/SCHOOL/MenuPlanning/component/IngredientPickerModal"
 import DishCategoryModal from "./component/DishCategoryModal"
+import DishVersionHistory from "./component/DishVersionHistory"
+import {
+  isNewVersionEdit,
+  newVersionNotice,
+  replacementDishToOpen,
+  saveResultMessage,
+} from "./component/dishVersionRules"
 import GradeRecipeFields, {
   gradePortionPayload,
   validRecipeLines,
@@ -146,6 +155,7 @@ export default function DishCatalogPage() {
   const [recipeOptionsError, setRecipeOptionsError] = useState("")
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [saveToast, setSaveToast] = useState("")
   const [unclassifiedLines, setUnclassifiedLines] = useState([])
   const providedIngredients = useMemo(
     () =>
@@ -577,6 +587,7 @@ export default function DishCatalogPage() {
           activeMeals,
         }),
       )
+      const noticeMessage = saveResultMessage(response?.data)
       setEditingDish(response.data)
       const rows = await loadDishCatalog()
       setCatalog(rows)
@@ -587,8 +598,22 @@ export default function DishCatalogPage() {
         setCurrentPage(1)
       }
       closeModal()
+      // Vừa tạo phiên bản mới: món cũ đã rời danh mục, mở luôn chi tiết món mới.
+      const replacement = replacementDishToOpen(response?.data, rows)
+      if (replacement) {
+        setDetailGradeId("")
+        setViewingDish(replacement)
+      }
+      if (noticeMessage) setSaveToast(noticeMessage)
     } catch (error) {
       setCatalogError(error.message)
+      if (error?.response?.status === 409) {
+        try {
+          setCatalog(await loadDishCatalog())
+        } catch {
+          // Giữ nguyên thông báo lỗi 409 khi tải lại danh mục thất bại.
+        }
+      }
     } finally {
       setSaving(false)
     }
@@ -1410,6 +1435,13 @@ export default function DishCatalogPage() {
               </div>
             </div>
 
+            {isNewVersionEdit(editingDish) && (
+              <div className={styles.newVersionNotice} role="status">
+                <Info size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>{newVersionNotice}</span>
+              </div>
+            )}
+
             <div className={styles.modalFooter}>
               <div className={styles.modalFooterHint}>
                 {selectedIngredients.length === 0 ? (
@@ -1752,6 +1784,10 @@ export default function DishCatalogPage() {
                       </div>
                     )}
                   </div>
+
+                  {viewingDish?.hasVersions && (
+                    <DishVersionHistory dishId={viewingDish.id} />
+                  )}
                 </div>
 
                 {/* Footer chi tiết */}
@@ -1844,6 +1880,20 @@ export default function DishCatalogPage() {
           )
         }}
       />
+      <Snackbar
+        open={Boolean(saveToast)}
+        autoHideDuration={4000}
+        onClose={() => setSaveToast("")}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert
+          onClose={() => setSaveToast("")}
+          severity="success"
+          variant="filled"
+        >
+          {saveToast}
+        </Alert>
+      </Snackbar>
     </div>
   )
 }
