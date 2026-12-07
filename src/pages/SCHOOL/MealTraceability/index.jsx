@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react"
+import React, { useState, useEffect, useMemo, useRef } from "react"
 import { useSearchParams, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, Share2, Check, AlertCircle } from "lucide-react"
 import styles from "./index.module.scss"
@@ -8,7 +8,11 @@ import TraceabilityService from "src/services/TraceabilityService"
 
 import TraceabilityHero from "./component/TraceabilityHero"
 import TraceabilityBlockchainCard from "./component/TraceabilityBlockchainCard"
-import { buildBlockchainSteps } from "./component/traceabilityBlockchainAdapter"
+import TraceabilityVerificationSummary from "./component/TraceabilityVerificationSummary"
+import {
+  buildBlockchainSteps,
+  buildVerificationSummary,
+} from "./component/traceabilityBlockchainAdapter"
 
 /**
  * Truy xuất chung một bữa của cả khối (mọi lớp trong khối). `dishId` trên URL
@@ -28,6 +32,11 @@ export default function MealTraceability() {
   const [traceData, setTraceData] = useState(null)
   const [error, setError] = useState(null)
   const [toastMsg, setToastMsg] = useState("")
+  // Đã kiểm chứng trực tiếp với blockchain trong lượt xem này chưa (verify=true).
+  const [verified, setVerified] = useState(false)
+  const [verifying, setVerifying] = useState(false)
+  const [verifyCooldown, setVerifyCooldown] = useState(false)
+  const cooldownTimerRef = useRef(null)
   const { meals: schoolMeals } = useSchoolMeals()
 
   const showToast = msg => {
@@ -93,12 +102,51 @@ export default function MealTraceability() {
       }
     }
 
+    setVerified(false)
     fetchTraceability()
     return () => {
       mounted = false
       controller.abort()
     }
   }, [queryParams])
+
+  useEffect(
+    () => () => {
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current)
+    },
+    [],
+  )
+
+  /**
+   * Gọi lại chính API đang dùng với `verify=true`: BE đối chiếu từng bằng
+   * chứng với blockchain. Không gọi RPC từ trình duyệt, không cần ví. Nút bị
+   * khóa 30 giây sau khi có kết quả để tránh bấm dồn dập.
+   */
+  const handleVerify = async () => {
+    if (verifying || verifyCooldown) return
+    setVerifying(true)
+    try {
+      const data = await TraceabilityService.verifyGradeMealTraceability(
+        queryParams,
+      )
+      if (data && !data.isNotFound) {
+        setTraceData(data)
+        setVerified(true)
+      } else {
+        showToast("Chưa thể kiểm chứng. Vui lòng thử lại sau.")
+      }
+      setVerifyCooldown(true)
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current)
+      cooldownTimerRef.current = setTimeout(
+        () => setVerifyCooldown(false),
+        30000,
+      )
+    } catch {
+      showToast("Chưa thể kiểm chứng với blockchain. Vui lòng thử lại sau.")
+    } finally {
+      setVerifying(false)
+    }
+  }
 
   const dishes = useMemo(
     () => (Array.isArray(traceData?.dishes) ? traceData.dishes : []),
@@ -112,8 +160,16 @@ export default function MealTraceability() {
   )
 
   const blockchainSteps = useMemo(
-    () => buildBlockchainSteps(traceData, activeDish, schoolMeals),
-    [traceData, activeDish, schoolMeals],
+    () =>
+      buildBlockchainSteps(traceData, activeDish, schoolMeals, {
+        checked: verified,
+      }),
+    [traceData, activeDish, schoolMeals, verified],
+  )
+
+  const verificationSummary = useMemo(
+    () => buildVerificationSummary(traceData, { checked: verified }),
+    [traceData, verified],
   )
 
   const handleShare = () => {
@@ -210,7 +266,15 @@ export default function MealTraceability() {
           schoolMeals={schoolMeals}
         />
 
-        {/* 2. Hành trình blockchain 5 chặng (gộp NCC xuất hàng 2 đợt & nguồn gốc nguyên liệu) */}
+        {/* 2. Tổng quan xác thực toàn chuỗi + nút Kiểm chứng */}
+        <TraceabilityVerificationSummary
+          summary={verificationSummary}
+          verifying={verifying}
+          cooldown={verifyCooldown}
+          onVerify={handleVerify}
+        />
+
+        {/* 3. Hành trình blockchain 5 chặng (gộp NCC xuất hàng & nguồn gốc nguyên liệu) */}
         <TraceabilityBlockchainCard
           steps={blockchainSteps}
           onNotify={showToast}
