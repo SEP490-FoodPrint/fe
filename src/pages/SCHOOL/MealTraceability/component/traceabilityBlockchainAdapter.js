@@ -255,6 +255,13 @@ export function buildBlockchainSteps(
   const deliveryIds = [...deliveries.keys()];
   const batchIds = unique(batches.map((b) => b?.cookingBatchId));
   const samples = batches.map((b) => b?.retainedSample).filter(Boolean);
+  // Số lô nguyên liệu khác nhau đã dùng cho món này, không cộng trùng khi một lô
+  // được dùng ở nhiều mẻ.
+  const batchLotCount = unique(
+    batches.flatMap((b) =>
+      (Array.isArray(b?.lots) ? b.lots : []).map((l) => l?.ingredientLotId),
+    ),
+  ).length;
   const sampleIds = unique(samples.map((s) => s.id));
 
   const pick = (kind, ids, eventTypes) =>
@@ -408,8 +415,11 @@ export function buildBlockchainSteps(
       title: "Bếp hoàn thành chế biến",
       subtitle: dishName,
       badges: [
-        batches.length > 0 ? `${batches.length} lô` : "Chưa chế biến",
-      ],
+        // `batches` là mẻ nấu, không phải lô. Nhãn cũ ghi "N lô" nên người đọc
+        // hiểu sai thành số lô nguyên liệu — nay lô thật đã hiện trên trang.
+        batches.length > 0 ? `${batches.length} mẻ` : "Chưa chế biến",
+        batchLotCount > 0 ? `${batchLotCount} lô nguyên liệu` : null,
+      ].filter(Boolean),
       timeStr: formatStepTime(earliest(batches.map((b) => b?.completedAt))),
       iconType: "cooking",
       innerTitle: "Bếp chế biến hoàn thành lô nấu",

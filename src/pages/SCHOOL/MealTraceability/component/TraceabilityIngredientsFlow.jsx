@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Sprout,
   Receipt,
+  CookingPot,
 } from "lucide-react";
 import styles from "./TraceabilityIngredientsFlow.module.scss";
 import { formatShortHash } from "./traceabilityBlockchainAdapter";
@@ -82,7 +83,26 @@ function chainStatus(nodes, deliveryId) {
   };
 }
 
-function DeliverySlip({ del, nodes }) {
+/**
+ * Mẻ nấu nào đã dùng lô nào. Trước đây trang nói "nhà cung cấp này giao lô này"
+ * ở đây và "mẻ này có mẫu lưu" ở một khối khác, không chỗ nào nối hai việc — nên
+ * người đọc thấy một lô đã về trường mà không biết nó có vào món của con mình
+ * hay không. Nối ngay trên dòng lô, chỗ người đọc đang xem, thay vì thêm khối mới.
+ */
+function batchesByLot(dish) {
+  const map = new Map();
+  for (const batch of Array.isArray(dish?.batches) ? dish.batches : []) {
+    for (const lot of Array.isArray(batch?.lots) ? batch.lots : []) {
+      if (!lot?.ingredientLotId || !batch.batchCode) continue;
+      const codes = map.get(lot.ingredientLotId) || [];
+      if (!codes.includes(batch.batchCode)) codes.push(batch.batchCode);
+      map.set(lot.ingredientLotId, codes);
+    }
+  }
+  return map;
+}
+
+function DeliverySlip({ del, nodes, usedIn }) {
   const check = inspection(del);
   const chain = chainStatus(nodes, del.id);
   const lots = Array.isArray(del.lots) ? del.lots : [];
@@ -146,6 +166,12 @@ function DeliverySlip({ del, nodes }) {
                     : ""}
                 </span>
               )}
+              {usedIn?.get(lot.ingredientLotId)?.length > 0 && (
+                <span className={styles.lotUsedIn}>
+                  <CookingPot size={12} />
+                  Dùng trong mẻ {usedIn.get(lot.ingredientLotId).join(", ")}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -179,6 +205,7 @@ export default function TraceabilityIngredientsFlow({ dish, proofNodes }) {
   if (!dish) return null;
   const suppliers = Array.isArray(dish.suppliers) ? dish.suppliers : [];
   const nodes = Array.isArray(proofNodes) ? proofNodes : [];
+  const usedIn = batchesByLot(dish);
   const deliveryCount = suppliers.reduce(
     (n, s) => n + (s.deliveries?.length || 0),
     0,
@@ -249,7 +276,7 @@ export default function TraceabilityIngredientsFlow({ dish, proofNodes }) {
 
               <ul className={styles.slips}>
                 {(s.deliveries || []).map((del) => (
-                  <DeliverySlip key={del.id} del={del} nodes={nodes} />
+                  <DeliverySlip key={del.id} del={del} nodes={nodes} usedIn={usedIn} />
                 ))}
               </ul>
             </article>

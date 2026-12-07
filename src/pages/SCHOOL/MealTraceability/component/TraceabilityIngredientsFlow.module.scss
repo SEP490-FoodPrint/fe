@@ -373,6 +373,21 @@ $mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   }
 }
 
+/* Mẻ nấu đã dùng lô này: khép vòng lô ↔ mẻ ngay trên dòng lô. */
+.lotUsedIn {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--color-primary);
+  }
+}
+
 /* ---------- Blockchain của đơn ---------- */
 
 .chain {
