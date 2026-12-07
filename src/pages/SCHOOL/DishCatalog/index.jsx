@@ -44,6 +44,7 @@ import {
 import MenuService from "src/services/MenuService"
 import { dishSeasoningOptions } from "src/lib/dishIngredientOptions"
 import styles from "./index.module.scss"
+import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
 
 /** Ngày đầu tiên được sửa món: sau ngày ăn cuối cùng còn khóa (YYYY-MM-DD). */
 const dishUnlockDateLabel = lockedUntil => {
@@ -611,6 +612,7 @@ export default function DishCatalogPage() {
 
   return (
     <div className={styles.page}>
+      <TerminationNotices />
       <InlineError
         messages={[catalogError, catalogLoadError, recipeOptionsError]}
       />

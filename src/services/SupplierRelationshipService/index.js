@@ -41,8 +41,6 @@ const SupplierRelationshipService = {
       revision,
       verified: true,
     }),
-  closeContract: (id, reason) =>
-    http.post(supplierUrls.close(id), { reason }),
   changeRelationship: (id, action, reason) =>
     http.post(supplierUrls.transition(id, action), { reason }),
   updateIngredientHandling: (supplierId, items) =>

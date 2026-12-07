@@ -1,0 +1,135 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--font-semibold);
+  color: var(--text-primary);
+}
+
+.hint {
+  margin: var(--space-1) 0 0;
+  max-width: 760px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: var(--leading-normal);
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+
+  th {
+    text-align: left;
+    padding: var(--space-3);
+    background: var(--bg-muted);
+    color: var(--text-secondary);
+    font-weight: var(--font-semibold);
+  }
+
+  td {
+    padding: var(--space-3);
+    border-top: 1px solid var(--border-default);
+    vertical-align: top;
+  }
+
+  th:last-child,
+  td:last-child {
+    width: 45%;
+  }
+}
+
+.name {
+  display: block;
+  color: var(--text-primary);
+  font-weight: var(--font-semibold);
+}
+
+.meta {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.usage {
+  span {
+    display: block;
+    color: var(--text-secondary);
+  }
+}
+
+.choice {
+  small {
+    display: block;
+    margin-top: var(--space-1);
+    font-size: var(--text-xs);
+    line-height: var(--leading-normal);
+  }
+}
+
+.done {
+  color: var(--color-success);
+  font-weight: var(--font-medium);
+}
+
+.autoNote {
+  color: var(--color-info);
+}
+
+.suggestNote {
+  color: var(--text-secondary);
+}
+
+.missingNote {
+  color: var(--color-warning);
+}
+
+.linkButton {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.dishes {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
