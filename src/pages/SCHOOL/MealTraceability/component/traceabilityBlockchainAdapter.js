@@ -6,6 +6,7 @@ import {
   storedHashNote,
   worstStateCode,
   linkLabel,
+  linkStateCode,
   LINK_STATUS_LABELS,
   LINK_RESULT_NOTES,
   LINK_SOURCE_NOTES,
@@ -100,14 +101,14 @@ export {
 function toLinks(node) {
   if (!Array.isArray(node.links)) return [];
   const links = node.links.map((link) => {
-    // `result` là kết quả nên đọc; `status` chỉ có ba giá trị và là trường cũ.
-    const result = LINK_STATUS_LABELS[link.result] ? link.result : link.status;
+    const result = linkStateCode(link);
     return {
       field: link.field,
       label: linkLabel(link.field, node.kind),
       status: link.status,
       result,
       sourceState: link.sourceState || null,
+      live: link.live === true,
       sourceNote:
         LINK_RESULT_NOTES[result] || LINK_SOURCE_NOTES[link.sourceState] || null,
       // Nguồn đã có phiên bản mới hơn phiên bản được niêm phong. Liên kết vẫn

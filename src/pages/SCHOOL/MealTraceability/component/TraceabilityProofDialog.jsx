@@ -140,9 +140,7 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
             <ul className={styles.linksList}>
               {proof.links.map((link) => {
                 const st =
-                  LINK_STATUS_LABELS[link.result] ||
-                  LINK_STATUS_LABELS[link.status] ||
-                  LINK_STATUS_LABELS.NOT_LINKED;
+                  LINK_STATUS_LABELS[link.result] || LINK_STATUS_LABELS.NOT_LINKED;
                 return (
                   <li key={link.field} className={styles.linkRow}>
                     <Link2 size={14} aria-hidden="true" />

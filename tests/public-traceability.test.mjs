@@ -186,6 +186,39 @@ test("nhiều lô cùng trỏ về kiểm nhận: đánh số, không lộ id n�
   )
 })
 
+test("hộp bằng chứng: liên kết chưa đối chiếu blockchain đọc là Chưa kiểm chứng, không phải Khớp", () => {
+  const link = (lot, result, live) => ({
+    field: `lots.${lot}.deliveryInspectionHash`,
+    status: result,
+    result,
+    sourceState: "CONFIRMED",
+    live,
+  })
+  const data = traceData({
+    deliveries: [delivery("del-1")],
+    nodes: [
+      node({
+        id: "p1",
+        kind: "cooking-batches",
+        recordId: "cb-1",
+        eventType: "COOKING_COMPLETED",
+        links: [link("1111", "MATCH", false), link("2222", "MATCH", true), link("3333", "MISMATCH", false)],
+      }),
+    ],
+  })
+  data.dishes[0].batches = [
+    { cookingBatchId: "cb-1", batchCode: "CB-001", completedAt: "2026-12-05T04:00:00.000Z" },
+  ]
+  const links = stepsOf(data, { checked: false })[2].records[0].links
+  assert.deepEqual(links.map(l => l.result), ["UNCHECKED", "MATCH", "MISMATCH"])
+  assert.deepEqual(links.map(l => l.live), [false, true, false])
+  // Nhãn mà hộp bằng chứng và modal đợt giao in ra.
+  assert.deepEqual(
+    links.map(l => LINK_STATUS_LABELS[l.result].label),
+    ["Chưa kiểm chứng", "Khớp", "Không khớp"],
+  )
+})
+
 test("phân đợt nhập theo batchNo thật, không chia đôi theo thời gian, không đợt rỗng", () => {
   // Không phiếu nào có batchNo: một nhóm "Giao hàng" duy nhất.
   const noBatch = traceData({
