@@ -46,7 +46,7 @@ const delivery = (id, over = {}) => ({
   ...over,
 })
 
-function traceData({ nodes = [], deliveries = [], error = null, verification = null } = {}) {
+function traceData({ nodes = [], deliveries = [], error = null, verification = null, batches = [] } = {}) {
   return {
     school: { id: "s1", name: "Trường A" },
     grade: { id: "g1", name: "Khối 1" },
@@ -56,7 +56,7 @@ function traceData({ nodes = [], deliveries = [], error = null, verification = n
         dishId: "dish-1",
         dishName: "Gà kho",
         suppliers: [{ id: "sup-1", name: "NCC A", deliveries }],
-        batches: [],
+        batches,
         process: { deliver: {} },
       },
     ],
@@ -437,4 +437,23 @@ test("BC05-2 mọi kết quả liên kết đều có nhãn, và chỉ ba loại
     assert.ok(LINK_STATUS_LABELS[result], `thiếu nhãn cho ${result}`)
   const red = results.filter((r) => LINK_STATUS_LABELS[r].tone === "error")
   assert.deepEqual(red, ["MISMATCH", "WRONG_SOURCE", "MISSING_LINK", "EXTRA_LINK"])
+})
+
+// specs/grade-batch-lots: nhãn cũ ghi "N lô" cho số mẻ nấu. Nay lô nguyên liệu
+// thật đã hiện trên trang nên chữ đó làm người đọc hiểu sai.
+test("bước chế biến nói số mẻ và số lô, không gọi mẻ là lô", () => {
+  const lot = (id, code) => ({ ingredientLotId: id, lotCode: code, ingredientName: "Gà", deliveryNo: "FP-DE-1", supplierName: "NCC A" })
+  const data = traceData({
+    batches: [
+      { cookingBatchId: "b1", batchCode: "FP-CB-1", completedAt: "2026-12-05T04:00:00Z", retainedSample: null, lots: [lot("l1", "LOT-A"), lot("l2", "LOT-B")] },
+      // Lô l1 dùng ở cả hai mẻ: đếm một lần.
+      { cookingBatchId: "b2", batchCode: "FP-CB-2", completedAt: "2026-12-05T05:00:00Z", retainedSample: null, lots: [lot("l1", "LOT-A")] },
+    ],
+  })
+  const step = stepsOf(data).find(s => s.shortLabel === "Chế biến")
+  assert.deepEqual(step.badges, ["2 mẻ", "2 lô nguyên liệu"])
+
+  // Mẻ chưa ghi nhận lô nào thì không hiện nhãn lô rỗng.
+  const noLots = traceData({ batches: [{ cookingBatchId: "b1", batchCode: "FP-CB-1", retainedSample: null, lots: [] }] })
+  assert.deepEqual(stepsOf(noLots).find(s => s.shortLabel === "Chế biến").badges, ["1 mẻ"])
 })
