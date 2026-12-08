@@ -4,13 +4,15 @@ import { activeSchoolMeals, sortSchoolMeals } from "src/utils/schoolMeals";
 
 const LOAD_ERROR_MESSAGE = "Chưa tải được danh sách bữa ăn. Vui lòng thử lại.";
 
-export default function useSchoolMeals() {
+/** `enabled: false` skips the request: the list needs a login, so public pages must not ask. */
+export default function useSchoolMeals({ enabled = true } = {}) {
   const [meals, setMeals] = useState([]);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const controller = new AbortController();
     setLoading(true);
     setError("");
@@ -34,7 +36,7 @@ export default function useSchoolMeals() {
       });
 
     return () => controller.abort();
-  }, [version]);
+  }, [version, enabled]);
 
   const activeMeals = useMemo(() => activeSchoolMeals(meals), [meals]);
   const retry = useCallback(() => setVersion((v) => v + 1), []);
