@@ -142,3 +142,16 @@
   }
 }
 
+
+// Nhãn món riêng cho nhóm suất dị ứng
+.specialDishNote {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #9a3412;
+  background: #ffedd5;
+}

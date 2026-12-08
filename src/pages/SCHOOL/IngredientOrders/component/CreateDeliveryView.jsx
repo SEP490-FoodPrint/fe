@@ -51,7 +51,8 @@ import {
   Eye,
   X,
   ChevronDown,
-  ChevronUp,
+  ChevronUp,
+
 } from "lucide-react";
 import IngredientOrderService from "src/services/IngredientOrderService";
 import MenuService from "src/services/MenuService";
@@ -1009,6 +1010,8 @@ export default function CreateDeliveryView({
             breakdown: [],
             computedQty: theoSuat,
             carryToBatch2: batchNo === 1 ? q3(it.carryOverQuantity) : 0,
+            // Đợt 1: phần mẫu đặt thêm cho món có mẻ quá nhỏ để cắt mẫu (đã gồm trong số lượng đặt).
+            sampleExtraQty: batchNo === 1 ? q3(it.sampleExtraQuantity) : 0,
             carryQty,
             compensationQty,
             defaultQtyPerPortion: 0,
@@ -1667,15 +1670,21 @@ export default function CreateDeliveryView({
             <Box className={lt.tableWrap}>
               <Table size="small" className={`${lt.dataTable} ${styles.b2Table}`}>
                 <colgroup>
-                  <col style={{ width: "34%" }} />
-                  <col style={{ width: "22%" }} />
+                  <col style={{ width: "30%" }} />
                   <col style={{ width: "20%" }} />
-                  <col style={{ width: "24%" }} />
+                  <col style={{ width: "13%" }} />
+                  <col style={{ width: "17%" }} />
+                  <col style={{ width: "20%" }} />
                 </colgroup>
                 <TableHead>
                   <TableRow>
                     <TableCell>Nguyên liệu</TableCell>
                     <TableCell align="right">Theo suất · lẻ sang Đợt 2</TableCell>
+                    <TableCell align="right">
+                      <Tooltip title="Đặt thêm cho món có mẻ quá nhỏ, không cắt được phần lưu mẫu từ lượng theo suất. Đã gồm trong số lượng Đợt 1.">
+                        <span>Phần mẫu</span>
+                      </Tooltip>
+                    </TableCell>
                     <TableCell align="right">Số lượng Đợt 1</TableCell>
                     <TableCell>Nhà cung cấp</TableCell>
                   </TableRow>
@@ -1683,7 +1692,7 @@ export default function CreateDeliveryView({
                 <TableBody>
                   {isTableLoading ? (
                     <TableRow>
-                      <TableCell colSpan={4} align="center" sx={{ py: 5 }}>
+                      <TableCell colSpan={5} align="center" sx={{ py: 5 }}>
                         <Box className={styles.b2Empty}>
                           <FoodPrintLoading size="large" />
                           Đang tải nguyên liệu theo thực đơn...
@@ -1692,7 +1701,7 @@ export default function CreateDeliveryView({
                     </TableRow>
                   ) : itemsState.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} align="center" sx={{ py: 5 }}>
+                      <TableCell colSpan={5} align="center" sx={{ py: 5 }}>
                         <Box className={styles.b2Empty}>
                           Không có nguyên liệu tươi sống nào cho ngày này.
                         </Box>
@@ -1728,6 +1737,9 @@ export default function CreateDeliveryView({
                                 </span>
                               )}
                             </TableCell>
+                            <TableCell align="right" className={`${lt.num} ${ing.sampleExtraQty > 0 ? styles.b2Plus : lt.muted}`}>
+                              {ing.sampleExtraQty > 0 ? `+${ing.sampleExtraQty}` : "—"}
+                            </TableCell>
                             <TableCell align="right" className={lt.num}>
                               {Number(ing.standardQty) === 0 ? (
                                 <span className={lt.muted}>0 · chuyển hết sang Đợt 2</span>
@@ -1742,7 +1754,7 @@ export default function CreateDeliveryView({
                           </TableRow>
                           {isExpanded && isMulti && (
                             <TableRow>
-                              <TableCell colSpan={4} className={styles.b2BreakdownCell}>
+                              <TableCell colSpan={5} className={styles.b2BreakdownCell}>
                                 <Box className={styles.b2Breakdown}>
                                   {ing.breakdown.map((b, bIdx) => (
                                     <span key={bIdx}>

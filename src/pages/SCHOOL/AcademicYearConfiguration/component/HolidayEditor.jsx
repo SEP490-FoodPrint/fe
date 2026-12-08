@@ -295,7 +295,7 @@ function HolidayEditor({ holidays, startDate, endDate, disabled, onChange }) {
             label="Lý do"
             value={draft.reason}
             disabled={disabled}
-            inputProps={{ maxLength: 255 }}
+            slotProps={{ htmlInput: { maxLength: 255 } }}
             onChange={(event) =>
               setDraft((current) => ({
                 ...current,

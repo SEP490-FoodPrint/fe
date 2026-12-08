@@ -205,6 +205,11 @@
   color: var(--color-info);
 }
 
+.tone_waiting {
+  background-color: var(--color-surface-muted, #f1f5f9);
+  color: var(--color-text-secondary, #475569);
+}
+
 .arrow {
   flex-shrink: 0;
   color: var(--text-muted);

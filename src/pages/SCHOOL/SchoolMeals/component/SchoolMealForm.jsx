@@ -31,6 +31,9 @@ const timeFields = [
 
 export default function SchoolMealForm({ meal, meals, times, serverErrors, clearServerErrors, busy, onClose, onSave }) {
   const [form, setForm] = useState(() => toMealForm(meal))
+  // Bữa đang được thực đơn dùng: chỉ điền giờ còn trống, các trường khác khóa.
+  const fillOnly = Boolean(meal?.inUse)
+  const locked = name => fillOnly && (name === "name" || name === "isActive" || Boolean(meal?.[name]))
   const [submitted, setSubmitted] = useState(false)
   const [invalidTimes, setInvalidTimes] = useState({})
   const clientErrors = submitted ? { ...validateMeal(form, meals, meal, times), ...invalidTimes } : {}
@@ -88,7 +91,7 @@ export default function SchoolMealForm({ meal, meals, times, serverErrors, clear
           onChange={event => change("name", event.target.value)}
           error={Boolean(errors.name)}
           helperText={errors.name}
-          disabled={busy}
+          disabled={busy || locked("name")}
           required
           autoFocus
           fullWidth
@@ -115,7 +118,7 @@ export default function SchoolMealForm({ meal, meals, times, serverErrors, clear
               }}
               error={Boolean(errors[name])}
               helperText={errors[name]}
-              disabled={busy}
+              disabled={busy || locked(name)}
               fullWidth
               slotProps={{ inputLabel: { shrink: true } }}
             />
@@ -129,7 +132,7 @@ export default function SchoolMealForm({ meal, meals, times, serverErrors, clear
                 <Switch
                   checked={form.isActive}
                   onChange={event => change("isActive", event.target.checked)}
-                  disabled={busy || meal.isDefault}
+                  disabled={busy || meal.isDefault || locked("isActive")}
                   slotProps={{ input: { "aria-describedby": errors.isActive ? "school-meal-active-error" : undefined } }}
                 />
               }

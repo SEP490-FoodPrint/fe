@@ -70,8 +70,8 @@ const validateDeliveryDate = (dateStr) => {
 
 // Mặc định chọn ngày mai (+1 ngày, cho phép cả Thứ Bảy và Chủ Nhật)
 const getTomorrowStr = () => {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
+  const d = new Date(`${getTodayStr()}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
   return d.toISOString().slice(0, 10)
 }
 
@@ -234,14 +234,16 @@ export default function CreateDryOrderView({
       });
       setPinnedIds(new Set([initialSelectedItem.id]));
     } else {
-      const initial = {};
-      inventoryItems
-        .filter((it) => it.currentStock < it.safetyStock)
-        .forEach((it) => {
-          initial[it.id] = Math.max(0.001, Number(it.safetyStock) || 1);
-        });
-      setOrderQtys(initial);
-      setPinnedIds(new Set(Object.keys(initial)));
+      // Mở form thường: không chọn sẵn (trước đây tick mọi mặt hàng dưới mức an toàn, dễ đặt nhầm cả kho).
+      // Mặt hàng dưới mức an toàn vẫn được ghim lên đầu để người dùng tự chọn.
+      setOrderQtys({});
+      setPinnedIds(
+        new Set(
+          inventoryItems
+            .filter((it) => Number(it.currentStock) < Number(it.safetyStock))
+            .map((it) => it.id),
+        ),
+      );
     }
   }, [initialSelectedItem, initialQuantities, inventoryItems]);
 
@@ -379,8 +381,8 @@ export default function CreateDryOrderView({
     // 4. Tạo 1 Phiếu nhập hàng duy nhất của trường, chứa đầy đủ danh sách mặt hàng và NCC
     const orderToCreate = {
       id: `po-dry-${Date.now()}`,
-      orderNo: `PO-DRY-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-0${Math.floor(Math.random() * 90 + 10)}`,
-      deliveryNo: `PNK-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-0${Math.floor(Math.random() * 90 + 10)}`,
+      orderNo: `PO-DRY-${getTodayStr().replace(/-/g, "")}-0${Math.floor(Math.random() * 90 + 10)}`,
+      deliveryNo: `PNK-${getTodayStr().replace(/-/g, "")}-0${Math.floor(Math.random() * 90 + 10)}`,
       supplierId: allSelectedItems[0]?.supplierId || "",
       supplierName: primarySupplierName,
       suppliers: uniqueSuppliers,

@@ -16,7 +16,8 @@ import {
   TableBody,
   Alert,
   Paper,
-  TextField,
+  TextField,
+
   Tooltip,
   CircularProgress,
   Dialog,
@@ -36,10 +37,12 @@ import {
   XCircle,
   Clock,
   Truck,
-  Printer,
+  Printer,
+
   Users,
   Check,
-  Layers,
+  Layers,
+
   Maximize2,
   Copy,
   X,
@@ -397,8 +400,7 @@ export default function DeliveryDetailView({
       raw === "CREATED" ||
       raw === "PENDING" ||
       raw === "SENT" ||
-      raw === "DRAFT" ||
-      raw === "IN_PROGRESS"
+      raw === "DRAFT"
     ) {
       return (
         <Chip
@@ -419,6 +421,7 @@ export default function DeliveryDetailView({
     switch (status) {
       case "CONFIRMED":
       case "ACCEPTED":
+      case "IN_PROGRESS":
         return (
           <Chip
             icon={<CheckCircle2 size={13} />}
@@ -540,9 +543,11 @@ export default function DeliveryDetailView({
         );
       default: {
         const norm = String(status || "").toUpperCase();
+        // IN_PROGRESS / ACCEPTED: NCC đã tiếp nhận đơn, phiếu giao chưa xuất
         const displayLabel =
-          norm === "IN_PROGRESS" ||
-            norm === "SENT" ||
+          norm === "IN_PROGRESS" || norm === "ACCEPTED"
+            ? "NCC đã xác nhận"
+            : norm === "SENT" ||
             norm === "PENDING" ||
             norm === "CREATED" ||
             norm === "DRAFT" ||

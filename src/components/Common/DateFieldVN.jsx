@@ -163,17 +163,10 @@ function DateFieldVN({
         helperText={helperText}
         onChange={handleTextChange}
         onBlur={handleBlur}
-        inputProps={{ maxLength: 10, ...inputProps }}
-        InputProps={{
-          endAdornment: adornment,
-          ...(slotProps?.input || {}),
-        }}
-        InputLabelProps={{
-          shrink: true,
-          ...(slotProps?.inputLabel || {}),
-        }}
+        // MUI 9 bỏ inputProps/InputProps/InputLabelProps: dùng slotProps
         slotProps={{
           ...slotProps,
+          htmlInput: { maxLength: 10, ...inputProps, ...(slotProps?.htmlInput || {}) },
           inputLabel: { shrink: true, ...(slotProps?.inputLabel || {}) },
           input: {
             endAdornment: adornment,

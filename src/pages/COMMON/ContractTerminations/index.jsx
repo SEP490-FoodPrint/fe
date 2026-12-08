@@ -54,20 +54,16 @@ function ContractTerminations() {
         side={side}
         basePath={basePath}
         role={user?.role}
-        // Rút, xác nhận: quản trị NCC; BGH, Hành chính của trường (nhân viên dinh dưỡng chỉ chọn nguyên liệu)
+        // Rút, xác nhận: quản trị NCC; BGH của trường (nhân viên dinh dưỡng chỉ chọn nguyên liệu)
         canWrite={
           side === "SUPPLIER"
             ? user?.role === ROLES.INGREDIENT_SUPPLIER_ADMIN
-            : [
-                ROLES.SCHOOL_MANAGEMENT_BOARD,
-                ROLES.SCHOOL_ADMINISTRATION,
-              ].includes(user?.role)
+            : user?.role === ROLES.SCHOOL_MANAGEMENT_BOARD
         }
         canMap={
           side === "SCHOOL" &&
           [
             ROLES.SCHOOL_MANAGEMENT_BOARD,
-            ROLES.SCHOOL_ADMINISTRATION,
             ROLES.SCHOOL_NUTRITION_OFFICER,
           ].includes(user?.role)
         }

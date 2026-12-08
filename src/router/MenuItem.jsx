@@ -306,11 +306,7 @@ export const MenuItemSchool = () => [
     key: ROUTER.SCHOOL_CONTRACT_TERMINATIONS,
     label: "Chấm dứt hợp đồng",
     icon: <GavelOutlinedIcon />,
-    roles: [
-      ROLES.SCHOOL_MANAGEMENT_BOARD,
-      ROLES.SCHOOL_ADMINISTRATION,
-      ROLES.SCHOOL_NUTRITION_OFFICER,
-    ],
+    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD, ROLES.SCHOOL_NUTRITION_OFFICER],
   },
   {
     key: ROUTER.SCHOOL_MENU_APPROVAL,
