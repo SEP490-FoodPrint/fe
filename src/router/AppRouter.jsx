@@ -218,6 +218,8 @@ const routes = [
       {
         element: <MainLayout type="SYSTEM" />,
         children: [
+          // Gốc phân hệ: chuyển về màn đầu tiên (người ngoài phân hệ thấy 403 thay vì 404)
+          { path: ROUTER.SYSTEM, element: <Navigate to={ROUTER.SYSTEM_ORG_APPROVAL} replace /> },
           { path: ROUTER.SYSTEM_ORG_APPROVAL, element: <LazyWrapper><OrgApproval /></LazyWrapper> },
           { path: ROUTER.SYSTEM_ORG_APPROVAL_DETAIL, element: <LazyWrapper><OrgApprovalDetail /></LazyWrapper> },
           { path: ROUTER.SYSTEM_SCHOOL_LIST, element: <LazyWrapper><DirectoryList kind="school" /></LazyWrapper> },
@@ -280,7 +282,8 @@ const routes = [
       {
         element: <MainLayout type="SUPPLIER" />,
         children: [
-          // Đã bỏ màn Tổng quan NCC: đường dẫn cũ chuyển về Danh mục nguyên liệu (mục đầu sidebar)
+          // Gốc phân hệ và màn Tổng quan NCC đã bỏ: chuyển về Danh mục nguyên liệu (mục đầu sidebar)
+          { path: ROUTER.SUPPLIER, element: <Navigate to={ROUTER.SUPPLIER_INGREDIENTS} replace /> },
           { path: ROUTER.SUPPLIER_OVERVIEW, element: <Navigate to={ROUTER.SUPPLIER_INGREDIENTS} replace /> },
           { path: ROUTER.SUPPLIER_INGREDIENTS, element: <LazyWrapper><IngredientCatalog /></LazyWrapper> },
           { path: ROUTER.SUPPLIER_INGREDIENT_DETAIL, element: <LazyWrapper><IngredientCatalog /></LazyWrapper> },
@@ -343,12 +346,19 @@ const routes = [
             ],
           },
 
-          // Phân hệ Dinh dưỡng học đường: Nhân viên Dinh dưỡng, School Admin
+          // Phân hệ Dinh dưỡng học đường: chỉ Nhân viên Dinh dưỡng (BE không cấp quyền kiểm nhận, dị ứng cho Hành chính)
           {
-            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.SCHOOL_ADMINISTRATION]} />,
+            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_NUTRITION_OFFICER]} />,
             children: [
               { path: ROUTER.SCHOOL_HEALTH_OVERVIEW, element: <LazyWrapper><HealthOverview /></LazyWrapper> },
               { path: ROUTER.SCHOOL_HEALTH_ALLERGY, element: <LazyWrapper><HealthAllergy /></LazyWrapper> },
+            ],
+          },
+
+          // Danh mục món ăn: Nhân viên Dinh dưỡng, School Admin
+          {
+            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.SCHOOL_ADMINISTRATION]} />,
+            children: [
               { path: ROUTER.SCHOOL_DISH_CATALOG, element: <LazyWrapper><DishCatalog /></LazyWrapper> },
             ],
           },
@@ -372,9 +382,9 @@ const routes = [
             ],
           },
 
-          // Vận hành Bếp ăn: Nhân viên Bếp, School Admin (Các trang chuyên biệt của Bếp)
+          // Vận hành Bếp ăn: chỉ Nhân viên Bếp (BE không cấp quyền bếp cho Hành chính)
           {
-            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_KITCHEN_STAFF, ROLES.SCHOOL_ADMINISTRATION]} />,
+            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_KITCHEN_STAFF]} />,
             children: [
               { path: ROUTER.SCHOOL_KITCHEN_COOKING, element: <LazyWrapper><KitchenCooking /></LazyWrapper> },
               { path: ROUTER.SCHOOL_KITCHEN_MENU, element: <LazyWrapper><KitchenMenu /></LazyWrapper> },
@@ -450,9 +460,9 @@ const routes = [
               { path: ROUTER.SCHOOL_DELIVERY_INSPECTION_ROLES, element: <LazyWrapper><DeliveryInspectionRoles /></LazyWrapper> },
             ],
           },
-          // Chấm dứt hợp đồng NCC: BGH, Hành chính gửi/rút/xác nhận; Dinh dưỡng chọn nguyên liệu thay thế
+          // Chấm dứt hợp đồng NCC: BGH gửi/rút/xác nhận; Dinh dưỡng chọn nguyên liệu thay thế
           {
-            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_MANAGEMENT_BOARD, ROLES.SCHOOL_ADMINISTRATION, ROLES.SCHOOL_NUTRITION_OFFICER]} />,
+            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_MANAGEMENT_BOARD, ROLES.SCHOOL_NUTRITION_OFFICER]} />,
             children: [
               { path: ROUTER.SCHOOL_CONTRACT_TERMINATIONS, element: <LazyWrapper><ContractTerminations /></LazyWrapper> },
               { path: ROUTER.SCHOOL_CONTRACT_TERMINATION_DETAIL, element: <LazyWrapper><ContractTerminations /></LazyWrapper> },

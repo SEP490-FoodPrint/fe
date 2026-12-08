@@ -253,7 +253,7 @@ function AcademicYearConfiguration() {
                         ? "Không bắt buộc theo một định dạng cố định."
                         : undefined
                   }
-                  inputProps={{ maxLength: 30 }}
+                  slotProps={{ htmlInput: { maxLength: 30 } }}
                   onChange={event =>
                     setForm(current => ({
                       ...current,

@@ -36,7 +36,7 @@ function NotFound() {
       <Typography variant="h4" fontWeight={700} gutterBottom>
         404 - Không Tìm Thấy Trang
       </Typography>
-      <Typography variant="body1" color="text.secondary" maxWidth={500} mb={3}>
+      <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 500, mb: 3 }}>
         Đường dẫn bạn yêu cầu không tồn tại hoặc đã được di chuyển.
       </Typography>
       <Button variant="contained" color="primary" onClick={handleBack}>

@@ -94,7 +94,6 @@ const ROUTER = {
   SCHOOL_KITCHEN_BATCH_DETAIL: "/school/batches/:id", // Chi tiết lô chế biến
   SCHOOL_KITCHEN_BATCH_EDIT: "/school/batches/:id/edit", // Chỉnh sửa lô chế biến
   SCHOOL_KITCHEN_MEAL_ALLOCATION: "/school/meal-allocation", // Phân bổ suất ăn
-  SCHOOL_KITCHEN_INGREDIENTS: "/school/ingredients", // Danh sách nguyên liệu
   SCHOOL_KITCHEN_SAMPLES: "/school/samples", // Mẫu lưu thực phẩm (danh sách ngày)
   SCHOOL_KITCHEN_SAMPLES_DATE: "/school/samples/:date", // Chi tiết mẫu lưu theo ngày
   SCHOOL_KITCHEN_SAMPLE_STORAGE: "/school/sample-storage", // Master data Tủ lưu mẫu

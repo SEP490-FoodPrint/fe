@@ -43,6 +43,16 @@ const GROUPS = [
     icon: FlaskConical,
     match: canRecordBatchSample,
   },
+  // Lô đã lập theo đợt giao nhưng chưa chốt đủ Đợt 2: chưa nấu được, vẫn báo để bếp biết hôm nay có việc.
+  {
+    key: "waiting",
+    label: "Chờ đủ nguyên liệu",
+    icon: AlertCircle,
+    match: batch =>
+      ["PENDING_APPROVAL", "ROUND1_APPROVED", "ROUND2_APPROVED"].includes(
+        batch.status,
+      ),
+  },
 ]
 
 function toTasks(items, meals = []) {

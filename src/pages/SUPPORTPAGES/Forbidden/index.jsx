@@ -32,11 +32,11 @@ function Forbidden() {
       <Typography variant="h4" fontWeight={700} gutterBottom>
         403 - Không Có Quyền Truy Cập
       </Typography>
-      <Typography variant="body1" color="text.secondary" maxWidth={600} mb={1}>
+      <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 600, mb: 1 }}>
         Tài khoản của bạn không được phân quyền để truy cập vào màn hình này.
       </Typography>
       {user && (
-        <Typography variant="body2" color="text.secondary" mb={3}>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
           Vai trò hiện tại của bạn: <b>{ROLE_LABELS[user?.role] || user?.role}</b> (Thuộc tổ chức: {user?.orgName || user?.orgType})
         </Typography>
       )}

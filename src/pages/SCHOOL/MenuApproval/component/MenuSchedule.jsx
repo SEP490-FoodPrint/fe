@@ -31,6 +31,12 @@ function DishCell({ dishes }) {
                 ({sub.name || sub})
               </span>
             )}
+            {/* Món chỉ dành cho nhóm suất riêng (dị ứng), không phải món của suất thường */}
+            {dish.specialPortionGroups?.length > 0 && (
+              <span className={styles.specialDishNote}>
+                {dish.specialPortionGroups.join(", ")}
+              </span>
+            )}
           </li>
         )
       })}

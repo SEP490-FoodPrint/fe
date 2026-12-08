@@ -671,12 +671,14 @@ export default function IngredientReports() {
               value={searchKeyword}
               onChange={e => setSearchKeyword(e.target.value)}
               className={styles.searchField}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search size={16} color="#94a3b8" />
-                  </InputAdornment>
-                ),
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search size={16} color="#94a3b8" />
+                    </InputAdornment>
+                  ),
+                },
               }}
             />
           </Box>

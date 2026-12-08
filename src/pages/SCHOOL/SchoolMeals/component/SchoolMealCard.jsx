@@ -9,8 +9,10 @@ const defaultText = "Bữa mặc định không xóa được"
 
 /** Thẻ hiển thị một bữa ăn trên timeline dọc. */
 export default function SchoolMealCard({ meal, warnings = [], onEdit, onDelete }) {
-  const editBlock = meal.inUse ? inUseText : ""
-  const deleteBlock = [editBlock, meal.isDefault ? defaultText : ""].filter(Boolean).join(". ")
+  // Bữa đang dùng mà còn thiếu giờ vẫn sửa được để điền giờ còn trống (không đổi giờ đã có).
+  const missingTime = !meal.servingStart || !meal.servingEnd
+  const editBlock = meal.inUse && !missingTime ? inUseText : ""
+  const deleteBlock = [meal.inUse ? inUseText : "", meal.isDefault ? defaultText : ""].filter(Boolean).join(". ")
   const hasWarnings = warnings.length > 0
 
   return (

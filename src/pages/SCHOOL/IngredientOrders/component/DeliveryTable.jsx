@@ -190,8 +190,18 @@ export default function DeliveryTable({
             className={styles.statusConfirmed}
           />
         )
+      // NCC đã tiếp nhận đơn (đơn IN_PROGRESS/ACCEPTED, phiếu giao chưa xuất): không còn là "chờ xác nhận"
       case "IN_PROGRESS":
       case "in_progress":
+      case "ACCEPTED":
+        return (
+          <Chip
+            icon={<CheckCircle2 size={14} />}
+            label="NCC đã xác nhận"
+            size="small"
+            className={styles.statusConfirmed}
+          />
+        )
       case "PENDING":
       case "SENT":
       case "DRAFT":
@@ -216,7 +226,6 @@ export default function DeliveryTable({
       default: {
         const raw = String(item.statusLabel || item.status || "").toUpperCase()
         if (
-          raw === "IN_PROGRESS" ||
           raw === "SENT" ||
           raw === "PENDING" ||
           raw === "CREATED" ||

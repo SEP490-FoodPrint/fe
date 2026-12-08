@@ -774,7 +774,8 @@ const IngredientOrderService = {
     let supplyList = [];
 
     try {
-      const [delivRes, supplyRes] = await Promise.all([
+      // Gọi song song cả danh sách NCC để không phải chờ thêm một lượt.
+      const [delivRes, supplyRes, supRes] = await Promise.all([
         http
           .get(apiDeliveries, {
             params: { page: 1, limit: 100 },
@@ -789,6 +790,7 @@ const IngredientOrderService = {
             skipAuthRedirect: true,
           })
           .catch(() => null),
+        this.getSuppliers().catch(() => ({ items: [] })),
       ]);
 
       const delivData = delivRes?.data || delivRes;
@@ -806,8 +808,7 @@ const IngredientOrderService = {
           ? supplyData
           : [];
 
-      // Lấy danh sách NCC để map tên nhà cung cấp
-      const supRes = await this.getSuppliers().catch(() => ({ items: [] }));
+      // Danh sách NCC để map tên nhà cung cấp
       const globalSupplierIdMap = new Map();
       (supRes?.items || []).forEach((s) => {
         if (s.id && s.name) {
@@ -974,6 +975,11 @@ const IngredientOrderService = {
         if (/^PN-/i.test(s) || /^PO-/i.test(s)) {
           return s.replace(/^PO-/i, "PN-").replace(/-\d+$/, "");
         }
+      }
+      // Đợt 1 đặt theo tuần: FP-WR-<số tuần>-<YYYYMMDD>, mỗi NCC một số -> mã phiếu tổng theo ngày.
+      for (const c of candidates) {
+        const weekly = /^FP-WR-\d+-(\d{8})$/i.exec(String(c || "").trim());
+        if (weekly) return `PN-${weekly[1]}`;
       }
       for (const c of candidates) {
         if (!c) continue;
@@ -1766,9 +1772,17 @@ const IngredientOrderService = {
       );
     }
 
-    const baseOrderNo = String(
+    let baseOrderNo = String(
       batch1Delivery.deliveryNo || batch1Delivery.orderNo || "",
     ).replace(/-D1(-\d+)?$/, "");
+    // request_no là duy nhất toàn hệ thống: mã gốc chỉ có ngày (Đợt 1 đặt theo tuần) hoặc rỗng
+    // thì thêm hậu tố ngẫu nhiên như mã Đợt 1 thường, tránh trùng giữa các trường/các ngày.
+    if (!/^PN-\d{8}-[A-Z0-9]+/i.test(baseOrderNo)) {
+      const day = String(orderDate || batch1Delivery.deliveryDate || getTodayStr())
+        .slice(0, 10)
+        .replace(/-/g, "");
+      baseOrderNo = `PN-${day}-${Date.now().toString().slice(-4)}${Math.floor(10 + Math.random() * 90)}`;
+    }
     const deliveryDate =
       orderDate || batch1Delivery.deliveryDate || getTodayStr();
     const actualCount = Number(actualAttendance) || 0;

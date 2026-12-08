@@ -26,7 +26,15 @@ export default function MenuYearWeeksTable({
   // Toàn bộ tuần của năm học do BE cấp (từ ngày bắt đầu đến kết thúc), lớn đến bé.
   const availableWeeks = useMemo(() => [...(year?.weeks || [])].sort((a, b) => String(b.weekStartDate).localeCompare(String(a.weekStartDate))), [year])
   // Mặc định chỉ đến tuần hiện tại (tuần hiện tại trên đầu); bấm "Hiển thị N tuần" để xem đủ.
-  const pastWeeks = useMemo(() => sortWeeksCurrentFirst(visibleAcademicWeeks(year)), [year])
+  // Tuần tương lai đã có thực đơn (vd. đang lập/chờ duyệt tuần sau) vẫn hiện, đứng trên tuần hiện tại.
+  const pastWeeks = useMemo(() => {
+    const visible = visibleAcademicWeeks(year)
+    const shown = new Set(visible.map((week) => week.weekStartDate))
+    const upcoming = availableWeeks.filter(
+      (week) => !shown.has(week.weekStartDate) && (weekMenus[week.weekStartDate] || []).length > 0,
+    )
+    return [...upcoming, ...sortWeeksCurrentFirst(visible)]
+  }, [year, availableWeeks, weekMenus])
   const listWeeks = showAll ? availableWeeks : pastWeeks
   const weekRows = useMemo(() => (weekFilter ? availableWeeks : listWeeks)
     .filter((week) => !weekFilter || week.weekStartDate === weekFilter)

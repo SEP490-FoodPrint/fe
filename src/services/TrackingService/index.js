@@ -151,6 +151,11 @@ const TrackingService = {
           return s.replace(/^PO-/i, "PN-").replace(/-\d+$/, "")
         }
       }
+      // Đợt 1 đặt theo tuần: FP-WR-<số tuần>-<YYYYMMDD>, mỗi NCC một số -> mã phiếu tổng theo ngày.
+      for (const c of candidates) {
+        const weekly = /^FP-WR-\d+-(\d{8})$/i.exec(String(c || "").trim())
+        if (weekly) return `PN-${weekly[1]}`
+      }
       for (const c of candidates) {
         if (!c) continue
         const s = String(c).trim()
