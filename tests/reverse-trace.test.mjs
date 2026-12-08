@@ -8,7 +8,7 @@ import {
 } from "../src/services/BlockchainProofService/traceAdapter.js"
 import { lookupVerdict } from "../src/services/BlockchainProofService/lookupAdapter.js"
 import {
-  RECORD_STATES, chainScopeNote, recordStateCode, storedHashNote, supersededNote,
+  LINK_STATUS_LABELS, RECORD_STATES, chainScopeNote, linkStateCode, recordStateCode, storedHashNote, supersededNote,
 } from "../src/services/BlockchainProofService/verification.js"
 import { apiLookupProof, apiTrace, apiTraceSearch } from "../src/services/BlockchainProofService/urls.js"
 
@@ -382,10 +382,25 @@ void test("liên kết đọc kết quả chín giá trị, kèm phiên bản ng
   assert.match(links[1].supersededNote, /phiên bản 3 mới hơn phiên bản 1/)
   assert.equal(supersededNote({ supersededBy: null }), null)
 
-  // Lượt không kiểm chứng: `status` ba giá trị vẫn đọc được, không vỡ.
+  // Lượt không kiểm chứng: `status` ba giá trị vẫn đọc được, không vỡ, nhưng một
+  // "Khớp" chưa đối chiếu với blockchain chỉ là so hai bản trong hệ thống.
   const legacy = traceResult(traceResponse()).proofs[0].links[0]
-  assert.equal(legacy.result, "MATCH")
+  assert.equal(legacy.result, "UNCHECKED")
+  assert.equal(LINK_STATUS_LABELS[legacy.result].label, "Chưa kiểm chứng")
   assert.equal(legacy.live, false)
+})
+
+void test("liên kết chưa đối chiếu blockchain không được hiện là Khớp, nhưng sai lệch vẫn hiện", () => {
+  const payload = traceResponse()
+  const link = (result, live) => ({ field: "declarationHash", status: result, sourceState: "CONFIRMED", result, live })
+  payload.proofs[0].links = [link("MATCH", false), link("MATCH", true), link("MISMATCH", false), link("WRONG_SOURCE", false)]
+  const links = traceResult(payload).proofs[0].links
+  assert.deepEqual(links.map(l => l.result), ["UNCHECKED", "MATCH", "MISMATCH", "WRONG_SOURCE"])
+  assert.equal(LINK_STATUS_LABELS[links[0].result].tone, "neutral")
+  assert.equal(LINK_STATUS_LABELS[links[1].result].tone, "success")
+  // Thiếu `live` (backend cũ) cũng không được coi là đã đối chiếu.
+  assert.equal(linkStateCode({ result: "MATCH" }), "UNCHECKED")
+  assert.equal(linkStateCode({ status: "MATCH", live: true }), "MATCH")
 })
 
 void test("tra cứu một mã kết luận theo lần đọc hợp đồng, không theo ba phép so bản sao", () => {

@@ -7,7 +7,7 @@ import {
   LINK_SOURCE_NOTES,
   chainScopeNote,
   linkLabel,
-  linkResultCode,
+  linkStateCode,
   supersededNote,
 } from "./verification.js"
 
@@ -161,7 +161,7 @@ const verificationOf = value => {
 }
 
 const proofLink = (link, kind) => {
-  const result = linkResultCode(link)
+  const result = linkStateCode(link)
   return {
     field: text(link.field) || "",
     label: linkLabel(link.field, kind),

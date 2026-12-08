@@ -89,6 +89,8 @@ export const LINK_STATUS_LABELS = {
   SOURCE_MISSING: { tone: "warning", label: "Không còn nguồn" },
   SOURCE_PENDING: { tone: "info", label: "Nguồn đang ghi nhận" },
   UNVERIFIABLE: { tone: "warning", label: "Chưa kiểm được" },
+  // Không phải kết quả của backend: xem `linkStateCode`.
+  UNCHECKED: { tone: "neutral", label: "Chưa kiểm chứng" },
 }
 
 /** Câu giải thích cho các kết quả liên kết mà nhãn ngắn chưa nói đủ. */
@@ -109,6 +111,17 @@ export const LINK_SOURCE_NOTES = {
 
 /** Kết quả nên đọc của một `link`; `status` chỉ là trường cũ giữ cho tương thích. */
 export const linkResultCode = link => (LINK_STATUS_LABELS[link?.result] ? link.result : link?.status || "NOT_LINKED")
+
+/**
+ * Trạng thái nên hiển thị của một liên kết. Khi backend chưa đối chiếu liên kết với
+ * blockchain trong lượt xem này (`live` khác true), nó chỉ so hai bản lưu trong hệ
+ * thống với nhau: kết quả xấu vẫn là phát hiện thật, nhưng "Khớp" lúc đó chưa chứng
+ * minh được gì, nên đọc là "Chưa kiểm chứng" như chính bản ghi.
+ */
+export function linkStateCode(link) {
+  const code = linkResultCode(link)
+  return code === "MATCH" && link?.live !== true ? "UNCHECKED" : code
+}
 
 /**
  * Bản ghi nguồn có phiên bản mới hơn phiên bản đã được pin. Liên kết vẫn hợp

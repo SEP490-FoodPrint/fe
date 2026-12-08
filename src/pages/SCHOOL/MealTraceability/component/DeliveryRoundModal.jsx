@@ -189,7 +189,7 @@ function ProofRows({ proofs, onNotify }) {
                   <ul className={styles.proofLinksList}>
                     {p.links.map((link) => {
                       const st =
-                        LINK_STATUS_LABELS[link.status] ||
+                        LINK_STATUS_LABELS[link.result] ||
                         LINK_STATUS_LABELS.NOT_LINKED;
                       return (
                         <li key={link.field}>
