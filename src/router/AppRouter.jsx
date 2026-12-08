@@ -78,6 +78,7 @@ const KitchenSamples = lazy(() => import("src/pages/SCHOOL/KitchenCooking/Kitche
 const SampleStorage = lazy(() => import("src/pages/SCHOOL/KitchenCooking/SampleStorage"))
 const Traceability = lazy(() => import("src/pages/SCHOOL/Traceability"))
 const ReverseTrace = lazy(() => import("src/pages/SCHOOL/ReverseTrace"))
+const RecordCorrections = lazy(() => import("src/pages/SCHOOL/RecordCorrections"))
 const DailyMealConfirm = lazy(() => import("src/pages/SCHOOL/DailyMealConfirm"))
 const IngredientInspect = lazy(() => import("src/pages/SCHOOL/IngredientInspect"))
 const WarehouseManage = lazy(() => import("src/pages/SCHOOL/WarehouseManage"))
@@ -406,6 +407,7 @@ const routes = [
             children: [
               { path: ROUTER.SCHOOL_KITCHEN_TRACEABILITY, element: <LazyWrapper><Traceability /></LazyWrapper> },
               { path: ROUTER.SCHOOL_REVERSE_TRACE, element: <LazyWrapper><ReverseTrace /></LazyWrapper> },
+              { path: ROUTER.SCHOOL_RECORD_CORRECTIONS, element: <LazyWrapper><RecordCorrections /></LazyWrapper> },
             ],
           },
 

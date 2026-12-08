@@ -101,6 +101,7 @@ const ROUTER = {
   SCHOOL_KITCHEN_HANDOVER: "/school/handover", // Bàn giao suất ăn
   SCHOOL_KITCHEN_TRACEABILITY: "/school/traceability", // Truy xuất nguồn gốc
   SCHOOL_REVERSE_TRACE: "/school/reverse-trace", // Truy xuất ngược theo mã giao dịch blockchain (BGH)
+  SCHOOL_RECORD_CORRECTIONS: "/school/record-corrections", // BGH duyệt điều chỉnh dữ liệu đã niêm phong blockchain
   SCHOOL_KITCHEN_WASTE_RATES: "/school/waste-rates", // Bếp cấu hình tỷ lệ hao hụt nguyên liệu
   SCHOOL_MEAL_TRACEABILITY: "/school/meal-traceability", // Truy xuất nguồn gốc suất ăn lớp
   SCHOOL_DAILY_CONFIRM: "/school/daily-meal-confirmation", // GVCN
