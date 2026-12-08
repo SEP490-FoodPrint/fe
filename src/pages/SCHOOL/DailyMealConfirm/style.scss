@@ -30,12 +30,11 @@
 
   &__loading { display: grid; place-items: center; min-height: 12rem; }
 
-  /* Hôm nay và bữa sáng hôm sau: hai cột trên màn rộng, xếp chồng trên điện thoại */
+  /* Hôm nay và bữa sáng hôm sau: mỗi ngày một hàng đủ rộng, bố cục bên trong thẻ tự chia cột */
   &__days {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-    align-items: start;
-    gap: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
   }
   &__day { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
   &__day-head {
@@ -70,6 +69,11 @@
     background: var(--bg-surface);
     box-shadow: var(--shadow-sm);
   }
+
+  /* Thẻ báo suất: chia cột theo bề rộng của chính thẻ */
+  &__form { container-type: inline-size; }
+  &__body { display: flex; flex-direction: column; gap: var(--space-5); }
+  &__col { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
 
   &__rest { color: var(--text-secondary); text-align: center; }
 
@@ -197,6 +201,43 @@
     font-size: var(--text-3xl);
     font-weight: var(--font-bold);
     font-variant-numeric: tabular-nums;
+  }
+
+  @container (min-width: 48rem) {
+    /* Có nhóm dị ứng: trái chọn bữa + suất thường, phải dị ứng + ghi chú */
+    &__body--split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-6);
+      align-items: start;
+
+      .meal-report__col + .meal-report__col {
+        padding-left: var(--space-6);
+        border-left: 1px solid var(--border-default);
+      }
+    }
+
+    /* Không có dị ứng: chọn bữa và số suất nằm cạnh nhau */
+    &__body:not(.meal-report__body--split) > .meal-report__col:first-child {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      gap: var(--space-6);
+
+      .meal-report__portions {
+        padding: var(--space-2) 0 var(--space-2) var(--space-6);
+        border-top: none;
+        border-bottom: none;
+        border-left: 1px solid var(--border-default);
+      }
+    }
+
+    &__actions {
+      display: flex;
+      justify-content: flex-end;
+
+      .MuiButton-root { width: auto; min-width: 22rem; }
+    }
   }
 
   @media (max-width: 600px) {

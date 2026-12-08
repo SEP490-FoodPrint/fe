@@ -366,132 +366,140 @@ function MealReportForm({
           )}
 
           {formMeals.length > 0 && !closed && (
-            <div className="meal-report__card" aria-busy={sending}>
-              <fieldset className="meal-report__meals">
-                <legend>{editing ? "Gửi lại cho bữa" : "Báo cho bữa"}</legend>
-                {formMeals.map(meal => (
-                  <FormControlLabel
-                    key={meal.type}
-                    className={`meal-report__meal ${selected[meal.type] ? "meal-report__meal--on" : ""}`}
-                    control={
-                      <Checkbox
-                        checked={Boolean(selected[meal.type])}
-                        disabled={sending}
-                        onChange={event =>
-                          setSelected(current => ({
-                            ...current,
-                            [meal.type]: event.target.checked,
-                          }))
+            <div className="meal-report__card meal-report__form" aria-busy={sending}>
+              <div
+                className={`meal-report__body ${allergyGroups.length > 0 ? "meal-report__body--split" : ""}`}
+              >
+                <div className="meal-report__col">
+                  <fieldset className="meal-report__meals">
+                    <legend>{editing ? "Gửi lại cho bữa" : "Báo cho bữa"}</legend>
+                    {formMeals.map(meal => (
+                      <FormControlLabel
+                        key={meal.type}
+                        className={`meal-report__meal ${selected[meal.type] ? "meal-report__meal--on" : ""}`}
+                        control={
+                          <Checkbox
+                            checked={Boolean(selected[meal.type])}
+                            disabled={sending}
+                            onChange={event =>
+                              setSelected(current => ({
+                                ...current,
+                                [meal.type]: event.target.checked,
+                              }))
+                            }
+                          />
+                        }
+                        label={
+                          <span>
+                            {meal.label}
+                            {submissions[meal.type] && (
+                              <small>
+                                {submissions[meal.type].status === "FINALIZED"
+                                  ? "Đã gửi"
+                                  : "Có bản nháp"}{" "}
+                                {submissions[meal.type].totalPortions} suất
+                              </small>
+                            )}
+                          </span>
                         }
                       />
-                    }
-                    label={
-                      <span>
-                        {meal.label}
-                        {submissions[meal.type] && (
-                          <small>
-                            {submissions[meal.type].status === "FINALIZED"
-                              ? "Đã gửi"
-                              : "Có bản nháp"}{" "}
-                            {submissions[meal.type].totalPortions} suất
-                          </small>
-                        )}
-                      </span>
-                    }
-                  />
-                ))}
-              </fieldset>
-
-              <div className="meal-report__portions">
-                <span className="meal-report__label">
-                  {allergies.length > 0
-                    ? "Suất thường mỗi bữa (không dị ứng)"
-                    : "Số suất ăn mỗi bữa"}
-                </span>
-                <PortionStepper
-                  size="lg"
-                  label="số suất thường"
-                  value={portions}
-                  max={regularMax}
-                  disabled={sending}
-                  onChange={setPortions}
-                />
-                <p className="meal-report__absent">
-                  Đăng ký {registered} suất
-                  {allergyStudents > 0 && (
-                    <>
-                      {" "}
-                      · tối đa {regularMax} suất thường (trừ {allergyStudents}{" "}
-                      em dị ứng)
-                    </>
-                  )}
-                  {absent !== null &&
-                    (absent > 0 ? (
-                      <>
-                        {" "}
-                        · <b>vắng {absent}</b>
-                      </>
-                    ) : (
-                      " · đủ sĩ số"
                     ))}
-                </p>
-              </div>
+                  </fieldset>
 
-              {allergyGroups.length > 0 && (
-                <div className="meal-report__allergies">
-                  <span className="meal-report__label">
-                    Suất tránh dị ứng theo nhóm
-                  </span>
-                  <small className="meal-report__allergy-hint">
-                    Lớp có {allergyStudents} em dị ứng · nhập số em có mặt của
-                    từng nhóm (0 nếu cả nhóm nghỉ)
-                  </small>
-                  {allergyGroups.map(group => (
-                    <div className="meal-report__allergy" key={group.groupNo}>
-                      <span>
-                        <strong>{allergyGroupLabel(group)}</strong>
-                        <small>
-                          Nhóm {group.groupNo} · {group.count} em
-                        </small>
-                      </span>
-                      <PortionStepper
-                        label={`số suất tránh ${allergyGroupLabel(group)}`}
-                        value={allergyCounts[group.groupNo] ?? ""}
-                        max={group.count}
-                        disabled={sending}
-                        onChange={value =>
-                          setAllergyCounts(current => ({
-                            ...current,
-                            [group.groupNo]: value,
-                          }))
-                        }
-                      />
-                    </div>
-                  ))}
+                  <div className="meal-report__portions">
+                    <span className="meal-report__label">
+                      {allergies.length > 0
+                        ? "Suất thường mỗi bữa (không dị ứng)"
+                        : "Số suất ăn mỗi bữa"}
+                    </span>
+                    <PortionStepper
+                      size="lg"
+                      label="số suất thường"
+                      value={portions}
+                      max={regularMax}
+                      disabled={sending}
+                      onChange={setPortions}
+                    />
+                    <p className="meal-report__absent">
+                      Đăng ký {registered} suất
+                      {allergyStudents > 0 && (
+                        <>
+                          {" "}
+                          · tối đa {regularMax} suất thường (trừ {allergyStudents}{" "}
+                          em dị ứng)
+                        </>
+                      )}
+                      {absent !== null &&
+                        (absent > 0 ? (
+                          <>
+                            {" "}
+                            · <b>vắng {absent}</b>
+                          </>
+                        ) : (
+                          " · đủ sĩ số"
+                        ))}
+                    </p>
+                  </div>
                 </div>
-              )}
 
-              {showNotes ? (
-                <TextField
-                  multiline
-                  minRows={2}
-                  size="small"
-                  label="Ghi chú cho bếp"
-                  value={notes}
-                  disabled={sending}
-                  onChange={event => setNotes(event.target.value)}
-                  inputProps={{ maxLength: 1000 }}
-                />
-              ) : (
-                <Button
-                  className="meal-report__add-note"
-                  size="small"
-                  startIcon={<MessageSquarePlus size={16} aria-hidden />}
-                  onClick={() => setShowNotes(true)}
-                >
-                  Thêm ghi chú cho bếp
-                </Button>
-              )}
+                <div className="meal-report__col">
+                  {allergyGroups.length > 0 && (
+                    <div className="meal-report__allergies">
+                      <span className="meal-report__label">
+                        Suất tránh dị ứng theo nhóm
+                      </span>
+                      <small className="meal-report__allergy-hint">
+                        Lớp có {allergyStudents} em dị ứng · nhập số em có mặt của
+                        từng nhóm (0 nếu cả nhóm nghỉ)
+                      </small>
+                      {allergyGroups.map(group => (
+                        <div className="meal-report__allergy" key={group.groupNo}>
+                          <span>
+                            <strong>{allergyGroupLabel(group)}</strong>
+                            <small>
+                              Nhóm {group.groupNo} · {group.count} em
+                            </small>
+                          </span>
+                          <PortionStepper
+                            label={`số suất tránh ${allergyGroupLabel(group)}`}
+                            value={allergyCounts[group.groupNo] ?? ""}
+                            max={group.count}
+                            disabled={sending}
+                            onChange={value =>
+                              setAllergyCounts(current => ({
+                                ...current,
+                                [group.groupNo]: value,
+                              }))
+                            }
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {showNotes ? (
+                    <TextField
+                      multiline
+                      minRows={2}
+                      size="small"
+                      label="Ghi chú cho bếp"
+                      value={notes}
+                      disabled={sending}
+                      onChange={event => setNotes(event.target.value)}
+                      inputProps={{ maxLength: 1000 }}
+                    />
+                  ) : (
+                    <Button
+                      className="meal-report__add-note"
+                      size="small"
+                      startIcon={<MessageSquarePlus size={16} aria-hidden />}
+                      onClick={() => setShowNotes(true)}
+                    >
+                      Thêm ghi chú cho bếp
+                    </Button>
+                  )}
+                </div>
+              </div>
 
               <div className="meal-report__actions">
                 {editing && (
