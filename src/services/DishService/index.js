@@ -92,6 +92,14 @@ export const loadRecipeOptions = async () => {
   if (!Array.isArray(response?.data?.items)) throw new Error("Không tải được danh mục kho trường.");
   return response.data.items;
 };
+export const loadDishVersions = async (id) => {
+  if (!id) throw new Error("Không tải được lịch sử chỉnh sửa món ăn.");
+  const response = await http.get(`/dishes/${id}/versions`, { notifyOnError: false });
+  if (!Array.isArray(response?.data?.items)) {
+    throw new Error("Không tải được lịch sử chỉnh sửa món ăn.");
+  }
+  return response.data.items;
+};
 export const saveDishRecipe = async (id, input) => id
   ? http.put(`/dishes/${id}`, input, {notifyOnError: false})
   : http.post("/dishes", input, {notifyOnError: false});

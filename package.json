@@ -15,6 +15,7 @@
     "test:dry-stock-kind": "node --test tests/dry-stock-kind.test.mjs",
     "test:process-reminders": "node --test tests/process-reminders.test.mjs",
     "test:school-time-windows": "node --test tests/school-time-windows.test.mjs",
+    "test:dish-versions": "node --test tests/dish-versions.test.mjs",
     "test:contract-termination": "node --test tests/contract-termination.test.mjs",
     "build": "vite build",
     "preview": "vite preview"
