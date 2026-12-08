@@ -20,7 +20,7 @@ export const batch1OrderModeLabel = value =>
 
 /** Trường có bữa giữa Đợt 1 và Đợt 2 (bữa sáng) chỉ được nhập theo ngày (specs/batch1-auto-send). */
 export const WEEKLY_LOCKED_HINT =
-  "Trường có bữa giữa Đợt 1 và Đợt 2 (bữa sáng) nên Đợt 1 phải đặt theo ngày để đặt đủ nguyên liệu theo điểm danh."
+  "Không chọn được “Đặt theo tuần” vì trường có bữa sáng. Bữa sáng nấu bằng hàng Đợt 1, nên mỗi ngày Đợt 1 phải đặt theo số suất GVCN vừa chốt. Chỉ cần một khối có bữa sáng là cả trường áp dụng đặt theo ngày; muốn đặt theo tuần thì bỏ bữa sáng ở màn Khung giờ vận hành."
 
 export const autoSendLabel = value => (value ? "Bật" : "Tắt")
 

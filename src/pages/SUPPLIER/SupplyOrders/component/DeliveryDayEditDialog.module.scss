@@ -1,0 +1,31 @@
+.title {
+  font-weight: var(--font-bold, 700) !important;
+}
+
+.notice {
+  margin-bottom: 16px;
+}
+
+.sectionTitle {
+  font-weight: var(--font-bold, 700) !important;
+  margin-bottom: 8px !important;
+}
+
+.sectionTitleSpaced {
+  composes: sectionTitle;
+  margin-top: 8px !important;
+}
+
+.sourceField {
+  margin-bottom: 12px !important;
+}
+
+.transportGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+
+  @media (min-width: 600px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}

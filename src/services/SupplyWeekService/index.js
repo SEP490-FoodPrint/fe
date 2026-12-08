@@ -26,6 +26,12 @@ const SupplyWeekService = {
     http
       .post(`${BASE_URL}/${id}/accept`, { vehiclePlate, driverName, driverPhone, sources }, quiet)
       .then(unwrap),
+  /**
+   * NCC sửa chuyến của một ngày tới khi trường xác nhận xe đến (BE specs/weekly-delivery-day-edit).
+   * body chỉ gồm phần thay đổi: { vehiclePlate?, driverName?, driverPhone?, sources?: [{ ingredientEntryId, sourceFacilityId }] }
+   */
+  updateDelivery: (id, deliveryId, body) =>
+    http.patch(`${BASE_URL}/${id}/deliveries/${deliveryId}`, body, quiet).then(unwrap),
 }
 
 /** Bỏ khoảng trắng, dấu chấm, gạch nối, ngoặc; đầu +84 / 84 đổi thành 0 (giống backend). */

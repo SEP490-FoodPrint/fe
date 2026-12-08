@@ -131,6 +131,8 @@ DayCell.propTypes = { iso: PropTypes.string.isRequired }
 
 /** Bảng nguyên liệu × ngày của một nhà cung cấp (lượng đặt Đợt 1, nhà cung cấp không sửa được). */
 function SupplierDemandTable({ supplier, dates }) {
+  // Cột phần mẫu chỉ hiện khi có nguyên liệu được đặt thêm để lưu mẫu (món có mẻ quá nhỏ).
+  const hasSample = supplier.items.some(item => item.sampleTotal > 0)
   return (
     <div className={lt.tableWrap}>
       <Table size="small" className={lt.dataTable}>
@@ -143,6 +145,13 @@ function SupplierDemandTable({ supplier, dates }) {
                 <DayHead iso={date} />
               </TableCell>
             ))}
+            {hasSample && (
+              <TableCell align="right">
+                <Tooltip title="Đặt thêm cho món có mẻ quá nhỏ, không cắt được phần lưu mẫu từ lượng theo suất. Đã gồm trong số lượng từng ngày.">
+                  <span>Phần mẫu</span>
+                </Tooltip>
+              </TableCell>
+            )}
             <TableCell align="right" className={styles.totalHead}>
               Tổng cả tuần
             </TableCell>
@@ -156,8 +165,16 @@ function SupplierDemandTable({ supplier, dates }) {
               {dates.map(date => (
                 <TableCell key={date} align="right" className={item.byDate[date] ? lt.num : lt.muted}>
                   {item.byDate[date] ? formatQty(item.byDate[date]) : "—"}
+                  {item.sampleByDate?.[date] > 0 && (
+                    <span className={styles.sampleNote}>gồm {formatQty(item.sampleByDate[date])} mẫu</span>
+                  )}
                 </TableCell>
               ))}
+              {hasSample && (
+                <TableCell align="right" className={item.sampleTotal > 0 ? lt.num : lt.muted}>
+                  {item.sampleTotal > 0 ? `+${formatQty(item.sampleTotal)}` : "—"}
+                </TableCell>
+              )}
               <TableCell align="right" className={`${lt.num} ${styles.totalCell}`}>
                 {formatQty(item.total)}
               </TableCell>
@@ -217,6 +234,7 @@ function CreatedWeek({ week }) {
                   <TableCell>Hạn giao</TableCell>
                   <TableCell>Trạng thái</TableCell>
                   <TableCell>Phiếu giao</TableCell>
+                  <TableCell>Xe · tài xế</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -232,6 +250,23 @@ function CreatedWeek({ week }) {
                       <TableCell>{fullLabel(day.statusLabel)}</TableCell>
                       <TableCell className={day.delivery ? "" : lt.muted}>
                         {day.delivery?.deliveryNo || "Chưa có"}
+                      </TableCell>
+                      {/* NCC có thể sửa xe, tài xế riêng cho từng ngày tới khi trường xác nhận xe đến. */}
+                      <TableCell className={day.delivery?.vehiclePlate ? "" : lt.muted}>
+                        {day.delivery?.vehiclePlate ? (
+                          <>
+                            {day.delivery.vehiclePlate}
+                            {day.delivery.driverName ? ` · ${day.delivery.driverName}` : ""}
+                            {day.delivery.driverPhone ? (
+                              <>
+                                {" · "}
+                                <a href={`tel:${day.delivery.driverPhone}`}>{formatPhone(day.delivery.driverPhone)}</a>
+                              </>
+                            ) : null}
+                          </>
+                        ) : (
+                          "Chưa có"
+                        )}
                       </TableCell>
                     </TableRow>
                   )
