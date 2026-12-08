@@ -9,6 +9,7 @@ import {
   storedHashNote,
 } from "src/services/BlockchainProofService/verification"
 import HashLine from "./HashLine"
+import ReverseTraceCorrection from "./ReverseTraceCorrection"
 import styles from "./ReverseTraceProofs.module.scss"
 
 /** Câu giải thích cho giao dịch neo; chỉ hiện khi có gì đó không đúng. */
@@ -107,6 +108,7 @@ function ProofRow({ proof, checked }) {
           {live?.changedFields.length > 0 && (
             <p className={styles.reason}>Trường đã thay đổi: {live.changedFields.join(", ")}</p>
           )}
+          <ReverseTraceCorrection proof={proof} />
           {proof.links.length > 0 && (
             <ul className={styles.links}>
               {proof.links.map(link => (
