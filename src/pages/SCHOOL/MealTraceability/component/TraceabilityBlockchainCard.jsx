@@ -304,6 +304,14 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                       <div key={r.id} className={styles.recordRow}>
                         <span className={styles.recordLabel}>{r.label}</span>
                         <RecordStatePill state={r.state} />
+                        {r.version > 1 && (
+                          <span
+                            className={styles.correctedPill}
+                            title="Dữ liệu đã được điều chỉnh có Ban Giám hiệu duyệt; các phiên bản cũ vẫn được lưu trên blockchain."
+                          >
+                            Đã điều chỉnh · v{r.version}
+                          </span>
+                        )}
                         <button
                           type="button"
                           className={styles.recordViewBtn}

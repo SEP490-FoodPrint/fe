@@ -37,7 +37,8 @@ export default function MealTraceability() {
   const [verifying, setVerifying] = useState(false)
   const [verifyCooldown, setVerifyCooldown] = useState(false)
   const cooldownTimerRef = useRef(null)
-  const { meals: schoolMeals } = useSchoolMeals()
+  // Trang công khai (có schoolCode) không đăng nhập: tên bữa lấy từ dữ liệu truy xuất.
+  const { meals: schoolMeals } = useSchoolMeals({ enabled: !schoolCode })
 
   const showToast = msg => {
     setToastMsg(msg)
