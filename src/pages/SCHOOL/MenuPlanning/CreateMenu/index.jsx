@@ -34,7 +34,7 @@ import {
 import styles from "./CreateMenu.module.scss"
 import ROUTER from "src/router/ROUTER"
 import http from "src/services/01_axios"
-import MenuService from "src/services/MenuService"
+import MenuService, { isNoResponseError, SLOW_RESPONSE_TEXT } from "src/services/MenuService"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
 import { orderMealCodes } from "src/utils/schoolMeals"
 import { loadGradeAuthoringWeek } from "src/services/MenuService/gradeAuthoring"
@@ -797,6 +797,10 @@ export default function CreateMenu() {
     }),
   })
 
+  // Đọc lại trạng thái tuần sau khi hết giờ chờ; lỗi khi đọc thì coi như chưa rõ.
+  const weekMenuWriteLanded = (payload, startedAt, submitted) =>
+    MenuService.confirmWeekMenuWrite(payload, startedAt, { submitted }).catch(() => false)
+
   const handleSaveDraft = async () => {
     if (!menuTitle.trim()) {
       showToast("Chưa có tuần học. Kiểm tra cấu hình năm học.", "warning")
@@ -817,6 +821,7 @@ export default function CreateMenu() {
     if (saveLock.current || loadingSchedule || scheduleError) return
     saveLock.current = true
     setSaving(true)
+    const startedAt = Date.now()
     try {
       const response = await MenuService.saveGradeBatch(payload)
       setHasUnsavedChanges(false)
@@ -835,8 +840,17 @@ export default function CreateMenu() {
         navigate(ROUTER.SCHOOL_MENU_PLANNING)
       }, 1000)
     } catch (err) {
+      // Hết giờ chờ nhưng máy chủ có thể vẫn lưu xong: kiểm tra lại thay vì báo mất kết nối.
+      if (isNoResponseError(err) && (await weekMenuWriteLanded(payload, startedAt, false))) {
+        setHasUnsavedChanges(false)
+        showToast("Đã lưu nháp thực đơn (máy chủ phản hồi chậm).", "success")
+        setTimeout(() => navigate(ROUTER.SCHOOL_MENU_PLANNING), 1000)
+        return
+      }
       showToast(
-        err?.response?.data?.message || err?.message || "Không lưu được. Vui lòng thử lại.",
+        isNoResponseError(err)
+          ? SLOW_RESPONSE_TEXT
+          : err?.response?.data?.message || err?.message || "Không lưu được. Vui lòng thử lại.",
         "warning",
       )
     } finally {
@@ -879,6 +893,7 @@ export default function CreateMenu() {
     saveLock.current = true
     setSaving(true)
     let draftSaved = false
+    const startedAt = Date.now()
     try {
       const createRes = await MenuService.saveGradeBatch(payload, { submit: true })
       draftSaved = true
@@ -903,8 +918,16 @@ export default function CreateMenu() {
         navigate(ROUTER.SCHOOL_MENU_PLANNING)
       }, 1200)
     } catch (err) {
-      const message =
-        err?.response?.data?.message || err?.message || "Không thể gửi thực đơn."
+      // Hết giờ chờ nhưng máy chủ có thể đã gửi duyệt xong: kiểm tra lại để người dùng không bấm gửi lần nữa.
+      if (!draftSaved && isNoResponseError(err) && (await weekMenuWriteLanded(payload, startedAt, true))) {
+        setHasUnsavedChanges(false)
+        showToast("Đã gửi Ban Giám hiệu duyệt (máy chủ phản hồi chậm).", "success")
+        setTimeout(() => navigate(ROUTER.SCHOOL_MENU_PLANNING), 1200)
+        return
+      }
+      const message = isNoResponseError(err)
+        ? SLOW_RESPONSE_TEXT
+        : err?.response?.data?.message || err?.message || "Không thể gửi thực đơn."
       showToast(draftSaved ? `Đã lưu bản nháp. ${message}` : message, "warning")
     } finally {
       saveLock.current = false

@@ -6,7 +6,7 @@ import { MENU_PENDING_LOCK_MESSAGE } from "./menuEditable"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import styles from "./index.module.scss"
 import ROUTER from "src/router/ROUTER"
-import MenuService from "src/services/MenuService"
+import MenuService, { isNoResponseError, SLOW_RESPONSE_TEXT } from "src/services/MenuService"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
 import { firstActiveMealCode, mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import { SCHOOL_DAY_LABELS } from "src/services/MenuService/adapter"
@@ -414,8 +414,22 @@ export default function MenuPlanning() {
       })
       if (Array.isArray(res?.data)) setMenus(res.data)
     } catch (err) {
+      if (isNoResponseError(err)) return reloadAfterSlowSubmit()
       showToast(err.message || "Không thể gửi duyệt thực đơn.", "warning")
     }
+  }
+
+  // Hết giờ chờ gửi duyệt: máy chủ có thể đã gửi xong, tải lại danh sách để người dùng thấy trạng thái thật.
+  const reloadAfterSlowSubmit = async () => {
+    MenuService.invalidateMenuCache()
+    showToast(SLOW_RESPONSE_TEXT, "warning")
+    const res = await MenuService.getMenus({
+      allPages: true,
+      status: filters.status,
+      weekStartDate: filters.week,
+      includeAllergyDishes: true,
+    }).catch(() => null)
+    if (Array.isArray(res?.data)) setMenus(res.data)
   }
 
   // Xử lý gửi lại BGH duyệt (khi REVISION_REQUESTED)
@@ -446,6 +460,7 @@ export default function MenuPlanning() {
       })
       if (Array.isArray(res?.data)) setMenus(res.data)
     } catch (err) {
+      if (isNoResponseError(err)) return reloadAfterSlowSubmit()
       showToast(err.message || "Không thể gửi lại thực đơn.", "warning")
     }
   }

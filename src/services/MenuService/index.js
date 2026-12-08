@@ -124,18 +124,43 @@ const MENU_CONTEXT_CACHE_MS = 300000; // 5 phút cache cấu hình trường
  * MenuService: Kết nối Frontend với Backend API (/api/v1/menus)
  * Gọi 100% API thực từ Backend, không dùng Mock Data fallback.
  */
+// Lưu/gửi thực đơn cả tuần chạy hàng trăm truy vấn; chờ lâu hơn mức chung 30 giây (BE giữ transaction tới 60 giây).
+const SLOW_MENU_WRITE_MS = 120000;
+
+/** Lỗi do không nhận được phản hồi (hết giờ chờ, mất mạng), không phải lỗi máy chủ trả về. */
+export const isNoResponseError = (err) => Boolean(err?.isAxiosError && !err.response);
+
+export const SLOW_RESPONSE_TEXT =
+  "Máy chủ phản hồi chậm nên chưa nhận được kết quả. Tải lại danh sách thực đơn để xem trạng thái trước khi thử lại.";
+
 const MenuService = {
   saveGradeBatch: async (payload, { submit = false } = {}) => {
-    const response = await http.post(`${apiMenus}/grade-batch`, { ...payload, submit }, { notifyOnError: false });
+    const response = await http.post(`${apiMenus}/grade-batch`, { ...payload, submit }, { notifyOnError: false, timeout: SLOW_MENU_WRITE_MS });
     if (!Array.isArray(response?.data?.menus) || !response.data.menus.length || !Array.isArray(response.data.allergyChecks)) throw new Error("Phản hồi thiếu thực đơn hoặc đối soát theo khối. Vui lòng tải lại trước khi lưu tiếp.");
     MenuService.invalidateMenuCache();
     return response;
   },
   submitMenuGroup: async menuIds => {
-    const response = await http.post(`${apiMenus}/submit-group`, { menuIds: [...new Set(menuIds)] }, { notifyOnError: false });
+    const response = await http.post(`${apiMenus}/submit-group`, { menuIds: [...new Set(menuIds)] }, { notifyOnError: false, timeout: SLOW_MENU_WRITE_MS });
     if (!Array.isArray(response?.data?.menus)) throw new Error("Chưa nhận được trạng thái gửi duyệt của các khối.");
     MenuService.invalidateMenuCache();
     return response;
+  },
+  /**
+   * Sau khi hết giờ chờ lưu/gửi thực đơn tuần: đọc lại trạng thái (không qua cache) để biết máy chủ đã xử lý xong chưa.
+   * Đúng khi mọi khối đã chọn có thực đơn tuần cập nhật (lưu nháp) hoặc đã gửi duyệt (gửi duyệt) từ lúc bấm.
+   */
+  confirmWeekMenuWrite: async ({ weekStartDate, gradeIds = [] }, startedAt, { submitted = false } = {}) => {
+    MenuService.invalidateMenuCache();
+    const response = await http.get(apiMenus, { params: { weekStartDate, limit: 50 }, notifyOnError: false });
+    const items = Array.isArray(response?.data?.items) ? response.data.items : [];
+    const since = startedAt - 2 * 60 * 1000; // chừa lệch giờ giữa máy và máy chủ
+    const landed = (menu) => submitted
+      ? ["PENDING_APPROVAL", "APPROVED"].includes(menu.status) && Date.parse(menu.submittedAt) >= since
+      : Date.parse(menu.updatedAt) >= since;
+    return gradeIds.length > 0 && gradeIds.every((gradeId) =>
+      items.some((menu) => (menu.isSchoolWide || menu.gradeIds?.includes(gradeId)) && landed(menu)),
+    );
   },
   getContext: async ({ forceRefresh = false } = {}) => {
     if (!forceRefresh && menuContextCache && (Date.now() - menuContextCacheTime < MENU_CONTEXT_CACHE_MS)) {
