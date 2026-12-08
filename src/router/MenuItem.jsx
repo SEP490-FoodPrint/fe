@@ -421,6 +421,12 @@ export const MenuItemSchool = () => [
     roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
   },
   {
+    key: ROUTER.SCHOOL_RECORD_CORRECTIONS,
+    label: "Duyệt điều chỉnh",
+    icon: <FactCheckOutlinedIcon />,
+    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+  },
+  {
     key: "SCHOOL_KITCHEN_CONFIGURATION",
     label: "Cấu hình",
     icon: <TuneOutlinedIcon />,
