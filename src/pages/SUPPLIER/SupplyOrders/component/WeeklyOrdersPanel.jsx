@@ -30,6 +30,7 @@ import SupplyWeekService, {
   normalizePhone,
   validateTransport,
 } from "src/services/SupplyWeekService"
+import DeliveryDayEditDialog from "./DeliveryDayEditDialog"
 
 const cardSx = { p: 2, mb: 1.5, borderRadius: 3, border: "1px solid #e2e8f0" }
 const headCellSx = { fontWeight: 700, bgcolor: "#f8fafc", whiteSpace: "nowrap" }
@@ -47,6 +48,7 @@ function WeekCard({ week, facilities, onUpdated }) {
   const [transportErrors, setTransportErrors] = useState({})
   const [sources, setSources] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const [editingDate, setEditingDate] = useState(null)
 
   useEffect(() => {
     setPlate(week.vehiclePlate || "")
@@ -134,6 +136,8 @@ function WeekCard({ week, facilities, onUpdated }) {
                 <TableCell sx={headCellSx}>Hạn giao</TableCell>
                 <TableCell sx={headCellSx}>Trạng thái</TableCell>
                 <TableCell sx={headCellSx}>Phiếu giao</TableCell>
+                <TableCell sx={headCellSx}>Xe · tài xế</TableCell>
+                <TableCell sx={headCellSx} />
               </TableRow>
             </TableHead>
             <TableBody>
@@ -143,6 +147,20 @@ function WeekCard({ week, facilities, onUpdated }) {
                   <TableCell>{day.deliveryTime}</TableCell>
                   <TableCell>{day.statusLabel}</TableCell>
                   <TableCell>{day.delivery?.deliveryNo || "—"}</TableCell>
+                  <TableCell>
+                    {day.delivery?.vehiclePlate
+                      ? `${day.delivery.vehiclePlate}${day.delivery.driverName ? ` · ${day.delivery.driverName}` : ""}${
+                          day.delivery.driverPhone ? ` · ${formatPhone(day.delivery.driverPhone)}` : ""
+                        }`
+                      : "—"}
+                  </TableCell>
+                  <TableCell align="right">
+                    {day.delivery?.supplierEditable && (
+                      <Button size="small" variant="outlined" onClick={() => setEditingDate(day.date)}>
+                        Sửa chuyến
+                      </Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -283,6 +301,14 @@ function WeekCard({ week, facilities, onUpdated }) {
           )
         )}
       </Collapse>
+      <DeliveryDayEditDialog
+        open={Boolean(editingDate)}
+        week={week}
+        day={week.days.find(day => day.date === editingDate) || null}
+        facilities={facilities}
+        onClose={() => setEditingDate(null)}
+        onUpdated={onUpdated}
+      />
     </Paper>
   )
 }

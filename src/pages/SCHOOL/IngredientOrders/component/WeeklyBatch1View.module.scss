@@ -112,6 +112,13 @@
   color: var(--text-primary, #1d2b26) !important;
 }
 
+.sampleNote {
+  display: block;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-muted, #64748b);
+  white-space: nowrap;
+}
+
 .totalCell {
   color: var(--text-primary, #1d2b26);
   font-weight: var(--font-semibold, 600);
