@@ -12,6 +12,7 @@ import CatalogTable from "./component/CatalogTable"
 import CatalogPagination from "./component/CatalogPagination"
 
 import StockAlertPanel from "src/components/StockAlertPanel"
+import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
 import { ToolbarRow } from "src/components/ListToolbar"
 import styles from "./index.module.scss"
 
@@ -107,6 +108,9 @@ export default function IngredientCatalog() {
 
   return (
     <Box className={styles.pageContainer}>
+      {/* Cảnh báo NCC sắp/đã chấm dứt hợp đồng */}
+      <TerminationNotices />
+
       {/* 1. Tiêu đề */}
       <CatalogHeader suppliersCount={stats.suppliersCount || 0} />
 

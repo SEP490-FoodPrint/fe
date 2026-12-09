@@ -8,17 +8,25 @@ import ROUTER from "src/router/ROUTER"
 import ContractTerminationService from "src/services/ContractTerminationService"
 import styles from "./TerminationNotices.module.scss"
 
-const VIEWERS = [ROLES.SCHOOL_MANAGEMENT_BOARD, ROLES.SCHOOL_NUTRITION_OFFICER]
+const VIEWERS = [
+  ROLES.SCHOOL_MANAGEMENT_BOARD,
+  ROLES.SCHOOL_NUTRITION_OFFICER,
+  ROLES.INGREDIENT_MANAGEMENT,
+]
+// Ban quản lý nguyên liệu chỉ xem, không chọn nguyên liệu thay thế.
+const MAPPERS = [ROLES.SCHOOL_MANAGEMENT_BOARD, ROLES.SCHOOL_NUTRITION_OFFICER]
 const SHOWN_ITEMS = 5
 
 /**
- * Cảnh báo chấm dứt hợp đồng cho BGH và nhân viên dinh dưỡng: lúc đang chờ và sau khi hợp đồng kết thúc.
+ * Cảnh báo chấm dứt hợp đồng cho BGH, nhân viên dinh dưỡng và Ban quản lý nguyên liệu: lúc đang chờ và sau khi
+ * hợp đồng kết thúc.
  * Nút X tắt cảnh báo cho riêng người bấm.
  */
 function TerminationNotices() {
   const { userStore } = useContext(StoreContext)
   const role = userStore?.user?.role
   const visible = VIEWERS.includes(role)
+  const canMap = MAPPERS.includes(role)
   const [notices, setNotices] = useState([])
   const [expanded, setExpanded] = useState({})
 
@@ -95,7 +103,7 @@ function TerminationNotices() {
                   item.id,
                 )}
               >
-                {item.stage === "PENDING"
+                {item.stage === "PENDING" && canMap
                   ? "Chọn nguyên liệu thay thế"
                   : "Xem chi tiết"}
               </Button>

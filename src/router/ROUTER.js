@@ -121,7 +121,7 @@ const ROUTER = {
   SCHOOL_INCIDENTS: "/school/incidents",                   // Sự cố ATTP (Phụ huynh, GVCN, BGH)
   SCHOOL_INCIDENT_DETAIL: "/school/incidents/:id",
   SCHOOL_SUPPLIERS: "/school/suppliers",
-  SCHOOL_CONTRACT_TERMINATIONS: "/school/contract-terminations", // BGH, Hành chính, Dinh dưỡng
+  SCHOOL_CONTRACT_TERMINATIONS: "/school/contract-terminations", // BGH, Dinh dưỡng, Ban quản lý nguyên liệu (chỉ xem)
   SCHOOL_CONTRACT_TERMINATION_DETAIL: "/school/contract-terminations/:id",
   SCHOOL_CLASS_ASSIGNMENT: "/school/class-assignment",   // BGH phân công GVCN
   SCHOOL_GRADES: "/school/grades",
