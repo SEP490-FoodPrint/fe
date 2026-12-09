@@ -152,6 +152,7 @@ function chainNode(value, checked) {
     proof.verificationStatus = "NOT_VERIFIED"
     proof.verificationResult = null
     proof.verifiedAt = null
+    proof.verification = null
   }
   return {
     ...proof,

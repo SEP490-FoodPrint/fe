@@ -1,10 +1,13 @@
 import React, { useState } from "react"
 import PropTypes from "prop-types"
 import { ChevronDown } from "lucide-react"
+import ProofChanges from "src/components/Traceability/ProofChanges"
+import { readableResult } from "src/services/BlockchainProofService/chainAdapter"
 import { formatDay } from "src/services/BlockchainProofService/traceAdapter"
 import {
   LINK_STATUS_LABELS,
   RECORD_STATES,
+  differenceSummary,
   recordStateCode,
   storedHashNote,
 } from "src/services/BlockchainProofService/verification"
@@ -41,14 +44,18 @@ function LinkRow({ link }) {
 
 LinkRow.propTypes = { link: PropTypes.object.isRequired }
 
-function ProofRow({ proof, checked }) {
+function ProofRow({ proof, checked, checking }) {
   const [open, setOpen] = useState(false)
   // A stored verification result the board has not re-checked in this view is not
-  // presented as proof of anything: it reads "chưa kiểm chứng" until it re-checks.
-  const state = RECORD_STATES[recordStateCode(proof, checked)] || RECORD_STATES.UNCHECKED
+  // presented as proof of anything: it reads "chưa kiểm chứng" until the automatic
+  // check that runs on open comes back.
+  const code = recordStateCode(proof, checked)
+  const state = RECORD_STATES[code === "UNCHECKED" && checking ? "CHECKING" : code] || RECORD_STATES.UNCHECKED
   const live = checked ? proof.verification : null
   const hashNote = storedHashNote(proof, checked)
   const transactionNote = live ? TRANSACTION_NOTES[live.transactionCheck] : null
+  const differences = live?.dataResult === "MISMATCH" ? live.differences : null
+  const changed = differenceSummary(differences)
 
   return (
     <li className={styles.row}>
@@ -69,9 +76,20 @@ function ProofRow({ proof, checked }) {
       </div>
 
       {hashNote && <p className={styles.warning}>{hashNote}</p>}
+      {/* Không khớp thì nói luôn phần nào đã đổi; chi tiết trước/sau ở phần mở rộng. */}
+      {changed && !open && <p className={styles.changed}>Đã đổi: {changed}</p>}
 
       {open && (
         <div className={styles.detail}>
+          {/* Đã đổi gì so với bản đã neo, kèm giá trị lúc niêm phong và hiện tại. Máy
+              chủ cũ chưa có danh sách này thì vẫn nói được trường nào lệch. */}
+          {differences ? (
+            <ProofChanges differences={differences} />
+          ) : (
+            live?.changedFields.length > 0 && (
+              <p className={styles.reason}>Trường đã thay đổi: {live.changedFields.join(", ")}</p>
+            )
+          )}
           {/* Ba mã băm cạnh nhau. Chỉ hiện bản dựng lại và bản trên hợp đồng khi
               lượt này thật sự đọc blockchain — nếu không thì chỉ còn bản sao lưu
               trong hệ thống, và bản sao đó không chứng minh được điều gì. */}
@@ -101,11 +119,7 @@ function ProofRow({ proof, checked }) {
           </dl>
           {transactionNote && <p className={styles.reason}>{transactionNote}</p>}
           {state.tone !== "success" && (
-            <p className={styles.reason}>{live?.reason || (checked ? proof.verificationResult : null)}</p>
-          )}
-          {/* Trường nào đã đổi so với bản đã neo: trả lời "sai lệch ở đâu". */}
-          {live?.changedFields.length > 0 && (
-            <p className={styles.reason}>Trường đã thay đổi: {live.changedFields.join(", ")}</p>
+            <p className={styles.reason}>{readableResult(live?.reason || (checked ? proof.verificationResult : null))}</p>
           )}
           {proof.links.length > 0 && (
             <ul className={styles.links}>
@@ -120,14 +134,14 @@ function ProofRow({ proof, checked }) {
   )
 }
 
-ProofRow.propTypes = { proof: PropTypes.object.isRequired, checked: PropTypes.bool.isRequired }
+ProofRow.propTypes = { proof: PropTypes.object.isRequired, checked: PropTypes.bool.isRequired, checking: PropTypes.bool }
 
 /**
  * Every blockchain proof inside the traced scope. `checked` is true only after the
  * board ran a verification in this view, so a stale stored result never reads as
  * "khớp blockchain" on its own.
  */
-export default function ReverseTraceProofs({ proofs, checked }) {
+export default function ReverseTraceProofs({ proofs, checked, checking = false }) {
   return (
     <section className={styles.card} aria-labelledby="trace-proofs-title">
       <h2 id="trace-proofs-title" className={styles.title}>
@@ -138,7 +152,7 @@ export default function ReverseTraceProofs({ proofs, checked }) {
       ) : (
         <ul className={styles.list}>
           {proofs.map(proof => (
-            <ProofRow key={proof.id} proof={proof} checked={checked} />
+            <ProofRow key={proof.id} proof={proof} checked={checked} checking={checking} />
           ))}
         </ul>
       )}
@@ -149,4 +163,6 @@ export default function ReverseTraceProofs({ proofs, checked }) {
 ReverseTraceProofs.propTypes = {
   proofs: PropTypes.array.isRequired,
   checked: PropTypes.bool.isRequired,
+  /** The automatic check that runs on open has not come back yet. */
+  checking: PropTypes.bool,
 }

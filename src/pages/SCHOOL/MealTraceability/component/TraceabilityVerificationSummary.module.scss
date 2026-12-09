@@ -25,6 +25,11 @@
   background: var(--color-warning-bg, #fff5da);
 }
 
+.tone_info {
+  border-color: var(--color-info-border, #c8def8);
+  background: var(--color-info-bg, #eaf3ff);
+}
+
 .summaryMain {
   display: flex;
   align-items: flex-start;
@@ -57,6 +62,11 @@
     background: var(--color-warning-bg, #fff5da);
     color: var(--color-warning, #9b650a);
   }
+
+  .tone_info & {
+    background: var(--neutral-0, #ffffff);
+    color: var(--color-info, #286bbd);
+  }
 }
 
 .summaryText {
@@ -88,6 +98,10 @@
 
   .tone_success & {
     color: var(--color-success, #168456);
+  }
+
+  .tone_info & {
+    color: var(--color-info, #286bbd);
   }
 }
 

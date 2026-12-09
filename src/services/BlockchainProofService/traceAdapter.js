@@ -8,6 +8,7 @@ import {
   chainScopeNote,
   linkLabel,
   linkStateCode,
+  proofDifferences,
   supersededNote,
 } from "./verification.js"
 
@@ -156,6 +157,8 @@ const verificationOf = value => {
     storedHashDiverged: value.storedHashDiverged === true,
     transactionCheck: text(value.transactionCheck) || "NOT_CHECKED",
     changedFields: array(value.changedFields).filter(text),
+    // "Đã thay đổi gì" kèm giá trị trước/sau: màn này chỉ dành cho nhà trường.
+    differences: proofDifferences(value),
     live: value.live === true,
   }
 }

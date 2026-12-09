@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useMemo, useRef } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import { useSearchParams, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, Share2, Check, AlertCircle } from "lucide-react"
 import styles from "./index.module.scss"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
+import useAutoVerification from "src/hooks/useAutoVerification"
 import TraceabilityService from "src/services/TraceabilityService"
 
 import TraceabilityHero from "./component/TraceabilityHero"
@@ -32,11 +33,6 @@ export default function MealTraceability() {
   const [traceData, setTraceData] = useState(null)
   const [error, setError] = useState(null)
   const [toastMsg, setToastMsg] = useState("")
-  // Đã kiểm chứng trực tiếp với blockchain trong lượt xem này chưa (verify=true).
-  const [verified, setVerified] = useState(false)
-  const [verifying, setVerifying] = useState(false)
-  const [verifyCooldown, setVerifyCooldown] = useState(false)
-  const cooldownTimerRef = useRef(null)
   // Trang công khai (có schoolCode) không đăng nhập: tên bữa lấy từ dữ liệu truy xuất.
   const { meals: schoolMeals } = useSchoolMeals({ enabled: !schoolCode })
 
@@ -103,7 +99,6 @@ export default function MealTraceability() {
       }
     }
 
-    setVerified(false)
     fetchTraceability()
     return () => {
       mounted = false
@@ -111,47 +106,20 @@ export default function MealTraceability() {
     }
   }, [queryParams])
 
-  useEffect(
-    () => () => {
-      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current)
-    },
-    [],
+  // Hiện dữ liệu trước, rồi tự kiểm chứng ngay: phụ huynh không phải biết bấm nút nào.
+  const {
+    data: viewData,
+    state: verifyState,
+    verifiedAt,
+    retry: retryVerify,
+  } = useAutoVerification(
+    !loading && traceData ? queryParams : null,
+    loading ? null : traceData,
   )
 
-  /**
-   * Gọi lại chính API đang dùng với `verify=true`: BE đối chiếu từng bằng
-   * chứng với blockchain. Không gọi RPC từ trình duyệt, không cần ví. Nút bị
-   * khóa 30 giây sau khi có kết quả để tránh bấm dồn dập.
-   */
-  const handleVerify = async () => {
-    if (verifying || verifyCooldown) return
-    setVerifying(true)
-    try {
-      const data = await TraceabilityService.verifyGradeMealTraceability(
-        queryParams,
-      )
-      if (data && !data.isNotFound) {
-        setTraceData(data)
-        setVerified(true)
-      } else {
-        showToast("Chưa thể kiểm chứng. Vui lòng thử lại sau.")
-      }
-      setVerifyCooldown(true)
-      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current)
-      cooldownTimerRef.current = setTimeout(
-        () => setVerifyCooldown(false),
-        30000,
-      )
-    } catch {
-      showToast("Chưa thể kiểm chứng với blockchain. Vui lòng thử lại sau.")
-    } finally {
-      setVerifying(false)
-    }
-  }
-
   const dishes = useMemo(
-    () => (Array.isArray(traceData?.dishes) ? traceData.dishes : []),
-    [traceData],
+    () => (Array.isArray(viewData?.dishes) ? viewData.dishes : []),
+    [viewData],
   )
 
   // Món đang xem: món trên URL nếu có trong bữa, không thì món đầu tiên.
@@ -162,15 +130,22 @@ export default function MealTraceability() {
 
   const blockchainSteps = useMemo(
     () =>
-      buildBlockchainSteps(traceData, activeDish, schoolMeals, {
-        checked: verified,
+      buildBlockchainSteps(viewData, activeDish, schoolMeals, {
+        checked: verifyState === "done",
+        checking: verifyState === "running",
       }),
-    [traceData, activeDish, schoolMeals, verified],
+    [viewData, activeDish, schoolMeals, verifyState],
   )
 
   const verificationSummary = useMemo(
-    () => buildVerificationSummary(traceData, { checked: verified }),
-    [traceData, verified],
+    () =>
+      buildVerificationSummary(viewData, {
+        checked: verifyState === "done",
+        checking: verifyState === "running",
+        failed: verifyState === "failed",
+        verifiedAt,
+      }),
+    [viewData, verifyState, verifiedAt],
   )
 
   const handleShare = () => {
@@ -262,17 +237,15 @@ export default function MealTraceability() {
 
         {/* 1. Giới thiệu chung: trường, khối, ngày, bữa, món đang xem */}
         <TraceabilityHero
-          data={traceData}
+          data={viewData}
           activeDish={activeDish}
           schoolMeals={schoolMeals}
         />
 
-        {/* 2. Tổng quan xác thực toàn chuỗi + nút Kiểm chứng */}
+        {/* 2. Tổng quan xác thực toàn chuỗi, tự kiểm chứng khi mở */}
         <TraceabilityVerificationSummary
           summary={verificationSummary}
-          verifying={verifying}
-          cooldown={verifyCooldown}
-          onVerify={handleVerify}
+          onRetry={retryVerify}
         />
 
         {/* 3. Hành trình blockchain 5 chặng (gộp NCC xuất hàng & nguồn gốc nguyên liệu) */}

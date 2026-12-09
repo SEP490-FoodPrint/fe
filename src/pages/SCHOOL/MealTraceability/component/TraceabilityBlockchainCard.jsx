@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
   ArrowUp,
@@ -14,6 +14,7 @@ import {
   Clock3,
   HelpCircle,
 } from "lucide-react";
+import { differenceSummary } from "src/services/BlockchainProofService/verification";
 import DeliveryRoundModal from "./DeliveryRoundModal";
 import TraceabilityProofDialog from "./TraceabilityProofDialog";
 import TraceabilityEvidencePhoto, {
@@ -59,8 +60,10 @@ RecordStatePill.propTypes = {
 RecordStatePill.defaultProps = { state: null };
 
 export default function TraceabilityBlockchainCard({ steps, onNotify }) {
-  const [selectedRound, setSelectedRound] = useState(null);
-  const [selectedProof, setSelectedProof] = useState(null);
+  // Giữ khoá chứ không giữ bản sao: trang tự kiểm chứng sau khi mở, popup đang
+  // mở phải đổi theo kết quả vừa về thay vì đứng ở "Đang kiểm chứng".
+  const [selectedRoundKey, setSelectedRoundKey] = useState(null);
+  const [selectedProofId, setSelectedProofId] = useState(null);
   const [zoomPhoto, setZoomPhoto] = useState(null);
   const [highlightedStepId, setHighlightedStepId] = useState(null);
   const [showBackToStepper, setShowBackToStepper] = useState(false);
@@ -111,6 +114,21 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
       if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     };
   }, [steps]);
+
+  const selectedRound = useMemo(
+    () =>
+      (Array.isArray(steps) ? steps : [])
+        .flatMap((step) => step.deliveryRounds || [])
+        .find((round) => round.key === selectedRoundKey) || null,
+    [steps, selectedRoundKey],
+  );
+  const selectedProof = useMemo(
+    () =>
+      (Array.isArray(steps) ? steps : [])
+        .flatMap((step) => step.records || [])
+        .find((record) => record.id === selectedProofId) || null,
+    [steps, selectedProofId],
+  );
 
   if (!Array.isArray(steps) || steps.length === 0) return null;
 
@@ -254,7 +272,7 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                         key={round.key}
                         type="button"
                         className={styles.roundCardBtn}
-                        onClick={() => setSelectedRound(round)}
+                        onClick={() => setSelectedRoundKey(round.key)}
                       >
                         <div className={styles.roundCardTop}>
                           <span className={styles.roundBadge}>
@@ -300,27 +318,41 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                 {/* Mỗi bằng chứng một dòng: nhãn nghiệp vụ, trạng thái, nút xem */}
                 {!hideRecordRows && records.length > 0 && (
                   <div className={styles.recordsList}>
-                    {records.map((r) => (
-                      <div key={r.id} className={styles.recordRow}>
-                        <span className={styles.recordLabel}>{r.label}</span>
-                        <RecordStatePill state={r.state} />
-                        {r.version > 1 && (
-                          <span
-                            className={styles.correctedPill}
-                            title="Dữ liệu đã được điều chỉnh có Ban Giám hiệu duyệt; các phiên bản cũ vẫn được lưu trên blockchain."
-                          >
-                            Đã điều chỉnh · v{r.version}
+                    {records.map((r) => {
+                      // Không khớp thì nói luôn phần nào đã đổi, khỏi phải mở popup mới biết.
+                      const changed =
+                        r.stateCode === "MISMATCH"
+                          ? differenceSummary(r.differences)
+                          : null;
+                      return (
+                        <div key={r.id} className={styles.recordRow}>
+                          <span className={styles.recordLabel}>
+                            {r.label}
+                            {changed && (
+                              <span className={styles.recordChange}>
+                                Đã đổi: {changed}
+                              </span>
+                            )}
                           </span>
-                        )}
-                        <button
-                          type="button"
-                          className={styles.recordViewBtn}
-                          onClick={() => setSelectedProof(r)}
-                        >
-                          Xem bằng chứng
-                        </button>
-                      </div>
-                    ))}
+                          <RecordStatePill state={r.state} />
+                          {r.version > 1 && (
+                            <span
+                              className={styles.correctedPill}
+                              title="Dữ liệu đã được điều chỉnh có Ban Giám hiệu duyệt; các phiên bản cũ vẫn được lưu trên blockchain."
+                            >
+                              Đã điều chỉnh · v{r.version}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            className={styles.recordViewBtn}
+                            onClick={() => setSelectedProofId(r.id)}
+                          >
+                            Xem bằng chứng
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -332,13 +364,13 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
       <DeliveryRoundModal
         open={Boolean(selectedRound)}
         round={selectedRound}
-        onClose={() => setSelectedRound(null)}
+        onClose={() => setSelectedRoundKey(null)}
         onNotify={onNotify}
       />
 
       <TraceabilityProofDialog
         proof={selectedProof}
-        onClose={() => setSelectedProof(null)}
+        onClose={() => setSelectedProofId(null)}
         onNotify={onNotify}
       />
 

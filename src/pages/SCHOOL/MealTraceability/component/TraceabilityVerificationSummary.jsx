@@ -5,6 +5,7 @@ import {
   ShieldAlert,
   ShieldQuestion,
   RefreshCcw,
+  Loader2,
 } from "lucide-react";
 import styles from "./TraceabilityVerificationSummary.module.scss";
 
@@ -12,22 +13,21 @@ const TONE_ICONS = {
   success: ShieldCheck,
   error: ShieldAlert,
   warning: ShieldAlert,
+  info: ShieldQuestion,
   neutral: ShieldQuestion,
 };
 
 /**
- * Tổng quan xác thực toàn chuỗi (BC-05 đợt 1): trước khi kiểm chứng chỉ ghi
- * "Chưa kiểm chứng" và nút Kiểm chứng; sau khi kiểm hiện số đếm theo nhãn.
- * Không bao giờ tự hiện màu xanh khi chưa kiểm chứng trực tiếp.
+ * Tổng quan xác thực toàn chuỗi. Trang tự kiểm chứng ngay khi mở nên không có
+ * nút "Kiểm chứng" để người xem phải hiểu: lúc chờ thì ghi "Đang kiểm chứng",
+ * có kết quả thì hiện số đếm theo nhãn. Chỉ khi lượt tự kiểm không chạy được
+ * mới có nút Thử lại. Không bao giờ tự hiện màu xanh khi chưa kiểm chứng.
  */
-export default function TraceabilityVerificationSummary({
-  summary,
-  verifying,
-  cooldown,
-  onVerify,
-}) {
+export default function TraceabilityVerificationSummary({ summary, onRetry }) {
   if (!summary) return null;
-  const Icon = TONE_ICONS[summary.tone] || ShieldQuestion;
+  const Icon = summary.checking
+    ? Loader2
+    : TONE_ICONS[summary.tone] || ShieldQuestion;
   const { counts } = summary;
   const chips = summary.checked
     ? [
@@ -59,28 +59,25 @@ export default function TraceabilityVerificationSummary({
       ].filter(Boolean)
     : [];
 
-  const canVerify = summary.total > 0 || Boolean(summary.detail);
-  const busyText = verifying
-    ? "Đang kiểm chứng..."
-    : summary.checked
-      ? "Kiểm chứng lại"
-      : "Kiểm chứng";
-
   return (
     <section
       className={`${styles.summaryCard} ${styles[`tone_${summary.tone}`]}`}
       aria-live="polite"
+      aria-busy={summary.checking || undefined}
     >
       <div className={styles.summaryMain}>
         <span className={styles.summaryIcon} aria-hidden="true">
-          <Icon size={20} />
+          <Icon
+            size={20}
+            className={summary.checking ? styles.spinning : undefined}
+          />
         </span>
         <div className={styles.summaryText}>
           <div className={styles.headlineRow}>
             <span className={styles.headline}>{summary.headline}</span>
             {summary.verifiedAtText && (
               <span className={styles.verifiedAt}>
-                Kiểm chứng lúc {summary.verifiedAtText}
+                Tự động kiểm chứng lúc {summary.verifiedAtText}
               </span>
             )}
           </div>
@@ -102,24 +99,10 @@ export default function TraceabilityVerificationSummary({
         </div>
       </div>
 
-      {canVerify && (
-        <button
-          type="button"
-          className={styles.verifyBtn}
-          onClick={onVerify}
-          disabled={verifying || cooldown}
-          title={
-            cooldown
-              ? "Vui lòng chờ một chút trước khi kiểm chứng lại"
-              : "Đối chiếu dữ liệu với blockchain"
-          }
-        >
-          <RefreshCcw
-            size={15}
-            className={verifying ? styles.spinning : undefined}
-            aria-hidden="true"
-          />
-          <span>{busyText}</span>
+      {summary.canRetry && onRetry && (
+        <button type="button" className={styles.verifyBtn} onClick={onRetry}>
+          <RefreshCcw size={15} aria-hidden="true" />
+          <span>Thử lại</span>
         </button>
       )}
     </section>
@@ -129,6 +112,8 @@ export default function TraceabilityVerificationSummary({
 TraceabilityVerificationSummary.propTypes = {
   summary: PropTypes.shape({
     checked: PropTypes.bool,
+    checking: PropTypes.bool,
+    canRetry: PropTypes.bool,
     tone: PropTypes.string,
     headline: PropTypes.string,
     detail: PropTypes.string,
@@ -136,14 +121,10 @@ TraceabilityVerificationSummary.propTypes = {
     total: PropTypes.number,
     verifiedAtText: PropTypes.string,
   }),
-  verifying: PropTypes.bool,
-  cooldown: PropTypes.bool,
-  onVerify: PropTypes.func,
+  onRetry: PropTypes.func,
 };
 
 TraceabilityVerificationSummary.defaultProps = {
   summary: null,
-  verifying: false,
-  cooldown: false,
-  onVerify: null,
+  onRetry: null,
 };

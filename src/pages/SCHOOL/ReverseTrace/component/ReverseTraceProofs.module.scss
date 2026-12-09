@@ -177,6 +177,12 @@
   font-size: var(--text-sm);
 }
 
+.changed {
+  margin: 0 var(--space-3) var(--space-3);
+  color: var(--color-error);
+  font-size: var(--text-sm);
+}
+
 .links {
   display: flex;
   flex-direction: column;

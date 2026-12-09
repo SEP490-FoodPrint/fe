@@ -156,14 +156,32 @@ export default function ReverseTrace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryType, params.get("q"), queryNode, attempt])
 
-  // Cây truy xuất của một bản ghi đã chọn.
+  // Cây truy xuất của một bản ghi đã chọn. Hiện cây trước rồi tự kiểm chứng ngay:
+  // người xem không phải biết còn một nút cần bấm mới có kết quả.
   useEffect(() => {
     if (!queryNode || !queryId) return undefined
     setChecked(false)
+    setVerifying(false)
     const controller = new AbortController()
+    const { signal } = controller
     setState({ status: "loading", result: null, message: "" })
-    BlockchainProofService.trace(queryNode, queryId, { signal: controller.signal })
-      .then(result => setState({ status: "trace", result, message: "" }))
+    BlockchainProofService.trace(queryNode, queryId, { signal })
+      .then(result => {
+        setState({ status: "trace", result, message: "" })
+        if (!result.proofs.length) return
+        setVerifying(true)
+        BlockchainProofService.trace(queryNode, queryId, { verify: true, signal })
+          .then(verified => {
+            if (signal.aborted) return
+            setState({ status: "trace", result: verified, message: "" })
+            setChecked(true)
+          })
+          .catch(error => {
+            if (signal.aborted) return
+            setState(current => ({ ...current, message: errorMessage(error, "Không kiểm chứng được. Vui lòng thử lại.") }))
+          })
+          .finally(() => !signal.aborted && setVerifying(false))
+      })
       .catch(error => {
         if (controller.signal.aborted) return
         if (error.status === 404) setState({ status: "notfound", result: null, message: "" })
@@ -291,7 +309,7 @@ export default function ReverseTrace() {
           {message && <Alert severity="error">{message}</Alert>}
           <ReverseTraceImpact result={result} onVerify={verify} verifying={verifying} />
           <ReverseTraceTree result={result} />
-          <ReverseTraceProofs proofs={result.proofs} checked={checked} />
+          <ReverseTraceProofs proofs={result.proofs} checked={checked} checking={verifying && !checked} />
         </div>
       )}
 
