@@ -19,6 +19,7 @@ import WeeklyBatch1View from "./component/WeeklyBatch1View"
 import OrderPagination from "./component/OrderPagination"
 
 import StockAlertPanel from "src/components/StockAlertPanel"
+import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
 import { ToolbarRow } from "src/components/ListToolbar"
 import styles from "./index.module.scss"
 
@@ -359,6 +360,9 @@ export default function IngredientOrders() {
       {/* Sub-view 1: Bảng Danh sách Phiếu giao nhận (Mặc định) */}
       {deliverySubView === "list" && (
         <>
+          {/* Cảnh báo NCC sắp/đã chấm dứt hợp đồng: tránh đặt hàng NCC sắp hết hợp đồng */}
+          <TerminationNotices />
+
           {/* Tiêu đề + nút tạo yêu cầu */}
           <DeliveryHeader
             daily={dailyBatch1}
