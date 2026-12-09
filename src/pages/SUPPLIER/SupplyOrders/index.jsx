@@ -187,24 +187,6 @@ function SupplyOrders() {
     setSampleTick(prev => prev + 1)
   }
 
-  const handleConfirmTopUp = async lots => {
-    if (!sampleDelivery?.id || sampleBusy) return
-    setSampleBusy(true)
-    setSampleError("")
-    try {
-      await SupplierDeliveryService.confirmTopUp(sampleDelivery.id, lots)
-      notice({ msg: "Đã xác nhận chuẩn bị phần lưu mẫu.", isSuccess: true })
-      setSampleTick(prev => prev + 1)
-    } catch (error) {
-      setSampleError(
-        extractDeliveryApiError(error, "Không thể xác nhận phần lưu mẫu.").message,
-      )
-      setSampleTick(prev => prev + 1)
-    } finally {
-      setSampleBusy(false)
-    }
-  }
-
   const handleDispatchSample = async ({ expectedArrivalLocal, vehiclePlate, driverName, driverPhone }) => {
     if (!sampleDelivery?.id || sampleBusy) return
     setSampleBusy(true)
@@ -435,7 +417,6 @@ function SupplyOrders() {
           sampleBusy={sampleBusy}
           sampleError={sampleError}
           onReloadSample={handleReloadSample}
-          onConfirmTopUp={handleConfirmTopUp}
           onDispatchSample={handleDispatchSample}
         />
       </>

@@ -646,8 +646,9 @@ function adaptSourceFacility(facility) {
 
 export const PREPARATION_STAGE_LABEL = {
   LOTS_DECLARED: "Đã khai báo lô",
-  PENDING_WAREHOUSE: "Chờ kho duyệt",
-  TOP_UP_PENDING: "Chờ xác nhận lấy thêm",
+  // TASK-30: không còn bước kho duyệt / NCC xác nhận lấy thêm; chuyến cũ ở hai giai đoạn này đang chờ lập mẻ.
+  PENDING_WAREHOUSE: "Chờ lập mẻ",
+  TOP_UP_PENDING: "Chờ lập mẻ",
   READY_TO_DISPATCH: "Sẵn sàng giao",
 }
 
@@ -730,6 +731,9 @@ function adaptDeliveryDetail(row = {}) {
     items: Array.isArray(row.items) ? row.items.map(adaptDeliveryItem) : [],
     topUpLots: Array.isArray(row.topUpLots) ? row.topUpLots : [],
     topUpReadiness: Array.isArray(row.topUpReadiness) ? row.topUpReadiness : [],
+    // TASK-30: thông báo bước 2 (M1–M5) và bảng nguyên liệu ở màn khai báo xe.
+    sampleNotice: row.sampleNotice ?? null,
+    dispatchItems: Array.isArray(row.dispatchItems) ? row.dispatchItems : [],
     // Khóa sửa khai báo sau khi xác nhận xuất hàng (be/specs/sealed-record-lock).
     declarationSeal: row.declarationSeal ?? null,
   }
@@ -962,14 +966,6 @@ const SupplierDeliveryService = {
     return adaptDeliveryDetail(response?.data || response)
   },
 
-  async confirmTopUp(deliveryId, lots) {
-    const response = await http.post(
-      `${BASE_URL}/${encodeId(deliveryId)}/top-up`,
-      { lots: lots.map(({ ingredientLotId, sampleTopUpQuantity }) => ({ ingredientLotId, sampleTopUpQuantity })) },
-      { notifyOnError: false },
-    )
-    return adaptDeliveryDetail(response?.data || response)
-  },
 }
 
 export default SupplierDeliveryService

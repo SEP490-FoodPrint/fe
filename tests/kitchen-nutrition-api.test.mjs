@@ -926,7 +926,7 @@ test("manual delivery ingredient picker groups ingredients by category (2 levels
   assert.match(picked, /aria-invalid="true"/)
 })
 
-test("menu PDF is an A4 portrait minutes document with tables, one page per menu and a single signature at the end", async () => {
+test("menu PDF is an A4 portrait Word-style document: one page per menu, info as label lines, no status and no signature", async () => {
   const { buildMenuPdfHtml, menuPdfTitle, pdfDayLabel, formatPdfLongDate } = await server.ssrLoadModule("/src/utils/menuPdf.js")
   assert.deepEqual(pdfDayLabel("2026-11-23"), { weekday: "Thứ Hai", date: "23/11" })
   // Dạng ngày thật của API phê duyệt: "dd/mm/yyyy" và "HH:mm dd/mm/yy"
@@ -955,21 +955,32 @@ test("menu PDF is an A4 portrait minutes document with tables, one page per menu
   })
   assert.equal((html.match(/<section class="page">/g) || []).length, 2)
   assert.match(html, /<img class="logo" src="https:\/\/cdn\.example\/logo\.png"/)
-  // Kiểu biên bản: quốc hiệu, tiêu đề, lời dẫn, các mục
+  // Văn bản: quốc hiệu, tiêu đề thực đơn tuần (không còn "Biên bản"/"Phê duyệt"), các mục
   assert.match(html, /CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM/)
-  assert.match(html, /<h1>BIÊN BẢN<\/h1>/)
-  assert.match(html, /Phê duyệt thực đơn bán trú tuần 12 \(23\/11\/2026 – 27\/11\/2026\)/)
+  assert.match(html, /<h1>THỰC ĐƠN BÁN TRÚ TUẦN 12<\/h1>/)
+  assert.match(html, /<div class="doc-subtitle">\(23\/11\/2026 – 27\/11\/2026\)<\/div>/)
+  assert.doesNotMatch(html, /BIÊN BẢN|Phê duyệt thực đơn|xem xét thực đơn|class="lead"/)
   assert.match(html, /I\. Thông tin chung/)
   assert.match(html, /II\. Nội dung thực đơn/)
-  assert.match(html, /Khối 1–3/)
-  assert.match(html, /Toàn trường/)
-  assert.match(html, /Tổng số suất/)
-  // Nội dung là bảng: mỗi ngày một dòng, mỗi bữa một cột; bữa không có món thì không có cột
+  // Thông tin chung là các dòng "Tiêu đề: nội dung", không phải bảng/card
+  assert.match(html, /<p class="field"><strong>Đối tượng áp dụng:<\/strong> Khối 1–3<\/p>/)
+  assert.match(html, /<p class="field"><strong>Đối tượng áp dụng:<\/strong> Toàn trường<\/p>/)
+  assert.match(html, /<p class="field"><strong>Thời gian phục vụ:<\/strong> 23\/11 – 27\/11\/2026<\/p>/)
+  assert.match(html, /<p class="field"><strong>Tổng số suất:<\/strong> 30 suất<\/p>/)
+  assert.doesNotMatch(html, /info-table/)
+  // Nội dung là bảng kiểu Word: mỗi ngày một dòng, mỗi bữa một cột, món cách nhau dấu phẩy, đầu bảng không tô nền
   assert.equal((html.match(/<table class="menu-table">/g) || []).length, 2)
   assert.match(html, /<th>Bữa trưa<\/th>/)
   assert.match(html, /<td class="day-cell"><strong>Thứ Hai<\/strong><br \/>23\/11<\/td>/)
-  assert.match(html, /<li>Cơm &amp; canh<\/li>/)
+  assert.match(html, /<td>Cơm &amp; canh<\/td>/)
+  assert.doesNotMatch(html, /<ul class="dishes">|<li>/)
+  assert.doesNotMatch(html, /\.fp-menu-pdf th \{[^}]*background/)
   assert.doesNotMatch(html, /Bữa xế/)
+  const twoDishes = buildMenuPdfHtml({
+    school: { name: "Trường FoodPrint" }, week, schoolMeals,
+    menus: [{ ...menu("e", [], "APPROVED"), days: [{ ...menu("e", [], "APPROVED").days[0], meals: [{ mealType: "LUNCH", dishes: [{ name: "Cơm" }, { name: "Canh chua" }] }] }] }],
+  })
+  assert.match(twoDishes, /<td>Cơm, Canh chua<\/td>/)
   // A4 dọc, CSS chỉ áp trong khung .fp-menu-pdf (in ngay trên trang app, không đè giao diện app)
   assert.match(html, /size: A4 portrait; margin: 0/)
   assert.doesNotMatch(html, /A4 landscape/)
@@ -977,21 +988,15 @@ test("menu PDF is an A4 portrait minutes document with tables, one page per menu
   assert.doesNotMatch(html.replace(/@page \{[^}]*\}/, ""), /(^|\})\s*(body|\.page|h1)\s*\{/)
   // Không còn người lập, nhãn trạng thái ở đầu trang
   assert.doesNotMatch(html, /Người lập|Y tế &lt;A&gt;|class="badge|Đã phê duyệt<|Chờ phê duyệt|Yêu cầu điều chỉnh/)
-  // Một chỗ ký duy nhất, nằm ở cuối trang cuối (không có ở trang đầu)
-  assert.equal((html.match(/class="signs"/g) || []).length, 1)
-  assert.equal((html.match(/\(Ký, ghi rõ họ tên\)/g) || []).length, 1)
-  const firstPage = html.split('<section class="page">')[1]
-  const lastPage = html.split('<section class="page">')[2]
-  assert.doesNotMatch(firstPage, /class="signs"/)
-  assert.match(lastPage, /class="signs"/)
-  assert.match(lastPage, /ngày 20 tháng 11 năm 2026<\/div>\s*<div class="sign-role">Ban Giám hiệu/)
-  assert.match(lastPage.slice(lastPage.indexOf('class="signs"')), /Hiệu trưởng/)
+  // Không còn phần ký (BUG-6): không khối ký, không ngày ký, không tên người duyệt
+  assert.doesNotMatch(html, /class="signs|sign-|\(Ký, ghi rõ họ tên\)|Ban Giám hiệu|Hiệu trưởng|ngày 20 tháng 11 năm 2026/)
   assert.doesNotMatch(html, /Nhà cung cấp|Ý kiến|Xuất từ FoodPrint|Tổng suất dự kiến/)
   const noLogo = buildMenuPdfHtml({ school: { name: "Trường Tiểu học Cầu Giấy" }, week, menus: [menu("c", [], "APPROVED")], schoolMeals })
   assert.match(noLogo, /logo-fallback">CG</)
-  // Chưa có ngày duyệt: để trống cho BGH tự điền khi ký
-  const undated = { ...menu("d", [], "PENDING_APPROVAL"), approval: null }
-  assert.match(buildMenuPdfHtml({ school: { name: "Trường FoodPrint" }, week, menus: [undated], schoolMeals }), /ngày \.\.\.\.\.\. tháng \.\.\.\.\.\. năm \.\.\.\.\.\./)
+  // Không có số tuần: tiêu đề vẫn hợp lệ
+  const noWeek = buildMenuPdfHtml({ school: { name: "Trường FoodPrint" }, week: {}, menus: [menu("d", [], "APPROVED")], schoolMeals })
+  assert.match(noWeek, /<h1>THỰC ĐƠN BÁN TRÚ<\/h1>/)
+  assert.doesNotMatch(noWeek, /class="doc-subtitle"/)
 })
 
 test("stock alerts show needed dry stock; fresh screen only urgent; order button passes shortage", async () => {

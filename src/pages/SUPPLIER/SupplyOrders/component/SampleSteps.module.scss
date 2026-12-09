@@ -1,0 +1,43 @@
+.notice {
+  margin-bottom: var(--space-4);
+}
+
+.noticeLines {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+}
+
+.waiting {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.itemsTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+
+  th,
+  td {
+    padding: var(--space-2);
+    border-bottom: 1px solid var(--border-default);
+    text-align: left;
+  }
+
+  th {
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+
+  .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+.extra {
+  color: var(--color-primary-active);
+  font-weight: 600;
+}

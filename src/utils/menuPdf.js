@@ -1,4 +1,5 @@
-// Xuất thực đơn tuần ra PDF cho Ban Giám hiệu: dựng biên bản A4 dọc (mỗi thực đơn / khối một trang, nội dung dạng bảng, chữ ký ở cuối trang cuối)
+// Xuất thực đơn tuần ra PDF cho Ban Giám hiệu: văn bản A4 dọc kiểu Word (mỗi thực đơn / khối một trang,
+// thông tin chung dạng "Tiêu đề: nội dung", thực đơn là bảng ngày × bữa; không nhãn trạng thái, không phần ký — BUG-6)
 // rồi mở hộp thoại in của trình duyệt (chọn "Lưu dưới dạng PDF"). Chữ trong PDF là văn bản thật,
 // hiển thị đúng tiếng Việt, không cần thư viện tạo PDF.
 
@@ -82,9 +83,10 @@ export const formatPdfLongDate = (iso) => {
   return year ? `ngày ${day} tháng ${month} năm ${year}` : ""
 }
 
+// Món trong ô cách nhau bằng dấu phẩy, như bảng soạn trong Word.
 const dishCell = (dishes) =>
   dishes?.length
-    ? `<ul class="dishes">${dishes.map((dish) => `<li>${escapeHtml(dish.name)}</li>`).join("")}</ul>`
+    ? dishes.map((dish) => escapeHtml(dish.name)).join(", ")
     : `<span class="empty">—</span>`
 
 // Bảng thực đơn: mỗi dòng một ngày, mỗi cột một bữa ăn (A4 dọc nên ngày xếp theo dòng).
@@ -114,23 +116,11 @@ function menuTable({ days, orderedMealCodes, mealColumns, schoolMeals }) {
     </table>`
 }
 
-// Khối ký duy nhất của biên bản: chỉ đặt ở cuối trang cuối.
-function signBlock(menu) {
-  const reviewedAt = menu?.approval?.reviewedAt
-  const dateText = reviewedAt
-    ? `${escapeHtml(formatPdfLongDate(reviewedAt))}`
-    : "ngày ...... tháng ...... năm ......"
-  return `<footer class="signs">
-      <div class="signs-box">
-        <div class="sign-date">${dateText}</div>
-        <div class="sign-role">Ban Giám hiệu</div>
-        <div class="sign-hint">(Ký, ghi rõ họ tên)</div>
-        <div class="sign-name">${escapeHtml(menu?.approval?.approver || "")}</div>
-      </div>
-    </footer>`
-}
+// Một dòng thông tin dạng văn bản: "Tiêu đề: nội dung".
+const field = (label, value) =>
+  `<p class="field"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value || "—")}</p>`
 
-function menuPage({ menu, school, week, schoolMeals = [], isLast = false }) {
+function menuPage({ menu, school, week, schoolMeals = [] }) {
   const days = menu.days || []
   const mealColumns = days.map((day) => dayMealsForPdf(day, schoolMeals))
   const codesWithDishes = mealColumns.flatMap((items) =>
@@ -142,7 +132,7 @@ function menuPage({ menu, school, week, schoolMeals = [], isLast = false }) {
     schoolMeals,
   )
   const totalPortions = days.reduce((sum, day) => sum + (Number(day.portions) || 0), 0)
-  const weekTitle = week.weekNumber ? `Tuần ${week.weekNumber}` : "Thực đơn tuần"
+  const docTitle = `THỰC ĐƠN BÁN TRÚ${week.weekNumber ? ` TUẦN ${week.weekNumber}` : ""}`
   const range = week.weekStartDate ? `${formatPdfDate(week.weekStartDate)} – ${formatPdfDate(week.weekEndDate)}` : ""
   const schoolName = school.name || "Trường học"
   const logo = school.logoUrl
@@ -167,23 +157,18 @@ function menuPage({ menu, school, week, schoolMeals = [], isLast = false }) {
     </header>
 
     <div class="doc-title">
-      <h1>BIÊN BẢN</h1>
-      <div class="doc-subtitle">Phê duyệt thực đơn bán trú ${escapeHtml(weekTitle.toLowerCase())}${range ? ` (${escapeHtml(range)})` : ""}</div>
+      <h1>${escapeHtml(docTitle)}</h1>
+      ${range ? `<div class="doc-subtitle">(${escapeHtml(range)})</div>` : ""}
       ${menu.title ? `<div class="doc-menu-title">${escapeHtml(menu.title)}</div>` : ""}
     </div>
 
-    <p class="lead">Căn cứ thực đơn bán trú do nhà trường lập, Ban Giám hiệu ${escapeHtml(schoolName)} xem xét thực đơn ${escapeHtml(weekTitle.toLowerCase())} với nội dung như sau:</p>
-
     <h2>I. Thông tin chung</h2>
-    <table class="info-table">
-      <tr><th>Đối tượng áp dụng</th><td>${escapeHtml(scopeLabel(menu))}</td></tr>
-      <tr><th>Thời gian phục vụ</th><td>${escapeHtml(menu.summary?.servingPeriod || range)}</td></tr>
-      <tr><th>Tổng số suất</th><td>${totalPortions.toLocaleString("vi-VN")} suất</td></tr>
-    </table>
+    ${field("Đối tượng áp dụng", scopeLabel(menu))}
+    ${field("Thời gian phục vụ", menu.summary?.servingPeriod || range)}
+    ${field("Tổng số suất", `${totalPortions.toLocaleString("vi-VN")} suất`)}
 
     <h2>II. Nội dung thực đơn</h2>
     ${menuTable({ days, orderedMealCodes, mealColumns, schoolMeals })}
-    ${isLast ? signBlock(menu) : ""}
   </section>`
 }
 
@@ -191,7 +176,7 @@ function menuPage({ menu, school, week, schoolMeals = [], isLast = false }) {
 const PAGE_RULE = "@page { size: A4 portrait; margin: 0; }"
 
 // Quy tắc viết như trang độc lập ("body", "*", ".page"...); khi in trong app được giới hạn trong
-// khung .fp-menu-pdf để không ảnh hưởng giao diện app. Kiểu biên bản: chữ Times, bảng viền đen.
+// khung .fp-menu-pdf để không ảnh hưởng giao diện app. Kiểu văn bản Word: chữ Times, bảng viền đen mảnh, không tô nền.
 const RAW_STYLES = `
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { margin: 0; color: #000; font-family: "Times New Roman", Times, serif; font-size: 13px; line-height: 1.45; background: #fff; }
@@ -210,26 +195,17 @@ const RAW_STYLES = `
   h1 { margin: 0; padding: 0; color: #000; font-family: inherit; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: 2px; }
   .doc-subtitle { margin-top: 4px; font-size: 14px; font-weight: 700; }
   .doc-menu-title { margin-top: 2px; font-size: 12.5px; font-style: italic; }
-  .lead { margin: 6px 0 0; text-align: justify; }
+  .field { margin: 0 0 2px; }
   h2 { margin: 8px 0 2px; font-size: 13.5px; font-weight: 700; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { border: 1px solid #000; padding: 6px 8px; vertical-align: top; text-align: left; }
-  th { background: #f1f5f9; font-weight: 700; text-align: center; }
-  .info-table th { width: 32%; text-align: left; background: #f8fafc; }
+  th, td { border: 0.5pt solid #000; padding: 5px 7px; vertical-align: top; text-align: left; }
+  th { font-weight: 700; text-align: center; }
   .menu-table { table-layout: fixed; }
   .menu-table thead th { vertical-align: middle; }
   .menu-table .day-cell { text-align: center; white-space: nowrap; }
   .menu-table .num { text-align: center; vertical-align: middle; }
   .menu-table tr { page-break-inside: avoid; break-inside: avoid; }
-  .dishes { margin: 0; padding-left: 14px; }
-  .dishes li { margin: 0 0 3px; }
   .empty { color: #64748b; }
-  .signs { margin-top: 22px; display: flex; justify-content: flex-end; page-break-inside: avoid; break-inside: avoid; }
-  .signs-box { width: 46%; text-align: center; }
-  .sign-date { font-style: italic; margin-bottom: 4px; }
-  .sign-role { font-weight: 700; text-transform: uppercase; }
-  .sign-hint { margin-top: 2px; font-style: italic; font-size: 12px; }
-  .sign-name { margin-top: 64px; font-weight: 700; }
 `
 
 const SCOPE = ".fp-menu-pdf"
@@ -252,7 +228,7 @@ const STYLES = scopeStyles(RAW_STYLES)
 
 /** Phần thân để in: các trang thực đơn trong khung .fp-menu-pdf. */
 export function buildMenuPdfBody({ school = {}, week = {}, menus = [], schoolMeals = [] }) {
-  return `<div class="fp-menu-pdf">${menus.map((menu, index) => menuPage({ menu, school, week, schoolMeals, isLast: index === menus.length - 1 })).join("")}</div>`
+  return `<div class="fp-menu-pdf">${menus.map((menu) => menuPage({ menu, school, week, schoolMeals })).join("")}</div>`
 }
 
 /** Tài liệu HTML hoàn chỉnh (xem thử / kiểm thử). */

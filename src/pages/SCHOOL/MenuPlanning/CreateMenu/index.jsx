@@ -61,7 +61,7 @@ import CreateMenuWeeklyGrid from "./CreateMenuWeeklyGrid"
 import CreateMenuDayModal from "./CreateMenuDayModal"
 import MenuAllergyReport from "../component/MenuAllergyReport"
 import MenuRevisionNotice from "../component/MenuRevisionNotice"
-import OptionalMealPicker from "../component/OptionalMealPicker"
+import OptionalMealPicker, { MENU_MIN_MEAL_MESSAGE } from "../component/OptionalMealPicker"
 
 export default function CreateMenu() {
   const [allergyReport, setAllergyReport] = useState(null)
@@ -469,7 +469,7 @@ export default function CreateMenu() {
         return
       }
       if (menuMeals.length <= 1) {
-        showToast("Thực đơn cần ít nhất một bữa.", "warning")
+        showToast(`${MENU_MIN_MEAL_MESSAGE}.`, "warning")
         return
       }
 

@@ -20,7 +20,7 @@ import {
 } from "src/services/SupplierOrderService"
 import OrderFulfillmentWorkflow from "./OrderFulfillmentWorkflow"
 import OrderStatusBadge from "./OrderStatusBadge"
-import { SampleDispatchStep, SampleTopUpStep, topUpSkipped } from "./SampleTopUpStep"
+import { SampleDispatchStep, SampleWaitingStep } from "./SampleSteps"
 import styles from "./OrderDetailView.module.scss"
 import { quantityWithSample, sampleLine, sampleShare } from "src/utils/sampleQuantity"
 
@@ -42,7 +42,10 @@ const SUPPLY_ORDER_STEPS = [
   },
 ]
 
-/** Đợt 2 của trường nấu riêng (TASK-10 v8): thêm bước NCC xác nhận đã bổ sung lưu mẫu. */
+/**
+ * Trường nấu riêng (TASK-30): không còn bước NCC xác nhận bổ sung lưu mẫu. Bước 3 khoá tới khi đã lập mẻ;
+ * phần lưu mẫu do hệ thống tự cộng vào số giao.
+ */
 const SAMPLE_ORDER_STEPS = [
   {
     key: "CONFIRM",
@@ -55,13 +58,8 @@ const SAMPLE_ORDER_STEPS = [
     statusText: "Đã khai báo lô",
   },
   {
-    key: "SAMPLE",
-    title: "3. Xác nhận bổ sung nguyên liệu",
-    statusText: "Chuẩn bị nguyên liệu bổ sung",
-  },
-  {
     key: "LOGISTICS",
-    title: "4. Giờ giao xong & biển số xe",
+    title: "3. Giờ giao xong & biển số xe",
     statusText: "Đang giao hàng",
   },
 ]
@@ -85,7 +83,6 @@ function OrderDetailView({
   sampleBusy = false,
   sampleError = "",
   onReloadSample,
-  onConfirmTopUp,
   onDispatchSample,
 }) {
   if (loading) {
@@ -203,10 +200,10 @@ function OrderDetailView({
       : isAcceptedStage
         ? 1
         : inSampleStep
-          ? 2
+          ? 1
           : inSampleDispatch
-            ? 3
-            : 4
+            ? 2
+            : 3
     : isPendingAccept
       ? 0
       : isAcceptedStage
@@ -280,10 +277,10 @@ function OrderDetailView({
           activeIndex={activeStageIndex}
           steps={
             sampleFlow
-              ? inSampleDispatch && topUpSkipped(sampleDelivery)
+              ? inSampleStep
                 ? SAMPLE_ORDER_STEPS.map((step) =>
-                    step.key === "SAMPLE"
-                      ? { ...step, statusText: "Không cần bổ sung" }
+                    step.key === "LOGISTICS"
+                      ? { ...step, statusText: "Mở khi đã lập mẻ" }
                       : step,
                   )
                 : SAMPLE_ORDER_STEPS
@@ -326,12 +323,11 @@ function OrderDetailView({
       )}
 
       {inSampleStep && !sampleLoading && (
-        <SampleTopUpStep
+        <SampleWaitingStep
           delivery={sampleDelivery}
           busy={sampleBusy}
           error={sampleError}
           onReload={onReloadSample}
-          onConfirm={onConfirmTopUp}
         />
       )}
 
@@ -567,7 +563,6 @@ OrderDetailView.propTypes = {
   sampleBusy: PropTypes.bool,
   sampleError: PropTypes.string,
   onReloadSample: PropTypes.func,
-  onConfirmTopUp: PropTypes.func,
   onDispatchSample: PropTypes.func,
 }
 

@@ -96,6 +96,7 @@ const SchoolGrades = lazy(() => import("src/pages/SCHOOL/SchoolGrades"))
 const CookingMode = lazy(() => import("src/pages/SCHOOL/CookingMode"))
 const Batch1OrderMode = lazy(() => import("src/pages/SCHOOL/Batch1OrderMode"))
 const KitchenWasteRates = lazy(() => import("src/pages/SCHOOL/KitchenWasteRates"))
+const WasteRateApproval = lazy(() => import("src/pages/SCHOOL/WasteRateApproval"))
 const SamplePolicy = lazy(() => import("src/pages/SCHOOL/SamplePolicy"))
 const SchoolMeals = lazy(() => import("src/pages/SCHOOL/SchoolMeals"))
 const MealServingTimes = lazy(() => import("src/pages/SCHOOL/MealServingTimes"))
@@ -344,6 +345,7 @@ const routes = [
             element: <RoleRoute allowedRoles={[ROLES.SCHOOL_MANAGEMENT_BOARD]} />,
             children: [
               { path: ROUTER.SCHOOL_MENU_APPROVAL, element: <LazyWrapper><MenuApproval /></LazyWrapper> },
+              { path: ROUTER.SCHOOL_WASTE_RATE_APPROVAL, element: <LazyWrapper><WasteRateApproval /></LazyWrapper> },
             ],
           },
 
