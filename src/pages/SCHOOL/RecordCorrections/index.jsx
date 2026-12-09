@@ -30,7 +30,7 @@ const errorText = error => {
  * Ban Giám hiệu duyệt yêu cầu điều chỉnh kiểm nhận và mẻ nấu đã niêm phong
  * (be/specs/blockchain-correction-workflow). Duyệt ghi giá trị mới và tạo bằng chứng
  * blockchain phiên bản mới; bằng chứng cũ giữ nguyên.
- * Lọc theo loại, từ khóa và phân trang đều chạy ở máy chủ (be/specs/record-correction-list-summary).
+ * Lọc theo loại, từ khóa và phân trang đều chạy ở máy chủ (be/specs/record-correction-list-and-summary).
  */
 export default function RecordCorrections() {
   const [status, setStatus] = useState("PENDING")
