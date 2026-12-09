@@ -14,9 +14,9 @@ test("danh sách rỗng không có cảnh báo", () => {
 })
 
 test("cảnh báo dùng tên và giờ của API, kèm trường nếu là dữ liệu cho NCC", () => {
-  assert.equal(formatOverdueMeal(meal), "Bữa phụ sáng đã quá giờ kết thúc (09:00). Đang chờ: Nấu xong mẻ.")
+  assert.equal(formatOverdueMeal(meal), "Bữa phụ sáng đã quá giờ hoàn thành phân bổ (09:00). Đang chờ: Nấu xong mẻ.")
   assert.equal(
     formatOverdueMeal({ ...meal, currentStep: 1, schoolName: "Trường Minh Khai" }),
-    "Trường Minh Khai · Bữa phụ sáng đã quá giờ kết thúc (09:00). Đang chờ: NCC khai báo giao hàng.",
+    "Trường Minh Khai · Bữa phụ sáng đã quá giờ hoàn thành phân bổ (09:00). Đang chờ: NCC khai báo giao hàng.",
   )
 })

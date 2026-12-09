@@ -4,7 +4,7 @@ import { Button } from "@mui/material"
 import { CheckCircle2 } from "lucide-react"
 import { listToolbarStyles as lt } from "src/components/ListToolbar"
 import { menuScopeLabel } from "src/utils/approvalWeek"
-import MenuReview from "./MenuReview"
+import MenuReviewLog from "src/components/MenuReviewLog"
 import MenuSchedule from "./MenuSchedule"
 import styles from "./GradeMenuCard.module.scss"
 
@@ -57,10 +57,8 @@ function GradeMenuCard({ menu, schoolMeals = [], position, total, submitting, di
 
       <MenuSchedule days={menu.days} schoolMeals={schoolMeals} label={`Thực đơn tuần ${scope}`} />
 
-      {/* Chỉ hiện ý kiến BGH khi đã có quyết định; lúc chờ duyệt đã có nhãn trạng thái */}
-      {menu.status !== "PENDING_APPROVAL" && menu.approval && (
-        <MenuReview approval={menu.approval} status={menu.status} />
-      )}
+      {/* Nhật ký nhận xét của BGH: giữ lại cả khi thực đơn được gửi lại, đã duyệt hoặc bị yêu cầu sửa lại */}
+      <MenuReviewLog menuId={menu.id} version={menu.status} />
     </article>
   )
 }

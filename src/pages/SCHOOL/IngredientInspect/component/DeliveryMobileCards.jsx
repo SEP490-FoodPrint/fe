@@ -5,6 +5,7 @@ import DeliveryStatusBadge from "./DeliveryStatusBadge"
 import { approvalProgress, approvalProgressLabel, groupDeliveriesByRound, groupSummary } from "./deliveryGroups"
 import styles from "./DeliveryMobileCards.module.scss"
 import { deliveryTimeLines } from "src/utils/deliveryTime"
+import { driverText } from "src/utils/driverText"
 
 
 export default function DeliveryMobileCards({ deliveries, onSelectDelivery }) {
@@ -29,6 +30,10 @@ export default function DeliveryMobileCards({ deliveries, onSelectDelivery }) {
                   <div className={styles.infoRow}>
                     <span className={styles.label}>Biển số xe:</span>
                     <span className={styles.value}>{item.vehiclePlate || "—"}</span>
+                  </div>
+                  <div className={styles.infoRow}>
+                    <span className={styles.label}>Tài xế:</span>
+                    <span className={styles.value}>{driverText(item.driverName, item.driverPhone) || "—"}</span>
                   </div>
                   <div className={styles.infoRow}>
                     <span className={styles.label}>Thời gian giao:</span>

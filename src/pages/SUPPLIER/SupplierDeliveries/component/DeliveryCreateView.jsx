@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
+import DispatchDueTime from "src/components/DispatchDueTime"
 import { vietnamToday } from "src/utils/lotDates"
 import PropTypes from "prop-types"
 import { Link } from "react-router-dom"
@@ -29,6 +30,7 @@ import SupplierDeliveryService, {
   validateDeliveryDraft,
   validateDeliveryIngredientsStep,
   validateDeliveryLogisticsStep,
+  withoutArrivalError,
   arrivalTimeError,
   WORKFLOW_STAGE_STATUS,
 } from "src/services/SupplierDeliveryService"
@@ -111,6 +113,8 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
   // Step 2 state (preserved when navigating back to Step 1)
   const [expectedArrivalLocal, setExpectedArrivalLocal] = useState("")
   const [vehiclePlate, setVehiclePlate] = useState("")
+  const [driverName, setDriverName] = useState("")
+  const [driverPhone, setDriverPhone] = useState("")
   const [note, setNote] = useState("")
 
   const [errors, setErrors] = useState({})
@@ -255,6 +259,8 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
     () => schoolOptions.find(school => school.id === schoolId) || null,
     [schoolOptions, schoolId],
   )
+  // Giờ giao xong do BGH cấu hình: NCC không sửa. Trường chưa cấu hình thì tự nhập như trước.
+  const dueAt = selectedSchoolSummary?.dispatchDueAt || null
 
   const facilityMap = useMemo(
     () => new Map(sourceFacilityOptions.map(fac => [fac.id, fac])),
@@ -371,10 +377,12 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
     }
     setSubmitError("")
 
-    const check = pendingDispatchDelivery
+    const rawCheck = pendingDispatchDelivery
       ? validateDeliveryLogisticsStep({
           expectedArrivalLocal,
           vehiclePlate,
+          driverName,
+          driverPhone,
         })
       : validateDeliveryDraft({
           sourceType: DELIVERY_SOURCE_TYPE.STANDALONE,
@@ -382,8 +390,11 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
           items,
           expectedArrivalLocal,
           vehiclePlate,
+          driverName,
+          driverPhone,
           note,
         })
+    const check = withoutArrivalError(rawCheck, Boolean(dueAt))
     setErrors(check.errors)
     if (!check.valid) {
       if (
@@ -411,10 +422,12 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
         setPendingDispatchDelivery(activeDraft)
       }
 
-      const expectedArrivalAt = buildTodayArrivalIso(expectedArrivalLocal)
+      const expectedArrivalAt = dueAt || buildTodayArrivalIso(expectedArrivalLocal)
       const dispatched = await SupplierDeliveryService.dispatch(activeDraft.id, {
         expectedArrivalAt,
         vehiclePlate,
+        driverName,
+        driverPhone,
       })
       onCreated?.(dispatched)
     } catch (error) {
@@ -427,6 +440,8 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
       const hasLogisticsFieldError = Boolean(
         parsed.fieldErrors?.expectedArrivalAt ||
           parsed.fieldErrors?.vehiclePlate ||
+          parsed.fieldErrors?.driverName ||
+          parsed.fieldErrors?.driverPhone ||
           parsed.fieldErrors?.note,
       )
       const hasStep1Error = Boolean(
@@ -453,6 +468,12 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
             : {}),
           ...(parsed.fieldErrors?.vehiclePlate
             ? { vehiclePlate: parsed.fieldErrors.vehiclePlate }
+            : {}),
+          ...(parsed.fieldErrors?.driverName
+            ? { driverName: parsed.fieldErrors.driverName }
+            : {}),
+          ...(parsed.fieldErrors?.driverPhone
+            ? { driverPhone: parsed.fieldErrors.driverPhone }
             : {}),
           ...(parsed.fieldErrors?.note ? { note: parsed.fieldErrors.note } : {}),
         }))
@@ -932,28 +953,37 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                     htmlFor="expected-arrival-input"
                     className={styles.fieldLabel}
                   >
-                    <span>{"Giờ dự kiến đến trường (hôm nay) "}</span>
-                    <span className={styles.requiredMark}>*</span>
+                    <span>{dueAt ? "Giờ giao xong (BGH cấu hình) " : "Giờ dự kiến đến trường (hôm nay) "}</span>
+                    {!dueAt && <span className={styles.requiredMark}>*</span>}
                   </label>
-                  <input
-                    id="expected-arrival-input"
-                    type="time"
-                    min={getMinArrivalTime()}
-                    required
-                    value={expectedArrivalLocal}
-                    onChange={event => {
-                      if (!isStep1Locked) rotateKey()
-                      setExpectedArrivalLocal(event.target.value)
-                      setErrors(prev => ({
-                        ...prev,
-                        expectedArrivalAt: arrivalTimeError(event.target.value),
-                      }))
-                    }}
-                    className={`${styles.textInput} ${
-                      errors.expectedArrivalAt ? styles.hasError : ""
-                    }`}
-                    aria-invalid={Boolean(errors.expectedArrivalAt)}
-                  />
+                  {dueAt ? (
+                    <DispatchDueTime
+                      id="expected-arrival-input"
+                      dueAt={dueAt}
+                      inputClassName={styles.textInput}
+                      hintClassName={styles.fieldHint}
+                    />
+                  ) : (
+                    <input
+                      id="expected-arrival-input"
+                      type="time"
+                      min={getMinArrivalTime()}
+                      required
+                      value={expectedArrivalLocal}
+                      onChange={event => {
+                        if (!isStep1Locked) rotateKey()
+                        setExpectedArrivalLocal(event.target.value)
+                        setErrors(prev => ({
+                          ...prev,
+                          expectedArrivalAt: arrivalTimeError(event.target.value),
+                        }))
+                      }}
+                      className={`${styles.textInput} ${
+                        errors.expectedArrivalAt ? styles.hasError : ""
+                      }`}
+                      aria-invalid={Boolean(errors.expectedArrivalAt)}
+                    />
+                  )}
                   {errors.expectedArrivalAt && (
                     <p className={styles.fieldError} role="alert">
                       {errors.expectedArrivalAt}
@@ -992,6 +1022,56 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                   {errors.vehiclePlate && (
                     <p className={styles.fieldError} role="alert">
                       {errors.vehiclePlate}
+                    </p>
+                  )}
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label htmlFor="create-drivername-input" className={styles.fieldLabel}>
+                    Tài xế (không bắt buộc)
+                  </label>
+                  <input
+                    id="create-drivername-input"
+                    type="text"
+                    maxLength={100}
+                    placeholder="VD: Nguyễn Văn An"
+                    value={driverName}
+                    onChange={event => {
+                      if (!isStep1Locked) rotateKey()
+                      setDriverName(event.target.value)
+                      setErrors(prev => ({ ...prev, driverName: undefined }))
+                    }}
+                    className={`${styles.textInput} ${errors.driverName ? styles.hasError : ""}`}
+                    aria-invalid={Boolean(errors.driverName)}
+                  />
+                  {errors.driverName && (
+                    <p className={styles.fieldError} role="alert">
+                      {errors.driverName}
+                    </p>
+                  )}
+                </div>
+
+                <div className={styles.fieldGroup}>
+                  <label htmlFor="create-driverphone-input" className={styles.fieldLabel}>
+                    SĐT tài xế (không bắt buộc)
+                  </label>
+                  <input
+                    id="create-driverphone-input"
+                    type="tel"
+                    maxLength={20}
+                    placeholder="VD: 0912345678"
+                    value={driverPhone}
+                    onChange={event => {
+                      if (!isStep1Locked) rotateKey()
+                      setDriverPhone(event.target.value)
+                      setErrors(prev => ({ ...prev, driverPhone: undefined }))
+                    }}
+                    className={`${styles.textInput} ${errors.driverPhone ? styles.hasError : ""}`}
+                    aria-invalid={Boolean(errors.driverPhone)}
+                  />
+                  {errors.driverPhone && (
+                    <p className={styles.fieldError} role="alert">
+                      {errors.driverPhone}
                     </p>
                   )}
                 </div>

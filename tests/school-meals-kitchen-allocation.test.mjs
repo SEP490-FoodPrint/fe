@@ -142,7 +142,8 @@ test("TC19-33: Kitchen and MealAllocation adapters preserve 2-meal output and su
     configuredMeals,
   )
   assert.deepEqual(alerts.map((alert) => alert.level), ["danger", "sample"])
-  assert.match(alerts[0].text, /Bữa phụ sáng \(09:00\)/)
+  // Quá giờ: chỉ nêu trạng thái nấu của khối, không kèm "Đã qua giờ bắt đầu phát …".
+  assert.equal(alerts[0].text, "Toàn trường còn 1/2 món chưa nấu xong.")
   assert.match(alerts[1].text, /Bữa phụ sáng/)
 })
 

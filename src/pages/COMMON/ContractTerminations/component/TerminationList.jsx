@@ -90,7 +90,7 @@ function TerminationList({
                     <td>{row.contract.number || "Chưa có số"}</td>
                     <td>
                       {SIDE_LABELS[row.initiatedBy]}
-                      {row.urgent ? " (khẩn)" : ""}
+                      {row.urgent ? " (chấm dứt khẩn)" : " (hủy liên kết)"}
                     </td>
                     <td>{dayText(row.requestedAt)}</td>
                     <td>{dayText(row.effectiveOn)}</td>

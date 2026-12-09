@@ -1308,7 +1308,7 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                           >
                             {pendingTermination.urgent
                               ? "Hợp đồng đang được chấm dứt khẩn, kết thúc ngay hôm nay sau khi bếp phân bổ suất ăn xong bữa cuối cùng."
-                              : `Hợp đồng đang được chấm dứt, dùng được đến hết ngày ${dayText(pendingTermination.effectiveOn)}.`}
+                              : `Hợp đồng đang được hủy liên kết, dùng được đến hết ngày ${dayText(pendingTermination.effectiveOn)}.`}
                           </Alert>
                         )}
                         {data.canManage &&

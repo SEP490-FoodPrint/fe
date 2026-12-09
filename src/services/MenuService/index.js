@@ -615,6 +615,23 @@ const MenuService = {
    */
 
   /** Nhận xét BGH gần nhất cho yêu cầu sửa cả tuần. */
+  /** Nhật ký nhận xét của BGH cho một thực đơn tuần: mọi lần duyệt và yêu cầu chỉnh sửa (BE giữ lại mọi bản ghi). */
+  getReviewLog: async (menuId) => {
+    const items = [];
+    for (let page = 1; page <= 10; page += 1) {
+      const response = await http.get(apiMenuReviews(menuId), {
+        params: { page, limit: 50 },
+        notifyOnError: false,
+      });
+      if (!Array.isArray(response?.data?.items)) {
+        throw new Error("Không tải được nhận xét của Ban Giám hiệu.");
+      }
+      items.push(...response.data.items);
+      if (!response.data.pagination?.hasNext) break;
+    }
+    return items;
+  },
+
   /** Toàn bộ các lần BGH yêu cầu chỉnh sửa của một thực đơn tuần, mới nhất trước. */
   getRevisionReviewHistory: async (menuId) => {
     const items = [];

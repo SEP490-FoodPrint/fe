@@ -441,7 +441,7 @@ function SchoolDetailView({
                           >
                             {pending.urgent
                               ? "Nhà trường đã chấm dứt khẩn hợp đồng này, kết thúc ngay hôm nay."
-                              : `Hợp đồng đang được chấm dứt, dùng được đến hết ngày ${dayText(pending.effectiveOn)}.`}
+                              : `Hợp đồng đang được hủy liên kết, dùng được đến hết ngày ${dayText(pending.effectiveOn)}.`}
                           </Alert>
                         )
                       return onRequestTermination ? (
@@ -452,7 +452,7 @@ function SchoolDetailView({
                             size="small"
                             onClick={() => onRequestTermination(contract)}
                           >
-                            Chấm dứt hợp đồng này
+                            Hủy liên kết hợp đồng này
                           </Button>
                         </div>
                       ) : null

@@ -672,6 +672,44 @@ test("3-stage validators and workflow stage metadata support both creation flows
     note: "Giao cổng phụ",
   })
   assert.equal(step3Valid.valid, true)
+
+  // Tài xế không bắt buộc; có nhập thì phải hợp lệ (cùng quy tắc yêu cầu tuần)
+  const withDriver = validateDeliveryLogisticsStep({
+    expectedArrivalLocal: "06:30",
+    now: ARRIVAL_TEST_NOW,
+    vehiclePlate: "51D-123.45",
+    driverName: " Nguyễn  Văn An ",
+    driverPhone: "+84 912 345 678",
+  })
+  assert.equal(withDriver.valid, true)
+  const badDriver = validateDeliveryLogisticsStep({
+    expectedArrivalLocal: "06:30",
+    now: ARRIVAL_TEST_NOW,
+    vehiclePlate: "51D-123.45",
+    driverName: "A",
+    driverPhone: "12345",
+  })
+  assert.equal(badDriver.valid, false)
+  assert.ok(badDriver.errors.driverName)
+  assert.ok(badDriver.errors.driverPhone)
+})
+
+test("withoutArrivalError bỏ lỗi giờ khi giờ giao xong do BGH cấu hình, giữ các lỗi khác", () => {
+  const { validateDeliveryLogisticsStep, withoutArrivalError } = DeliveryServiceModule
+  const check = validateDeliveryLogisticsStep({ expectedArrivalLocal: "", vehiclePlate: "" })
+  assert.ok(check.errors.expectedArrivalAt)
+  // Không khóa: giữ nguyên
+  assert.equal(withoutArrivalError(check, false), check)
+  // Khóa theo BGH: bỏ lỗi giờ, còn lỗi biển số
+  const locked = withoutArrivalError(check, true)
+  assert.equal(locked.errors.expectedArrivalAt, undefined)
+  assert.ok(locked.errors.vehiclePlate)
+  assert.equal(locked.valid, false)
+  const ok = withoutArrivalError(
+    validateDeliveryLogisticsStep({ expectedArrivalLocal: "", vehiclePlate: "51D-123.45" }),
+    true,
+  )
+  assert.equal(ok.valid, true)
 })
 
 test("REQUEST step allows splitting one ingredient across facilities; totals must equal the requested quantity", () => {

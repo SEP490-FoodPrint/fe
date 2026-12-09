@@ -1,4 +1,5 @@
 import React, { useState } from "react"
+import DispatchDueTime from "src/components/DispatchDueTime"
 import PropTypes from "prop-types"
 import { Link, generatePath } from "react-router-dom"
 import { Button, CircularProgress } from "@mui/material"
@@ -25,6 +26,7 @@ import SupplierDeliveryService, {
   buildTodayArrivalIso,
   getMinArrivalTime,
   validateDeliveryLogisticsStep,
+  withoutArrivalError,
   arrivalTimeError,
 } from "src/services/SupplierDeliveryService"
 import DeliveryQrLabelsModal from "./DeliveryQrLabelsModal"
@@ -105,6 +107,8 @@ function DeliveryDetailView({
   const [focusedQrItemId, setFocusedQrItemId] = useState(null)
   const [expectedArrivalLocal, setExpectedArrivalLocal] = useState("")
   const [vehiclePlate, setVehiclePlate] = useState("")
+  const [driverName, setDriverName] = useState("")
+  const [driverPhone, setDriverPhone] = useState("")
   const [dispatchErrors, setDispatchErrors] = useState({})
   const [dispatchSubmitError, setDispatchSubmitError] = useState("")
   const [dispatching, setDispatching] = useState(false)
@@ -210,24 +214,34 @@ function DeliveryDetailView({
     ? null
     : getLifecycleBanner(delivery.status, isRequestSource)
 
+  // Giờ giao xong do BGH cấu hình (chuyến lưu mẫu, đơn Đợt 1/2, đơn thủ công): NCC không sửa.
+  const dueAt = delivery.dispatchDueAt || null
+
   const handleDispatchSubmit = async event => {
     event.preventDefault()
     if (dispatching) return
     setDispatchSubmitError("")
 
-    const check = validateDeliveryLogisticsStep({
-      expectedArrivalLocal,
-      vehiclePlate,
-    })
+    const check = withoutArrivalError(
+      validateDeliveryLogisticsStep({
+        expectedArrivalLocal,
+        vehiclePlate,
+        driverName,
+        driverPhone,
+      }),
+      Boolean(dueAt),
+    )
     setDispatchErrors(check.errors)
     if (!check.valid) return
 
     setDispatching(true)
     try {
-      const expectedArrivalAt = buildTodayArrivalIso(expectedArrivalLocal)
+      const expectedArrivalAt = dueAt || buildTodayArrivalIso(expectedArrivalLocal)
       const updated = await SupplierDeliveryService.dispatch(delivery.id, {
         expectedArrivalAt,
         vehiclePlate,
+        driverName,
+        driverPhone,
       })
       onDispatched?.(updated)
     } catch (err) {
@@ -242,9 +256,18 @@ function DeliveryDetailView({
         "Không thể cập nhật thông tin vận chuyển. Vui lòng thử lại.",
       )
       setDispatchSubmitError(parsed.message)
-      if (parsed.fieldErrors?.expectedArrivalAt || parsed.fieldErrors?.vehiclePlate) {
+      const driverFieldErrors = {
+        ...(parsed.fieldErrors?.driverName ? { driverName: parsed.fieldErrors.driverName } : {}),
+        ...(parsed.fieldErrors?.driverPhone ? { driverPhone: parsed.fieldErrors.driverPhone } : {}),
+      }
+      if (
+        parsed.fieldErrors?.expectedArrivalAt ||
+        parsed.fieldErrors?.vehiclePlate ||
+        Object.keys(driverFieldErrors).length
+      ) {
         setDispatchErrors(prev => ({
           ...prev,
+          ...driverFieldErrors,
           ...(parsed.fieldErrors?.expectedArrivalAt
             ? { expectedArrivalAt: parsed.fieldErrors.expectedArrivalAt }
             : {}),
@@ -423,6 +446,13 @@ function DeliveryDetailView({
           </div>
 
           <div className={styles.metaItem}>
+            <dt className={styles.metaLabel}>Tài xế</dt>
+            <dd className={styles.metaValue}>
+              {[delivery.driverName, delivery.driverPhone].filter(Boolean).join(" · ") || "—"}
+            </dd>
+          </div>
+
+          <div className={styles.metaItem}>
             <dt className={styles.metaLabel}>Thời điểm tạo phiếu</dt>
             <dd className={styles.metaValue}>
               {formatDateTimeVi(delivery.createdAt)}
@@ -505,28 +535,37 @@ function DeliveryDetailView({
                   htmlFor="detail-expected-arrival-input"
                   className={styles.metaLabel}
                 >
-                  <span>{"Giờ dự kiến đến trường (hôm nay) "}</span>
-                  <span className={styles.requiredMark}>*</span>
+                  <span>{dueAt ? "Giờ giao xong (BGH cấu hình) " : "Giờ dự kiến đến trường (hôm nay) "}</span>
+                  {!dueAt && <span className={styles.requiredMark}>*</span>}
                 </label>
-                <input
-                  id="detail-expected-arrival-input"
-                  type="time"
-                  min={getMinArrivalTime()}
-                  required
-                  disabled={dispatching}
-                  value={expectedArrivalLocal}
-                  onChange={event => {
-                    setExpectedArrivalLocal(event.target.value)
-                    setDispatchErrors(prev => ({
-                      ...prev,
-                      expectedArrivalAt: arrivalTimeError(event.target.value),
-                    }))
-                  }}
-                  className={`${styles.dispatchInput} ${
-                    dispatchErrors.expectedArrivalAt ? styles.hasError : ""
-                  }`}
-                  aria-invalid={Boolean(dispatchErrors.expectedArrivalAt)}
-                />
+                {dueAt ? (
+                  <DispatchDueTime
+                    id="detail-expected-arrival-input"
+                    dueAt={dueAt}
+                    inputClassName={styles.dispatchInput}
+                    hintClassName={styles.fieldHint}
+                  />
+                ) : (
+                  <input
+                    id="detail-expected-arrival-input"
+                    type="time"
+                    min={getMinArrivalTime()}
+                    required
+                    disabled={dispatching}
+                    value={expectedArrivalLocal}
+                    onChange={event => {
+                      setExpectedArrivalLocal(event.target.value)
+                      setDispatchErrors(prev => ({
+                        ...prev,
+                        expectedArrivalAt: arrivalTimeError(event.target.value),
+                      }))
+                    }}
+                    className={`${styles.dispatchInput} ${
+                      dispatchErrors.expectedArrivalAt ? styles.hasError : ""
+                    }`}
+                    aria-invalid={Boolean(dispatchErrors.expectedArrivalAt)}
+                  />
+                )}
                 {dispatchErrors.expectedArrivalAt && (
                   <p className={styles.fieldError} role="alert">
                     {dispatchErrors.expectedArrivalAt}
@@ -565,6 +604,56 @@ function DeliveryDetailView({
                 {dispatchErrors.vehiclePlate && (
                   <p className={styles.fieldError} role="alert">
                     {dispatchErrors.vehiclePlate}
+                  </p>
+                )}
+              </div>
+
+              <div className={styles.dispatchFieldGroup}>
+                <label htmlFor="detail-drivername-input" className={styles.metaLabel}>
+                  Tài xế (không bắt buộc)
+                </label>
+                <input
+                  id="detail-drivername-input"
+                  type="text"
+                  maxLength={100}
+                  disabled={dispatching}
+                  placeholder="VD: Nguyễn Văn An"
+                  value={driverName}
+                  onChange={event => {
+                    setDriverName(event.target.value)
+                    setDispatchErrors(prev => ({ ...prev, driverName: undefined }))
+                  }}
+                  className={`${styles.dispatchInput} ${dispatchErrors.driverName ? styles.hasError : ""}`}
+                  aria-invalid={Boolean(dispatchErrors.driverName)}
+                />
+                {dispatchErrors.driverName && (
+                  <p className={styles.fieldError} role="alert">
+                    {dispatchErrors.driverName}
+                  </p>
+                )}
+              </div>
+
+              <div className={styles.dispatchFieldGroup}>
+                <label htmlFor="detail-driverphone-input" className={styles.metaLabel}>
+                  SĐT tài xế (không bắt buộc)
+                </label>
+                <input
+                  id="detail-driverphone-input"
+                  type="tel"
+                  maxLength={20}
+                  disabled={dispatching}
+                  placeholder="VD: 0912345678"
+                  value={driverPhone}
+                  onChange={event => {
+                    setDriverPhone(event.target.value)
+                    setDispatchErrors(prev => ({ ...prev, driverPhone: undefined }))
+                  }}
+                  className={`${styles.dispatchInput} ${dispatchErrors.driverPhone ? styles.hasError : ""}`}
+                  aria-invalid={Boolean(dispatchErrors.driverPhone)}
+                />
+                {dispatchErrors.driverPhone && (
+                  <p className={styles.fieldError} role="alert">
+                    {dispatchErrors.driverPhone}
                   </p>
                 )}
               </div>

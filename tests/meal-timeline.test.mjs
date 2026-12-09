@@ -43,7 +43,7 @@ const afternoon = {
   servingStart: "13:30",
   servingEnd: "15:00",
 }
-const missingBatch2 = "Cần ít nhất một bữa đang hoạt động có giờ bắt đầu từ 10:30 (giờ nhận hàng đợt 2) trở đi."
+const missingBatch2 = "Cần ít nhất một bữa đang hoạt động có giờ bắt đầu chế biến từ 10:30 (giờ nhận hàng đợt 2) trở đi."
 
 test("D1: đọc giờ theo mã quy trình, mốc trống hoặc chưa có là null", () => {
   assert.deepEqual(batchTimes(windowsFrom(standard).reverse()), standard)
@@ -56,11 +56,11 @@ test("D2 (TASK-22): giờ bắt đầu so với DR1, lỗi gắn đúng ô, biê
   const form = toMealForm(breakfast)
   const check = patch => validateMeal({ ...form, ...patch }, [breakfast, lunch], breakfast, standard)
   assert.deepEqual(check({ servingStart: "06:59" }), {
-    servingStart: "Giờ bắt đầu 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00).",
+    servingStart: "Giờ bắt đầu chế biến 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00).",
   })
   assert.deepEqual(check({ servingStart: "07:00" }), {})
   assert.deepEqual(check({ servingStart: "06:45" }), {
-    servingStart: "Giờ bắt đầu 06:45 sớm hơn giờ nhận hàng đợt 1 (07:00).",
+    servingStart: "Giờ bắt đầu chế biến 06:45 sớm hơn giờ nhận hàng đợt 1 (07:00).",
   })
   assert.deepEqual(check({ servingStart: "07:15" }), {})
   assert.deepEqual(check({ servingStart: "06:59", isActive: false }), {})
@@ -75,11 +75,11 @@ test("D3: đổi giờ bắt đầu bữa cuối về trước DR2 bị chặn, 
 test("D4 và D13: kiểm mọi bữa khi đổi giờ hoặc chỉ đổi hạn dùng, lùi DR1 thì hết lỗi", () => {
   const meals = [breakfast, lunch]
   const lateReceipt = windowsForm({ dr1: "08:00" })
-  const earlyCook = { [timeKey(dr1)]: 'Bữa "Bữa sáng" có giờ bắt đầu 07:30 sớm hơn giờ nhận hàng đợt 1 (08:00).' }
+  const earlyCook = { [timeKey(dr1)]: 'Bữa "Bữa sáng" có giờ bắt đầu chế biến 07:30 sớm hơn giờ nhận hàng đợt 1 (08:00).' }
   assert.deepEqual(validateForm(lateReceipt, meals), earlyCook)
   assert.deepEqual(validateForm({ ...lateReceipt, dryStockMinShelfDays: "14" }, meals), earlyCook)
   assert.deepEqual(validateForm(windowsForm({ dr2: "12:00" }), meals), {
-    [timeKey(dr2)]: "Cần ít nhất một bữa đang hoạt động có giờ bắt đầu từ 12:00 (giờ nhận hàng đợt 2) trở đi.",
+    [timeKey(dr2)]: "Cần ít nhất một bữa đang hoạt động có giờ bắt đầu chế biến từ 12:00 (giờ nhận hàng đợt 2) trở đi.",
   })
   assert.deepEqual(validateForm(windowsForm({ dr1: "07:30" }), meals), {})
   assert.deepEqual(validateForm(lateReceipt, null), {})
@@ -90,8 +90,8 @@ test("D4/D10: giữ đủ lỗi thứ tự và từng bữa trên cùng ô DR1",
   assert.deepEqual(validateForm(windowsForm({ sr1: "08:00", dr1: "08:00" }), [breakfast, snack, lunch]), {
     [timeKey(dr1)]: [
       "Giờ này phải sau Tạo yêu cầu nhập hàng đợt 1 (08:00).",
-      'Bữa "Bữa sáng" có giờ bắt đầu 07:30 sớm hơn giờ nhận hàng đợt 1 (08:00).',
-      'Bữa "Bữa phụ" có giờ bắt đầu 07:45 sớm hơn giờ nhận hàng đợt 1 (08:00).',
+      'Bữa "Bữa sáng" có giờ bắt đầu chế biến 07:30 sớm hơn giờ nhận hàng đợt 1 (08:00).',
+      'Bữa "Bữa phụ" có giờ bắt đầu chế biến 07:45 sớm hơn giờ nhận hàng đợt 1 (08:00).',
     ].join("\n"),
   })
 })
@@ -100,7 +100,7 @@ test("D5: bỏ qua ràng buộc của đợt chưa cấu hình giờ nhận hàn
   const meal = { ...breakfast, servingStart: "06:59" }
   assert.deepEqual(timelineViolations([meal], { ...standard, dr1: null }), [{ process: dr2, message: missingBatch2 }])
   assert.deepEqual(validateMeal(toMealForm(meal), [meal], meal, { ...standard, dr2: null }), {
-    servingStart: "Giờ bắt đầu 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00).",
+    servingStart: "Giờ bắt đầu chế biến 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00).",
   })
   assert.deepEqual(validateMeal(toMealForm(meal), [meal], meal, { ...standard, dr1: null, dr2: null }), {})
 })
@@ -108,17 +108,17 @@ test("D5: bỏ qua ràng buộc của đợt chưa cấu hình giờ nhận hàn
 test("D6/D15: bữa mới và bữa bật lại phải có đủ giờ phát, bữa giữ ẩn được đổi tên", () => {
   const missingEnd = { ...toMealForm(breakfast), servingEnd: "" }
   assert.deepEqual(validateMeal(missingEnd, [lunch], undefined, standard), {
-    servingEnd: "Bữa đang hoạt động phải có giờ kết thúc.",
+    servingEnd: "Bữa đang hoạt động phải có giờ hoàn thành phân bổ.",
   })
   const hidden = { ...breakfast, isActive: false, servingStart: null, servingEnd: null }
   const form = { ...toMealForm(hidden), name: "Bữa sáng mới" }
   assert.deepEqual(validateMeal({ ...form, isActive: true }, [hidden, lunch], hidden, standard), {
-    servingStart: "Bữa đang hoạt động phải có giờ bắt đầu.",
-    servingEnd: "Bữa đang hoạt động phải có giờ kết thúc.",
+    servingStart: "Bữa đang hoạt động phải có giờ bắt đầu chế biến.",
+    servingEnd: "Bữa đang hoạt động phải có giờ hoàn thành phân bổ.",
   })
   assert.deepEqual(validateMeal(form, [hidden, lunch], hidden, standard), {})
   assert.deepEqual(validateMeal(missingEnd, [lunch]), {
-    servingEnd: "Bữa đang hoạt động phải có giờ kết thúc.",
+    servingEnd: "Bữa đang hoạt động phải có giờ hoàn thành phân bổ.",
   })
 })
 
@@ -160,8 +160,8 @@ test("D13/D14: đổi tên bữa khác vẫn báo cả hai lỗi cũ; sửa mộ
     ...breakfast, id: "snack", name: "Bữa phụ", servingStart: "06:59", servingEnd: "07:15",
   }
   const meals = [early, snack, lunch]
-  const first = 'Cần sửa trước: bữa "Bữa sáng" có giờ bắt đầu 06:45 sớm hơn giờ nhận hàng đợt 1 (07:00).'
-  const second = 'Cần sửa trước: bữa "Bữa phụ" có giờ bắt đầu 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00).'
+  const first = 'Cần sửa trước: bữa "Bữa sáng" có giờ bắt đầu chế biến 06:45 sớm hơn giờ nhận hàng đợt 1 (07:00).'
+  const second = 'Cần sửa trước: bữa "Bữa phụ" có giờ bắt đầu chế biến 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00).'
   assert.deepEqual(validateMeal({ ...toMealForm(lunch), name: "Bữa trưa mới" }, meals, lunch, standard), {
     timeline: [first, second],
   })
@@ -172,8 +172,8 @@ test("D13/D14: đổi tên bữa khác vẫn báo cả hai lỗi cũ; sửa mộ
 
 test("lỗi 400 của BE giữ lỗi tại ô và từng dòng timeline cho form hoặc dialog xóa", () => {
   const items = [
-    { field: "servingStart", message: "Giờ bắt đầu 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00)." },
-    { field: "timeline", message: 'Cần sửa trước: bữa "Bữa phụ" có giờ bắt đầu 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00).' },
+    { field: "servingStart", message: "Giờ bắt đầu chế biến 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00)." },
+    { field: "timeline", message: 'Cần sửa trước: bữa "Bữa phụ" có giờ bắt đầu chế biến 06:59 sớm hơn giờ nhận hàng đợt 1 (07:00).' },
     { field: "timeline", message: missingBatch2 },
   ]
   const expected = { servingStart: items[0].message, timeline: [items[1].message, items[2].message] }
@@ -218,8 +218,8 @@ test("mealWarnings: tổng hợp D2 (context windows), D3, D6 và bỏ qua bữa
   // TASK-22: bữa thiếu giờ bắt đầu không còn thỏa DR2 qua hạn nấu, nên thêm bữa trưa thỏa DR2.
   const res = mealWarnings([early, missingServing, hidden, lunch], standard)
   assert.deepEqual(res.messages, [
-    'Bữa "Bữa sáng" có giờ bắt đầu 06:45 sớm hơn giờ nhận hàng đợt 1 (07:00).',
-    'Bữa "Bữa thiếu giờ" chưa có giờ bắt đầu và kết thúc.',
+    'Bữa "Bữa sáng" có giờ bắt đầu chế biến 06:45 sớm hơn giờ nhận hàng đợt 1 (07:00).',
+    'Bữa "Bữa thiếu giờ" chưa có giờ bắt đầu chế biến và giờ hoàn thành phân bổ.',
   ])
   assert.deepEqual(res.byMealId, {
     breakfast: ["Nấu trước giờ nhận hàng đợt 1"],
@@ -231,7 +231,7 @@ test("mealWarnings: tổng hợp D2 (context windows), D3, D6 và bỏ qua bữa
   assert.deepEqual(d3Only.byMealId, {})
 
   const noTimes = mealWarnings([missingServing], null)
-  assert.deepEqual(noTimes.messages, ['Bữa "Bữa thiếu giờ" chưa có giờ bắt đầu và kết thúc.'])
+  assert.deepEqual(noTimes.messages, ['Bữa "Bữa thiếu giờ" chưa có giờ bắt đầu chế biến và giờ hoàn thành phân bổ.'])
 })
 
 test("D3 tính mọi bữa đang hoạt động; bữa ẩn không tính; validateMealRemoval chặn khi xóa bữa cuối thỏa D3", () => {

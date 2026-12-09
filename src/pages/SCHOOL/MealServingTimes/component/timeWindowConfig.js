@@ -3,6 +3,7 @@
 import {
   BATCH_PROCESSES,
   BATCH_PROCESS_LABELS,
+  attendanceOrderIssue,
   batchOrderIssues,
   batchTimes,
   earlyCookPointMessage,
@@ -137,6 +138,9 @@ export function validateForm(form, meals) {
     const time = text(windowOf(process).time)
     return { process, time: isValidTime(time) ? time : null }
   }))
+  const attendanceTime = text(windowOf("MEAL_ATTENDANCE").time)
+  const attendanceIssue = attendanceOrderIssue(isValidTime(attendanceTime) ? attendanceTime : null, times.sr2)
+  if (attendanceIssue) appendError(errors, fieldKey(attendanceIssue.process, "time"), attendanceIssue.message)
   for (const { process, message } of batchOrderIssues(times)) {
     appendError(errors, fieldKey(process, "time"), message)
   }

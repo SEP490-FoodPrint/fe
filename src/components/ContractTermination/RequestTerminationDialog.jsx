@@ -16,7 +16,7 @@ import ContractTerminationService from "src/services/ContractTerminationService"
 import styles from "./RequestTerminationDialog.module.scss"
 
 /**
- * Gửi yêu cầu chấm dứt hợp đồng. Trường (BGH) được chọn chấm dứt khẩn; nhà cung cấp chỉ chấm dứt thường.
+ * Gửi yêu cầu chấm dứt hợp đồng. Trường (BGH) được chọn chấm dứt khẩn; nhà cung cấp chỉ hủy liên kết.
  * Không cần bên kia đồng ý: bên kia chỉ bấm "Đã nhận thông báo".
  */
 function RequestTerminationDialog({
@@ -70,7 +70,8 @@ function RequestTerminationDialog({
       fullWidth
     >
       <DialogTitle>
-        Chấm dứt hợp đồng{contract?.number ? ` ${contract.number}` : ""}
+        {urgent ? "Chấm dứt khẩn hợp đồng" : "Hủy liên kết hợp đồng"}
+        {contract?.number ? ` ${contract.number}` : ""}
         {partnerName ? ` với ${partnerName}` : ""}
       </DialogTitle>
       <DialogContent className={styles.content}>
@@ -86,7 +87,7 @@ function RequestTerminationDialog({
               control={<Radio />}
               label={
                 <span className={styles.option}>
-                  <strong>Chấm dứt thường</strong>
+                  <strong>Hủy liên kết</strong>
                   <small>
                     Hợp đồng vẫn dùng được đến hết ngày học cuối cùng của tuần
                     này.
@@ -161,7 +162,7 @@ function RequestTerminationDialog({
             ? "Đang gửi…"
             : urgent
               ? "Chấm dứt khẩn"
-              : "Gửi yêu cầu chấm dứt"}
+              : "Gửi yêu cầu hủy liên kết"}
         </Button>
       </DialogActions>
     </Dialog>

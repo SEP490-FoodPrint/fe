@@ -11,6 +11,7 @@ import { parseDateVNToISO, menuWeekMeals, adaptBackendMenuDetailToView } from "s
 import { academicWeekSearch } from "src/services/MenuService/academicWeekView"
 
 import MenuDetailHeader from "./component/MenuDetailHeader"
+import MenuReviewLog from "src/components/MenuReviewLog"
 import MenuDetailDishesTable from "./component/MenuDetailDishesTable"
 import MenuDetailSeasoningsCard from "./component/MenuDetailSeasoningsCard"
 import MenuGradeDetails from "./component/MenuGradeDetails"
@@ -25,6 +26,8 @@ export default function MenuDetail() {
 
   const [menu, setMenu] = useState(null)
   const [rawWeeklyMenu, setRawWeeklyMenu] = useState(null)
+  // Đang gửi BGH duyệt: nút gửi hiện "Đang gửi…" thay vì trông như chưa bấm.
+  const [submitting, setSubmitting] = useState(false)
   const { meals: schoolMeals } = useSchoolMeals()
   const menuMeals = useMemo(
     () => applicableMeals(schoolMeals, rawWeeklyMenu?.optionalMealIds ?? []),
@@ -160,7 +163,9 @@ export default function MenuDetail() {
   }
 
   const handleConfirmSubmit = async () => {
+    if (submitting) return
     setIsConfirmSubmitOpen(false)
+    setSubmitting(true)
     const targetId = menu.weeklyMenuId || menu.id
     try {
       await MenuService.submitMenu(targetId)
@@ -173,6 +178,8 @@ export default function MenuDetail() {
       showToast("Đã gửi Ban Giám hiệu duyệt", "success")
     } catch (e) {
       showToast(e.message || "Không thể gửi duyệt thực đơn.", "warning")
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -221,7 +228,14 @@ export default function MenuDetail() {
           schoolMeals={schoolMeals}
           onEdit={() => setIsEditModalOpen(true)}
           onSubmitApproval={() => setIsConfirmSubmitOpen(true)}
+          submitting={submitting}
           onOpenTrace={() => setTraceTarget({ dishId: null, dishName: "" })}
+        />
+        {/* Nhật ký nhận xét của BGH: hiện ở mọi trạng thái (yêu cầu sửa, đã gửi lại, đã duyệt, bị yêu cầu sửa lại) */}
+        <MenuReviewLog
+          menuId={rawWeeklyMenu?.id}
+          version={rawWeeklyMenu?.status}
+          hint={revisionRequested ? "Chỉnh sửa thực đơn theo nhận xét, sau đó gửi lại Ban Giám hiệu." : undefined}
         />
         <MenuGradeDetails
           weeklyMenu={rawWeeklyMenu}

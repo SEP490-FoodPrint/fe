@@ -17,9 +17,9 @@ test("dayText đổi ngày yyyy-mm-dd sang dd/mm/yyyy", () => {
   assert.equal(dayText(null), "—");
 });
 
-test("statusMeta: khẩn, thường, đã rút, đã kết thúc", () => {
+test("statusMeta: chấm dứt khẩn, hủy liên kết, đã rút, đã kết thúc", () => {
   assert.equal(statusMeta({ status: "PENDING", urgent: true }).label, "Đang chấm dứt khẩn");
-  assert.equal(statusMeta({ status: "PENDING", urgent: false }).label, "Sắp kết thúc");
+  assert.equal(statusMeta({ status: "PENDING", urgent: false }).label, "Đang hủy liên kết");
   assert.equal(statusMeta({ status: "WITHDRAWN" }).label, "Đã rút");
   assert.equal(statusMeta({ status: "COMPLETED", urgent: true }).label, "Đã kết thúc");
 });

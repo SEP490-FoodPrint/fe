@@ -27,6 +27,7 @@ import DeliveryStatusBadge from "./DeliveryStatusBadge"
 import LotQRTraceModal from "./LotQRTraceModal"
 import { LOT_STATUS_CONFIG } from "src/services/DeliveryInspectionService"
 import styles from "./DeliveryDetailView.module.scss"
+import { driverText } from "src/utils/driverText"
 
 export default function DeliveryDetailView({
   delivery,
@@ -177,6 +178,11 @@ export default function DeliveryDetailView({
             <h1 className={styles.pageTitle}>Chi tiết giao hàng</h1>
             <DeliveryStatusBadge status={delivery.status} />
             {delivery.vehiclePlate && <span className={styles.vehiclePlate} title="Biển số xe giao">{delivery.vehiclePlate}</span>}
+            {driverText(delivery.driverName, delivery.driverPhone) && (
+              <span className={styles.requestNo} title="Tài xế giao hàng">
+                Tài xế: {driverText(delivery.driverName, delivery.driverPhone)}
+              </span>
+            )}
             {delivery.requestNo && <span className={styles.requestNo}>Đơn {delivery.requestNo}</span>}
             <SealBadge seal={delivery.inspectionSeal} fallback={inspectionSealed} />
           </div>

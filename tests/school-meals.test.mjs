@@ -87,7 +87,7 @@ test("kiểm chồng giờ bỏ qua bữa ẩn, bữa khác thiếu giờ và ch
   assert.deepEqual(validateMeal({ ...form, isActive: false }, [lunch], { id: "hidden" }), {})
   assert.equal(findOverlappingMeal({ ...form, servingEnd: "" }, [lunch]), undefined)
   assert.deepEqual(validateMeal({ ...form, servingEnd: "" }, [lunch]), {
-    servingEnd: "Bữa đang hoạt động phải có giờ kết thúc.",
+    servingEnd: "Bữa đang hoạt động phải có giờ hoàn thành phân bổ.",
   })
   assert.deepEqual(validateMeal(toMealForm(lunch), [lunch], lunch), {})
 })
