@@ -2,6 +2,7 @@ import React from "react"
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined"
 import SoupKitchenOutlinedIcon from "@mui/icons-material/SoupKitchenOutlined"
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined"
+import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined"
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined"
 import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined"
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined"
@@ -225,6 +226,12 @@ export const MenuItemSchool = () => [
     key: ROUTER.SCHOOL_ADMINISTRATION,
     label: "Quản lý Tài khoản",
     icon: <AdminPanelSettingsOutlinedIcon />,
+    roles: [ROLES.SCHOOL_ADMINISTRATION],
+  },
+  {
+    key: ROUTER.SCHOOL_AUDIT_LOGS,
+    label: "Nhật ký thao tác",
+    icon: <HistoryOutlinedIcon />,
     roles: [ROLES.SCHOOL_ADMINISTRATION],
   },
   // BGH: sau tổng quan là cấu hình → khối & lớp học → nhà cung cấp → phê duyệt thực đơn → ý kiến & phản ánh
