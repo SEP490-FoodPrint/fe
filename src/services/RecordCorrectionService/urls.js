@@ -1,5 +1,6 @@
 // Điều chỉnh dữ liệu đã niêm phong blockchain (be/specs/blockchain-correction-workflow)
 export const apiRecordCorrections = "/record-corrections"
+export const apiCorrectionSummary = `${apiRecordCorrections}/summary`
 export const apiRecordCorrection = id => `${apiRecordCorrections}/${encodeURIComponent(id)}`
 export const apiApproveCorrection = id => `${apiRecordCorrection(id)}/approve`
 export const apiRejectCorrection = id => `${apiRecordCorrection(id)}/reject`

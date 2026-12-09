@@ -26,6 +26,9 @@ const labels = {
   SUBMITTED: "Mới nhận",
   IN_REVIEW: "Đang xem xét",
 }
+/** Số ngày từ lúc gửi yêu cầu chờ duyệt cũ nhất đến nay. */
+const daysSince = iso =>
+  Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000))
 const total = rows =>
   rows?.reduce((sum, row) => sum + (row.count ?? 1), 0) ?? null
 
@@ -100,6 +103,27 @@ function SchoolOverview() {
       )}
       {data && (
         <>
+          {data.corrections?.byStatus.PENDING > 0 && (
+            <Link
+              to={ROUTER.SCHOOL_RECORD_CORRECTIONS}
+              className="overview-todo"
+            >
+              <span>
+                <strong>
+                  {data.corrections.byStatus.PENDING} yêu cầu điều chỉnh dữ
+                  liệu đang chờ duyệt
+                </strong>
+                <small>
+                  Kiểm nhận {data.corrections.pendingByKind.DELIVERY_INSPECTION}
+                  {" · "}Mẻ nấu {data.corrections.pendingByKind.COOKING_BATCH}
+                  {data.corrections.oldestPendingAt
+                    ? ` · Cũ nhất ${daysSince(data.corrections.oldestPendingAt)} ngày`
+                    : ""}
+                </small>
+              </span>
+              <span className="overview-todo__go">Duyệt ngay</span>
+            </Link>
+          )}
           <section className="overview-kpis" aria-label="Chỉ số vận hành">
             {[
               [
