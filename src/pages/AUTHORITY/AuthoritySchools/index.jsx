@@ -71,7 +71,7 @@ export default function AuthoritySchoolsPage() {
             message:
               err?.response?.data?.message ||
               err?.message ||
-              "Không thể tải danh sách trường học trên địa bàn.",
+              "Không tải được danh sách trường.",
           })
         })
         .finally(() => {
@@ -102,10 +102,6 @@ export default function AuthoritySchoolsPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <h1 className={styles.title}>Trường học trên địa bàn</h1>
-        <p className={styles.subtitle}>
-          Theo dõi các trường học thuộc phạm vi quản lý của đơn vị An toàn thực
-          phẩm và danh sách nhà cung cấp đang liên kết.
-        </p>
       </header>
 
       <section
@@ -219,12 +215,12 @@ export default function AuthoritySchoolsPage() {
             <p className={styles.stateTitle}>
               {hasFilters
                 ? "Không tìm thấy trường học phù hợp"
-                : "Chưa có trường học nào trên địa bàn"}
+                : "Chưa có trường học"}
             </p>
             <p className={styles.stateDesc}>
               {hasFilters
-                ? "Thử điều chỉnh từ khóa tìm kiếm hoặc trạng thái hoạt động."
-                : "Các trường học cùng phường/xã với đơn vị ATTP của bạn sẽ hiển thị tại đây sau khi được gắn địa giới."}
+                ? "Thử đổi từ khóa hoặc trạng thái."
+                : "Trường cùng phường/xã sẽ hiện ở đây."}
             </p>
             {hasFilters ? (
               <Button
@@ -374,7 +370,7 @@ export default function AuthoritySchoolsPage() {
         {!loading && !error && (items.length > 0 || pagination.page > 1) ? (
           <div className={styles.paginationBar}>
             <span>
-              Hiển thị {items.length} trường học trên trang {pagination.page}
+              Trang {pagination.page} · {items.length} trường
             </span>
             <div className={styles.paginationControls}>
               <Button

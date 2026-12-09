@@ -591,10 +591,7 @@ export default function TicketDetailView({
           <div className={styles.cardBody}>
             <div className={styles.threadContainer}>
               {comments.length === 0 ? (
-                <p className={styles.emptyThread}>
-                  Chưa có trao đổi nào. Các phản hồi và kết quả xử lý sẽ hiển
-                  thị tại đây.
-                </p>
+                <p className={styles.emptyThread}>Chưa có trao đổi.</p>
               ) : (
                 commentGroups.map(group => (
                   <div key={group.label} className={styles.dateGroup}>
@@ -923,7 +920,7 @@ export default function TicketDetailView({
           </DialogTitle>
           <DialogContent dividers className={styles.dialogContent}>
             <p className={styles.dialogHelper}>
-              Người gửi có 48 giờ để xác nhận hài lòng hoặc yêu cầu xử lý lại.
+              Người gửi có 48 giờ để xác nhận.
             </p>
             {resolveError ? (
               <Alert severity="error" sx={{ mb: 2 }}>
@@ -937,7 +934,7 @@ export default function TicketDetailView({
               multiline
               minRows={4}
               label="Kết quả xử lý"
-              placeholder="Mô tả biện pháp đã thực hiện và kết quả xử lý..."
+              placeholder="VD: Đã làm việc với NCC, đổi lô hàng."
               value={resolveText}
               disabled={busyAction === "RESOLVE"}
               onChange={event => {
@@ -945,7 +942,7 @@ export default function TicketDetailView({
                 if (resolveError) setResolveError("")
               }}
               slotProps={{ htmlInput: { maxLength: MAX_COMMENT_LENGTH } }}
-              helperText={`${resolveLength.toLocaleString("vi-VN")}/${MAX_COMMENT_LENGTH.toLocaleString("vi-VN")} ký tự · Bắt buộc`}
+              helperText={`${resolveLength.toLocaleString("vi-VN")}/${MAX_COMMENT_LENGTH.toLocaleString("vi-VN")}`}
             />
             <div className={styles.dialogFiles}>
               <EvidenceFilePicker

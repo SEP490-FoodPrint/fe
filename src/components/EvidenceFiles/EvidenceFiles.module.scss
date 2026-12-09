@@ -2,6 +2,7 @@
 .pickerCompact { gap: 6px; }
 .pickerHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .label { color: var(--text-primary); font-size: 13px; font-weight: 600; }
+.requiredMark { color: var(--color-error); margin-left: 2px; }
 .hint { color: var(--text-muted); font-size: 12px; }
 .addButton {
   position: relative; display: inline-flex; align-items: center; gap: 6px; justify-self: start;

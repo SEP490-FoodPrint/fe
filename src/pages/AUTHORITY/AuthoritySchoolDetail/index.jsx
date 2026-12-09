@@ -121,16 +121,14 @@ export default function AuthoritySchoolDetailPage() {
           <div className={styles.stateBox} role="alert">
             <p className={styles.stateTitle}>
               {isNotFound
-                ? "Trường học không thuộc địa bàn quản lý của đơn vị ATTP này."
+                ? "Trường không thuộc địa bàn của bạn."
                 : isForbidden
                   ? "Bạn không có quyền xem thông tin trường học này"
                   : "Không thể tải thông tin trường học"}
             </p>
-            <p className={styles.stateDesc}>
-              {isNotFound
-                ? "Kiểm tra lại danh sách trường học thuộc phường/xã đơn vị bạn đang phụ trách."
-                : error?.message}
-            </p>
+            {!isNotFound && error?.message ? (
+              <p className={styles.stateDesc}>{error.message}</p>
+            ) : null}
             {!isNotFound && !isForbidden ? (
               <Button
                 type="button"
@@ -229,10 +227,6 @@ export default function AuthoritySchoolDetailPage() {
         {suppliers.length === 0 ? (
           <div className={styles.stateBox}>
             <p className={styles.stateTitle}>Chưa có nhà cung cấp liên kết</p>
-            <p className={styles.stateDesc}>
-              Trường học hiện chưa có nhà cung cấp nào ở trạng thái đang liên kết
-              hoặc tạm dừng liên kết.
-            </p>
           </div>
         ) : (
           <>

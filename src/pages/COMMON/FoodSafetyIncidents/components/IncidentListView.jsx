@@ -73,8 +73,9 @@ function IncidentListView({
       ? "Quản lý báo cáo ngộ độc"
       : "Báo cáo ngộ độc"
 
+  // ATTP: không có câu giới thiệu đầu trang (giảm chữ).
   const pageSubtitle = isAuthority
-    ? "Tiếp nhận báo cáo ngộ độc từ các trường trên địa bàn, truy xuất chuỗi cung ứng và quản lý đợt kiểm tra ATTP."
+    ? ""
     : isBgh
       ? "Xác minh báo cáo ngộ độc từ phụ huynh và giáo viên, gắn suất ăn liên quan và chuyển hồ sơ tới đơn vị ATTP cấp xã."
       : "Gửi báo cáo ngộ độc khi phát hiện dấu hiệu nghi ngờ mất an toàn thực phẩm và theo dõi tiến độ xử lý."
@@ -114,13 +115,6 @@ function IncidentListView({
             }))}
           />
         }
-        right={
-          !incidentsLoading && (
-            <span className={lt.muted}>
-              Trang {incidentsPagination.page} · {incidents.length} hồ sơ
-            </span>
-          )
-        }
       />
 
       <div className={styles.surface}>
@@ -155,9 +149,9 @@ function IncidentListView({
           </p>
           <p className={styles.stateDesc}>
             {statusFilter
-              ? "Thử chuyển về tất cả trạng thái để xem toàn bộ báo cáo ngộ độc hiện có."
+              ? "Thử xem tất cả trạng thái."
               : isAuthority
-                ? "Các báo cáo ngộ độc do nhà trường chuyển lên sẽ xuất hiện tại đây và trong hộp tiếp nhận báo cáo."
+                ? "Hồ sơ trường chuyển lên sẽ hiện ở đây."
                 : "Khi cần ghi nhận dấu hiệu mất an toàn thực phẩm, hãy tạo báo cáo mới để nhà trường và cơ quan ATTP xử lý kịp thời."}
           </p>
           {statusFilter ? (
@@ -307,7 +301,7 @@ function IncidentListView({
 
           <div className={styles.paginationFooter}>
             <span className={styles.paginationInfo}>
-              Trang {incidentsPagination.page} · Hiển thị {incidents.length} hồ sơ
+              Trang {incidentsPagination.page} · {incidents.length} hồ sơ
             </span>
             <div className={styles.paginationActions}>
               <Button
@@ -342,23 +336,12 @@ function IncidentListView({
 
   const renderReportsTab = () => (
     <>
-      <div className={styles.filterBar}>
-        <span className={styles.mutedText}>
-          Danh sách báo cáo ngộ độc do các trường học chuyển đến đơn vị ATTP. Nhấn
-          &ldquo;Tiếp nhận hồ sơ&rdquo; để chuyển hồ sơ sang trạng thái đã tiếp
-          nhận và bắt đầu lập đợt kiểm tra.
-        </span>
-        <span className={styles.countSummary}>
-          Trang {reportsPagination.page} · {reports.length} báo cáo
-        </span>
-      </div>
-
       {reportsError ? (
         <div className={styles.stateBox} role="alert">
           <div className={`${styles.stateIcon} ${styles.stateIconError}`}>
             <ErrorOutlineOutlined />
           </div>
-          <p className={styles.stateTitle}>Không thể tải hộp tiếp nhận báo cáo</p>
+          <p className={styles.stateTitle}>Không tải được hồ sơ chuyển đến</p>
           <p className={styles.stateDesc}>{reportsError.message}</p>
           <Button
             type="button"
@@ -377,23 +360,17 @@ function IncidentListView({
           <div className={styles.stateIcon}>
             <InboxOutlined />
           </div>
-          <p className={styles.stateTitle}>Chưa có báo cáo chuyển đến</p>
-          <p className={styles.stateDesc}>
-            Khi trường học trên địa bàn chuyển hồ sơ báo cáo ngộ độc, phiếu báo cáo
-            sẽ hiển thị tại đây để cán bộ tiếp nhận.
-          </p>
+          <p className={styles.stateTitle}>Chưa có hồ sơ chuyển đến</p>
         </div>
       ) : (
         <>
           <div className={styles.tableWrap}>
-            <table className={styles.table} aria-label="Hộp tiếp nhận báo cáo ATTP">
+            <table className={styles.table} aria-label="Hồ sơ chờ tiếp nhận">
               <thead>
                 <tr>
                   <th scope="col">Số tham chiếu</th>
-                  <th scope="col">Đơn vị nhận</th>
                   <th scope="col">Trạng thái</th>
-                  <th scope="col">Thời điểm chuyển</th>
-                  <th scope="col">Lần thử gần nhất</th>
+                  <th scope="col">Ngày chuyển</th>
                   <th scope="col" className={styles.actionCell}>
                     Thao tác
                   </th>
@@ -417,18 +394,6 @@ function IncidentListView({
                         </span>
                       </td>
                       <td>
-                        <TruncatedText style={{ maxWidth: 280 }}>
-                          {report.recipientOrganization || "Đơn vị ATTP"}
-                        </TruncatedText>
-                        {detailUrl ? (
-                          <div className={styles.subline}>
-                            <Link to={detailUrl} className={styles.detailLink}>
-                              Xem báo cáo ngộ độc
-                            </Link>
-                          </div>
-                        ) : null}
-                      </td>
-                      <td>
                         <IncidentStatusBadge
                           label={statusMeta.label}
                           tone={statusMeta.tone}
@@ -436,9 +401,6 @@ function IncidentListView({
                       </td>
                       <td className={styles.tabularNum}>
                         {formatDateTimeVi(report.forwardedAt || report.createdAt)}
-                      </td>
-                      <td className={styles.tabularNum}>
-                        {formatDateTimeVi(report.attemptedAt)}
                       </td>
                       <td className={styles.actionCell}>
                         <div
@@ -458,7 +420,7 @@ function IncidentListView({
                               startIcon={<CheckCircleOutlineOutlined />}
                               onClick={() => onReceiveReport(report)}
                             >
-                              {isReceiving ? "Đang tiếp nhận..." : "Tiếp nhận hồ sơ"}
+                              {isReceiving ? "Đang tiếp nhận..." : "Tiếp nhận"}
                             </Button>
                           ) : null}
                           {detailUrl ? (
@@ -497,19 +459,12 @@ function IncidentListView({
                       tone={statusMeta.tone}
                     />
                   </div>
-                  <div className={styles.mobileTitle}>
-                    {report.recipientOrganization || "Đơn vị ATTP"}
-                  </div>
                   <div className={styles.mobileMetaList}>
                     <div className={styles.mobileMetaRow}>
-                      <span>Thời điểm chuyển</span>
+                      <span>Ngày chuyển</span>
                       <span>
                         {formatDateTimeVi(report.forwardedAt || report.createdAt)}
                       </span>
-                    </div>
-                    <div className={styles.mobileMetaRow}>
-                      <span>Lần thử gần nhất</span>
-                      <span>{formatDateTimeVi(report.attemptedAt)}</span>
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
@@ -523,7 +478,7 @@ function IncidentListView({
                         disabled={isReceiving}
                         onClick={() => onReceiveReport(report)}
                       >
-                        {isReceiving ? "Đang tiếp nhận..." : "Tiếp nhận hồ sơ"}
+                        {isReceiving ? "Đang tiếp nhận..." : "Tiếp nhận"}
                       </Button>
                     ) : null}
                     {detailUrl ? (
@@ -546,7 +501,7 @@ function IncidentListView({
 
           <div className={styles.paginationFooter}>
             <span className={styles.paginationInfo}>
-              Trang {reportsPagination.page} · Hiển thị {reports.length} báo cáo
+              Trang {reportsPagination.page} · {reports.length} hồ sơ
             </span>
             <div className={styles.paginationActions}>
               <Button
@@ -616,8 +571,8 @@ function IncidentListView({
             value={activeTab}
             onChange={onTabChange}
             items={[
-              { id: "incidents", label: "Hồ sơ báo cáo ngộ độc" },
-              { id: "reports", label: "Hộp tiếp nhận báo cáo" },
+              { id: "incidents", label: "Hồ sơ" },
+              { id: "reports", label: "Chờ tiếp nhận" },
             ]}
           />
         ) : null}

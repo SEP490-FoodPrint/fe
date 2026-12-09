@@ -245,7 +245,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
     return (
       <section className={styles.surface}>
         <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Snapshot truy xuất nguồn gốc</h2>
+          <h2 className={styles.sectionTitle}>Truy xuất nguồn gốc</h2>
           {traceCompleteness ? (
             <IncidentStatusBadge
               label={completenessMeta.label}
@@ -254,11 +254,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
           ) : null}
         </div>
         <div className={styles.sectionBody}>
-          <span className={styles.mutedText}>
-            Chưa có snapshot truy xuất nào. Snapshot bất biến sẽ được tự động
-            tạo khi nhà trường chuyển hồ sơ tới đơn vị ATTP và cập nhật phiên
-            bản mới nếu gắn thêm suất ăn.
-          </span>
+          <span className={styles.mutedText}>Chưa có dữ liệu truy xuất.</span>
         </div>
       </section>
     )
@@ -271,7 +267,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
   return (
     <section className={styles.surface}>
       <div className={styles.sectionHeader}>
-        <h2 className={styles.sectionTitle}>Snapshot truy xuất nguồn gốc</h2>
+        <h2 className={styles.sectionTitle}>Truy xuất nguồn gốc</h2>
         <div className={styles.versionPills}>
           {sortedSnapshots.map(snap => (
             <button
@@ -282,7 +278,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
               }`}
               onClick={() => setSelectedVersion(snap.version)}
             >
-              <span>Phiên bản v{snap.version}</span>
+              <span>v{snap.version}</span>
             </button>
           ))}
         </div>
@@ -298,22 +294,22 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
             {activeDetail ? (
               activeDetail.hashMatches === false ? (
                 <IncidentStatusBadge
-                  label="Cảnh báo sai lệch mã băm SHA-256"
+                  label="Dữ liệu bị thay đổi"
                   tone="danger"
                 />
               ) : (
                 <span
                   className={`${styles.badge} ${styles.toneSuccess}`}
-                  title="Hệ thống đã tính lại SHA-256 từ payload và xác nhận khớp hoàn toàn"
+                  title="Mã băm SHA-256 khớp với bản đã lưu"
                 >
                   <VerifiedUserOutlined sx={{ fontSize: 15 }} />
-                  <span>Khớp mã băm SHA-256</span>
+                  <span>Dữ liệu nguyên vẹn</span>
                 </span>
               )
             ) : null}
             {typeof treeData?.potentialExposedPortionCount === "number" ? (
               <span className={styles.codeChip}>
-                Khẩu phần có nguy cơ phơi nhiễm:{" "}
+                Suất có nguy cơ:{" "}
                 {treeData.potentialExposedPortionCount.toLocaleString("vi-VN")}
               </span>
             ) : null}
@@ -353,11 +349,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
         {activeDetail?.hashMatches === false ? (
           <div className={`${styles.banner} ${styles.bannerDanger}`} role="alert">
             <GppBadOutlined fontSize="small" sx={{ mt: "1px", flexShrink: 0 }} />
-            <span>
-              Mã băm SHA-256 tính lại không khớp với mã băm đã lưu khi chụp
-              snapshot. Cần kiểm tra toàn vẹn dữ liệu truy xuất trước khi kết
-              luận.
-            </span>
+            <span>Dữ liệu truy xuất không khớp bản đã lưu. Kiểm tra lại trước khi kết luận.</span>
           </div>
         ) : null}
 
@@ -368,7 +360,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
               sx={{ mt: "1px", flexShrink: 0 }}
             />
             <div>
-              <strong>Các điểm thiếu dữ liệu trong chuỗi truy xuất:</strong>
+              <strong>Thiếu dữ liệu:</strong>
               <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
                 {missingReasons.map((reason, idx) => (
                   <li key={idx}>{formatMissingReason(reason)}</li>
@@ -401,16 +393,13 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
               startIcon={<ReplayOutlined />}
               onClick={() => loadVersion(selectedVersion, true)}
             >
-              Tải lại snapshot
+              Tải lại
             </Button>
           </div>
         ) : treeData ? (
           <div className={styles.treeList}>
             {treeData.allocations.length === 0 ? (
-              <div className={styles.mutedText}>
-                Snapshot phiên bản v{selectedVersion} chưa có suất ăn nào được
-                gắn vào hồ sơ.
-              </div>
+              <div className={styles.mutedText}>Chưa có suất ăn.</div>
             ) : (
               treeData.allocations.map((alloc, allocIdx) => {
                 const allocId = alloc.mealAllocationId || alloc.id || String(allocIdx)
@@ -465,7 +454,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
                       <div className={styles.treeBranchBody}>
                         {linkedBatches.length === 0 ? (
                           <span className={styles.mutedText}>
-                            Chưa có mẻ nấu nào liên kết với suất ăn này.
+                            Chưa có mẻ nấu.
                           </span>
                         ) : (
                           <div className={styles.treeLevel}>
@@ -605,7 +594,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
                                           </div>
                                           <div className={styles.treeItemMeta}>
                                             {sample.storageLocation || sample.cabinetName
-                                              ? `Vị trí tủ lưu: ${sample.storageLocation || sample.cabinetName} · `
+                                              ? `Tủ: ${sample.storageLocation || sample.cabinetName} · `
                                               : ""}
                                             Lưu lúc:{" "}
                                             {formatDateTimeVi(
@@ -634,7 +623,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
             {treeData.suppliers.length > 0 || treeData.sourceFacilities.length > 0 ? (
               <div className={styles.dividerBlock}>
                 <h3 className={styles.blockHeading}>
-                  Tổng hợp nhà cung cấp &amp; cơ sở nguồn trong snapshot
+                  NCC &amp; cơ sở nguồn
                 </h3>
                 <div className={styles.chipList}>
                   {treeData.suppliers.map(s => (
@@ -656,10 +645,6 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
           </div>
         ) : null}
 
-        <span className={styles.fieldHint}>
-          Snapshot truy xuất là bản chụp bất biến phục vụ thanh kiểm tra, không
-          thể chỉnh sửa hay xóa.
-        </span>
       </div>
     </section>
   )

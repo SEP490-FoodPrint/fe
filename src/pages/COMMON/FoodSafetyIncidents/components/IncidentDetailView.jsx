@@ -11,6 +11,7 @@ import {
   ChevronRight,
   ErrorOutlineOutlined,
   EventNoteOutlined,
+  FactCheckOutlined,
   GavelOutlined,
   LockOutlined,
   ReplayOutlined,
@@ -55,6 +56,14 @@ import TruncatedText from "src/components/TruncatedText"
 import { EvidenceAttachmentList } from "src/components/EvidenceFiles"
 import styles from "../FoodSafetyIncidents.module.scss"
 
+/** Timeline của cán bộ ATTP: chỉ các bước ATTP xử lý. */
+const AUTHORITY_STEPS = [
+  { key: INCIDENT_STATUS.AUTHORITY_ACKNOWLEDGED, label: "Tiếp nhận" },
+  { key: INCIDENT_STATUS.UNDER_INSPECTION, label: "Đang kiểm tra" },
+  { key: INCIDENT_STATUS.INSPECTION_COMPLETED, label: "Đã kiểm tra" },
+  { key: INCIDENT_STATUS.CLOSED, label: "Đã đóng" },
+]
+
 const LIFECYCLE_STEPS = [
   { key: INCIDENT_STATUS.PENDING_SCHOOL_REVIEW, label: "Chờ xác minh" },
   { key: INCIDENT_STATUS.SUBMITTED_TO_AUTHORITY, label: "Đã chuyển ATTP" },
@@ -84,6 +93,7 @@ function IncidentDetailView({
   const [allocOpen, setAllocOpen] = useState(false)
   const [planOpen, setPlanOpen] = useState(false)
   const [recordingInspection, setRecordingInspection] = useState(null)
+  const [editingTeam, setEditingTeam] = useState(null)
   const [closeOpen, setCloseOpen] = useState(false)
   const [enforceOpen, setEnforceOpen] = useState(false)
   const [receiving, setReceiving] = useState(false)
@@ -230,6 +240,8 @@ function IncidentDetailView({
   const canCancel = allowedActions.includes("CANCEL")
   const canAddAllocations = allowedActions.includes("ADD_ALLOCATIONS")
   const canPlanInspection = allowedActions.includes("PLAN_INSPECTION")
+  const canRecordResult = allowedActions.includes("RECORD_INSPECTION_RESULT")
+  const canUpdateTeam = allowedActions.includes("UPDATE_INSPECTION_TEAM")
   const canClose = allowedActions.includes("CLOSE")
   // Hồ sơ vừa chuyển: cán bộ ATTP tiếp nhận bản chuyển của đơn vị mình (ưu tiên bản chưa nhận)
   const pendingForwarding =
@@ -243,7 +255,8 @@ function IncidentDetailView({
 
   const statusMeta = getIncidentStatusMeta(incident.status)
   const isCancelled = incident.status === INCIDENT_STATUS.CANCELLED_BY_SCHOOL
-  const currentStepIndex = LIFECYCLE_STEPS.findIndex(
+  const steps = isAuthority ? AUTHORITY_STEPS : LIFECYCLE_STEPS
+  const currentStepIndex = steps.findIndex(
     step => step.key === incident.status,
   )
 
@@ -264,6 +277,9 @@ function IncidentDetailView({
   const inspections = Array.isArray(incident.inspections)
     ? incident.inspections
     : []
+  // Đoàn chưa có kết quả: nút "Ghi kết quả" ở đầu trang ghi cho đoàn này.
+  const plannedInspection =
+    inspections.find(item => item?.status === "PLANNED") || null
 
   const reportedClassName =
     incident.reportedClass?.name || incident.reportedClass?.className || "—"
@@ -336,6 +352,17 @@ function IncidentDetailView({
               Hủy hồ sơ
             </Button>
           ) : null}
+          {canRecordResult && plannedInspection ? (
+            <Button
+              type="button"
+              variant="contained"
+              color="primary"
+              startIcon={<FactCheckOutlined />}
+              onClick={() => setRecordingInspection(plannedInspection)}
+            >
+              Ghi kết quả
+            </Button>
+          ) : null}
           {canPlanInspection ? (
             <Button
               type="button"
@@ -344,7 +371,7 @@ function IncidentDetailView({
               startIcon={<EventNoteOutlined />}
               onClick={() => setPlanOpen(true)}
             >
-              Lập đợt kiểm tra
+              Lập đoàn kiểm tra
             </Button>
           ) : null}
           {canClose ? (
@@ -397,11 +424,11 @@ function IncidentDetailView({
         ) : (
           <div className={styles.stepperWrap} aria-label="Tiến độ xử lý hồ sơ">
             <ol className={styles.stepperList}>
-              {LIFECYCLE_STEPS.map((step, index) => {
+              {steps.map((step, index) => {
                 const isCompleted =
                   currentStepIndex > index ||
                   (incident.status === INCIDENT_STATUS.CLOSED &&
-                    index === LIFECYCLE_STEPS.length - 1)
+                    index === steps.length - 1)
                 const isCurrent =
                   currentStepIndex === index &&
                   incident.status !== INCIDENT_STATUS.CLOSED
@@ -479,12 +506,14 @@ function IncidentDetailView({
                       : "Chưa có"}
                   </TruncatedText>
                 </div>
-                <div className={styles.metaRow}>
-                  <dt className={styles.metaLabel}>Đơn vị ATTP tiếp nhận</dt>
-                  <TruncatedText component="dd" className={styles.metaValue}>
-                    {incident.recipientUnit?.name || "Chưa chuyển"}
-                  </TruncatedText>
-                </div>
+                {!isAuthority ? (
+                  <div className={styles.metaRow}>
+                    <dt className={styles.metaLabel}>Đơn vị ATTP tiếp nhận</dt>
+                    <TruncatedText component="dd" className={styles.metaValue}>
+                      {incident.recipientUnit?.name || "Chưa chuyển"}
+                    </TruncatedText>
+                  </div>
+                ) : null}
                 {incident.reviewedBy ? (
                   <div className={styles.metaRow}>
                     <dt className={styles.metaLabel}>Người xác minh</dt>
@@ -509,38 +538,36 @@ function IncidentDetailView({
           </dl>
 
           <div className={styles.dividerBlock}>
-            <h2 className={styles.blockHeading}>Mô tả chi tiết báo cáo ngộ độc</h2>
+            <h2 className={styles.blockHeading}>Mô tả</h2>
             <p className={styles.proseText}>
-              {incident.description || "Không có mô tả chi tiết."}
+              {incident.description || "—"}
             </p>
           </div>
 
           {incident.symptomDescription ? (
             <div className={styles.dividerBlock}>
-              <h2 className={styles.blockHeading}>Biểu hiện / triệu chứng</h2>
+              <h2 className={styles.blockHeading}>Triệu chứng</h2>
               <p className={styles.proseText}>{incident.symptomDescription}</p>
             </div>
           ) : null}
 
           {reportFiles.length > 0 ? (
             <div className={styles.dividerBlock}>
-              <h2 className={styles.blockHeading}>Tệp người báo</h2>
+              <h2 className={styles.blockHeading}>File người báo</h2>
               <EvidenceAttachmentList attachments={reportFiles} />
             </div>
           ) : null}
 
           {isFullView && incident.preliminaryNote ? (
             <div className={styles.dividerBlock}>
-              <h2 className={styles.blockHeading}>
-                Ghi chú nhận định sơ bộ của nhà trường
-              </h2>
+              <h2 className={styles.blockHeading}>Ghi chú của trường</h2>
               <p className={styles.proseText}>{incident.preliminaryNote}</p>
             </div>
           ) : null}
 
           {schoolReviewFiles.length > 0 ? (
             <div className={styles.dividerBlock}>
-              <h2 className={styles.blockHeading}>Tệp xác minh của trường</h2>
+              <h2 className={styles.blockHeading}>File của trường</h2>
               <EvidenceAttachmentList attachments={schoolReviewFiles} />
             </div>
           ) : null}
@@ -552,7 +579,7 @@ function IncidentDetailView({
         <section className={styles.surface}>
           <div className={styles.sectionHeader}>
             <h2 className={styles.sectionTitle}>
-              Suất ăn gắn với hồ sơ ({allocations.length})
+              Suất ăn liên quan ({allocations.length})
             </h2>
             {canAddAllocations ? (
               <Button
@@ -570,7 +597,7 @@ function IncidentDetailView({
           {allocations.length === 0 ? (
             <div className={styles.sectionBody}>
               <span className={styles.mutedText}>
-                Chưa có suất ăn nào được gắn vào hồ sơ báo cáo ngộ độc này.
+                Chưa gắn suất ăn.
               </span>
             </div>
           ) : (
@@ -582,7 +609,7 @@ function IncidentDetailView({
                     <th scope="col">Ngày ăn</th>
                     <th scope="col">Bữa ăn</th>
                     <th scope="col">Trạng thái phát</th>
-                    <th scope="col">Mã suất ăn</th>
+                    {!isAuthority ? <th scope="col">Mã suất ăn</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -600,9 +627,11 @@ function IncidentDetailView({
                           : "—"}
                       </td>
                       <td>{alloc.status || "—"}</td>
-                      <td className={styles.monoText}>
-                        {alloc.mealAllocationId}
-                      </td>
+                      {!isAuthority ? (
+                        <td className={styles.monoText}>
+                          {alloc.mealAllocationId}
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>
@@ -610,13 +639,13 @@ function IncidentDetailView({
             </div>
           )}
 
-          {forwardings.length > 0 ? (
+          {!isAuthority && forwardings.length > 0 ? (
             <div
               className={styles.sectionBody}
               style={{ borderTop: "1px solid #e8eeeb" }}
             >
               <h3 className={styles.blockHeading}>
-                Lịch sử gửi báo cáo tới đơn vị ATTP ({forwardings.length})
+                Lần gửi ATTP ({forwardings.length})
               </h3>
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
@@ -673,47 +702,27 @@ function IncidentDetailView({
       ) : null}
 
       {/* Inspections Section */}
-      {inspections.length > 0 || (isAuthority && canPlanInspection) ? (
+      {inspections.length > 0 ? (
         <InspectionsSection
           inspections={inspections}
-          isAuthority={isAuthority}
-          canPlanInspection={canPlanInspection}
-          onOpenPlanDialog={() => setPlanOpen(true)}
-          onOpenRecordResult={insp => setRecordingInspection(insp)}
+          canEditTeam={canUpdateTeam}
+          onEditTeam={insp => setEditingTeam(insp)}
         />
       ) : null}
 
       {/* ATTP: Existing Enforcement Actions for this incident */}
-      {isAuthority && (enforcementActions.length > 0 || canRequestEnforcement) ? (
+      {isAuthority && (enforcementActions.length > 0 || loadingEnforcements) ? (
         <section className={styles.surface}>
           <div className={styles.sectionHeader}>
             <h2 className={styles.sectionTitle}>
-              Đề nghị chế tài nhà cung cấp ({enforcementActions.length})
+              Chế tài NCC ({enforcementActions.length})
             </h2>
-            {canRequestEnforcement ? (
-              <Button
-                type="button"
-                variant="outlined"
-                color="primary"
-                size="small"
-                startIcon={<GavelOutlined />}
-                onClick={() => setEnforceOpen(true)}
-              >
-                Tạo đề nghị chế tài
-              </Button>
-            ) : null}
           </div>
 
           {loadingEnforcements && enforcementActions.length === 0 ? (
             <div className={styles.sectionBody}>
               <span className={styles.mutedText}>
-                Đang tải danh sách đề nghị chế tài...
-              </span>
-            </div>
-          ) : enforcementActions.length === 0 ? (
-            <div className={styles.sectionBody}>
-              <span className={styles.mutedText}>
-                Chưa có đề nghị chế tài nào gắn với hồ sơ báo cáo ngộ độc này.
+                Đang tải...
               </span>
             </div>
           ) : (
@@ -785,12 +794,12 @@ function IncidentDetailView({
       {/* History Timeline */}
       <section className={styles.surface}>
         <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Lịch sử chuyển trạng thái</h2>
+          <h2 className={styles.sectionTitle}>Lịch sử</h2>
         </div>
         <div className={styles.sectionBody}>
           {histories.length === 0 ? (
             <span className={styles.mutedText}>
-              Chưa có lịch sử cập nhật trạng thái.
+              Chưa có lịch sử.
             </span>
           ) : (
             <ol className={styles.timeline}>
@@ -816,7 +825,7 @@ function IncidentDetailView({
                       </div>
                       {entry.actor?.fullName ? (
                         <span className={styles.mutedText}>
-                          Thực hiện bởi: {entry.actor.fullName}
+                          {entry.actor.fullName}
                         </span>
                       ) : null}
                       {entry.note ? (
@@ -880,13 +889,21 @@ function IncidentDetailView({
       />
 
       <PlanInspectionDialog
-        open={planOpen}
+        open={planOpen || Boolean(editingTeam)}
         incidentId={incident.id}
-        onClose={() => setPlanOpen(false)}
+        inspection={editingTeam}
+        onClose={() => {
+          setPlanOpen(false)
+          setEditingTeam(null)
+        }}
         onConflict={handleConflict}
         onSuccess={() => {
+          notice({
+            msg: editingTeam ? "Đã cập nhật đoàn kiểm tra" : "Đã lập đoàn kiểm tra",
+            isSuccess: true,
+          })
           setPlanOpen(false)
-          notice({ msg: "Đã lập đợt kiểm tra mới", isSuccess: true })
+          setEditingTeam(null)
           onReload()
         }}
       />
@@ -899,7 +916,7 @@ function IncidentDetailView({
         onConflict={handleConflict}
         onSuccess={() => {
           setRecordingInspection(null)
-          notice({ msg: "Đã lưu kết quả đợt kiểm tra", isSuccess: true })
+          notice({ msg: "Đã lưu kết quả kiểm tra", isSuccess: true })
           onReload()
         }}
       />

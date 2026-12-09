@@ -19,8 +19,8 @@ function FileThumb({ file }) {
 
 FileThumb.propTypes = { file: PropTypes.object.isRequired }
 
-/** Chọn tối đa 5 ảnh/PDF chứng cứ (tùy chọn); file không hợp lệ bị loại kèm thông báo. */
-export default function EvidenceFilePicker({ value = [], onChange, disabled = false, label = "Tệp đính kèm", max = EVIDENCE_MAX_FILES, compact = false, error: externalError = "" }) {
+/** Chọn tối đa 5 ảnh/PDF chứng cứ (mặc định tùy chọn; `required` chỉ thêm dấu *); file không hợp lệ bị loại kèm thông báo. */
+export default function EvidenceFilePicker({ value = [], onChange, disabled = false, label = "Tệp đính kèm", max = EVIDENCE_MAX_FILES, compact = false, required = false, error: externalError = "" }) {
   const id = useId()
   const [error, setError] = useState("")
   const files = useMemo(() => (Array.isArray(value) ? value : []), [value])
@@ -48,7 +48,10 @@ export default function EvidenceFilePicker({ value = [], onChange, disabled = fa
     <div className={`${styles.picker} ${compact ? styles.pickerCompact : ""}`.trim()}>
       {!compact && (
         <div className={styles.pickerHead}>
-          <span className={styles.label}>{label}</span>
+          <span className={styles.label}>
+            {label}
+            {required && <span className={styles.requiredMark} aria-hidden="true">*</span>}
+          </span>
           <span className={styles.hint}>JPG, PNG, WEBP, PDF · tối đa {max} file, 5 MB/file</span>
         </div>
       )}
@@ -104,5 +107,6 @@ EvidenceFilePicker.propTypes = {
   label: PropTypes.string,
   max: PropTypes.number,
   compact: PropTypes.bool,
+  required: PropTypes.bool,
   error: PropTypes.string,
 }
