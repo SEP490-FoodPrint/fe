@@ -126,20 +126,19 @@ function RequestEnforcementDialog({
   const validate = () => {
     const errors = {}
     if (!supplierId) {
-      errors.supplierId = "Vui lòng chọn nhà cung cấp cần đề nghị chế tài."
+      errors.supplierId = "Chọn nhà cung cấp."
     }
     if (
       actionType === ENFORCEMENT_ACTION_TYPE.LOCK_ACCOUNT &&
       !evidenceInspectionId
     ) {
-      errors.evidenceInspectionId =
-        "Khóa tài khoản NCC bắt buộc chọn đợt kiểm tra đã hoàn tất có kết luận NCC vi phạm."
+      errors.evidenceInspectionId = "Chọn đoàn kiểm tra có NCC vi phạm."
     }
     const trimmedReason = reason.trim()
     if (trimmedReason.length < 10) {
-      errors.reason = "Lý do đề nghị chế tài cần tối thiểu 10 ký tự."
+      errors.reason = "Tối thiểu 10 ký tự."
     } else if (trimmedReason.length > 2000) {
-      errors.reason = "Lý do đề nghị chế tài không vượt quá 2000 ký tự."
+      errors.reason = "Tối đa 2000 ký tự."
     }
     return errors
   }
@@ -174,7 +173,7 @@ function RequestEnforcementDialog({
     } catch (error) {
       const parsed = extractApiError(
         error,
-        "Không thể gửi đề nghị chế tài nhà cung cấp lúc này.",
+        "Không thể gửi đề nghị lúc này.",
       )
       if (parsed.status === 400 && Object.keys(parsed.fields).length > 0) {
         setFieldErrors(parsed.fields)
@@ -197,17 +196,13 @@ function RequestEnforcementDialog({
     >
       <form onSubmit={handleSubmit} noValidate>
         <DialogTitle sx={{ fontWeight: 700, fontSize: 18 }}>
-          Đề nghị chế tài nhà cung cấp
+          Đề nghị chế tài NCC
         </DialogTitle>
         <DialogContent dividers>
           <div className={styles.formStack}>
             <div className={`${styles.banner} ${styles.bannerInfo}`}>
               <InfoOutlined fontSize="small" sx={{ mt: "1px", flexShrink: 0 }} />
-              <span>
-                Đề nghị chế tài sẽ được chuyển tới Quản trị viên Hệ thống
-                (System Admin) để phê duyệt và thực thi. Mỗi cặp (hồ sơ, NCC,
-                loại chế tài) chỉ có tối đa một yêu cầu đang chờ duyệt.
-              </span>
+              <span>System Admin sẽ duyệt đề nghị này.</span>
             </div>
 
             {submitError ? (
@@ -244,7 +239,7 @@ function RequestEnforcementDialog({
               >
                 <option value="">
                   {loadingSuppliers
-                    ? "Đang tải danh sách nhà cung cấp..."
+                    ? "Đang tải..."
                     : "Chọn nhà cung cấp"}
                 </option>
                 {suppliers.map(s => (
@@ -262,7 +257,7 @@ function RequestEnforcementDialog({
 
             <div className={styles.fieldGroup}>
               <label htmlFor="enforce-action-type" className={styles.fieldLabel}>
-                Loại chế tài đề nghị
+                Loại chế tài
                 <span className={styles.requiredMark}>*</span>
               </label>
               <select
@@ -298,7 +293,7 @@ function RequestEnforcementDialog({
             {actionType === ENFORCEMENT_ACTION_TYPE.LOCK_ACCOUNT ? (
               <div className={styles.fieldGroup}>
                 <label htmlFor="enforce-evidence" className={styles.fieldLabel}>
-                  Đợt kiểm tra làm căn cứ vi phạm
+                  Đoàn kiểm tra căn cứ
                   <span className={styles.requiredMark}>*</span>
                 </label>
                 <select
@@ -321,12 +316,12 @@ function RequestEnforcementDialog({
                     {!supplierId
                       ? "Chọn nhà cung cấp trước"
                       : eligibleEvidenceInspections.length === 0
-                        ? "Chưa có đợt kiểm tra hoàn tất nào kết luận NCC này vi phạm"
-                        : "Chọn đợt kiểm tra làm căn cứ"}
+                        ? "Chưa có đoàn kết luận NCC này vi phạm"
+                        : "Chọn đoàn kiểm tra"}
                   </option>
                   {eligibleEvidenceInspections.map((insp, idx) => (
                     <option key={insp.id} value={insp.id}>
-                      Đợt kiểm tra #{idx + 1} · {formatDateTimeVi(insp.scheduledAt)}
+                      Đoàn kiểm tra #{idx + 1} · {formatDateTimeVi(insp.scheduledAt)}
                     </option>
                   ))}
                 </select>
@@ -340,7 +335,7 @@ function RequestEnforcementDialog({
 
             <div className={styles.fieldGroup}>
               <label htmlFor="enforce-reason" className={styles.fieldLabel}>
-                Lý do &amp; căn cứ đề nghị
+                Lý do
                 <span className={styles.requiredMark}>*</span>
               </label>
               <textarea
@@ -349,7 +344,7 @@ function RequestEnforcementDialog({
                 className={`${styles.textareaInput} ${
                   fieldErrors.reason ? styles.inputError : ""
                 }`}
-                placeholder="Trình bày căn cứ nghiệp vụ, mức độ vi phạm hoặc lý do đề nghị khôi phục nhà cung cấp (tối thiểu 10 ký tự)..."
+                placeholder="VD: NCC giao thịt quá hạn."
                 value={reason}
                 onChange={e => {
                   setReason(e.target.value)
@@ -359,11 +354,7 @@ function RequestEnforcementDialog({
               />
               {fieldErrors.reason ? (
                 <span className={styles.fieldError}>{fieldErrors.reason}</span>
-              ) : (
-                <span className={styles.fieldHint}>
-                  {reason.trim().length}/2000 ký tự
-                </span>
-              )}
+              ) : null}
             </div>
           </div>
         </DialogContent>
@@ -387,7 +378,7 @@ function RequestEnforcementDialog({
             }
             disabled={submitting}
           >
-            {submitting ? "Đang gửi đề nghị..." : "Gửi đề nghị chế tài"}
+            {submitting ? "Đang gửi..." : "Gửi đề nghị"}
           </Button>
         </DialogActions>
       </form>

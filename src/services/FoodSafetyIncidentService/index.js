@@ -211,7 +211,7 @@ export const FORWARDING_STATUS_META = {
 }
 
 export const INSPECTION_STATUS_META = {
-  PLANNED: { label: "Đã lên lịch", tone: "info" },
+  PLANNED: { label: "Chưa có kết quả", tone: "info" },
   COMPLETED: { label: "Có kết quả", tone: "success" },
 }
 
@@ -481,6 +481,16 @@ export async function createInspection(id, payload) {
   return response?.data ?? response
 }
 
+/** Sửa thành viên đoàn kiểm tra (chỉ khi hồ sơ đang kiểm tra và đoàn chưa có kết quả). */
+export async function updateInspectionTeam(id, inspectionId, payload) {
+  const response = await http.patch(
+    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/inspections/${encodeURIComponent(inspectionId)}`,
+    payload,
+    { notifyOnError: false },
+  )
+  return response?.data ?? response
+}
+
 export async function recordInspectionResult(id, inspectionId, payload) {
   const response = await postEvidence(
     `${INCIDENTS_BASE}/${encodeURIComponent(id)}/inspections/${encodeURIComponent(inspectionId)}/result`,
@@ -662,6 +672,7 @@ const FoodSafetyIncidentService = {
   getTraceSnapshot,
   getInspectionSuppliers,
   createInspection,
+  updateInspectionTeam,
   recordInspectionResult,
   closeIncident,
   listReports,

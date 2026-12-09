@@ -1051,6 +1051,51 @@
   color: #6b7c74;
 }
 
+/* Lập đoàn kiểm tra: mỗi dòng một người (họ và tên, chức vụ, nút xóa). */
+.memberList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.memberHead,
+.memberRow {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 36px;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.memberCell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.memberViewList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    font-size: 14px;
+  }
+}
+
+/* Chọn nhanh NCC vi phạm trong form ghi kết quả kiểm tra. */
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .findingRow {
   display: grid;
   grid-template-columns: 1.2fr 1fr 1.4fr auto;

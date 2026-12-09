@@ -3,6 +3,7 @@ import PropTypes from "prop-types"
 import { ROLE_LABELS } from "src/constants/roles"
 import {
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -11,25 +12,20 @@ import {
 } from "@mui/material"
 import {
   AddOutlined,
-  AssignmentTurnedInOutlined,
+  CheckOutlined,
   DeleteOutlineOutlined,
-  EventNoteOutlined,
+  EditOutlined,
   InfoOutlined,
   WarningAmberOutlined,
 } from "@mui/icons-material"
 import FoodSafetyIncidentService, {
   extractApiError,
   formatDateTimeVi,
-  getDefaultDatetimeLocalValue,
   getFilesError,
   getInspectionStatusMeta,
   getSupplierFindingMeta,
-  OVERALL_CONCLUSION,
   OVERALL_CONCLUSION_LABELS,
-  OVERALL_CONCLUSION_OPTIONS,
   SUPPLIER_FINDING,
-  SUPPLIER_FINDING_OPTIONS,
-  toIsoWithTimezone,
 } from "src/services/FoodSafetyIncidentService"
 import IncidentStatusBadge from "./IncidentStatusBadge"
 import {
@@ -39,41 +35,103 @@ import {
 import TruncatedText from "src/components/TruncatedText"
 import styles from "../FoodSafetyIncidents.module.scss"
 
+const MAX_TEAM_MEMBERS = 20
+const MAX_MEMBER_TEXT = 150
+
+let memberKeySeed = 0
+const emptyMember = () => {
+  memberKeySeed += 1
+  return { key: memberKeySeed, fullName: "", jobTitle: "" }
+}
+
+const membersOf = inspection => {
+  const list = Array.isArray(inspection?.members) ? inspection.members : []
+  return list.length > 0
+    ? list.map(member => ({ ...emptyMember(), ...member }))
+    : [emptyMember()]
+}
+
+/**
+ * Lập đoàn kiểm tra: danh sách người trong đoàn (họ và tên, chức vụ), thời điểm lập do hệ thống ghi.
+ * Truyền `inspection` để sửa đoàn đã lập (chỉ khi hồ sơ đang kiểm tra).
+ */
 export function PlanInspectionDialog({
   open,
   incidentId,
+  inspection,
   onClose,
   onSuccess,
   onConflict,
 }) {
-  const [teamDescription, setTeamDescription] = useState("")
-  const [scheduledAt, setScheduledAt] = useState("")
+  const isEdit = Boolean(inspection?.id)
+  const [members, setMembers] = useState(() => [emptyMember()])
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitError, setSubmitError] = useState("")
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     if (open) {
-      setTeamDescription("")
-      setScheduledAt(getDefaultDatetimeLocalValue())
+      setMembers(membersOf(inspection))
       setFieldErrors({})
       setSubmitError("")
     }
-  }, [open])
+  }, [open, inspection])
+
+  // Lỗi theo vị trí (members.<i>.<field>) nên xóa/thêm người thì bỏ toàn bộ lỗi theo dòng.
+  const clearMemberErrors = () =>
+    setFieldErrors(prev =>
+      Object.fromEntries(
+        Object.entries(prev).filter(([key]) => !key.startsWith("members")),
+      ),
+    )
+
+  const updateMember = (index, field, value) => {
+    setMembers(prev =>
+      prev.map((member, i) =>
+        i === index ? { ...member, [field]: value } : member,
+      ),
+    )
+    setFieldErrors(prev => ({
+      ...prev,
+      members: "",
+      [`members.${index}.${field}`]: "",
+    }))
+  }
+
+  const addMember = () => {
+    setMembers(prev =>
+      prev.length >= MAX_TEAM_MEMBERS ? prev : [...prev, emptyMember()],
+    )
+    clearMemberErrors()
+  }
+
+  const removeMember = index => {
+    setMembers(prev => prev.filter((_, i) => i !== index))
+    clearMemberErrors()
+  }
 
   const handleSubmit = async event => {
     event.preventDefault()
     if (submitting) return
+    const payloadMembers = members.map(member => ({
+      fullName: member.fullName.trim(),
+      jobTitle: member.jobTitle.trim(),
+    }))
     const errors = {}
-    const trimmedTeam = teamDescription.trim()
-    if (!trimmedTeam) {
-      errors.teamDescription = "Vui lòng mô tả thành phần đoàn kiểm tra."
-    } else if (trimmedTeam.length > 2000) {
-      errors.teamDescription = "Mô tả đoàn kiểm tra không vượt quá 2000 ký tự."
-    }
-    const isoScheduled = toIsoWithTimezone(scheduledAt)
-    if (!isoScheduled) {
-      errors.scheduledAt = "Vui lòng chọn thời điểm dự kiến kiểm tra."
+    payloadMembers.forEach((member, index) => {
+      if (!member.fullName) {
+        errors[`members.${index}.fullName`] = "Nhập họ và tên."
+      } else if (member.fullName.length > MAX_MEMBER_TEXT) {
+        errors[`members.${index}.fullName`] = `Tối đa ${MAX_MEMBER_TEXT} ký tự.`
+      }
+      if (!member.jobTitle) {
+        errors[`members.${index}.jobTitle`] = "Nhập chức vụ."
+      } else if (member.jobTitle.length > MAX_MEMBER_TEXT) {
+        errors[`members.${index}.jobTitle`] = `Tối đa ${MAX_MEMBER_TEXT} ký tự.`
+      }
+    })
+    if (payloadMembers.length === 0) {
+      errors.members = "Đoàn kiểm tra cần ít nhất 1 người."
     }
 
     if (Object.keys(errors).length > 0) {
@@ -85,18 +143,22 @@ export function PlanInspectionDialog({
     setSubmitError("")
     setFieldErrors({})
     try {
-      const created = await FoodSafetyIncidentService.createInspection(
-        incidentId,
-        {
-          teamDescription: trimmedTeam,
-          scheduledAt: isoScheduled,
-        },
-      )
-      onSuccess(created)
+      const saved = isEdit
+        ? await FoodSafetyIncidentService.updateInspectionTeam(
+            incidentId,
+            inspection.id,
+            { members: payloadMembers },
+          )
+        : await FoodSafetyIncidentService.createInspection(incidentId, {
+            members: payloadMembers,
+          })
+      onSuccess(saved)
     } catch (error) {
       const parsed = extractApiError(
         error,
-        "Không thể lập đợt kiểm tra lúc này.",
+        isEdit
+          ? "Không thể sửa đoàn kiểm tra lúc này."
+          : "Không thể lập đoàn kiểm tra lúc này.",
       )
       if (parsed.status === 400 && Object.keys(parsed.fields).length > 0) {
         setFieldErrors(parsed.fields)
@@ -119,7 +181,7 @@ export function PlanInspectionDialog({
     >
       <form onSubmit={handleSubmit} noValidate>
         <DialogTitle sx={{ fontWeight: 700, fontSize: 18 }}>
-          Lập đợt kiểm tra an toàn thực phẩm
+          {isEdit ? "Sửa đoàn kiểm tra" : "Lập đoàn kiểm tra"}
         </DialogTitle>
         <DialogContent dividers>
           <div className={styles.formStack}>
@@ -133,55 +195,86 @@ export function PlanInspectionDialog({
               </div>
             ) : null}
 
-            <div className={styles.fieldGroup}>
-              <label htmlFor="inspection-scheduled-at" className={styles.fieldLabel}>
-                Thời gian dự kiến kiểm tra
-                <span className={styles.requiredMark}>*</span>
-              </label>
-              <input
-                id="inspection-scheduled-at"
-                type="datetime-local"
-                className={`${styles.textInput} ${
-                  fieldErrors.scheduledAt ? styles.inputError : ""
-                }`}
-                value={scheduledAt}
-                onChange={e => {
-                  setScheduledAt(e.target.value)
-                  setFieldErrors(prev => ({ ...prev, scheduledAt: "" }))
-                }}
-                disabled={submitting}
-              />
-              {fieldErrors.scheduledAt ? (
-                <span className={styles.fieldError}>
-                  {fieldErrors.scheduledAt}
+            <div className={styles.memberList}>
+              <div className={styles.memberHead} aria-hidden="true">
+                <span className={styles.fieldLabel}>
+                  Họ và tên<span className={styles.requiredMark}>*</span>
                 </span>
-              ) : null}
-            </div>
+                <span className={styles.fieldLabel}>
+                  Chức vụ<span className={styles.requiredMark}>*</span>
+                </span>
+                <span />
+              </div>
 
-            <div className={styles.fieldGroup}>
-              <label htmlFor="inspection-team-desc" className={styles.fieldLabel}>
-                Thành phần &amp; phạm vi đoàn kiểm tra
-                <span className={styles.requiredMark}>*</span>
-              </label>
-              <textarea
-                id="inspection-team-desc"
-                maxLength={2000}
-                className={`${styles.textareaInput} ${
-                  fieldErrors.teamDescription ? styles.inputError : ""
-                }`}
-                placeholder="Ghi rõ trưởng đoàn, cán bộ phối hợp (Trạm Y tế, UBND xã, đại diện nhà trường) và nội dung kiểm tra..."
-                value={teamDescription}
-                onChange={e => {
-                  setTeamDescription(e.target.value)
-                  setFieldErrors(prev => ({ ...prev, teamDescription: "" }))
-                }}
-                disabled={submitting}
-              />
-              {fieldErrors.teamDescription ? (
-                <span className={styles.fieldError}>
-                  {fieldErrors.teamDescription}
-                </span>
+              {members.map((member, index) => {
+                const nameError = fieldErrors[`members.${index}.fullName`]
+                const titleError = fieldErrors[`members.${index}.jobTitle`]
+                return (
+                  <div key={member.key} className={styles.memberRow}>
+                    <div className={styles.memberCell}>
+                      <input
+                        type="text"
+                        aria-label={`Họ và tên người thứ ${index + 1}`}
+                        maxLength={MAX_MEMBER_TEXT}
+                        className={`${styles.textInput} ${nameError ? styles.inputError : ""}`}
+                        placeholder="VD: Nguyễn Văn An"
+                        value={member.fullName}
+                        onChange={e =>
+                          updateMember(index, "fullName", e.target.value)
+                        }
+                        disabled={submitting}
+                      />
+                      {nameError ? (
+                        <span className={styles.fieldError}>{nameError}</span>
+                      ) : null}
+                    </div>
+                    <div className={styles.memberCell}>
+                      <input
+                        type="text"
+                        aria-label={`Chức vụ người thứ ${index + 1}`}
+                        maxLength={MAX_MEMBER_TEXT}
+                        className={`${styles.textInput} ${titleError ? styles.inputError : ""}`}
+                        placeholder="VD: Trưởng đoàn"
+                        value={member.jobTitle}
+                        onChange={e =>
+                          updateMember(index, "jobTitle", e.target.value)
+                        }
+                        disabled={submitting}
+                      />
+                      {titleError ? (
+                        <span className={styles.fieldError}>{titleError}</span>
+                      ) : null}
+                    </div>
+                    <IconButton
+                      aria-label={`Xóa người thứ ${index + 1}`}
+                      size="small"
+                      onClick={() => removeMember(index)}
+                      disabled={submitting || members.length <= 1}
+                      sx={{ mt: "4px" }}
+                    >
+                      <DeleteOutlineOutlined fontSize="small" />
+                    </IconButton>
+                  </div>
+                )
+              })}
+
+              {fieldErrors.members ? (
+                <span className={styles.fieldError}>{fieldErrors.members}</span>
               ) : null}
+
+              <div>
+                <Button
+                  type="button"
+                  variant="text"
+                  color="primary"
+                  size="small"
+                  startIcon={<AddOutlined />}
+                  onClick={addMember}
+                  disabled={submitting || members.length >= MAX_TEAM_MEMBERS}
+                >
+                  Thêm người
+                </Button>
+              </div>
             </div>
           </div>
         </DialogContent>
@@ -201,7 +294,11 @@ export function PlanInspectionDialog({
             color="primary"
             disabled={submitting}
           >
-            {submitting ? "Đang tạo..." : "Lập đợt kiểm tra"}
+            {submitting
+              ? "Đang lưu..."
+              : isEdit
+                ? "Lưu"
+                : "Lập đoàn kiểm tra"}
           </Button>
         </DialogActions>
       </form>
@@ -212,11 +309,21 @@ export function PlanInspectionDialog({
 PlanInspectionDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   incidentId: PropTypes.string.isRequired,
+  inspection: PropTypes.shape({
+    id: PropTypes.string,
+    members: PropTypes.arrayOf(
+      PropTypes.shape({ fullName: PropTypes.string, jobTitle: PropTypes.string }),
+    ),
+  }),
   onClose: PropTypes.func.isRequired,
   onSuccess: PropTypes.func.isRequired,
   onConflict: PropTypes.func,
 }
 
+/**
+ * Ghi kết quả đoàn kiểm tra (một lần, không sửa): file kết quả bắt buộc (1–5),
+ * tóm tắt kết luận và NCC vi phạm nếu có. NCC vi phạm là căn cứ đề nghị khóa tài khoản NCC.
+ */
 export function RecordInspectionResultDialog({
   open,
   incidentId,
@@ -225,14 +332,10 @@ export function RecordInspectionResultDialog({
   onSuccess,
   onConflict,
 }) {
-  const [overallConclusion, setOverallConclusion] = useState(
-    OVERALL_CONCLUSION.INCONCLUSIVE,
-  )
   const [resultSummary, setResultSummary] = useState("")
-  const [findings, setFindings] = useState([])
+  const [atFaultIds, setAtFaultIds] = useState([])
   const [files, setFiles] = useState([])
   const [suppliers, setSuppliers] = useState([])
-  const [supplierSource, setSupplierSource] = useState("")
   const [loadingSuppliers, setLoadingSuppliers] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitError, setSubmitError] = useState("")
@@ -240,9 +343,8 @@ export function RecordInspectionResultDialog({
 
   useEffect(() => {
     if (!open || !incidentId) return undefined
-    setOverallConclusion(OVERALL_CONCLUSION.INCONCLUSIVE)
     setResultSummary("")
-    setFindings([])
+    setAtFaultIds([])
     setFiles([])
     setFieldErrors({})
     setSubmitError("")
@@ -254,15 +356,10 @@ export function RecordInspectionResultDialog({
       controller.signal,
     )
       .then(res => {
-        if (controller.signal.aborted) return
-        setSuppliers(res.items || [])
-        setSupplierSource(res.source || "")
+        if (!controller.signal.aborted) setSuppliers(res.items || [])
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
-          setSuppliers([])
-          setSupplierSource("")
-        }
+        if (!controller.signal.aborted) setSuppliers([])
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadingSuppliers(false)
@@ -271,81 +368,21 @@ export function RecordInspectionResultDialog({
     return () => controller.abort()
   }, [open, incidentId, inspection?.id])
 
-  const requiresAtFaultSupplier =
-    overallConclusion === OVERALL_CONCLUSION.SUPPLIER_AT_FAULT ||
-    overallConclusion === OVERALL_CONCLUSION.MIXED_FAULT
-
-  const hasAtFaultFinding = findings.some(
-    row => row.supplierId && row.finding === SUPPLIER_FINDING.AT_FAULT,
-  )
-
-  const crossFieldViolation =
-    (requiresAtFaultSupplier && !hasAtFaultFinding) ||
-    (!requiresAtFaultSupplier && hasAtFaultFinding)
-
-  const handleAddFindingRow = () => {
-    if (findings.length >= 50) return
-    const usedIds = new Set(findings.map(f => f.supplierId))
-    const nextSupplier = suppliers.find(s => !usedIds.has(s.id))
-    setFindings(prev => [
-      ...prev,
-      {
-        supplierId: nextSupplier?.id || "",
-        finding: requiresAtFaultSupplier
-          ? SUPPLIER_FINDING.AT_FAULT
-          : SUPPLIER_FINDING.CLEARED,
-        evidenceNote: "",
-      },
-    ])
-    setFieldErrors(prev => ({ ...prev, findings: "" }))
-  }
-
-  const handleUpdateFinding = (index, patch) => {
-    setFindings(prev =>
-      prev.map((row, idx) => (idx === index ? { ...row, ...patch } : row)),
+  const toggleSupplier = supplierId => {
+    setAtFaultIds(prev =>
+      prev.includes(supplierId)
+        ? prev.filter(id => id !== supplierId)
+        : [...prev, supplierId],
     )
-    setFieldErrors(prev => ({ ...prev, findings: "" }))
-  }
-
-  const handleRemoveFinding = index => {
-    setFindings(prev => prev.filter((_, idx) => idx !== index))
-    setFieldErrors(prev => ({ ...prev, findings: "" }))
+    setFieldErrors(prev => ({ ...prev, atFaultSupplierIds: "" }))
   }
 
   const validate = () => {
     const errors = {}
-    const trimmedSummary = resultSummary.trim()
-    if (trimmedSummary.length < 10) {
-      errors.resultSummary =
-        "Nội dung kết quả kiểm tra cần tối thiểu 10 ký tự."
-    } else if (trimmedSummary.length > 4000) {
-      errors.resultSummary =
-        "Nội dung kết quả kiểm tra không được vượt quá 4000 ký tự."
-    }
-
-    const seenSuppliers = new Set()
-    for (const row of findings) {
-      if (!row.supplierId) {
-        errors.findings = "Vui lòng chọn nhà cung cấp cho mọi dòng đánh giá."
-        break
-      }
-      if (seenSuppliers.has(row.supplierId)) {
-        errors.findings = "Mỗi nhà cung cấp chỉ được đánh giá một lần trong đợt kiểm tra."
-        break
-      }
-      seenSuppliers.add(row.supplierId)
-    }
-
-    if (!errors.findings) {
-      if (requiresAtFaultSupplier && !hasAtFaultFinding) {
-        errors.findings =
-          "Kết luận có lỗi nhà cung cấp bắt buộc phải đánh giá ít nhất 1 nhà cung cấp là 'Có vi phạm / lỗi'."
-      } else if (!requiresAtFaultSupplier && hasAtFaultFinding) {
-        errors.findings =
-          "Đã có nhà cung cấp bị kết luận 'Có vi phạm / lỗi' nên kết luận chung phải là 'Lỗi thuộc về nhà cung cấp' hoặc 'Lỗi từ cả nhà cung cấp và nhà trường'."
-      }
-    }
-
+    if (files.length === 0) errors.files = "Cần ít nhất 1 file kết quả."
+    const length = resultSummary.trim().length
+    if (length < 10) errors.resultSummary = "Tối thiểu 10 ký tự."
+    else if (length > 4000) errors.resultSummary = "Tối đa 4000 ký tự."
     return errors
   }
 
@@ -358,22 +395,6 @@ export function RecordInspectionResultDialog({
       return
     }
 
-    const payload = {
-      overallConclusion,
-      resultSummary: resultSummary.trim(),
-      findings: findings.map(row => {
-        const entry = {
-          supplierId: row.supplierId,
-          finding: row.finding,
-        }
-        if (row.evidenceNote.trim()) {
-          entry.evidenceNote = row.evidenceNote.trim()
-        }
-        return entry
-      }),
-    }
-    if (files.length > 0) payload.files = files
-
     setSubmitting(true)
     setSubmitError("")
     setFieldErrors({})
@@ -381,23 +402,23 @@ export function RecordInspectionResultDialog({
       const response = await FoodSafetyIncidentService.recordInspectionResult(
         incidentId,
         inspection.id,
-        payload,
+        {
+          resultSummary: resultSummary.trim(),
+          atFaultSupplierIds: atFaultIds,
+          files,
+        },
       )
       onSuccess(response)
     } catch (error) {
       const parsed = extractApiError(
         error,
-        "Không thể ghi kết quả đợt kiểm tra lúc này.",
+        "Không thể ghi kết quả lúc này.",
       )
       if (parsed.status === 400 && Object.keys(parsed.fields).length > 0) {
-        // Gộp lỗi lồng nhau (vd. findings.0.supplierId) về khối "findings" để hiện dưới bảng NCC
+        // Gộp lỗi lồng nhau (vd. atFaultSupplierIds.0, files.1) về trường gốc.
         const grouped = {}
         for (const [key, message] of Object.entries(parsed.fields)) {
-          const root = key.startsWith("findings")
-            ? "findings"
-            : key.startsWith("files")
-              ? "files"
-              : key
+          const root = key.split(".")[0]
           grouped[root] = grouped[root] ? `${grouped[root]} ${message}` : message
         }
         setFieldErrors(grouped)
@@ -414,32 +435,19 @@ export function RecordInspectionResultDialog({
     }
   }
 
-  const usedSupplierIds = new Set(findings.map(f => f.supplierId).filter(Boolean))
-
   return (
     <Dialog
       open={open}
       onClose={submitting ? undefined : onClose}
-      maxWidth="md"
+      maxWidth="sm"
       fullWidth
     >
       <form onSubmit={handleSubmit} noValidate>
         <DialogTitle sx={{ fontWeight: 700, fontSize: 18 }}>
-          Ghi kết quả đợt kiểm tra
+          Ghi kết quả kiểm tra
         </DialogTitle>
         <DialogContent dividers>
           <div className={styles.formStack}>
-            <div className={`${styles.banner} ${styles.bannerWarning}`}>
-              <WarningAmberOutlined
-                fontSize="small"
-                sx={{ mt: "1px", flexShrink: 0 }}
-              />
-              <span>
-                Kết quả kiểm tra chỉ được ghi nhận <strong>một lần duy nhất</strong>{" "}
-                cho mỗi đợt kiểm tra và không thể chỉnh sửa sau khi lưu.
-              </span>
-            </div>
-
             {submitError ? (
               <div className={`${styles.banner} ${styles.bannerDanger}`} role="alert">
                 <WarningAmberOutlined
@@ -450,54 +458,30 @@ export function RecordInspectionResultDialog({
               </div>
             ) : null}
 
-            <div className={styles.fieldGroup}>
-              <label htmlFor="result-conclusion" className={styles.fieldLabel}>
-                Kết luận chung của đợt kiểm tra
-                <span className={styles.requiredMark}>*</span>
-              </label>
-              <select
-                id="result-conclusion"
-                className={`${styles.selectInput} ${
-                  fieldErrors.overallConclusion ? styles.inputError : ""
-                }`}
-                style={{ width: "100%" }}
-                value={overallConclusion}
-                onChange={e => {
-                  setOverallConclusion(e.target.value)
-                  setFieldErrors(prev => ({
-                    ...prev,
-                    overallConclusion: "",
-                    findings: "",
-                  }))
-                }}
-                disabled={submitting}
-              >
-                {OVERALL_CONCLUSION_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              {fieldErrors.overallConclusion ? (
-                <span className={styles.fieldError}>
-                  {fieldErrors.overallConclusion}
-                </span>
-              ) : null}
-            </div>
+            <EvidenceFilePicker
+              value={files}
+              onChange={next => {
+                setFiles(next)
+                setFieldErrors(prev => ({ ...prev, files: "" }))
+              }}
+              disabled={submitting}
+              label="File kết quả"
+              required
+              error={fieldErrors.files || ""}
+            />
 
             <div className={styles.fieldGroup}>
               <label htmlFor="result-summary" className={styles.fieldLabel}>
-                Tóm tắt kết quả kiểm tra
+                Tóm tắt kết luận
                 <span className={styles.requiredMark}>*</span>
               </label>
               <textarea
                 id="result-summary"
                 maxLength={4000}
-                style={{ minHeight: 112 }}
                 className={`${styles.textareaInput} ${
                   fieldErrors.resultSummary ? styles.inputError : ""
                 }`}
-                placeholder="Ghi rõ biên bản kiểm tra hiện trường, kết quả xét nghiệm mẫu lưu (nếu có) và căn cứ kết luận (tối thiểu 10 ký tự)..."
+                placeholder="VD: Thịt lợn của NCC A quá hạn sử dụng."
                 value={resultSummary}
                 onChange={e => {
                   setResultSummary(e.target.value)
@@ -509,173 +493,45 @@ export function RecordInspectionResultDialog({
                 <span className={styles.fieldError}>
                   {fieldErrors.resultSummary}
                 </span>
-              ) : (
-                <span className={styles.fieldHint}>
-                  {resultSummary.trim().length}/4000 ký tự
-                </span>
-              )}
+              ) : null}
             </div>
 
             <div className={styles.fieldGroup}>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
-                  flexWrap: "wrap",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span className={styles.fieldLabel}>
-                    Đánh giá theo từng nhà cung cấp ({findings.length}/50)
-                  </span>
-                  {supplierSource ? (
-                    <IncidentStatusBadge
-                      label={
-                        supplierSource === "SNAPSHOT"
-                          ? "Từ snapshot truy xuất"
-                          : "Từ quan hệ trường – NCC"
-                      }
-                      tone={supplierSource === "SNAPSHOT" ? "success" : "info"}
-                    />
-                  ) : null}
-                </div>
-                <Button
-                  type="button"
-                  size="small"
-                  variant="outlined"
-                  color="primary"
-                  startIcon={<AddOutlined />}
-                  onClick={handleAddFindingRow}
-                  disabled={
-                    submitting ||
-                    loadingSuppliers ||
-                    findings.length >= 50 ||
-                    findings.length >= suppliers.length
-                  }
-                >
-                  Thêm NCC đánh giá
-                </Button>
-              </div>
-
+              <span className={styles.fieldLabel}>NCC vi phạm (nếu có)</span>
               {loadingSuppliers ? (
-                <span className={styles.mutedText}>
-                  Đang tải danh sách nhà cung cấp liên quan...
-                </span>
+                <span className={styles.mutedText}>Đang tải...</span>
               ) : suppliers.length === 0 ? (
-                <span className={styles.mutedText}>
-                  Không có nhà cung cấp nào trong snapshot hoặc liên kết với
-                  trường.
-                </span>
-              ) : findings.length === 0 ? (
-                <span className={styles.fieldHint}>
-                  Chưa thêm nhà cung cấp nào.{" "}
-                  {requiresAtFaultSupplier
-                    ? "Cần thêm ít nhất 1 nhà cung cấp có kết luận vi phạm để khớp với kết luận chung."
-                    : "Bạn có thể thêm nhà cung cấp để ghi nhận kết quả đánh giá cụ thể."}
-                </span>
+                <span className={styles.mutedText}>Không có NCC liên quan.</span>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  {findings.map((row, idx) => (
-                    <div key={idx} className={styles.findingRow}>
-                      <select
-                        aria-label={`Nhà cung cấp dòng ${idx + 1}`}
-                        className={styles.selectInput}
-                        style={{ minWidth: 0, width: "100%" }}
-                        value={row.supplierId}
-                        onChange={e =>
-                          handleUpdateFinding(idx, {
-                            supplierId: e.target.value,
-                          })
-                        }
+                <div className={styles.chipRow}>
+                  {suppliers.map(supplier => {
+                    const selected = atFaultIds.includes(supplier.id)
+                    return (
+                      <Chip
+                        key={supplier.id}
+                        label={supplier.name}
+                        clickable
+                        color={selected ? "error" : "default"}
+                        variant={selected ? "filled" : "outlined"}
+                        icon={selected ? <CheckOutlined /> : undefined}
+                        onClick={() => toggleSupplier(supplier.id)}
                         disabled={submitting}
-                      >
-                        <option value="">Chọn nhà cung cấp</option>
-                        {suppliers.map(s => {
-                          const takenElsewhere =
-                            usedSupplierIds.has(s.id) && row.supplierId !== s.id
-                          return (
-                            <option
-                              key={s.id}
-                              value={s.id}
-                              disabled={takenElsewhere}
-                            >
-                              {s.name}
-                            </option>
-                          )
-                        })}
-                      </select>
-
-                      <select
-                        aria-label={`Kết luận nhà cung cấp dòng ${idx + 1}`}
-                        className={styles.selectInput}
-                        style={{ minWidth: 0, width: "100%" }}
-                        value={row.finding}
-                        onChange={e =>
-                          handleUpdateFinding(idx, { finding: e.target.value })
-                        }
-                        disabled={submitting}
-                      >
-                        {SUPPLIER_FINDING_OPTIONS.map(opt => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-
-                      <input
-                        type="text"
-                        aria-label={`Bằng chứng / ghi chú dòng ${idx + 1}`}
-                        className={styles.textInput}
-                        style={{ height: 38 }}
-                        placeholder="Ghi chú bằng chứng (không bắt buộc)"
-                        value={row.evidenceNote}
-                        onChange={e =>
-                          handleUpdateFinding(idx, {
-                            evidenceNote: e.target.value,
-                          })
-                        }
-                        disabled={submitting}
+                        aria-pressed={selected}
                       />
-
-                      <IconButton
-                        type="button"
-                        size="small"
-                        color="error"
-                        aria-label="Xóa dòng đánh giá"
-                        onClick={() => handleRemoveFinding(idx)}
-                        disabled={submitting}
-                      >
-                        <DeleteOutlineOutlined fontSize="small" />
-                      </IconButton>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
-
-              {crossFieldViolation && !fieldErrors.findings ? (
+              {fieldErrors.atFaultSupplierIds ? (
                 <span className={styles.fieldError}>
-                  {requiresAtFaultSupplier
-                    ? "Kết luận chung chỉ ra lỗi nhà cung cấp: cần ít nhất 1 nhà cung cấp có kết luận 'Có vi phạm / lỗi'."
-                    : "Có nhà cung cấp bị kết luận 'Có vi phạm / lỗi': hãy đổi kết luận chung sang 'Lỗi thuộc về nhà cung cấp' hoặc 'Lỗi từ cả nhà cung cấp và nhà trường'."}
+                  {fieldErrors.atFaultSupplierIds}
                 </span>
-              ) : null}
-              {fieldErrors.findings ? (
-                <span className={styles.fieldError}>{fieldErrors.findings}</span>
               ) : null}
             </div>
 
-            <EvidenceFilePicker
-              value={files}
-              onChange={next => {
-                setFiles(next)
-                setFieldErrors(prev => ({ ...prev, files: "" }))
-              }}
-              disabled={submitting}
-              label="Biên bản/ảnh kiểm tra (không bắt buộc)"
-              error={fieldErrors.files || ""}
-            />
+            <span className={styles.fieldHint}>
+              Kết quả lưu một lần, không sửa được.
+            </span>
           </div>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2 }}>
@@ -692,9 +548,9 @@ export function RecordInspectionResultDialog({
             type="submit"
             variant="contained"
             color="primary"
-            disabled={submitting || crossFieldViolation}
+            disabled={submitting}
           >
-            {submitting ? "Đang lưu kết quả..." : "Lưu kết quả kiểm tra"}
+            {submitting ? "Đang lưu..." : "Lưu kết quả"}
           </Button>
         </DialogActions>
       </form>
@@ -742,7 +598,7 @@ export function CloseIncidentDialog({
       )
       onSuccess(res)
     } catch (error) {
-      const parsed = extractApiError(error, "Không thể đóng hồ sơ báo cáo ngộ độc lúc này.")
+      const parsed = extractApiError(error, "Không thể đóng hồ sơ lúc này.")
       if (parsed.status === 409) {
         onConflict?.(parsed.message)
       }
@@ -761,17 +617,13 @@ export function CloseIncidentDialog({
     >
       <form onSubmit={handleSubmit} noValidate>
         <DialogTitle sx={{ fontWeight: 700, fontSize: 18 }}>
-          Đóng hồ sơ báo cáo ngộ độc
+          Đóng hồ sơ
         </DialogTitle>
         <DialogContent dividers>
           <div className={styles.formStack}>
             <div className={`${styles.banner} ${styles.bannerInfo}`}>
               <InfoOutlined fontSize="small" sx={{ mt: "1px", flexShrink: 0 }} />
-              <span>
-                Đóng hồ sơ <strong>không tự động gỡ bỏ</strong> các hạn chế hoặc
-                chế tài đang áp dụng với nhà cung cấp. Nếu cần khôi phục nhà
-                cung cấp, hãy gửi yêu cầu khôi phục chế tài riêng.
-              </span>
+              <span>Đóng hồ sơ không gỡ chế tài NCC đang áp dụng.</span>
             </div>
 
             {submitError ? (
@@ -786,13 +638,13 @@ export function CloseIncidentDialog({
 
             <div className={styles.fieldGroup}>
               <label htmlFor="close-incident-note" className={styles.fieldLabel}>
-                Ghi chú đóng hồ sơ (không bắt buộc)
+                Ghi chú (không bắt buộc)
               </label>
               <textarea
                 id="close-incident-note"
                 maxLength={2000}
                 className={styles.textareaInput}
-                placeholder="Ghi chú tổng kết hoặc đề xuất theo dõi sau khi đóng hồ sơ..."
+                placeholder="VD: Đề xuất theo dõi thêm"
                 value={note}
                 onChange={e => setNote(e.target.value)}
                 disabled={submitting}
@@ -816,7 +668,7 @@ export function CloseIncidentDialog({
             color="primary"
             disabled={submitting}
           >
-            {submitting ? "Đang đóng hồ sơ..." : "Xác nhận đóng hồ sơ"}
+            {submitting ? "Đang đóng..." : "Đóng hồ sơ"}
           </Button>
         </DialogActions>
       </form>
@@ -832,126 +684,146 @@ CloseIncidentDialog.propTypes = {
   onConflict: PropTypes.func,
 }
 
-function InspectionsSection({
-  inspections,
-  isAuthority,
-  canPlanInspection,
-  onOpenPlanDialog,
-  onOpenRecordResult,
-}) {
+/**
+ * Đoàn kiểm tra của hồ sơ. Nút "Lập đoàn kiểm tra" / "Ghi kết quả" nằm ở đầu trang chi tiết;
+ * nút "Sửa" ở đây chỉ hiện khi hồ sơ đang kiểm tra và đoàn chưa có kết quả.
+ */
+function InspectionsSection({ inspections, canEditTeam, onEditTeam }) {
   const list = Array.isArray(inspections) ? inspections : []
 
   return (
     <section className={styles.surface}>
       <div className={styles.sectionHeader}>
         <h2 className={styles.sectionTitle}>
-          Đợt kiểm tra ATTP ({list.length})
+          Đoàn kiểm tra ({list.length})
         </h2>
-        {isAuthority && canPlanInspection ? (
-          <Button
-            type="button"
-            variant="contained"
-            color="primary"
-            size="small"
-            startIcon={<EventNoteOutlined />}
-            onClick={onOpenPlanDialog}
-          >
-            Lập đợt kiểm tra
-          </Button>
-        ) : null}
       </div>
 
       <div className={styles.sectionBody}>
         {list.length === 0 ? (
           <span className={styles.mutedText}>
-            Chưa có đợt kiểm tra nào được ghi nhận cho hồ sơ này.
+            Chưa có đoàn kiểm tra.
           </span>
         ) : (
           list.map((insp, idx) => {
             const statusMeta = getInspectionStatusMeta(insp.status)
             const findingsList = Array.isArray(insp.findings) ? insp.findings : []
-            const canRecord = isAuthority && insp.status === "PLANNED"
+            // Kết quả cũ: bảng đánh giá từng NCC (có CLEARED/INCONCLUSIVE hoặc ghi chú).
+            const legacyFindings = findingsList.some(
+              f => f.finding !== SUPPLIER_FINDING.AT_FAULT || f.evidenceNote,
+            )
+            const canEdit = canEditTeam && insp.status === "PLANNED"
+            const members = Array.isArray(insp.members) ? insp.members : []
 
             return (
               <div key={insp.id || idx} className={styles.inspectionItem}>
                 <div className={styles.inspectionTop}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                    <strong>Đợt kiểm tra #{idx + 1}</strong>
+                    <strong>Đoàn kiểm tra #{idx + 1}</strong>
                     <IncidentStatusBadge
                       label={statusMeta.label}
                       tone={statusMeta.tone}
                     />
                     <span className={styles.mutedText}>
-                      Lịch kiểm tra:{" "}
                       <span className={styles.tabularNum}>
                         {formatDateTimeVi(insp.scheduledAt)}
                       </span>
                     </span>
                   </div>
 
-                  {canRecord ? (
+                  {canEdit ? (
                     <Button
                       type="button"
                       variant="outlined"
                       color="primary"
                       size="small"
-                      startIcon={<AssignmentTurnedInOutlined />}
-                      onClick={() => onOpenRecordResult(insp)}
+                      startIcon={<EditOutlined />}
+                      onClick={() => onEditTeam(insp)}
                     >
-                      Ghi kết quả kiểm tra
+                      Sửa
                     </Button>
                   ) : null}
                 </div>
 
-                {insp.teamDescription ? (
+                {members.length > 0 ? (
                   <div>
-                    <div className={styles.blockHeading}>Đoàn kiểm tra</div>
+                    <div className={styles.blockHeading}>Thành viên</div>
+                    <ul className={styles.memberViewList}>
+                      {members.map((member, memberIdx) => (
+                        <li key={memberIdx}>
+                          <strong>{member.fullName}</strong>
+                          <span className={styles.mutedText}>
+                            {member.jobTitle}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : insp.teamDescription ? (
+                  // Đợt cũ: đoàn kiểm tra nhập dạng mô tả tự do.
+                  <div>
+                    <div className={styles.blockHeading}>Thành viên</div>
                     <p className={styles.proseText}>{insp.teamDescription}</p>
                   </div>
                 ) : null}
 
-                {insp.overallConclusion ? (
+                {insp.status === "COMPLETED" ? (
                   <div className={styles.metaGrid}>
                     <div className={styles.metaRow}>
-                      <span className={styles.metaLabel}>Kết luận chung</span>
-                      <TruncatedText className={styles.metaValue}>
-                        {OVERALL_CONCLUSION_LABELS[insp.overallConclusion] ||
-                          insp.overallConclusion}
-                      </TruncatedText>
-                    </div>
-                    <div className={styles.metaRow}>
-                      <span className={styles.metaLabel}>Người ghi kết quả</span>
+                      <span className={styles.metaLabel}>Người ghi</span>
                       <TruncatedText className={styles.metaValue}>
                         {insp.recordedBy?.fullName || "—"}
                         {insp.recordedBy?.roleCode
                           ? ` (${ROLE_LABELS[insp.recordedBy.roleCode] || insp.recordedBy.roleCode})`
                           : ""}
-                        {insp.recordedAt
-                          ? ` · ${formatDateTimeVi(insp.recordedAt)}`
+                        {insp.completedAt || insp.recordedAt
+                          ? ` · ${formatDateTimeVi(insp.completedAt || insp.recordedAt)}`
                           : ""}
                       </TruncatedText>
                     </div>
+                    {/* Kết quả cũ có kết luận chung; kết quả mới chỉ có tóm tắt + file. */}
+                    {insp.overallConclusion ? (
+                      <div className={styles.metaRow}>
+                        <span className={styles.metaLabel}>Kết luận chung</span>
+                        <TruncatedText className={styles.metaValue}>
+                          {OVERALL_CONCLUSION_LABELS[insp.overallConclusion] ||
+                            insp.overallConclusion}
+                        </TruncatedText>
+                      </div>
+                    ) : null}
+                    {legacyFindings ? null : (
+                      <div className={styles.metaRow}>
+                        <span className={styles.metaLabel}>NCC vi phạm</span>
+                        <TruncatedText className={styles.metaValue}>
+                          {findingsList.length > 0
+                            ? findingsList
+                                .map(f => f.supplier?.name || f.supplierName || f.supplierId)
+                                .join(", ")
+                            : "Không có"}
+                        </TruncatedText>
+                      </div>
+                    )}
                   </div>
                 ) : null}
 
                 {insp.resultSummary ? (
                   <div>
-                    <div className={styles.blockHeading}>Tóm tắt kết quả</div>
+                    <div className={styles.blockHeading}>Tóm tắt kết luận</div>
                     <p className={styles.proseText}>{insp.resultSummary}</p>
                   </div>
                 ) : null}
 
-                {findingsList.length > 0 ? (
+                {legacyFindings ? (
                   <div className={styles.tableWrap}>
                     <table
                       className={styles.table}
-                      aria-label={`Kết quả đánh giá nhà cung cấp đợt ${idx + 1}`}
+                      aria-label={`Kết quả đánh giá nhà cung cấp đoàn ${idx + 1}`}
                     >
                       <thead>
                         <tr>
                           <th scope="col">Nhà cung cấp</th>
                           <th scope="col">Đánh giá</th>
-                          <th scope="col">Ghi chú bằng chứng</th>
+                          <th scope="col">Ghi chú</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -986,7 +858,7 @@ function InspectionsSection({
                 {Array.isArray(insp.attachments) &&
                 insp.attachments.length > 0 ? (
                   <div>
-                    <div className={styles.blockHeading}>Tệp kiểm tra</div>
+                    <div className={styles.blockHeading}>File kết quả</div>
                     <EvidenceAttachmentList attachments={insp.attachments} />
                   </div>
                 ) : null}
@@ -1001,10 +873,8 @@ function InspectionsSection({
 
 InspectionsSection.propTypes = {
   inspections: PropTypes.array,
-  isAuthority: PropTypes.bool,
-  canPlanInspection: PropTypes.bool,
-  onOpenPlanDialog: PropTypes.func.isRequired,
-  onOpenRecordResult: PropTypes.func.isRequired,
+  canEditTeam: PropTypes.bool,
+  onEditTeam: PropTypes.func,
 }
 
 export default InspectionsSection

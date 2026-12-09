@@ -410,7 +410,7 @@ function EnforcementDetailView({
           <div>
             <strong>Thực thi thu hồi phiên gặp lỗi:</strong>{" "}
             {action.executionNote ||
-              "Một số phiên đăng nhập của tài khoản nhà cung cấp chưa được thu hồi thành công. Hãy nhấn 'Thử lại thu hồi phiên'."}
+              "Chưa thu hồi hết phiên đăng nhập của NCC."}
           </div>
         </div>
       ) : null}
@@ -418,7 +418,7 @@ function EnforcementDetailView({
       {/* Core Request Info */}
       <section className={styles.surface}>
         <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Thông tin đề nghị chế tài</h2>
+          <h2 className={styles.sectionTitle}>Thông tin đề nghị</h2>
         </div>
         <div className={styles.sectionBody}>
           <dl className={styles.metaGrid}>
@@ -476,7 +476,7 @@ function EnforcementDetailView({
           </dl>
 
           <div className={styles.dividerBlock}>
-            <h3 className={styles.blockHeading}>Lý do &amp; căn cứ đề nghị</h3>
+            <h3 className={styles.blockHeading}>Lý do</h3>
             <p className={styles.proseText}>
               {action.requestReason || "Không có ghi chú lý do."}
             </p>
@@ -484,9 +484,7 @@ function EnforcementDetailView({
 
           {action.evidenceInspection ? (
             <div className={styles.dividerBlock}>
-              <h3 className={styles.blockHeading}>
-                Đợt kiểm tra làm căn cứ vi phạm
-              </h3>
+              <h3 className={styles.blockHeading}>Đoàn kiểm tra căn cứ</h3>
               <dl className={styles.metaGrid}>
                 <div className={styles.metaRow}>
                   <dt className={styles.metaLabel}>Hoàn tất lúc</dt>
@@ -494,16 +492,16 @@ function EnforcementDetailView({
                     {formatDateTimeVi(action.evidenceInspection.completedAt)}
                   </dd>
                 </div>
-                <div className={styles.metaRow}>
-                  <dt className={styles.metaLabel}>Kết luận chung</dt>
-                  <dd className={styles.metaValue}>
-                    {OVERALL_CONCLUSION_LABELS[
-                      action.evidenceInspection.overallConclusion
-                    ] ||
-                      action.evidenceInspection.overallConclusion ||
-                      "—"}
-                  </dd>
-                </div>
+                {action.evidenceInspection.overallConclusion ? (
+                  <div className={styles.metaRow}>
+                    <dt className={styles.metaLabel}>Kết luận chung</dt>
+                    <dd className={styles.metaValue}>
+                      {OVERALL_CONCLUSION_LABELS[
+                        action.evidenceInspection.overallConclusion
+                      ] || action.evidenceInspection.overallConclusion}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
             </div>
           ) : null}
@@ -513,7 +511,7 @@ function EnforcementDetailView({
       {/* Decision & Execution Audit */}
       <section className={styles.surface}>
         <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Phê duyệt &amp; Thực thi</h2>
+          <h2 className={styles.sectionTitle}>Duyệt &amp; thực thi</h2>
         </div>
         <div className={styles.sectionBody}>
           <dl className={styles.metaGrid}>
@@ -551,14 +549,14 @@ function EnforcementDetailView({
 
           {action.decisionNote ? (
             <div className={styles.dividerBlock}>
-              <h3 className={styles.blockHeading}>Ghi chú phê duyệt / từ chối</h3>
+              <h3 className={styles.blockHeading}>Ghi chú duyệt</h3>
               <p className={styles.proseText}>{action.decisionNote}</p>
             </div>
           ) : null}
 
           {action.executionNote ? (
             <div className={styles.dividerBlock}>
-              <h3 className={styles.blockHeading}>Ghi chú thực thi hệ thống</h3>
+              <h3 className={styles.blockHeading}>Ghi chú thực thi</h3>
               <p className={styles.proseText}>{action.executionNote}</p>
             </div>
           ) : null}

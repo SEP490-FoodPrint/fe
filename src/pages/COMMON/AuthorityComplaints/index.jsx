@@ -68,18 +68,18 @@ function OriginalMealComplaintCard({ origin }) {
     >
       <div className={styles.originHeader}>
         <h3 className={styles.originHeading}>
-          Hồ sơ khiếu nại bữa ăn gốc (C03) — {formatTicketCode(origin.code)}
+          Khiếu nại gốc — {formatTicketCode(origin.code)}
         </h3>
         <span className={styles.readOnlyTag}>Chỉ đọc</span>
       </div>
 
       <div className={styles.originMetaGrid}>
         <div className={styles.originMetaCell}>
-          <span>Tiêu đề gốc</span>
+          <span>Tiêu đề</span>
           <strong>{origin.title || "—"}</strong>
         </div>
         <div className={styles.originMetaCell}>
-          <span>Loại khiếu nại</span>
+          <span>Loại</span>
           <strong>
             {complaintTypes[origin.complaintType] ||
               origin.complaintType ||
@@ -87,7 +87,7 @@ function OriginalMealComplaintCard({ origin }) {
           </strong>
         </div>
         <div className={styles.originMetaCell}>
-          <span>Suất ăn &amp; Thời gian gửi</span>
+          <span>Bữa ăn</span>
           <strong>
             {mealText} ({formatDateTimeVi(origin.submittedAt, "—")})
           </strong>
@@ -95,13 +95,13 @@ function OriginalMealComplaintCard({ origin }) {
       </div>
 
       <div>
-        <p className={styles.originDescLabel}>Nội dung khiếu nại bữa ăn gốc</p>
+        <p className={styles.originDescLabel}>Nội dung</p>
         <p className={styles.originDescText}>
-          {origin.description || "Không có nội dung mô tả."}
+          {origin.description || "—"}
         </p>
         <EvidenceAttachmentList
           attachments={origin.attachments}
-          title="Tệp đính kèm"
+          title="File đính kèm"
           className={styles.originAttachments}
         />
       </div>
@@ -109,7 +109,7 @@ function OriginalMealComplaintCard({ origin }) {
       {originComments.length > 0 ? (
         <div className={styles.originCommentsWrap}>
           <p className={styles.originDescLabel}>
-            Lịch sử trao đổi tại nhà trường ({originComments.length})
+            Trao đổi tại trường ({originComments.length})
           </p>
           {originComments.map(comment => {
             const typeMeta = COMMENT_TYPE_META[comment.commentType]
@@ -332,7 +332,7 @@ export default function AuthorityComplaints({ basePath: basePathProp }) {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <h1>Khiếu nại chuyển Cơ quan ATTP</h1>
+        <h1>{isAuthority ? "Khiếu nại chuyển đến" : "Khiếu nại chuyển Cơ quan ATTP"}</h1>
       </header>
 
       <section
@@ -343,7 +343,7 @@ export default function AuthorityComplaints({ basePath: basePathProp }) {
           <TextField
             size="small"
             className={styles.searchField}
-            placeholder="Tìm trong trang này: mã FP-AC, mã C03, tiêu đề, trường…"
+            placeholder="Tìm mã, tiêu đề, trường…"
             value={searchQuery}
             slotProps={{
               input: {
@@ -431,7 +431,7 @@ export default function AuthorityComplaints({ basePath: basePathProp }) {
             <p className={styles.emptyTitle}>
               {hasActiveFilters
                 ? "Không có khiếu nại phù hợp"
-                : "Chưa có khiếu nại chuyển Cơ quan ATTP"}
+                : "Chưa có khiếu nại"}
             </p>
           </div>
         ) : (
@@ -445,8 +445,8 @@ export default function AuthorityComplaints({ basePath: basePathProp }) {
                   <tr>
                     <th scope="col">Mã phiếu</th>
                     <th scope="col">Tiêu đề &amp; Trường</th>
-                    <th scope="col">Đơn vị ATTP nhận</th>
-                    <th scope="col">Mã C03 gốc</th>
+                    {!isAuthority ? <th scope="col">Đơn vị ATTP nhận</th> : null}
+                    <th scope="col">Mã gốc</th>
                     <th scope="col">Trạng thái</th>
                     <th scope="col">Thời gian gửi</th>
                     <th scope="col" />
@@ -477,7 +477,9 @@ export default function AuthorityComplaints({ basePath: basePathProp }) {
                             {item.school?.name || "—"}
                           </span>
                         </td>
-                        <td>{item.recipientUnit?.name || "—"}</td>
+                        {!isAuthority ? (
+                          <td>{item.recipientUnit?.name || "—"}</td>
+                        ) : null}
                         <td>
                           <span className={styles.originChip}>
                             {formatTicketCode(item.escalatedFrom?.code)}
@@ -537,8 +539,10 @@ export default function AuthorityComplaints({ basePath: basePathProp }) {
                       Trường: {item.school?.name || "—"}
                     </div>
                     <div className={styles.mobileMeta}>
-                      Đơn vị nhận: {item.recipientUnit?.name || "—"} · Gốc:{" "}
-                      {formatTicketCode(item.escalatedFrom?.code)}
+                      {!isAuthority
+                        ? `Đơn vị nhận: ${item.recipientUnit?.name || "—"} · `
+                        : ""}
+                      Gốc: {formatTicketCode(item.escalatedFrom?.code)}
                     </div>
                     <div className={styles.mobileMeta}>
                       Gửi lúc {formatDateTimeVi(item.submittedAt, "—")}
@@ -550,7 +554,7 @@ export default function AuthorityComplaints({ basePath: basePathProp }) {
 
             <div className={styles.paginationFooter}>
               <span className={styles.paginationInfo}>
-                Trang {pagination.page} · Hiển thị {filteredItems.length} hồ sơ
+                Trang {pagination.page} · {filteredItems.length} hồ sơ
               </span>
               <div className={styles.paginationActions}>
                 <Button

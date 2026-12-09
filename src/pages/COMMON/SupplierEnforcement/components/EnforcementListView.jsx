@@ -80,13 +80,14 @@ function EnforcementListView({
           <h1 className={styles.pageTitle}>
             {isSystemAdmin
               ? "Phê duyệt chế tài nhà cung cấp"
-              : "Đề nghị chế tài nhà cung cấp"}
+              : "Chế tài NCC"}
           </h1>
-          <p className={styles.pageSubtitle}>
-            {isSystemAdmin
-              ? "Xem xét đề nghị tạm dừng tiếp nhận, khóa tài khoản hoặc khôi phục nhà cung cấp từ cơ quan ATTP cấp xã và thực thi ngay khi phê duyệt."
-              : "Theo dõi trạng thái phê duyệt và thực thi các đề nghị chế tài nhà cung cấp do đơn vị ATTP gửi lên Quản trị viên Hệ thống."}
-          </p>
+          {/* ATTP: không có câu giới thiệu đầu trang (giảm chữ). */}
+          {isSystemAdmin ? (
+            <p className={styles.pageSubtitle}>
+              Xem xét đề nghị tạm dừng tiếp nhận, khóa tài khoản hoặc khôi phục nhà cung cấp từ cơ quan ATTP cấp xã và thực thi ngay khi phê duyệt.
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -144,9 +145,6 @@ function EnforcementListView({
             ) : null}
           </div>
 
-          <span className={styles.countSummary}>
-            Trang {pagination.page} · {actions.length} yêu cầu
-          </span>
         </div>
 
         {error ? (
@@ -195,14 +193,14 @@ function EnforcementListView({
             <p className={styles.stateTitle}>
               {hasActiveFilters
                 ? "Không có yêu cầu chế tài phù hợp bộ lọc"
-                : "Chưa có yêu cầu chế tài nhà cung cấp nào"}
+                : "Chưa có đề nghị chế tài"}
             </p>
             <p className={styles.stateDesc}>
               {hasActiveFilters
-                ? "Thử bỏ bớt điều kiện lọc để xem toàn bộ các yêu cầu chế tài."
+                ? "Thử bỏ bớt bộ lọc."
                 : isSystemAdmin
                   ? "Khi cán bộ ATTP gửi đề nghị tạm dừng, khóa tài khoản hoặc khôi phục nhà cung cấp từ báo cáo ngộ độc, yêu cầu sẽ hiển thị tại đây."
-                  : "Bạn có thể tạo đề nghị chế tài trực tiếp trong màn chi tiết báo cáo ngộ độc đã tiếp nhận."}
+                  : "Tạo đề nghị trong chi tiết hồ sơ sự cố."}
             </p>
             {hasActiveFilters ? (
               <Button
@@ -364,7 +362,7 @@ function EnforcementListView({
 
             <div className={styles.paginationFooter}>
               <span className={styles.paginationInfo}>
-                Trang {pagination.page} · Hiển thị {actions.length} yêu cầu
+                Trang {pagination.page} · {actions.length} yêu cầu
               </span>
               <div className={styles.paginationActions}>
                 <Button

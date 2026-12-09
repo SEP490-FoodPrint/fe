@@ -16,21 +16,21 @@ export const ENFORCEMENT_ACTION_TYPE_META = {
     shortLabel: "Tạm dừng tiếp nhận",
     tone: "warning",
     description:
-      "Chuyển trạng thái tiếp nhận đơn hàng của nhà cung cấp sang tạm dừng phục vụ kiểm tra ATTP.",
+      "NCC tạm ngừng nhận đơn trong thời gian kiểm tra.",
   },
   [ENFORCEMENT_ACTION_TYPE.LOCK_ACCOUNT]: {
     label: "Khóa toàn bộ tài khoản NCC",
     shortLabel: "Khóa tài khoản NCC",
     tone: "danger",
     description:
-      "Tạm dừng tiếp nhận đơn, đồng thời khóa toàn bộ tài khoản đang hoạt động của nhà cung cấp và thu hồi phiên đăng nhập.",
+      "Ngừng nhận đơn và khóa mọi tài khoản của NCC.",
   },
   [ENFORCEMENT_ACTION_TYPE.RESTORE]: {
     label: "Gỡ chế tài / Khôi phục",
     shortLabel: "Khôi phục NCC",
     tone: "success",
     description:
-      "Gỡ bỏ hạn chế gắn với hồ sơ sự cố này. Nếu NCC còn hạn chế từ hồ sơ khác, trạng thái chung sẽ tiếp tục được duy trì.",
+      "Gỡ hạn chế của hồ sơ này (hạn chế từ hồ sơ khác vẫn giữ).",
   },
 }
 
