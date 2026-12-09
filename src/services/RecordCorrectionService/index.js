@@ -1,6 +1,7 @@
 import http from "../01_axios"
 import {
   apiApproveCorrection,
+  apiCorrectionSummary,
   apiCorrectionHistory,
   apiRecordCorrections,
   apiRejectCorrection,
@@ -31,19 +32,31 @@ const call = async request => {
 const quiet = signal => ({ signal, notifyOnError: false })
 
 const RecordCorrectionService = {
-  /** status: PENDING | APPROVED | REJECTED | WITHDRAWN; trống = tất cả. */
-  list: ({ status, page = 1, limit = 20 } = {}, { signal } = {}) =>
+  /** status: PENDING | APPROVED | REJECTED | WITHDRAWN; kind: DELIVERY_INSPECTION | COOKING_BATCH; q: từ khóa. Trống = tất cả. */
+  list: ({ status, kind, q, page = 1, limit = 20 } = {}, { signal } = {}) =>
     call(() =>
       http.get(apiRecordCorrections, {
         ...quiet(signal),
-        params: { ...(status ? { status } : {}), page: String(page), limit: String(limit) },
+        params: {
+          ...(status ? { status } : {}),
+          ...(kind ? { kind } : {}),
+          ...(q ? { q } : {}),
+          page: String(page),
+          limit: String(limit),
+        },
       }),
     ).then(data => ({
       items: Array.isArray(data?.items) ? data.items : [],
       hasNext: Boolean(data?.pagination?.hasNext),
+      total: data?.pagination?.total ?? 0,
+      totalPages: data?.pagination?.totalPages ?? 1,
     })),
 
-  history: (kind, recordId, { signal } = {}) => call(() => http.get(apiCorrectionHistory(kind, recordId), quiet(signal))),
+  /** Số yêu cầu theo trạng thái và loại, thời điểm chờ duyệt cũ nhất. */
+  summary: ({ signal } = {}) => call(() => http.get(apiCorrectionSummary, quiet(signal))),
+
+  history: (kind, recordId, { signal } = {}) =>
+    call(() => http.get(apiCorrectionHistory(kind, recordId), quiet(signal))),
 
   approve: id => call(() => http.post(apiApproveCorrection(id), {}, { notifyOnError: false })),
 
