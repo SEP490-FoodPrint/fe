@@ -57,6 +57,8 @@ export function proofVersion(value) {
     verificationStatus: value.verificationStatus || "NOT_VERIFIED",
     verificationResult: text(value.verificationResult),
     verifiedAt: text(value.verifiedAt),
+    // Kết quả chi tiết của lượt kiểm vừa chạy, kể cả "đã thay đổi gì" khi không khớp.
+    verification: value.verification && typeof value.verification === "object" ? value.verification : null,
     createdAt: text(value.createdAt),
     documents: Array.isArray(value.documents)
       ? value.documents.filter(item => item && typeof item === "object").map(item => ({

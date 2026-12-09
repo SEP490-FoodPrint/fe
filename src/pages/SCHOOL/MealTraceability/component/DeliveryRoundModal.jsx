@@ -12,6 +12,9 @@ import {
   X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
+import ProofChanges from "src/components/Traceability/ProofChanges";
+import useProofChanges from "src/hooks/useProofChanges";
+import { PROOF_VERDICTS } from "src/services/BlockchainProofService/verification";
 import { LINK_STATUS_LABELS } from "./traceabilityBlockchainAdapter";
 import styles from "./DeliveryRoundModal.module.scss";
 
@@ -112,6 +115,84 @@ const EVENT_SHORT_LABELS = {
 };
 
 /**
+ * Chi tiết một bằng chứng của phiếu giao: kết luận bằng lời thường và "đã thay đổi
+ * gì" đứng trước, các mã kỹ thuật đứng sau.
+ */
+function ProofRowDetail({ proof: p, onNotify }) {
+  const { differences, loading } = useProofChanges(p);
+  const verdict = PROOF_VERDICTS[p.stateCode] || PROOF_VERDICTS.UNCHECKED;
+  return (
+    <div className={styles.proofDetail}>
+      <p className={styles.proofVerdict}>
+        <strong>{verdict.title}.</strong> {verdict.text}
+      </p>
+      {p.stateCode === "MISMATCH" && differences && (
+        <ProofChanges differences={differences} loading={loading} />
+      )}
+      <dl className={styles.proofDetailGrid}>
+        <dt>Mã băm dữ liệu (Data Hash)</dt>
+        <dd>
+          <FingerprintValue
+            dataHash={p.dataHash}
+            shortHash={p.shortHash}
+            onNotify={onNotify}
+          />
+        </dd>
+        <dt>Mã giao dịch (Tx Hash)</dt>
+        <dd>
+          {p.txHash ? (
+            <FingerprintValue
+              dataHash={p.txHash}
+              shortHash={p.shortTxHash}
+              explorerUrl={p.explorerUrl}
+              onNotify={onNotify}
+            />
+          ) : (
+            <span className={styles.hashMuted}>Chưa có giao dịch</span>
+          )}
+        </dd>
+        <dt>Trạng thái ghi</dt>
+        <dd>{p.blockchainStatus}</dd>
+        <dt>Mạng</dt>
+        <dd>{p.networkName || "—"}</dd>
+        <dt>Khối</dt>
+        <dd>{p.blockNumber ? `#${p.blockNumber}` : "Chưa có"}</dd>
+        <dt>Thời điểm ghi</dt>
+        <dd>{p.recordedTime || "Chưa ghi nhận"}</dd>
+        <dt>Phiên bản</dt>
+        <dd>{p.version != null ? `v${p.version}` : "—"}</dd>
+      </dl>
+
+      {Array.isArray(p.links) && p.links.length > 0 && (
+        <ul className={styles.proofLinksList}>
+          {p.links.map((link) => {
+            const st =
+              LINK_STATUS_LABELS[link.result] ||
+              LINK_STATUS_LABELS.NOT_LINKED;
+            return (
+              <li key={link.field}>
+                Liên kết với {link.label}:{" "}
+                <strong className={styles[`ptext_${st.tone}`]}>
+                  {st.label}
+                </strong>
+                {link.sourceNote ? ` · ${link.sourceNote}` : ""}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+ProofRowDetail.propTypes = {
+  proof: PropTypes.object.isRequired,
+  onNotify: PropTypes.func,
+};
+
+ProofRowDetail.defaultProps = { onNotify: null };
+
+/**
  * Dải bằng chứng của một phiếu giao: mỗi bằng chứng một dòng, mở rộng tại chỗ
  * (không mở popup thứ hai chồng lên popup đợt nhập).
  */
@@ -149,62 +230,7 @@ function ProofRows({ proofs, onNotify }) {
               />
             </button>
 
-            {isOpen && (
-              <div className={styles.proofDetail}>
-                <dl className={styles.proofDetailGrid}>
-                  <dt>Mã băm dữ liệu (Data Hash)</dt>
-                  <dd>
-                    <FingerprintValue
-                      dataHash={p.dataHash}
-                      shortHash={p.shortHash}
-                      onNotify={onNotify}
-                    />
-                  </dd>
-                  <dt>Mã giao dịch (Tx Hash)</dt>
-                  <dd>
-                    {p.txHash ? (
-                      <FingerprintValue
-                        dataHash={p.txHash}
-                        shortHash={p.shortTxHash}
-                        explorerUrl={p.explorerUrl}
-                        onNotify={onNotify}
-                      />
-                    ) : (
-                      <span className={styles.hashMuted}>Chưa có giao dịch</span>
-                    )}
-                  </dd>
-                  <dt>Trạng thái ghi</dt>
-                  <dd>{p.blockchainStatus}</dd>
-                  <dt>Mạng</dt>
-                  <dd>{p.networkName || "—"}</dd>
-                  <dt>Khối</dt>
-                  <dd>{p.blockNumber ? `#${p.blockNumber}` : "Chưa có"}</dd>
-                  <dt>Thời điểm ghi</dt>
-                  <dd>{p.recordedTime || "Chưa ghi nhận"}</dd>
-                  <dt>Phiên bản</dt>
-                  <dd>{p.version != null ? `v${p.version}` : "—"}</dd>
-                </dl>
-
-                {Array.isArray(p.links) && p.links.length > 0 && (
-                  <ul className={styles.proofLinksList}>
-                    {p.links.map((link) => {
-                      const st =
-                        LINK_STATUS_LABELS[link.result] ||
-                        LINK_STATUS_LABELS.NOT_LINKED;
-                      return (
-                        <li key={link.field}>
-                          Liên kết với {link.label}:{" "}
-                          <strong className={styles[`ptext_${st.tone}`]}>
-                            {st.label}
-                          </strong>
-                          {link.sourceNote ? ` · ${link.sourceNote}` : ""}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            )}
+            {isOpen && <ProofRowDetail proof={p} onNotify={onNotify} />}
           </div>
         );
       })}

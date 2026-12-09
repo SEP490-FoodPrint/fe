@@ -38,13 +38,18 @@
 
 .stateBanner {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: var(--radius-md, 8px);
   border: 1px solid var(--neutral-300, #dce5e0);
   background: var(--neutral-100, #f1f5f3);
   color: var(--neutral-700, #52635c);
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
 }
 
 .stateText {
@@ -55,13 +60,70 @@
 }
 
 .stateLabel {
-  font-size: 14px;
-  font-weight: var(--font-semibold, 600);
+  font-size: 15px;
+  font-weight: var(--font-bold, 700);
+}
+
+.stateDesc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 .stateTime {
+  margin-top: 2px;
   font-size: 12px;
-  opacity: 0.85;
+  color: var(--text-muted);
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.changes {
+  margin-top: 12px;
+}
+
+.versionNote {
+  margin: 10px 0 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.techToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 18px;
+  padding: 0 2px;
+  border: none;
+  border-top: 1px solid var(--neutral-200, #e7edea);
+  background: transparent;
+  font-size: 13px;
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  svg {
+    transition: transform 0.15s ease;
+  }
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.techBody {
+  padding-top: 4px;
 }
 
 .tone_success {

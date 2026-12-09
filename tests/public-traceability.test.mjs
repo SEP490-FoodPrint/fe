@@ -9,6 +9,12 @@ import {
   RECORD_STATES,
   LINK_STATUS_LABELS,
 } from "../src/pages/SCHOOL/MealTraceability/component/traceabilityBlockchainAdapter.js"
+import {
+  PROOF_VERDICTS,
+  differenceSummary,
+  differencesHaveValues,
+  proofDifferences,
+} from "../src/services/BlockchainProofService/verification.js"
 
 const HASH = `0x${"a".repeat(64)}`
 const TX = `0x${"b".repeat(64)}`
@@ -489,4 +495,115 @@ test("bước chế biến nói số mẻ và số lô, không gọi mẻ là l�
   // Mẻ chưa ghi nhận lô nào thì không hiện nhãn lô rỗng.
   const noLots = traceData({ batches: [{ cookingBatchId: "b1", batchCode: "FP-CB-1", retainedSample: null, lots: [] }] })
   assert.deepEqual(stepsOf(noLots).find(s => s.shortLabel === "Chế biến").badges, ["1 mẻ"])
+})
+
+// Truy xuất tự kiểm chứng khi mở và nói rõ đã thay đổi gì (be/specs/verification-differences).
+
+test("tự kiểm chứng: lúc chờ ghi Đang kiểm chứng, không phải Chưa kiểm chứng", () => {
+  const data = traceData({ deliveries: [delivery("del-1")], nodes: [node({ id: "p1", recordId: "del-1" })] })
+  const record = stepsOf(data, { checking: true })[1].records[0]
+  assert.equal(record.stateCode, "CHECKING")
+  assert.equal(record.state, RECORD_STATES.CHECKING)
+
+  const waiting = buildVerificationSummary(data, { checking: true })
+  assert.equal(waiting.tone, "info")
+  assert.equal(waiting.checking, true)
+  assert.equal(waiting.canRetry, false)
+  assert.match(waiting.headline, /Đang kiểm chứng/)
+
+  // Bằng chứng đang chờ ghi lên blockchain vẫn là "đang ghi nhận", không bị kéo sang "đang kiểm".
+  const pending = stepsOf(traceData({ deliveries: [delivery("del-1")], nodes: [node({ recordId: "del-1", transactionStatus: "PREPARED" })] }), { checking: true })
+  assert.equal(pending[1].records[0].stateCode, "PENDING")
+})
+
+test("tự kiểm chứng: chỉ có nút Thử lại khi lượt kiểm không chạy được", () => {
+  const data = traceData({ nodes: [node({})] })
+  const failed = buildVerificationSummary(data, { failed: true })
+  assert.equal(failed.tone, "warning")
+  assert.equal(failed.canRetry, true)
+  assert.match(failed.detail, /không phải dấu hiệu dữ liệu bị sửa/)
+
+  const done = buildVerificationSummary(traceData({ nodes: [node({ verification: { dataResult: "MATCH" } })] }), {
+    checked: true,
+    verifiedAt: "2026-12-05T05:07:00.000Z",
+  })
+  assert.equal(done.canRetry, false)
+  assert.ok(done.verifiedAtText.includes("05/12/2026"))
+
+  const rpcDown = buildVerificationSummary(
+    traceData({
+      nodes: [node({ verification: { dataResult: "UNVERIFIABLE" } })],
+      verification: {
+        chainResult: "UNVERIFIABLE",
+        reason: "Không đọc được blockchain",
+        linkIntegrity: { ok: 0, broken: 0, notLinked: 0, unverifiable: 0 },
+        coverage: { proofs: 1, anchored: 1, pending: [], missing: [] },
+        corrections: [],
+      },
+    }),
+    { checked: true },
+  )
+  assert.equal(rpcDown.canRetry, true)
+})
+
+test("bằng chứng không khớp mang danh sách đã thay đổi; chưa kiểm thì không có", () => {
+  const verification = {
+    dataResult: "MISMATCH",
+    differences: [
+      { subject: "Thịt gà", field: null, label: "Số lượng giao", change: "CHANGED", before: null, after: null },
+      { subject: "Rau cải", field: null, label: "Số lượng giao", change: "CHANGED", before: null, after: null },
+      { subject: "Trứng", field: null, label: "Được thêm sau khi niêm phong", change: "ADDED", before: null, after: null },
+      { subject: null, field: null, label: "", change: "CHANGED" },
+      { subject: null, field: null, label: "Lạ", change: "RENAMED" },
+    ],
+  }
+  const data = traceData({ deliveries: [delivery("del-1")], nodes: [node({ recordId: "del-1", verification })] })
+  const record = stepsOf(data, { checked: true })[1].records[0]
+  assert.equal(record.stateCode, "MISMATCH")
+  assert.equal(record.differences.items.length, 3)
+  assert.equal(record.differences.unknown, false)
+  // Trang công khai: chỉ nhãn, không giá trị.
+  assert.equal(differencesHaveValues(record.differences), false)
+  assert.equal(differenceSummary(record.differences), "Số lượng giao, Được thêm sau khi niêm phong")
+
+  assert.equal(stepsOf(data, { checked: false })[1].records[0].differences, null)
+})
+
+test("danh sách thay đổi: null, không xác định, bị cắt và có giá trị", () => {
+  assert.equal(proofDifferences(null), null)
+  assert.equal(proofDifferences({ dataResult: "MATCH" }), null)
+
+  const unknown = proofDifferences({ dataResult: "MISMATCH", differences: null })
+  assert.equal(unknown.unknown, true)
+  assert.match(differenceSummary(unknown), /không xác định/)
+
+  const staff = proofDifferences({
+    dataResult: "MISMATCH",
+    differencesTruncated: true,
+    differences: [
+      { subject: "Thịt gà", field: "actualQuantity", label: "Số lượng giao", change: "CHANGED", before: "15 kg", after: "16 kg" },
+    ],
+  })
+  assert.equal(staff.truncated, true)
+  assert.equal(differencesHaveValues(staff), true)
+  assert.deepEqual(staff.items[0], {
+    subject: "Thịt gà",
+    field: "actualQuantity",
+    label: "Số lượng giao",
+    change: "CHANGED",
+    before: "15 kg",
+    after: "16 kg",
+  })
+
+  const many = proofDifferences({
+    differences: ["A", "B", "C", "D", "E"].map(label => ({ label, change: "CHANGED" })),
+  })
+  assert.equal(differenceSummary(many), "A, B, C và 2 mục khác")
+})
+
+test("mỗi trạng thái bằng chứng đều có câu kết luận bằng lời thường", () => {
+  for (const code of Object.keys(RECORD_STATES)) {
+    assert.ok(PROOF_VERDICTS[code]?.title, `thiếu câu kết luận cho ${code}`)
+    assert.doesNotMatch(PROOF_VERDICTS[code].title, /hash|băm/i)
+  }
 })

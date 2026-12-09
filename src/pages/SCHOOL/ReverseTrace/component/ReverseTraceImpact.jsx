@@ -28,7 +28,7 @@ export default function ReverseTraceImpact({ result, onVerify, verifying = false
             disabled={verifying}
             startIcon={verifying ? <CircularProgress size={14} color="inherit" /> : <ShieldCheck size={16} />}
           >
-            {result.verification ? "Kiểm chứng lại" : "Kiểm chứng blockchain"}
+            {verifying ? "Đang kiểm chứng…" : result.verification ? "Kiểm chứng lại" : "Kiểm chứng blockchain"}
           </Button>
         )}
       </div>

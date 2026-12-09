@@ -11,6 +11,7 @@ import { StoreContext } from "src/contexts";
 import STORAGE, { getStorage } from "src/lib/storage";
 import FoodPrintLoading from "src/components/FoodPrintLoading";
 import useSchoolMeals from "src/hooks/useSchoolMeals";
+import useAutoVerification from "src/hooks/useAutoVerification";
 import SchoolService from "src/services/SchoolService";
 import SchoolGradeService from "src/services/SchoolGradeService";
 import TraceabilityService from "src/services/TraceabilityService";
@@ -22,7 +23,11 @@ import {
 import { vietnamTodayISO } from "src/utils/menuDays";
 import TraceabilityHero from "src/pages/SCHOOL/MealTraceability/component/TraceabilityHero";
 import TraceabilityBlockchainCard from "src/pages/SCHOOL/MealTraceability/component/TraceabilityBlockchainCard";
-import { buildBlockchainSteps } from "src/pages/SCHOOL/MealTraceability/component/traceabilityBlockchainAdapter";
+import TraceabilityVerificationSummary from "src/pages/SCHOOL/MealTraceability/component/TraceabilityVerificationSummary";
+import {
+  buildBlockchainSteps,
+  buildVerificationSummary,
+} from "src/pages/SCHOOL/MealTraceability/component/traceabilityBlockchainAdapter";
 import TraceabilityMenuSidebar, {
   formatDMY,
 } from "./component/TraceabilityMenuSidebar";
@@ -423,9 +428,25 @@ export default function Traceability() {
     });
   };
 
+  // Tự kiểm chứng bữa đang xem ngay khi có dữ liệu, như trang công khai: Ban Giám
+  // hiệu không phải bấm thêm nút mới biết dữ liệu còn nguyên hay đã bị sửa.
+  const verifyParams = useMemo(
+    () =>
+      traceData && !loadingTrace && schoolCode && selectedGradeId && selectedMealType
+        ? { schoolCode, gradeId: selectedGradeId, date, mealType: selectedMealType }
+        : null,
+    [traceData, loadingTrace, schoolCode, selectedGradeId, date, selectedMealType],
+  );
+  const {
+    data: viewData,
+    state: verifyState,
+    verifiedAt,
+    retry: retryVerify,
+  } = useAutoVerification(verifyParams, verifyParams ? traceData : null);
+
   const dishes = useMemo(
-    () => (Array.isArray(traceData?.dishes) ? traceData.dishes : []),
-    [traceData],
+    () => (Array.isArray(viewData?.dishes) ? viewData.dishes : []),
+    [viewData],
   );
 
   const activeDish = useMemo(
@@ -434,8 +455,23 @@ export default function Traceability() {
   );
 
   const blockchainSteps = useMemo(
-    () => buildBlockchainSteps(traceData, activeDish, schoolMeals),
-    [traceData, activeDish, schoolMeals],
+    () =>
+      buildBlockchainSteps(viewData, activeDish, schoolMeals, {
+        checked: verifyState === "done",
+        checking: verifyState === "running",
+      }),
+    [viewData, activeDish, schoolMeals, verifyState],
+  );
+
+  const verificationSummary = useMemo(
+    () =>
+      buildVerificationSummary(viewData, {
+        checked: verifyState === "done",
+        checking: verifyState === "running",
+        failed: verifyState === "failed",
+        verifiedAt,
+      }),
+    [viewData, verifyState, verifiedAt],
   );
 
   const hasSelectedDish = Boolean(selectedMealType && selectedDishId);
@@ -517,9 +553,13 @@ export default function Traceability() {
           {!schoolError && !isInitialLoading && traceData && (
             <div className={styles.traceStack}>
               <TraceabilityHero
-                data={traceData}
+                data={viewData}
                 activeDish={activeDish}
                 schoolMeals={schoolMeals}
+              />
+              <TraceabilityVerificationSummary
+                summary={verificationSummary}
+                onRetry={retryVerify}
               />
               <TraceabilityBlockchainCard
                 steps={blockchainSteps}

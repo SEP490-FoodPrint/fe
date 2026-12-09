@@ -14,11 +14,102 @@ export const RECORD_STATES = {
   MISSING: { tone: "warning", label: "Thiếu bằng chứng Blockchain" },
   UNVERIFIABLE: { tone: "warning", label: "Chưa thể kiểm chứng" },
   PENDING: { tone: "info", label: "Đang ghi nhận bằng chứng" },
+  // Màn hình tự kiểm chứng ngay khi mở; trong vài giây chờ kết quả thì nói đúng
+  // là đang kiểm, không để người xem tưởng phải tự bấm gì đó.
+  CHECKING: { tone: "info", label: "Đang kiểm chứng…" },
   UNCHECKED: { tone: "neutral", label: "Chưa kiểm chứng" },
   VERIFIED: { tone: "success", label: "Đã xác thực Blockchain" },
 }
 
-const RECORD_SEVERITY = ["MISMATCH", "INVALID_PROOF", "MISSING", "UNVERIFIABLE", "PENDING", "UNCHECKED", "VERIFIED"]
+const RECORD_SEVERITY = [
+  "MISMATCH",
+  "INVALID_PROOF",
+  "MISSING",
+  "UNVERIFIABLE",
+  "PENDING",
+  "CHECKING",
+  "UNCHECKED",
+  "VERIFIED",
+]
+
+/**
+ * Câu kết luận cho một bằng chứng, viết cho người không biết blockchain (phụ
+ * huynh): nói dữ liệu còn nguyên hay đã đổi, không nói mã băm hay hợp đồng.
+ */
+export const PROOF_VERDICTS = {
+  VERIFIED: {
+    title: "Thông tin còn nguyên như lúc niêm phong",
+    text: "Dữ liệu đang hiển thị trùng khớp với bản đã khoá trên blockchain, không ai sửa sau đó.",
+  },
+  MISMATCH: {
+    title: "Thông tin đã bị thay đổi sau khi niêm phong",
+    text: "Dữ liệu đang hiển thị khác với bản đã khoá trên blockchain. Nhà trường cần kiểm tra lại.",
+  },
+  INVALID_PROOF: {
+    title: "Không tìm thấy bản niêm phong trên blockchain",
+    text: "Hệ thống ghi là đã niêm phong nhưng blockchain không giữ bản tương ứng. Nhà trường cần kiểm tra lại.",
+  },
+  UNVERIFIABLE: {
+    title: "Lúc này chưa đối chiếu được",
+    text: "Không kết nối được blockchain để đối chiếu. Đây không phải dấu hiệu dữ liệu bị sửa.",
+  },
+  PENDING: {
+    title: "Đang chờ niêm phong",
+    text: "Thông tin đã được chốt và đang được ghi lên blockchain, thường mất dưới một phút.",
+  },
+  MISSING: {
+    title: "Bước này chưa được niêm phong",
+    text: "Chưa có bản khoá trên blockchain để đối chiếu cho bước này.",
+  },
+  CHECKING: {
+    title: "Đang đối chiếu với blockchain…",
+    text: "Hệ thống đang so thông tin đang hiển thị với bản đã niêm phong.",
+  },
+  UNCHECKED: {
+    title: "Chưa đối chiếu với blockchain",
+    text: "Kết quả đối chiếu sẽ hiện ở đây.",
+  },
+}
+
+const CHANGE_KINDS = ["CHANGED", "ADDED", "REMOVED"]
+const plain = value => (typeof value === "string" && value ? value : null)
+
+/**
+ * Những gì đã đổi kể từ lúc niêm phong (be/specs/verification-differences), chỉ có
+ * khi bằng chứng không khớp.
+ * - `null`: backend không nói gì (kết quả khác MISMATCH, hoặc máy chủ cũ).
+ * - `unknown`: bản lưu lúc niêm phong cũng đã bị sửa, nên không biết giá trị gốc.
+ * Trang công khai nhận nhãn không có giá trị (`before`/`after` đều null).
+ */
+export function proofDifferences(verification) {
+  if (!verification || verification.differences === undefined) return null
+  if (verification.differences === null) return { items: [], unknown: true, truncated: false }
+  const items = (Array.isArray(verification.differences) ? verification.differences : [])
+    .filter(item => item && plain(item.label) && CHANGE_KINDS.includes(item.change))
+    .map(item => ({
+      subject: plain(item.subject),
+      field: plain(item.field),
+      label: item.label,
+      change: item.change,
+      before: plain(item.before),
+      after: plain(item.after),
+    }))
+  return { items, unknown: false, truncated: verification.differencesTruncated === true }
+}
+
+/** Một dòng ngắn cho danh sách: các phần đã đổi, không lặp, tối đa `max` mục. */
+export function differenceSummary(differences, max = 3) {
+  if (!differences) return null
+  if (differences.unknown) return "không xác định được phần đã đổi"
+  const labels = [...new Set(differences.items.map(item => item.label))]
+  if (!labels.length) return null
+  const shown = labels.slice(0, max).join(", ")
+  return labels.length > max ? `${shown} và ${labels.length - max} mục khác` : shown
+}
+
+/** Có ít nhất một dòng mang giá trị trước/sau (tài khoản nhà trường), không chỉ nhãn. */
+export const differencesHaveValues = differences =>
+  Boolean(differences?.items.some(item => item.before !== null || item.after !== null))
 
 /**
  * Bảy giá trị `verification.dataResult` của backend ánh xạ sang nhãn trên giao

@@ -1,6 +1,14 @@
-import React from "react";
+import React, { useState } from "react";
 import PropTypes from "prop-types";
-import { X, ShieldCheck, ShieldAlert, Clock3, Link2 } from "lucide-react";
+import {
+  X,
+  ShieldCheck,
+  ShieldAlert,
+  Clock3,
+  Link2,
+  ChevronDown,
+  Loader2,
+} from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -8,7 +16,10 @@ import {
   IconButton,
   useMediaQuery,
 } from "@mui/material";
+import ProofChanges from "src/components/Traceability/ProofChanges";
+import useProofChanges from "src/hooks/useProofChanges";
 import { readableResult } from "src/services/BlockchainProofService/chainAdapter";
+import { PROOF_VERDICTS } from "src/services/BlockchainProofService/verification";
 import { FingerprintValue } from "./DeliveryRoundModal";
 import { LINK_STATUS_LABELS } from "./traceabilityBlockchainAdapter";
 import styles from "./TraceabilityProofDialog.module.scss";
@@ -22,20 +33,34 @@ const STATE_ICONS = {
 };
 
 /**
- * Popup duy nhất cho một bằng chứng blockchain: kết quả kiểm chứng, Data Hash,
- * Tx Hash (kèm Etherscan), mạng, khối, thời điểm ghi, phiên bản và các liên
- * kết nguồn (Hash Include). Lịch sử thay đổi sẽ bổ sung ở đợt 3 (BC-04).
+ * Popup một bằng chứng blockchain, viết cho phụ huynh trước: câu kết luận dễ
+ * hiểu, rồi "đã thay đổi gì" khi không khớp, rồi liên kết với các bước trước.
+ * Mã băm, giao dịch, mạng, khối gom vào "Thông tin kỹ thuật", đóng sẵn.
  */
 export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
   const fullScreen = useMediaQuery("(max-width: 640px)");
+  const [showTech, setShowTech] = useState(false);
+  const { differences, loading } = useProofChanges(proof);
   if (!proof) return null;
   const state = proof.state;
-  const StateIcon = STATE_ICONS[state?.tone] || Clock3;
+  const checking = proof.stateCode === "CHECKING";
+  const StateIcon = checking ? Loader2 : STATE_ICONS[state?.tone] || Clock3;
+  const verdict = PROOF_VERDICTS[proof.stateCode] || PROOF_VERDICTS.UNCHECKED;
+  // Máy chủ cũ chưa trả danh sách thay đổi: vẫn nói được trường nào lệch.
+  const fallbackResult =
+    proof.stateCode === "MISMATCH" && !differences && proof.verificationResult
+      ? readableResult(proof.verificationResult)
+      : null;
+
+  const handleClose = () => {
+    setShowTech(false);
+    onClose();
+  };
 
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={handleClose}
       maxWidth="sm"
       fullWidth
       fullScreen={fullScreen}
@@ -48,7 +73,7 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
         </div>
         <IconButton
           aria-label="Đóng popup"
-          onClick={onClose}
+          onClick={handleClose}
           className={styles.closeBtn}
           size="small"
         >
@@ -57,23 +82,27 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
       </DialogTitle>
 
       <DialogContent className={styles.dialogContent}>
-        {/* Kết quả kiểm chứng */}
-        <div className={`${styles.stateBanner} ${styles[`tone_${state?.tone || "neutral"}`]}`}>
-          <StateIcon size={18} aria-hidden="true" />
+        {/* 1. Kết luận bằng lời thường */}
+        <div
+          className={`${styles.stateBanner} ${styles[`tone_${state?.tone || "neutral"}`]}`}
+          role="status"
+        >
+          <StateIcon
+            size={20}
+            aria-hidden="true"
+            className={checking ? styles.spinning : undefined}
+          />
           <div className={styles.stateText}>
-            <span className={styles.stateLabel}>{state?.label}</span>
-            {proof.verifiedAt && (
+            <span className={styles.stateLabel}>{verdict.title}</span>
+            <span className={styles.stateDesc}>{verdict.text}</span>
+            {proof.recordedTime && (
               <span className={styles.stateTime}>
-                Kiểm chứng lúc {formatIso(proof.verifiedAt)}
+                Niêm phong lúc {proof.recordedTime}
               </span>
             )}
           </div>
         </div>
-        {proof.verificationResult && proof.stateCode !== "VERIFIED" && (
-          <p className={`${styles.resultText} ${styles[`text_${state?.tone}`]}`}>
-            {readableResult(proof.verificationResult)}
-          </p>
-        )}
+
         {/* Dữ liệu vẫn khớp blockchain, nên không hạ nhãn; nhưng bản sao mã băm
             trong hệ thống bị sửa là việc phải nói ra. */}
         {proof.storedHashNote && (
@@ -82,60 +111,32 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
           </p>
         )}
 
-        {/* Thông tin bằng chứng */}
-        <div className={styles.sectionTitle}>Bằng chứng</div>
-        <dl className={styles.factsList}>
-          <dt>Mã băm dữ liệu (Data Hash)</dt>
-          <dd>
-            <FingerprintValue
-              dataHash={proof.dataHash}
-              shortHash={proof.shortHash}
-              onNotify={onNotify}
-            />
-          </dd>
-          <dt>Mã giao dịch (Tx Hash)</dt>
-          <dd>
-            {proof.txHash ? (
-              <FingerprintValue
-                dataHash={proof.txHash}
-                shortHash={proof.shortTxHash}
-                explorerUrl={proof.explorerUrl}
-                onNotify={onNotify}
-              />
-            ) : (
-              <span className={styles.muted}>Chưa có giao dịch</span>
-            )}
-          </dd>
-          <dt>Trạng thái ghi</dt>
-          <dd>{proof.blockchainStatus}</dd>
-          <dt>Mạng</dt>
-          <dd>{proof.networkName || "—"}</dd>
-          <dt>Khối</dt>
-          <dd>{proof.blockNumber ? `#${proof.blockNumber}` : "Chưa có"}</dd>
-          <dt>Thời điểm ghi</dt>
-          <dd>{proof.recordedTime || "Chưa ghi nhận"}</dd>
-          <dt>Phiên bản</dt>
-          <dd>{proof.version != null ? `v${proof.version}` : "—"}</dd>
-        </dl>
-
-        {proof.explorerUrl && (
-          <a
-            className={styles.explorerLink}
-            href={proof.explorerUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Xem giao dịch trên Etherscan
-          </a>
+        {/* 2. Đã thay đổi gì */}
+        {proof.stateCode === "MISMATCH" && differences && (
+          <div className={styles.changes}>
+            <ProofChanges differences={differences} loading={loading} />
+          </div>
+        )}
+        {fallbackResult && (
+          <p className={`${styles.resultText} ${styles.text_error}`}>
+            {fallbackResult}
+          </p>
         )}
 
-        {/* Liên kết nguồn (Hash Include) */}
+        {proof.version > 1 && (
+          <p className={styles.versionNote}>
+            Thông tin này đã được điều chỉnh có Ban Giám hiệu duyệt (lần{" "}
+            {proof.version}); các bản trước vẫn được giữ trên blockchain.
+          </p>
+        )}
+
+        {/* 3. Liên kết với các bước trước */}
         {proof.links.length > 0 && (
           <>
-            <div className={styles.sectionTitle}>Liên kết nguồn</div>
+            <div className={styles.sectionTitle}>Liên kết với các bước trước</div>
             <p className={styles.sectionHint}>
-              Bằng chứng này có nhúng mã băm của các bằng chứng trước nó, nên
-              sửa một khâu sẽ làm lệch các khâu sau.
+              Mỗi bước giữ dấu của bước trước nó, nên sửa một bước sẽ làm lệch
+              các bước sau.
             </p>
             <ul className={styles.linksList}>
               {proof.links.map((link) => {
@@ -166,20 +167,75 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
             </ul>
           </>
         )}
+
+        {/* 4. Thông tin kỹ thuật, đóng sẵn */}
+        <button
+          type="button"
+          className={styles.techToggle}
+          onClick={() => setShowTech((open) => !open)}
+          aria-expanded={showTech}
+        >
+          <span>Thông tin kỹ thuật</span>
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className={showTech ? styles.chevronOpen : undefined}
+          />
+        </button>
+        {showTech && (
+          <div className={styles.techBody}>
+            <dl className={styles.factsList}>
+              <dt>Mã băm dữ liệu (Data Hash)</dt>
+              <dd>
+                <FingerprintValue
+                  dataHash={proof.dataHash}
+                  shortHash={proof.shortHash}
+                  onNotify={onNotify}
+                />
+              </dd>
+              <dt>Mã giao dịch (Tx Hash)</dt>
+              <dd>
+                {proof.txHash ? (
+                  <FingerprintValue
+                    dataHash={proof.txHash}
+                    shortHash={proof.shortTxHash}
+                    explorerUrl={proof.explorerUrl}
+                    onNotify={onNotify}
+                  />
+                ) : (
+                  <span className={styles.muted}>Chưa có giao dịch</span>
+                )}
+              </dd>
+              <dt>Trạng thái ghi</dt>
+              <dd>{proof.blockchainStatus}</dd>
+              <dt>Mạng</dt>
+              <dd>{proof.networkName || "—"}</dd>
+              <dt>Khối</dt>
+              <dd>{proof.blockNumber ? `#${proof.blockNumber}` : "Chưa có"}</dd>
+              <dt>Phiên bản</dt>
+              <dd>{proof.version != null ? `v${proof.version}` : "—"}</dd>
+            </dl>
+            {proof.explorerUrl && (
+              <a
+                className={styles.explorerLink}
+                href={proof.explorerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Xem giao dịch trên Etherscan
+              </a>
+            )}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function formatIso(isoString) {
-  const d = new Date(isoString);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-}
-
 TraceabilityProofDialog.propTypes = {
   proof: PropTypes.shape({
+    id: PropTypes.string,
+    kind: PropTypes.string,
     label: PropTypes.string,
     stateCode: PropTypes.string,
     state: PropTypes.object,
@@ -195,7 +251,7 @@ TraceabilityProofDialog.propTypes = {
     blockchainStatus: PropTypes.string,
     verificationResult: PropTypes.string,
     storedHashNote: PropTypes.string,
-    verifiedAt: PropTypes.string,
+    differences: PropTypes.object,
     links: PropTypes.array,
   }),
   onClose: PropTypes.func.isRequired,

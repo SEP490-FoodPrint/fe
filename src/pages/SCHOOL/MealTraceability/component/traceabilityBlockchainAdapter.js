@@ -3,6 +3,7 @@ import { safeExplorerUrl } from "../../../../services/BlockchainProofService/ada
 import {
   RECORD_STATES,
   recordStateCode,
+  proofDifferences,
   storedHashNote,
   worstStateCode,
   linkLabel,
@@ -20,7 +21,8 @@ import {
  * `checked = true` nghĩa là dữ liệu vừa được kiểm chứng trực tiếp với
  * blockchain trong lượt xem này (`verify=true`). Khi `checked = false`, kết
  * quả kiểm chứng lưu sẵn trong DB bị bỏ qua — chỉ lượt kiểm vừa chạy mới được
- * phép nói "đã xác thực".
+ * phép nói "đã xác thực". Trang tự kiểm chứng ngay khi mở; `checking = true`
+ * là mấy giây chờ kết quả đó.
  */
 
 export function formatStepTime(isoString) {
@@ -130,10 +132,12 @@ function toLinks(node) {
   });
 }
 
-function toRecord(node, label, checked) {
-  const stateCode = recordStateCode(node, checked);
+function toRecord(node, label, { checked = false, checking = false } = {}) {
+  const code = recordStateCode(node, checked);
+  const stateCode = code === "UNCHECKED" && checking ? "CHECKING" : code;
   return {
     id: node.id,
+    kind: node.kind,
     label,
     stateCode,
     state: RECORD_STATES[stateCode],
@@ -155,6 +159,8 @@ function toRecord(node, label, checked) {
     verifiedAt: checked ? node.verifiedAt || null : null,
     dataResult: checked ? node.verification?.dataResult || null : null,
     storedHashNote: storedHashNote(node, checked),
+    // "Đã thay đổi gì" của một bằng chứng không khớp; trang công khai chỉ có nhãn.
+    differences: checked ? proofDifferences(node.verification) : null,
     links: toLinks(node),
   };
 }
@@ -166,7 +172,7 @@ const unique = (values) => [...new Set(values.filter(Boolean))];
  * không có `batchNo` gom vào một nhóm "Giao hàng". Không tạo thẻ đợt rỗng,
  * không chia đôi danh sách theo thời gian nữa (BC-05 Q5).
  */
-function buildDeliveryRounds(suppliers, declaredNodes, inspectedNodes, checked) {
+function buildDeliveryRounds(suppliers, declaredNodes, inspectedNodes, view) {
   const entries = [];
   suppliers.forEach((supplier) => {
     (supplier.deliveries || []).forEach((delivery) => {
@@ -182,10 +188,10 @@ function buildDeliveryRounds(suppliers, declaredNodes, inspectedNodes, checked) 
         },
         declarationProofs: declaredNodes
           .filter((n) => n.recordId === delivery.id)
-          .map((n) => toRecord(n, label, checked)),
+          .map((n) => toRecord(n, label, view)),
         inspectionProofs: inspectedNodes
           .filter((n) => n.recordId === delivery.id)
-          .map((n) => toRecord(n, label, checked)),
+          .map((n) => toRecord(n, label, view)),
       });
     });
   });
@@ -236,9 +242,10 @@ export function buildBlockchainSteps(
   traceData,
   activeDish,
   schoolMeals = [],
-  { checked = false } = {},
+  { checked = false, checking = false } = {},
 ) {
   if (!traceData) return [];
+  const view = { checked, checking };
 
   const chain = traceData.blockchainProof;
   const nodes = Array.isArray(chain?.nodes) ? chain.nodes : [];
@@ -350,7 +357,7 @@ export function buildBlockchainSteps(
 
   const deliveryRounds =
     suppliers.length > 0
-      ? buildDeliveryRounds(suppliers, declared, inspected, checked)
+      ? buildDeliveryRounds(suppliers, declared, inspected, view)
       : [];
   const supplierVehicles = suppliers.map((s) => ({
     id: s.id || s.name,
@@ -386,7 +393,7 @@ export function buildBlockchainSteps(
       innerTitle: "Nhà cung cấp khai báo giao hàng",
       deliveryRounds,
       records: declared.map((n) =>
-        toRecord(n, deliveryLabel(n.recordId), checked),
+        toRecord(n, deliveryLabel(n.recordId), view),
       ),
     }),
     withStepState({
@@ -405,7 +412,7 @@ export function buildBlockchainSteps(
       innerTitle: "",
       photos: inspectionPhotos,
       records: inspected.map((n) =>
-        toRecord(n, deliveryLabel(n.recordId), checked),
+        toRecord(n, deliveryLabel(n.recordId), view),
       ),
     }),
     withStepState({
@@ -424,7 +431,7 @@ export function buildBlockchainSteps(
       timeStr: formatStepTime(earliest(batches.map((b) => b?.completedAt))),
       iconType: "cooking",
       innerTitle: "Bếp chế biến hoàn thành lô nấu",
-      records: cooked.map((n) => toRecord(n, batchLabel(n.recordId), checked)),
+      records: cooked.map((n) => toRecord(n, batchLabel(n.recordId), view)),
     }),
     withStepState({
       id: "step-4",
@@ -442,10 +449,8 @@ export function buildBlockchainSteps(
       photos: samplePhotos,
       // Tiêu hủy mẫu là các dòng riêng sau các dòng lưu mẫu, không trộn thứ tự.
       records: [
-        ...stored.map((n) => toRecord(n, sampleLabel(n, n.eventType), checked)),
-        ...disposed.map((n) =>
-          toRecord(n, sampleLabel(n, n.eventType), checked),
-        ),
+        ...stored.map((n) => toRecord(n, sampleLabel(n, n.eventType), view)),
+        ...disposed.map((n) => toRecord(n, sampleLabel(n, n.eventType), view)),
       ],
     }),
     withStepState({
@@ -472,7 +477,7 @@ export function buildBlockchainSteps(
           ? ` ngày ${String(meal.mealDate).split("-").reverse().join("/")}`
           : ""
       } (bao gồm ${gradeName})`,
-      records: distributed.map((n) => toRecord(n, "Toàn trường", checked)),
+      records: distributed.map((n) => toRecord(n, "Toàn trường", view)),
     }),
   ];
 }
@@ -482,8 +487,15 @@ export function buildBlockchainSteps(
  * "VERIFIED" từ cờ `intact` (cờ này bỏ sót bằng chứng thiếu). Một trong ba
  * câu: phát hiện sai lệch / chưa thể kiểm chứng / các bằng chứng đã kiểm đều
  * khớp.
+ *
+ * Trang tự kiểm chứng khi mở, không có nút để người xem phải hiểu: `checking`
+ * là lúc đang chờ, `failed` là lượt tự kiểm không chạy được (chỉ khi đó mới có
+ * nút Thử lại), `verifiedAt` là lúc trang nhận được kết quả.
  */
-export function buildVerificationSummary(traceData, { checked = false } = {}) {
+export function buildVerificationSummary(
+  traceData,
+  { checked = false, checking = false, failed = false, verifiedAt = null } = {},
+) {
   const error = traceData?.blockchainProofError || null;
   const nodes = Array.isArray(traceData?.blockchainProof?.nodes)
     ? traceData.blockchainProof.nodes
@@ -519,8 +531,10 @@ export function buildVerificationSummary(traceData, { checked = false } = {}) {
     }
   });
 
-  const summaryOf = (tone, headline, detail, withTime = true) => ({
+  const summaryOf = (tone, headline, detail, withTime = true, canRetry = false) => ({
     checked,
+    checking: checking && !checked,
+    canRetry,
     tone,
     headline,
     detail,
@@ -529,7 +543,7 @@ export function buildVerificationSummary(traceData, { checked = false } = {}) {
     chainResult: chain?.chainResult || null,
     coverage: chain?.coverage || null,
     corrections: chain?.corrections?.length || 0,
-    verifiedAtText: withTime ? formatStepTime(lastVerifiedAt) : "",
+    verifiedAtText: withTime ? formatStepTime(verifiedAt || lastVerifiedAt) : "",
   });
 
   if (error)
@@ -546,11 +560,26 @@ export function buildVerificationSummary(traceData, { checked = false } = {}) {
       null,
       false,
     );
+  if (!checked && checking)
+    return summaryOf(
+      "info",
+      "Đang kiểm chứng với blockchain…",
+      "Hệ thống đang đối chiếu từng bước của bữa ăn với bản đã niêm phong, chỉ mất vài giây.",
+      false,
+    );
+  if (!checked && failed)
+    return summaryOf(
+      "warning",
+      "Chưa kiểm chứng được lúc này",
+      "Không kết nối được để đối chiếu với blockchain. Đây không phải dấu hiệu dữ liệu bị sửa.",
+      false,
+      true,
+    );
   if (!checked)
     return summaryOf(
       "neutral",
       "Chưa kiểm chứng với blockchain",
-      "Bấm Kiểm chứng để đối chiếu dữ liệu đang hiển thị với bằng chứng đã ghi trên blockchain.",
+      "Kết quả đối chiếu với bản đã niêm phong trên blockchain sẽ hiện ở đây.",
       false,
     );
 
@@ -575,7 +604,7 @@ export function buildVerificationSummary(traceData, { checked = false } = {}) {
         `${chain.reason}. Xem chi tiết ở từng chặng bên dưới.`,
       );
     if (chain.chainResult === "UNVERIFIABLE")
-      return summaryOf("warning", "Chưa thể kiểm chứng", chain.reason);
+      return summaryOf("warning", "Chưa thể kiểm chứng", chain.reason, true, true);
     if (chain.chainResult === "PARTIALLY_VERIFIED")
       return summaryOf(
         "success",
@@ -602,6 +631,8 @@ export function buildVerificationSummary(traceData, { checked = false } = {}) {
       "warning",
       "Chưa thể kiểm chứng",
       "Không đối chiếu được với blockchain. Vui lòng thử lại sau.",
+      true,
+      true,
     );
   return summaryOf(
     "success",

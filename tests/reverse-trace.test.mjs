@@ -425,3 +425,23 @@ void test("tra cứu một mã kết luận theo lần đọc hợp đồng, kh�
   assert.equal(old.tone, "success")
   assert.equal(old.dataResult, null)
 })
+
+void test("bằng chứng không khớp mang cả giá trị trước và sau cho BGH", () => {
+  const payload = traceResponse()
+  payload.proofs[0].verification = {
+    dataResult: "MISMATCH", reason: "lệch", recomputedHash: hash("1"), onChainHash: hash("2"),
+    storedHashDiverged: false, transactionCheck: "CONFIRMED", changedFields: ["items"], live: true,
+    differences: [
+      { subject: "Thịt gà", field: "actualQuantity", label: "Số lượng giao", change: "CHANGED", before: "15 kg", after: "16 kg" },
+    ],
+  }
+  const { differences } = traceResult(payload).proofs[0].verification
+  assert.equal(differences.unknown, false)
+  assert.equal(differences.items[0].before, "15 kg")
+  assert.equal(differences.items[0].after, "16 kg")
+
+  // Máy chủ cũ không trả danh sách: để null, màn hình quay về "Trường đã thay đổi".
+  const legacy = traceResponse()
+  legacy.proofs[0].verification = { dataResult: "MISMATCH", changedFields: ["items"], live: true }
+  assert.equal(traceResult(legacy).proofs[0].verification.differences, null)
+})
