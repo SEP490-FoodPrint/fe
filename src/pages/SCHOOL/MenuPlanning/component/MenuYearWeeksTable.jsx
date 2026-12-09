@@ -1,11 +1,12 @@
 import InlineError from "src/components/InlineError"
 import React, { useMemo, useState } from "react"
-import { Eye, RotateCcw } from "lucide-react"
+import { IconButton } from "@mui/material"
+import { CalendarDays, Eye, RotateCcw } from "lucide-react"
+import { FilterPills, InlineSelect, PageTitleBar, ToolbarRow } from "src/components/ListToolbar"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import { formatDateVN } from "src/services/MenuService/adapter"
 import { sortWeeksCurrentFirst, statusTone, visibleAcademicWeeks, weekMenuGroups, weekSchoolDates } from "src/services/MenuService/academicWeekView"
 import RevisionHistoryDialog from "./RevisionHistoryDialog"
-import MenuListStatsRail from "./MenuListStatsRail"
 import styles from "./MenuYearWeeksTable.module.scss"
 
 export default function MenuYearWeeksTable({
@@ -80,51 +81,60 @@ export default function MenuYearWeeksTable({
   const stats = useMemo(() => {
     const groups = availableWeeks.flatMap((week) => weekMenuGroups(weekMenus[week.weekStartDate] || [], weekSchoolDates(week, year?.holidays)))
     const count = (status) => groups.filter((group) => group.status === status).length
-    return { total: groups.length, draft: count("DRAFT"), pendingApproval: count("PENDING_APPROVAL"), approved: count("APPROVED"), revisionRequested: count("REVISION_REQUESTED") }
+    const emptyWeeks = availableWeeks.filter((week) => !(weekMenus[week.weekStartDate] || []).length).length
+    return { total: groups.length, draft: count("DRAFT"), pendingApproval: count("PENDING_APPROVAL"), approved: count("APPROVED"), revisionRequested: count("REVISION_REQUESTED"), incomplete: count("INCOMPLETE"), emptyWeeks }
   }, [availableWeeks, weekMenus, year])
   const changeYear = (value) => { setWeekFilter(""); onYearChange(value) }
 
   return (
     <section className={styles.section} aria-label="Danh sách tuần theo năm học">
-      <div className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Danh sách thực đơn</h1>
-          <p className={styles.subtitle}>Chọn một tuần để xem thực đơn.</p>
-        </div>
-        {action}
-      </div>
-      {!loading && !error && year && (
-        <MenuListStatsRail stats={stats} readOnly />
-      )}
-      <div className={styles.toolbar}>
-        <label className={styles.yearField}>
-          <span>Năm học</span>
-          <select aria-label="Năm học của danh sách tuần" value={academicYear} disabled={loading || !academicYears.length} onChange={(event) => changeYear(event.target.value)}>
-            {!academicYears.length && <option value="">Chưa có năm học</option>}
-            {academicYears.map((item) => <option key={item.id || item.academicYear} value={item.academicYear}>{item.academicYear}</option>)}
-          </select>
-        </label>
-        <label className={styles.yearField}>
-          <span>Tuần</span>
-          <select aria-label="Lọc theo tuần" value={weekFilter} disabled={loading || !availableWeeks.length} onChange={(event) => setWeekFilter(event.target.value)}>
-            <option value="">Tất cả tuần</option>
-            {availableWeeks.map((week) => <option key={week.weekStartDate} value={week.weekStartDate}>{week.weekLabel || `Tuần ${week.weekNumber}`}{week.isCurrentWeek ? " (hiện tại)" : ""}</option>)}
-          </select>
-        </label>
-        <label className={styles.yearField}>
-          <span>Trạng thái</span>
-          <select aria-label="Lọc theo trạng thái" value={statusFilter} disabled={loading || !availableWeeks.length} onChange={(event) => setStatusFilter(event.target.value)}>
-            <option value="">Tất cả trạng thái</option>
-            <option value="DRAFT">Bản nháp</option>
-            <option value="PENDING_APPROVAL">Chờ duyệt</option>
-            <option value="APPROVED">Đã duyệt</option>
-            <option value="REVISION_REQUESTED">Cần chỉnh sửa</option>
-            <option value="INCOMPLETE">Chưa đủ thực đơn</option>
-            <option value="EMPTY">Chưa tạo</option>
-          </select>
-        </label>
-        <button type="button" className={styles.iconButton} title="Xóa lọc" aria-label="Xóa lọc" disabled={!weekFilter && !statusFilter} onClick={() => { setWeekFilter(""); setStatusFilter("") }}><RotateCcw size={18} aria-hidden="true" /></button>
-      </div>
+      <PageTitleBar icon={<CalendarDays size={20} />} title="Danh Sách Thực Đơn" actions={action} />
+      <ToolbarRow
+        divider
+        left={
+          <FilterPills
+            ariaLabel="Lọc thực đơn theo trạng thái"
+            value={statusFilter || "all"}
+            onChange={(value) => setStatusFilter(value === "all" ? "" : value)}
+            items={[
+              { id: "all", label: "Tất cả", count: stats.total },
+              { id: "DRAFT", label: "Bản nháp", count: stats.draft },
+              { id: "PENDING_APPROVAL", label: "Chờ duyệt", count: stats.pendingApproval },
+              { id: "APPROVED", label: "Đã duyệt", count: stats.approved },
+              { id: "REVISION_REQUESTED", label: "Cần chỉnh sửa", count: stats.revisionRequested },
+              { id: "INCOMPLETE", label: "Chưa đủ thực đơn", count: stats.incomplete },
+              { id: "EMPTY", label: "Chưa tạo", count: stats.emptyWeeks },
+            ]}
+          />
+        }
+        right={
+          <>
+            <InlineSelect
+              name="Năm học"
+              value={academicYear || ""}
+              disabled={loading || !academicYears.length}
+              options={academicYears.length ? academicYears.map((item) => ({ value: item.academicYear, label: item.academicYear })) : [{ value: "", label: "Chưa có năm học" }]}
+              onChange={changeYear}
+              minWidth={170}
+            />
+            <InlineSelect
+              name="Tuần"
+              value={weekFilter || "all"}
+              disabled={loading || !availableWeeks.length}
+              options={[
+                { value: "all", label: "Tất cả" },
+                ...availableWeeks.map((week) => ({ value: week.weekStartDate, label: `${week.weekLabel || `Tuần ${week.weekNumber}`}${week.isCurrentWeek ? " (hiện tại)" : ""}` })),
+              ]}
+              onChange={(value) => setWeekFilter(value === "all" ? "" : value)}
+              minWidth={200}
+            />
+            <IconButton aria-label="Xóa lọc" title="Xóa lọc" size="small" disabled={!weekFilter && !statusFilter} onClick={() => { setWeekFilter(""); setStatusFilter("") }}>
+              <RotateCcw size={16} aria-hidden="true" />
+            </IconButton>
+          </>
+        }
+      />
+      <p className={styles.subtitle}>Chọn một tuần để xem thực đơn.</p>
       {loading ? (
         <div className={styles.notice} role="status"><FoodPrintLoading /></div>
       ) : error ? (
@@ -136,7 +146,16 @@ export default function MenuYearWeeksTable({
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <caption className={styles.srOnly}>Danh sách tuần năm học {academicYear}</caption>
-              <thead><tr><th scope="col">Tuần học</th><th scope="col">Thời gian</th><th scope="col">Khối</th><th scope="col">Trạng thái</th><th scope="col" className={styles.revisionCol}>Yêu cầu chỉnh sửa của BGH</th><th scope="col" className={styles.num}>Số món ăn</th><th scope="col" className={styles.actionCell}><span className={styles.srOnly}>Thao tác</span></th></tr></thead>
+              <colgroup>
+                <col className={styles.colWeek} />
+                <col className={styles.colTime} />
+                <col className={styles.colScope} />
+                <col className={styles.colStatus} />
+                <col className={styles.colRevision} />
+                <col className={styles.colCount} />
+                <col className={styles.colAction} />
+              </colgroup>
+              <thead><tr><th scope="col">Tuần học</th><th scope="col">Thời gian</th><th scope="col">Khối</th><th scope="col">Trạng thái</th><th scope="col" className={styles.revisionCol}>Nhận xét của BGH</th><th scope="col" className={styles.num}>Số món</th><th scope="col" className={styles.actionCell}><span className={styles.srOnly}>Thao tác</span></th></tr></thead>
               {weeks.map(({ week, schoolDates, groups }) => {
                 const rows = groups.length ? groups : [null]
                 const label = week.weekLabel || `Tuần ${week.weekNumber}`
@@ -147,23 +166,25 @@ export default function MenuYearWeeksTable({
                         {index === 0 && (
                           <th scope="row" rowSpan={rows.length} className={styles.weekCell}>
                             <span className={styles.weekName}>{label}</span>
-                            {week.isCurrentWeek && <span className={styles.currentLabel}>Hiện tại</span>}
-                            {schoolDates.length < 5 && <span className={styles.holidayNote}>{5 - schoolDates.length} ngày nghỉ</span>}
+                            <span className={styles.weekTags}>
+                              {week.isCurrentWeek && <span className={styles.currentLabel}>Hiện tại</span>}
+                              {schoolDates.length < 5 && <span className={styles.holidayNote}>{5 - schoolDates.length} ngày nghỉ</span>}
+                            </span>
                           </th>
                         )}
                         {index === 0 && (
                           <td rowSpan={rows.length} className={styles.timeCell}>
                             <span className={styles.date}>{formatDateVN(week.weekStartDate)}</span>
-                            <span className={styles.dateDivider}> – </span>
+                            <span className={styles.dateDivider} aria-hidden="true">→</span>
                             <span className={styles.date}>{formatDateVN(week.weekEndDate)}</span>
                           </td>
                         )}
                         <td>{group ? <span className={styles.scope}>{group.scope || "Chưa gán khối"}</span> : <span className={styles.muted}>—</span>}</td>
                         <td>
-                          <span className={`${styles.statusBadge} ${styles[statusTone(group?.status || "EMPTY")]}`}>{group?.label || "Chưa tạo"}</span>
+                          <span className={`${styles.statusBadge} ${styles[statusTone(group?.status || "EMPTY")]}`}><i className={styles.badgeDot} aria-hidden="true" />{group?.label || "Chưa tạo"}</span>
                         </td>
                         <td className={styles.revisionCol}>{revisionCell(week, group, label)}</td>
-                        <td className={styles.num}>{group ? group.dishCount.toLocaleString("vi-VN") : <span className={styles.muted}>—</span>}</td>
+                        <td className={styles.num}>{group ? <span className={styles.dishPill}>{group.dishCount.toLocaleString("vi-VN")}</span> : <span className={styles.muted}>—</span>}</td>
                         {index === 0 && (
                           <td rowSpan={rows.length} className={styles.actionCell}>
                             <button type="button" className={styles.iconButton} title="Xem thực đơn" aria-label={`Xem thực đơn ${label}`}>

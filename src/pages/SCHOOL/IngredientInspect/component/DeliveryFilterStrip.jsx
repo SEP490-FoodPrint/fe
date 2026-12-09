@@ -1,7 +1,20 @@
 import React from "react"
 import PropTypes from "prop-types"
-import { Search, RotateCcw, Calendar, Filter } from "lucide-react"
-import styles from "./DeliveryFilterStrip.module.scss"
+import { Button, IconButton, InputAdornment, TextField } from "@mui/material"
+import { Search, RotateCcw, X } from "lucide-react"
+import { InlineSelect, ToolbarRow, listToolbarStyles as lt } from "src/components/ListToolbar"
+
+const STATUS_OPTIONS = [
+  { value: "ALL", label: "Tất cả" },
+  { value: "CREATED", label: "Đã tạo" },
+  { value: "IN_TRANSIT", label: "Đang vận chuyển" },
+  { value: "ARRIVED", label: "Đã đến trường" },
+  { value: "PENDING_APPROVAL", label: "Chờ phê duyệt" },
+  { value: "APPROVED", label: "Đã phê duyệt" },
+  { value: "REJECTED", label: "Bị từ chối" },
+  { value: "RECEIVED", label: "Đã tiếp nhận" },
+  { value: "CANCELLED", label: "Đã hủy" },
+]
 
 export default function DeliveryFilterStrip({
   searchTerm,
@@ -20,97 +33,77 @@ export default function DeliveryFilterStrip({
   }, [])
 
   return (
-    <div className={styles.filterStrip}>
-      {/* 1. Ô tìm kiếm */}
-      <div className={styles.searchWrap}>
-        <Search size={18} className={styles.searchIcon} />
-        <input
-          type="text"
-          className={styles.searchInput}
-          placeholder="Tìm theo mã giao hàng (FP-DEMO-...) hoặc nhà cung cấp..."
+    <ToolbarRow
+      divider
+      left={
+        <TextField
+          size="small"
+          placeholder="Tìm theo mã giao hàng hoặc nhà cung cấp..."
           value={searchTerm}
-          onChange={(e) => onSearchChange(e.target.value)}
+          onChange={e => onSearchChange(e.target.value)}
+          className={lt.search}
+          sx={{ minWidth: { sm: 340 } }}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search size={16} color="#94a3b8" />
+                </InputAdornment>
+              ),
+              endAdornment: searchTerm ? (
+                <InputAdornment position="end">
+                  <IconButton size="small" aria-label="Xóa từ khóa" onClick={() => onSearchChange("")}>
+                    <X size={14} />
+                  </IconButton>
+                </InputAdornment>
+              ) : null,
+            },
+          }}
         />
-        {searchTerm && (
-          <button
-            type="button"
-            className={styles.clearSearchBtn}
-            onClick={() => onSearchChange("")}
-            title="Xóa từ khóa"
-          >
-            ×
-          </button>
-        )}
-      </div>
-
-      {/* 2. Bộ lọc trạng thái & Ngày giao hàng */}
-      <div className={styles.filterControls}>
-        <div className={styles.selectWrap}>
-          <Filter size={15} className={styles.selectIcon} />
-          <select
-            className={styles.select}
+      }
+      right={
+        <>
+          <InlineSelect
+            name="Trạng thái"
             value={statusFilter}
-            onChange={(e) => onStatusChange(e.target.value)}
-            aria-label="Lọc theo trạng thái giao hàng"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="CREATED">Đã tạo</option>
-            <option value="IN_TRANSIT">Đang vận chuyển</option>
-            <option value="ARRIVED">Đã đến trường</option>
-            <option value="PENDING_APPROVAL">Chờ phê duyệt</option>
-            <option value="APPROVED">Đã phê duyệt</option>
-            <option value="REJECTED">Bị từ chối</option>
-            <option value="RECEIVED">Đã tiếp nhận</option>
-            <option value="CANCELLED">Đã hủy</option>
-          </select>
-        </div>
-
-        {/* Bộ lọc ngày (thay thế bộ lọc thời gian, mặc định là ngày hôm nay) */}
-        <div className={styles.dateWrap} title="Lọc theo ngày giao hàng">
-          <Calendar size={15} className={styles.selectIcon} />
-          <input
-            type="date"
-            className={styles.dateInput}
-            value={dateFilter}
-            onChange={(e) => onDateChange(e.target.value)}
-            aria-label="Lọc theo ngày giao hàng"
+            options={STATUS_OPTIONS}
+            onChange={onStatusChange}
+            minWidth={200}
           />
-          {dateFilter && (
-            <button
-              type="button"
-              className={styles.clearDateBtn}
-              onClick={() => onDateChange("")}
-              title="Xem tất cả các ngày"
-            >
-              ×
-            </button>
+          <TextField
+            type="date"
+            size="small"
+            value={dateFilter}
+            onChange={e => onDateChange(e.target.value)}
+            title="Lọc theo ngày giao hàng"
+            className={lt.search}
+            sx={{ minWidth: 170 }}
+            slotProps={{
+              htmlInput: { "aria-label": "Lọc theo ngày giao hàng" },
+              input: {
+                endAdornment: dateFilter ? (
+                  <InputAdornment position="end">
+                    <IconButton size="small" aria-label="Xem tất cả các ngày" title="Xem tất cả các ngày" onClick={() => onDateChange("")}>
+                      <X size={14} />
+                    </IconButton>
+                  </InputAdornment>
+                ) : null,
+              },
+            }}
+          />
+          {dateFilter !== todayString && (
+            <Button size="small" variant="outlined" onClick={() => onDateChange(todayString)} title="Xem giao hàng hôm nay">
+              Hôm nay
+            </Button>
           )}
-        </div>
-
-        {dateFilter !== todayString && (
-          <button
-            type="button"
-            className={styles.todayQuickBtn}
-            onClick={() => onDateChange(todayString)}
-            title="Xem giao hàng hôm nay"
-          >
-            Hôm nay
-          </button>
-        )}
-
-        {hasActiveFilters && (
-          <button
-            type="button"
-            className={styles.resetBtn}
-            onClick={onResetFilters}
-            title="Đặt lại bộ lọc về mặc định"
-          >
-            <RotateCcw size={14} />
-            <span>Xóa bộ lọc</span>
-          </button>
-        )}
-      </div>
-    </div>
+          {hasActiveFilters && (
+            <Button size="small" color="inherit" startIcon={<RotateCcw size={14} />} onClick={onResetFilters} title="Đặt lại bộ lọc về mặc định">
+              Xóa bộ lọc
+            </Button>
+          )}
+        </>
+      }
+    />
   )
 }
 
@@ -124,4 +117,3 @@ DeliveryFilterStrip.propTypes = {
   onResetFilters: PropTypes.func.isRequired,
   hasActiveFilters: PropTypes.bool.isRequired,
 }
-

@@ -1,18 +1,12 @@
 import InlineError from "src/components/InlineError"
 import React from "react"
-import { Button, NativeSelect } from "@mui/material"
+import PropTypes from "prop-types"
+import { IconButton, InputAdornment, TextField } from "@mui/material"
+import { RotateCcw, Search, X } from "lucide-react"
+import { InlineSelect, ToolbarRow, listToolbarStyles } from "src/components/ListToolbar"
 import { mealLabel } from "src/utils/schoolMeals"
-import {
-  Search,
-  GraduationCap,
-  CalendarDays,
-  Utensils,
-  RotateCcw,
-  X,
-  ChevronDown,
-} from "lucide-react"
-import styles from "./MenuListFilterStrip.module.scss"
 
+/** Bộ lọc chi tiết tuần (tìm kiếm, năm học, tuần, khối, ca ăn) cùng kiểu với các màn của Ban quản lý nguyên liệu. */
 export default function MenuListFilterStrip({
   filters,
   onChangeFilter,
@@ -25,136 +19,106 @@ export default function MenuListFilterStrip({
   onRetryGrades,
   meals = [],
 }) {
-  const {
-    searchKeyword = "",
-    academicYear = "",
-    week = "",
-    mealType = "all",
-    gradeId = "",
-  } = filters
+  const { searchKeyword = "", academicYear = "", week = "", mealType = "all", gradeId = "" } = filters
 
   return (
     <>
-      <div className={styles.filterStrip} role="region" aria-label="Bộ lọc danh sách thực đơn">
-        {/* Search */}
-        <div className={styles.searchWrapper}>
-          <Search size={15} className={styles.searchIcon} />
-          <input
-            type="text"
-            className={styles.searchInput}
+      <ToolbarRow
+        divider
+        left={
+          <TextField
+            size="small"
             placeholder="Tìm tên món ăn, thực đơn hoặc mã TD..."
             value={searchKeyword}
-            onChange={(e) => onChangeFilter("searchKeyword", e.target.value)}
+            onChange={e => onChangeFilter("searchKeyword", e.target.value)}
+            className={listToolbarStyles.search}
+            sx={{ minWidth: { sm: 320 } }}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search size={16} color="#94a3b8" />
+                  </InputAdornment>
+                ),
+                endAdornment: searchKeyword ? (
+                  <InputAdornment position="end">
+                    <IconButton size="small" aria-label="Xóa từ khóa tìm kiếm" onClick={() => onChangeFilter("searchKeyword", "")}>
+                      <X size={14} />
+                    </IconButton>
+                  </InputAdornment>
+                ) : null,
+              },
+            }}
           />
-          {searchKeyword && (
-            <button
-              type="button"
-              className={styles.clearSearchBtn}
-              onClick={() => onChangeFilter("searchKeyword", "")}
-              title="Xóa tìm kiếm"
-              aria-label="Xóa từ khóa tìm kiếm"
-            >
-              <X size={13} />
-            </button>
-          )}
-        </div>
-
-        {/* Divider */}
-        <span className={styles.divider} />
-
-        {/* Năm học */}
-        <div className={styles.selectWrapper} style={{ "--sel-w": "148px" }}>
-          <GraduationCap size={14} className={styles.selIcon} />
-          <select
-            className={styles.sel}
-            value={academicYear}
-            onChange={(e) => onChangeFilter("academicYear", e.target.value)}
-            disabled={academicYearOptions.length === 0}
-            title="Chọn năm học"
-          >
-            {academicYearOptions.length === 0 && <option value="">Chưa có năm học</option>}
-            {academicYearOptions.map((ay) => (
-              <option key={ay.academicYear} value={ay.academicYear}>
-                {ay.label || `Năm học ${ay.academicYear}`}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={13} className={styles.selChevron} />
-        </div>
-
-        {/* Tuần */}
-        <div className={styles.selectWrapper} style={{ "--sel-w": "190px" }}>
-          <CalendarDays size={14} className={styles.selIcon} />
-          <select
-            className={styles.sel}
-            value={String(week)}
-            onChange={(e) => onChangeFilter("week", e.target.value)}
-            disabled={weeks.length === 0}
-            title="Chọn tuần học"
-          >
-            {weeks.length === 0 && <option value="">Chưa có tuần học</option>}
-            {weeks.map((w) => (
-              <option key={w.weekStartDate} value={w.weekStartDate}>{w.label}</option>
-            ))}
-          </select>
-          <ChevronDown size={13} className={styles.selChevron} />
-        </div>
-
-        {/* Khối */}
-        <div className={styles.selectWrapper} style={{ "--sel-w": "140px" }}>
-          <GraduationCap size={14} className={styles.selIcon} />
-          <NativeSelect
-            className={styles.gradeControl}
-            value={gradeId}
-            disabled={gradeLoading}
-            onChange={(e) => onChangeFilter("gradeId", e.target.value)}
-            disableUnderline
-            IconComponent={() => null}
-            inputProps={{ className: styles.sel, "aria-label": "Lọc theo khối" }}
-          >
-            <option value="">{gradeLoading ? "Đang tải…" : "Tất cả khối"}</option>
-            {gradeOptions.map((g) => (
-              <option key={g.id} value={g.id}>{g.name}</option>
-            ))}
-            {!gradeLoading && !gradeError && !gradeOptions.length && (
-              <option disabled>Chưa cấu hình khối</option>
-            )}
-          </NativeSelect>
-          <ChevronDown size={13} className={styles.selChevron} />
-        </div>
-
-        {/* Ca ăn */}
-        <div className={styles.selectWrapper} style={{ "--sel-w": "118px" }}>
-          <Utensils size={14} className={styles.selIcon} />
-          <select
-            className={styles.sel}
-            value={mealType}
-            onChange={(e) => onChangeFilter("mealType", e.target.value)}
-            title="Chọn ca ăn"
-          >
-            <option value="all">Tất cả ca</option>
-            {meals.map((meal) => (
-              <option key={meal.code} value={meal.code}>
-                {mealLabel(meal.code, meals, meal.name)}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={13} className={styles.selChevron} />
-        </div>
-
-        {/* Reset */}
-        <button
-          type="button"
-          className={styles.resetBtn}
-          onClick={onResetFilters}
-          title="Đặt lại bộ lọc"
-          aria-label="Đặt lại bộ lọc"
-        >
-          <RotateCcw size={14} />
-        </button>
-      </div>
+        }
+        right={
+          <>
+            <InlineSelect
+              name="Năm học"
+              value={academicYear}
+              disabled={academicYearOptions.length === 0}
+              options={
+                academicYearOptions.length
+                  ? academicYearOptions.map(ay => ({ value: ay.academicYear, label: ay.label || `Năm học ${ay.academicYear}` }))
+                  : [{ value: "", label: "Chưa có năm học" }]
+              }
+              onChange={value => onChangeFilter("academicYear", value)}
+              minWidth={170}
+            />
+            <InlineSelect
+              name="Tuần"
+              value={String(week)}
+              disabled={weeks.length === 0}
+              options={
+                weeks.length
+                  ? weeks.map(w => ({ value: String(w.weekStartDate), label: w.label }))
+                  : [{ value: "", label: "Chưa có tuần học" }]
+              }
+              onChange={value => onChangeFilter("week", value)}
+              minWidth={200}
+            />
+            <InlineSelect
+              name="Khối"
+              value={gradeId || "all"}
+              disabled={gradeLoading}
+              options={[
+                { value: "all", label: gradeLoading ? "Đang tải…" : "Tất cả" },
+                ...gradeOptions.map(g => ({ value: g.id, label: g.name })),
+              ]}
+              onChange={value => onChangeFilter("gradeId", value === "all" ? "" : value)}
+              minWidth={150}
+            />
+            <InlineSelect
+              name="Ca ăn"
+              value={mealType}
+              options={[
+                { value: "all", label: "Tất cả" },
+                ...meals.map(meal => ({ value: meal.code, label: mealLabel(meal.code, meals, meal.name) })),
+              ]}
+              onChange={value => onChangeFilter("mealType", value)}
+              minWidth={150}
+            />
+            <IconButton aria-label="Đặt lại bộ lọc" title="Đặt lại bộ lọc" onClick={onResetFilters} size="small">
+              <RotateCcw size={16} />
+            </IconButton>
+          </>
+        }
+      />
 
       <InlineError messages={gradeError} onRetry={onRetryGrades} />
     </>
   )
+}
+
+MenuListFilterStrip.propTypes = {
+  filters: PropTypes.object.isRequired,
+  onChangeFilter: PropTypes.func.isRequired,
+  onResetFilters: PropTypes.func,
+  academicYearOptions: PropTypes.array,
+  weeks: PropTypes.array,
+  gradeOptions: PropTypes.array,
+  gradeLoading: PropTypes.bool,
+  gradeError: PropTypes.string,
+  onRetryGrades: PropTypes.func,
+  meals: PropTypes.array,
 }

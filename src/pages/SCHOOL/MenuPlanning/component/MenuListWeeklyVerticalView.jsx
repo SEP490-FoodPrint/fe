@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from "react"
-import { dayTintStyle } from "src/utils/dayTint"
 import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import { applicableMeals } from "src/utils/menuMeals"
 import {
@@ -18,10 +17,13 @@ import {
   AlertCircle,
   CalendarCheck,
   CalendarOff,
+  MessageSquareText,
 } from "lucide-react"
 import styles from "./MenuListWeeklyVerticalView.module.scss"
 import useMenuRevisionReview from "src/services/MenuService/useMenuRevisionReview"
 import MenuRevisionNotice from "./MenuRevisionNotice"
+import MenuReviewLogDialog from "src/components/MenuReviewLog/MenuReviewLogDialog"
+import useMenuReviewLog from "src/components/MenuReviewLog/useMenuReviewLog"
 
 export default function MenuListWeeklyVerticalView({
   schoolDays = [],
@@ -67,6 +69,9 @@ export default function MenuListWeeklyVerticalView({
   }, [propWeekStatus, allMenus])
 
   const weeklyMenuId = allMenus[0]?.weeklyMenuId || allMenus[0]?.id
+  // Nút "Nhận xét của BGH": đếm mọi lần duyệt và yêu cầu chỉnh sửa; tải lại khi trạng thái tuần đổi.
+  const reviewLog = useMenuReviewLog(weeklyMenuId, weekStatus)
+  const [reviewLogOpen, setReviewLogOpen] = useState(false)
   const { review, loading: reviewLoading, error: reviewError, retry: retryReview } =
     useMenuRevisionReview(weeklyMenuId, weekStatus === "REVISION_REQUESTED")
 
@@ -286,6 +291,21 @@ export default function MenuListWeeklyVerticalView({
 
         {/* Cụm nút thao tác bên phải */}
         <div className={styles.topActionsGroup}>
+          {/* Nhận xét của BGH: luôn có, kèm số lần nhận xét (kể cả các lần yêu cầu chỉnh sửa cũ) */}
+          {weeklyMenuId && (
+            <button
+              type="button"
+              className={styles.reviewLogBtn}
+              onClick={() => setReviewLogOpen(true)}
+              title="Xem nhận xét của Ban Giám hiệu cho thực đơn tuần này"
+              aria-label={`Nhận xét của BGH, ${reviewLog.items.length} nhận xét`}
+            >
+              <MessageSquareText size={14} aria-hidden="true" />
+              <span>Nhận xét của BGH</span>
+              {reviewLog.items.length > 0 && <span className={styles.reviewLogCount}>{reviewLog.items.length}</span>}
+            </button>
+          )}
+
           {/* Nút Gửi BGH duyệt khi DRAFT */}
           {weekStatus === "DRAFT" && (
             <button
@@ -327,6 +347,14 @@ export default function MenuListWeeklyVerticalView({
           <p className={styles.feedbackText}>Thực đơn đang được ghi nhận đã duyệt nhưng chưa đủ ngày/bữa ăn. Chỉ {weekProgressStats.completedDays}/{weekProgressStats.totalDays} ngày đủ hai bữa; các ngày trống chưa có thực đơn.</p>
         </div>
       )}
+
+      <MenuReviewLogDialog
+        open={reviewLogOpen}
+        menuId={weeklyMenuId}
+        version={weekStatus}
+        title={[weeklyMenuTitle, targetScope].filter(Boolean).join(" · ")}
+        onClose={() => setReviewLogOpen(false)}
+      />
 
       {/* Banner phản hồi BGH nếu tuần có yêu cầu chỉnh sửa */}
       {weekStatus === "REVISION_REQUESTED" && (
@@ -397,7 +425,6 @@ export default function MenuListWeeklyVerticalView({
                 <div
                   className={`${styles.dayCard} ${sd.isToday ? styles.todayDayCard : ""
                     } ${sd.isHoliday ? styles.holidayDayCard : ""}`}
-                  style={dayTintStyle(sd.dayOfWeek, { holiday: sd.isHoliday })}
                 >
                   {/* HÀNG 1: Header Cột Ngày - CHIỀU CAO CỐ ĐỊNH 64px ĐỒNG BỘ CẢ 5 NGÀY */}
                   <div className={styles.dayHeader}>

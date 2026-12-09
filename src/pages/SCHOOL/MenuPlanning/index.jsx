@@ -1,7 +1,9 @@
 import InlineError from "src/components/InlineError"
 import React, { useState, useMemo, useEffect } from "react"
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
-import { CheckCircle2, AlertTriangle, Info, Plus, Pencil, Clock } from "lucide-react"
+import { Button } from "@mui/material"
+import { CheckCircle2, AlertTriangle, ChevronLeft, Info, Plus, Pencil, Clock, Utensils } from "lucide-react"
+import { PageTitleBar } from "src/components/ListToolbar"
 import { MENU_PENDING_LOCK_MESSAGE } from "./menuEditable"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import styles from "./index.module.scss"
@@ -549,14 +551,9 @@ export default function MenuPlanning() {
             setFilters(previous => ({ ...previous, week: week.weekStartDate }))
           }}
           action={
-            <button
-              type="button"
-              className={styles.createBtn}
-              onClick={handleNavigateCreate}
-            >
-              <Plus size={16} />
-              <span>Tạo thực đơn</span>
-            </button>
+            <Button variant="contained" disableElevation startIcon={<Plus size={16} />} onClick={handleNavigateCreate}>
+              Tạo thực đơn
+            </Button>
           }
           weekMenus={weekMenusMap}
         />
@@ -576,23 +573,27 @@ export default function MenuPlanning() {
         </div>
       )}
 
-      {/* 1. Tiêu đề màn hình chuẩn mực (Clean, tối giản) */}
-      <div className={styles.pageHeader}>
-        <button
-          type="button"
-          className={styles.backToWeeks}
-          onClick={() => {
-            const query = academicWeekSearch(
-              location.search,
-              filters.academicYear,
-            )
-            setSearchParams(query)
-          }}
-        >
-          ‹ Danh sách tuần
-        </button>
-        {/* Nút theo trạng thái thực đơn của tuần đang xem */}
-        {(() => {
+      {/* 1. Tiêu đề màn hình cùng kiểu các màn của Ban quản lý nguyên liệu */}
+      <PageTitleBar
+        icon={<Utensils size={20} />}
+        title="Danh Sách Thực Đơn"
+        before={
+          <Button
+            variant="text"
+            color="inherit"
+            size="small"
+            startIcon={<ChevronLeft size={16} />}
+            sx={{ textTransform: "none", fontWeight: 600, color: "#475569" }}
+            onClick={() => {
+              const query = academicWeekSearch(location.search, filters.academicYear)
+              setSearchParams(query)
+            }}
+          >
+            Danh sách tuần
+          </Button>
+        }
+        actions={(() => {
+          // Nút theo trạng thái thực đơn của tuần đang xem
           const priorityGroup =
             menuGroups.find(group => group.status === "REVISION_REQUESTED") ||
             menuGroups.find(group => group.status === "DRAFT") ||
@@ -622,47 +623,27 @@ export default function MenuPlanning() {
             : { mode: "create" }
           if (priorityGroup?.status === "PENDING_APPROVAL")
             return (
-              <button
-                type="button"
-                className={styles.createBtn}
-                disabled
-                title={MENU_PENDING_LOCK_MESSAGE}
-              >
-                <Clock size={15} />
-                <span>Chờ BGH duyệt</span>
-              </button>
+              <Button variant="contained" disableElevation disabled startIcon={<Clock size={15} />} title={MENU_PENDING_LOCK_MESSAGE}>
+                Chờ BGH duyệt
+              </Button>
             )
-          return editAction ? (
-            <button
-              type="button"
-              className={styles.createBtn}
-              onClick={() =>
-                weekStart
-                  ? handleNavigateCreateWithDate(weekStart, firstActiveMealCode(activeMeals), target)
-                  : handleNavigateCreate()
-              }
-              title={editAction.title}
+          const go = () =>
+            weekStart
+              ? handleNavigateCreateWithDate(weekStart, firstActiveMealCode(activeMeals), target)
+              : handleNavigateCreate()
+          return (
+            <Button
+              variant="contained"
+              disableElevation
+              startIcon={editAction ? <Pencil size={15} /> : <Plus size={16} />}
+              onClick={go}
+              title={editAction ? editAction.title : "Tạo thực đơn mới"}
             >
-              <Pencil size={15} />
-              <span>{editAction.label}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={styles.createBtn}
-              onClick={() =>
-                weekStart
-                  ? handleNavigateCreateWithDate(weekStart, firstActiveMealCode(activeMeals), target)
-                  : handleNavigateCreate()
-              }
-              title="Tạo thực đơn mới"
-            >
-              <Plus size={16} />
-              <span>Tạo thực đơn</span>
-            </button>
+              {editAction ? editAction.label : "Tạo thực đơn"}
+            </Button>
           )
         })()}
-      </div>
+      />
 
       {/* 3. Bộ lọc chi tiết (Năm học, Tuần học theo BGH, Khối, Ca ăn, Tìm kiếm) */}
       <MenuListFilterStrip

@@ -15,10 +15,11 @@
   flex-wrap: wrap;
   gap: 12px;
   background-color: #ffffff;
-  border-radius: 8px;
-  border: 1px solid #e8eeeb;
-  padding: 8px 16px;
-  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  padding: 10px 16px;
+  min-height: 52px;
   width: 100%;
   box-sizing: border-box;
 }
@@ -216,6 +217,42 @@
   &:hover {
     background-color: #b91c1c;
   }
+}
+
+/* Nút Nhận xét của BGH + số lần nhận xét */
+.reviewLogBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: var(--color-primary, #0a8066);
+    color: var(--color-primary, #0a8066);
+    background-color: #f0fdf9;
+  }
+}
+
+.reviewLogCount {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
 }
 
 /* Banner phản hồi BGH */
