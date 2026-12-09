@@ -62,7 +62,7 @@ export function kitchenProgressAlerts(progress, scheduledMeals = [], now = Date.
             .filter((dish) => dish.status === "NOT_STARTED" || dish.status === "IN_PROGRESS")
             .map((dish) => dish.name)
           if (left < 0)
-            alerts.push({ ...base, level: "danger", text: `Đã qua giờ bắt đầu phát ${mealName} (${time}): ${label} ${what}${dishList(pendingNames)}.` })
+            alerts.push({ ...base, level: "danger", text: `${label} ${what}${dishList(pendingNames)}.` })
           else if (left <= WARN_BEFORE_MINUTES)
             alerts.push({
               ...base,

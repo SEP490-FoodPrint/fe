@@ -1025,7 +1025,7 @@ test("kitchen progress warns per grade by meal time: 90 min yellow, 30 min red, 
   assert.deepEqual(levels("10:30"), [["m2", "LUNCH", "danger"], ["m1", "AFTERNOON", "sample"]])
   const overdue = kitchenProgressAlerts(progress, configuredMeals, at("11:05"))
   assert.equal(overdue[0].level, "danger")
-  assert.match(overdue[0].text, /Đã qua giờ bắt đầu phát Bữa trưa \(11:00\): Khối 4–5 chưa bắt đầu nấu \(Cơm\)/)
+  assert.match(overdue[0].text, /^Khối 4–5 chưa bắt đầu nấu \(Cơm\)\.$/)
   assert.match(overdue[1].text, /Khối 1–3 · Bữa xế: 1 món đã nấu xong nhưng chưa lưu đủ mẫu 24h \(Sữa chua\)/)
   // Chưa cấu hình giờ ăn: không cảnh báo theo giờ
   assert.deepEqual(kitchenProgressAlerts(progress, [], at("11:05"), configuredMeals).map((alert) => alert.level), ["sample"])
