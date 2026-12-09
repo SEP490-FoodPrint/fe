@@ -15,7 +15,10 @@ import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import ProofChanges from "src/components/Traceability/ProofChanges";
 import useProofChanges from "src/hooks/useProofChanges";
 import { PROOF_VERDICTS } from "src/services/BlockchainProofService/verification";
-import { LINK_STATUS_LABELS } from "./traceabilityBlockchainAdapter";
+import {
+  LINK_STATUS_LABELS,
+  inspectionRoleLabel,
+} from "./traceabilityBlockchainAdapter";
 import styles from "./DeliveryRoundModal.module.scss";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -37,16 +40,36 @@ const formatDay = (value) => {
   return d ? `${d}/${m}/${y}` : "—";
 };
 
+/**
+ * Kết quả kiểm nhận bằng lời thường: đạt hay không, và bộ phận nào đã đồng ý hay không
+ * đồng ý. "4/4 vai trò đạt" không nói được ai đã kiểm.
+ */
 function inspectionInfo(del) {
   const approvals = Array.isArray(del?.approvals) ? del.approvals : [];
-  const approved = approvals.filter((a) => a.decision === "APPROVE").length;
-  const roles = approvals.length ? ` · ${approved}/${approvals.length} vai trò đạt` : "";
+  const names = (decision) =>
+    approvals
+      .filter((a) => a.decision === decision)
+      .map((a) => inspectionRoleLabel(a))
+      .join(", ");
+  const agreed = names("APPROVE");
+  const refused = names("REJECT");
+  const detail = [
+    agreed && `Đồng ý: ${agreed}`,
+    refused && `Không đồng ý: ${refused}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   if (del?.status === "RECEIVED")
-    return { tone: "ok", label: `Đã kiểm tra${roles}` };
-  if (del?.status === "REJECTED") return { tone: "bad", label: "Không đạt" };
+    return { tone: "ok", label: "Kiểm nhận đạt", detail };
+  if (del?.status === "REJECTED")
+    return { tone: "bad", label: "Không đạt, trả hàng", detail };
   return approvals.length
-    ? { tone: "wait", label: `Đang kiểm tra${roles}` }
-    : { tone: "wait", label: "Chưa kiểm tra" };
+    ? {
+        tone: "wait",
+        label: "Đang kiểm nhận",
+        detail: `${approvals.length} bộ phận đã cho ý kiến${detail ? ` · ${detail}` : ""}`,
+      }
+    : { tone: "wait", label: "Chưa kiểm nhận", detail: "" };
 }
 
 export function FingerprintValue({ dataHash, shortHash, explorerUrl, onNotify }) {
@@ -378,10 +401,13 @@ export default function DeliveryRoundModal({ open, round, onClose, onNotify }) {
                     </div>
 
                     <div className={styles.factCell}>
-                      <span className={styles.factLabel}>Kiểm tra</span>
+                      <span className={styles.factLabel}>Kiểm nhận</span>
                       <span className={`${styles.statusPill} ${styles[`tone_${check.tone}`]}`}>
                         {check.label}
                       </span>
+                      {check.detail && (
+                        <span className={styles.checkDetail}>{check.detail}</span>
+                      )}
                     </div>
                   </div>
 

@@ -588,3 +588,11 @@
 .ptext_neutral {
   color: var(--neutral-700, #52635c);
 }
+
+.checkDetail {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}

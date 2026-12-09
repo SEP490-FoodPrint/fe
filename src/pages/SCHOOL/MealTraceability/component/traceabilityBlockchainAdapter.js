@@ -67,6 +67,8 @@ const INSPECTION_ROLE_LABELS = {
   SCHOOL_KITCHEN_STAFF: "Nhân viên bếp",
   PARENTS_COMMITTEE: "Ban phụ huynh",
   INGREDIENT_MANAGEMENT_DEPARTMENT: "Bộ phận quản lý nguyên liệu",
+  SCHOOL_NUTRITION_OFFICER: "Cán bộ dinh dưỡng",
+  SCHOOL_MANAGEMENT_BOARD: "Ban Giám hiệu",
 };
 
 export function inspectionRoleLabel(approval) {
