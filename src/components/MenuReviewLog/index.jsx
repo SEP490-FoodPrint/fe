@@ -10,7 +10,7 @@ import styles from "./MenuReviewLog.module.scss"
  * Luôn giữ lại sau khi gửi lại, khi đã duyệt, và khi bị yêu cầu chỉnh sửa lại. Chưa có nhận xét nào thì không hiện.
  * `version` (thường là trạng thái thực đơn) đổi thì tải lại.
  */
-function MenuReviewLog({ menuId, version, hint, className = "" }) {
+function MenuReviewLog({ menuId, version, hint, showEmpty = false, className = "" }) {
   const { items, loading, error, retry } = useMenuReviewLog(menuId, version)
   const [expanded, setExpanded] = useState(false)
 
@@ -30,7 +30,17 @@ function MenuReviewLog({ menuId, version, hint, className = "" }) {
         </button>
       </p>
     )
-  if (!items.length) return null
+  if (!items.length)
+    return showEmpty ? (
+      <section className={`${styles.log} ${className}`} aria-label="Nhận xét của Ban Giám hiệu">
+        <header className={styles.head}>
+          <MessageSquareText size={15} aria-hidden="true" className={styles.icon} />
+          <span className={styles.title}>Nhận xét của Ban Giám hiệu</span>
+          <span className={styles.count}>0</span>
+        </header>
+        <p className={styles.empty}>Ban Giám hiệu chưa có nhận xét nào cho thực đơn này.</p>
+      </section>
+    ) : null
 
   const visible = visibleReviewEntries(items, expanded)
   return (
@@ -71,6 +81,7 @@ MenuReviewLog.propTypes = {
   menuId: PropTypes.string,
   version: PropTypes.string,
   hint: PropTypes.string,
+  showEmpty: PropTypes.bool,
   className: PropTypes.string,
 }
 

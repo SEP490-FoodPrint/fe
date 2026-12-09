@@ -697,6 +697,25 @@ export default function CreateMenuDayModal({
     [allergiesByMeal, mealCodes]
   )
 
+  // Xung đột đã có món riêng thay thế: mọi món chứa nguyên liệu dị ứng đều đã được chọn món thay (suất thường
+  // vẫn giữ món gốc nên xung đột vẫn được báo, nhưng không còn cần cảnh báo). Món thay thế vẫn chứa nguyên liệu
+  // dị ứng, hoặc nguyên liệu nằm ngoài món (ví dụ gia vị) thì vẫn là xung đột chưa xử lý.
+  const hasUnresolvedAllergyConflict = useMemo(
+    () =>
+      mealCodes.some((code) =>
+        (allergiesByMeal[code]?.conflicts || []).some((conflict) => {
+          const carriers = (dishesByMeal[code] || []).filter((dish) =>
+            dishIngredientIds(dish).includes(conflict.ingredientId),
+          )
+          if (!carriers.length) return true
+          return carriers.some(
+            (dish) => !substitutesByMeal[code]?.[dish.dishId || dish.id],
+          )
+        }),
+      ),
+    [allergiesByMeal, dishesByMeal, substitutesByMeal, mealCodes],
+  )
+
   const allergyIssues = mealCodes.flatMap((code) =>
     (allergyIssuesByMeal[code] || []).map((message) => `${mealLabel(code, schoolMeals)}: ${message}`),
   )
@@ -1333,7 +1352,7 @@ export default function CreateMenuDayModal({
                 <div className={styles.statusSpinner} />
                 <span>Đang kiểm tra an toàn dinh dưỡng &amp; dị ứng học sinh...</span>
               </div>
-            ) : hasAnyAllergyConflict ? (
+            ) : hasAnyAllergyConflict && hasUnresolvedAllergyConflict ? (
               <div className={styles.footerStatusWarn}>
                 <AlertTriangle size={15} />
                 <span>
