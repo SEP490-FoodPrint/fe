@@ -28,10 +28,70 @@ export function smallQuantity(quantity, unit = "") {
   return { quantity: negative && Number(result) !== 0 ? `-${result}` : result, unit: smallUnit }
 }
 
+const DECIMAL_PATTERN = /^(-?)(\d+)(?:\.(\d+))?$/
+
+// Số JS rất nhỏ/lớn có thể ở dạng mũ (1e-7); đổi về chuỗi thập phân thường trước khi xử lý.
+function plainDecimal(value) {
+  const text = String(value ?? "").trim()
+  if (!/e/i.test(text)) return text
+  const number = Number(text)
+  return Number.isFinite(number)
+    ? number.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 })
+    : text
+}
+
+// Chuỗi thập phân → { digits: BigInt có dấu, scale: số chữ số sau dấu phẩy }; null nếu không phải số.
+function parseDecimal(value) {
+  const match = plainDecimal(value).match(DECIMAL_PATTERN)
+  if (!match) return null
+  const [, sign, whole, fraction = ""] = match
+  const digits = BigInt(whole + fraction)
+  return { digits: sign ? -digits : digits, scale: fraction.length }
+}
+
+function decimalText(digits, scale) {
+  const negative = digits < 0n
+  const absolute = (negative ? -digits : digits).toString().padStart(scale + 1, "0")
+  const whole = scale ? absolute.slice(0, -scale) : absolute
+  const fraction = scale ? absolute.slice(-scale).replace(/0+$/, "") : ""
+  const text = `${whole}${fraction ? `.${fraction}` : ""}`
+  return negative && text !== "0" ? `-${text}` : text
+}
+
+/**
+ * Làm tròn số thập phân tới `places` chữ số, nửa lên theo trị tuyệt đối (như Decimal ROUND_HALF_UP ở BE),
+ * bỏ số 0 thừa. Tính bằng BigInt nên không có đuôi lẻ của số thực. Trả null nếu không phải số.
+ */
+export function roundDecimal(value, places = 3) {
+  const parsed = parseDecimal(value)
+  if (!parsed) return null
+  const { digits, scale } = parsed
+  if (scale <= places) return decimalText(digits, scale)
+  const divisor = 10n ** BigInt(scale - places)
+  const absolute = digits < 0n ? -digits : digits
+  let rounded = absolute / divisor
+  if ((absolute % divisor) * 2n >= divisor) rounded += 1n
+  return decimalText(digits < 0n ? -rounded : rounded, places)
+}
+
+/** Cộng các định lượng thập phân chính xác (không cộng số thực). Trả null nếu có giá trị không phải số. */
+export function sumDecimals(values) {
+  const parsed = values.map(parseDecimal)
+  if (!parsed.length || parsed.some((item) => !item)) return null
+  const scale = Math.max(...parsed.map((item) => item.scale))
+  const total = parsed.reduce(
+    (sum, item) => sum + item.digits * 10n ** BigInt(scale - item.scale),
+    0n,
+  )
+  return decimalText(total, scale)
+}
+
+// Hiển thị định lượng theo g/ml, tối đa 3 chữ số thập phân.
 export function formatSmallQuantity(quantity, unit = "") {
   const result = smallQuantity(quantity, unit)
   if (result.quantity == null || result.quantity === "") return "—"
-  return `${result.quantity}${result.unit ? ` ${result.unit}` : ""}`
+  const value = roundDecimal(result.quantity) ?? result.quantity
+  return `${value}${result.unit ? ` ${result.unit}` : ""}`
 }
 
 // Some older display adapters supply a single quantity/unit string.

@@ -1216,7 +1216,6 @@ export default function CreateMenu() {
       {/* 3. POPUP MODAL TO RỘNG (50/50: NỬA TRÁI PREVIEW, NỬA PHẢI CHỌN MÓN & NHẬP GIA VỊ KHO) */}
       <CreateMenuDayModal
         gradeIds={selectedGrades}
-        gradeOptions={GRADE_OPTIONS}
         isOpen={dayModalState.isOpen}
         onClose={handleCloseDayModal}
         dayData={dayModalState.dayData}

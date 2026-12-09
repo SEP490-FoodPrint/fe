@@ -1,5 +1,5 @@
 import InlineError from "src/components/InlineError"
-import { formatSmallQuantity } from "src/utils/quantity"
+import { formatSmallQuantity, sumDecimals } from "src/utils/quantity"
 import { dishForGrades } from "src/services/DishService"
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react"
 import {
@@ -28,7 +28,6 @@ import {
 } from "src/services/DishService"
 import { inspectMenuMealSelection } from "src/services/MenuService"
 import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
-import MenuGradeRecipePreview from "../component/MenuGradeRecipePreview"
 import MenuRevisionNotice from "../component/MenuRevisionNotice"
 
 export const renderCategoryBadge = (dish) => {
@@ -50,7 +49,6 @@ export const renderCategoryBadge = (dish) => {
 export default function CreateMenuDayModal({
   isOpen,
   gradeIds,
-  gradeOptions = [],
   onClose,
   dayData,
   dayMenu,
@@ -88,7 +86,6 @@ export default function CreateMenuDayModal({
   const [dishesByMeal, setDishesByMeal] = useState({})
   const [seasoningsByMeal, setSeasoningsByMeal] = useState({})
   const [recipeLoading, setRecipeLoading] = useState(false)
-  const [gradePreviewsByMeal, setGradePreviewsByMeal] = useState({})
   const [allergyLoading, setAllergyLoading] = useState(false)
   const [allergyIssuesByMeal, setAllergyIssuesByMeal] = useState({})
   const [edited, setEdited] = useState(false)
@@ -111,18 +108,19 @@ export default function CreateMenuDayModal({
   const [allergiesByMeal, setAllergiesByMeal] = useState({})
 
   // Gia vị theo suất của cả ngày: cộng dồn các bữa theo cùng gia vị và đơn vị.
+  // Cộng thập phân chính xác (không cộng số thực, tránh 0.1 + 0.2 = 0.30000000000000004); chỉ để hiển thị.
   const seasonings = useMemo(() => {
     const merged = new Map()
     for (const code of mealCodes) {
       for (const item of seasoningsByMeal[code] || []) {
         const unit = item.unit || "g"
         const key = `${item.ingredientEntryId || item.id || item.name}:${unit}`
-        const qty = Number(item.portionQty)
         const existing = merged.get(key)
         if (!existing) {
-          merged.set(key, { ...item, unit, portionQty: Number.isFinite(qty) ? qty : item.portionQty })
-        } else if (Number.isFinite(qty) && Number.isFinite(Number(existing.portionQty))) {
-          existing.portionQty = Number(existing.portionQty) + qty
+          merged.set(key, { ...item, unit })
+        } else {
+          const total = sumDecimals([existing.portionQty, item.portionQty])
+          if (total != null) existing.portionQty = total
         }
       }
     }
@@ -178,7 +176,6 @@ export default function CreateMenuDayModal({
   // Đồng bộ dữ liệu khi modal mở ra
   useEffect(() => {
     if (isOpen) {
-      setGradePreviewsByMeal({})
       const targetInitial = mealCodes.includes(initialMealType)
         ? initialMealType
         : (mealCodes[0] || "")
@@ -283,7 +280,6 @@ export default function CreateMenuDayModal({
         if (active) {
           setAllergiesByMeal(Object.fromEntries(entries.map(([code, r]) => [code, r.allergies])))
           setAllergyIssuesByMeal(Object.fromEntries(entries.map(([code, r]) => [code, r.issues])))
-          setGradePreviewsByMeal(Object.fromEntries(entries.map(([code, r]) => [code, r.gradePreviews || []])))
           setSeasoningsByMeal(Object.fromEntries(entries.map(([code, r]) => [code, r.seasonings])))
         }
       })
@@ -763,7 +759,6 @@ export default function CreateMenuDayModal({
           <div className={styles.previewColumn}>
 
             <div className={styles.previewScrollArea}>
-              <MenuGradeRecipePreview previews={gradePreviewsByMeal[selectedMealType]} grades={gradeOptions} dishes={[...mealCodes.flatMap((code) => dishesByMeal[code] || []), ...dishCatalog]} ingredientOptions={recipeOptions} loading={allergyLoading} />
               {mealCodes.map((mealCode, mealIdx) => {
                 const mealDishes = dishesByMeal[mealCode] || []
                 const isCollapsed = !!collapsedMeals[mealCode]

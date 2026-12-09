@@ -4,7 +4,7 @@ import React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { createServer } from "vite"
 import viteConfig from "../vite.config.js"
-import { smallQuantity, formatSmallQuantity, formatSmallQuantityText } from "../src/utils/quantity.js"
+import { smallQuantity, formatSmallQuantity, formatSmallQuantityText, roundDecimal, sumDecimals } from "../src/utils/quantity.js"
 
 test("operational quantities keep g/ml at every size and preserve decimal precision", () => {
   for (const [quantity, unit, expected] of [
@@ -26,6 +26,29 @@ test("unknown and count units, missing values and non-quantity labels remain saf
   assert.equal(formatSmallQuantity("", "ml"), "—")
   assert.equal(formatSmallQuantityText("Theo định mức"), "Theo định mức")
   assert.deepEqual(smallQuantity("", "kg"), { quantity: "", unit: "g" })
+})
+
+test("displayed quantities never show more than three decimals (BUG-5)", () => {
+  for (const [quantity, unit, expected] of [
+    [0.1 + 0.2, "g", "0.3 g"], [1.1 + 2.2, "g", "3.3 g"], [0.7 + 0.1, "g", "0.8 g"],
+    ["1.0005", "g", "1.001 g"], ["1.0004", "g", "1 g"], ["2.000", "g", "2 g"], ["1.500", "ml", "1.5 ml"],
+    ["0.0016", "kg", "1.6 g"], ["0.0000016", "kg", "0.002 g"],
+    ["-1.0005", "g", "-1.001 g"], ["-0.0004", "g", "0 g"],
+    ["2.33333", "quả", "2.333 quả"],
+    ["99999999999.9995", "g", "100000000000 g"],
+  ]) assert.equal(formatSmallQuantity(quantity, unit), expected)
+  assert.equal(formatSmallQuantityText("0.30000000000000004 g"), "0.3 g")
+})
+
+test("roundDecimal and sumDecimals work without floating-point drift", () => {
+  assert.equal(roundDecimal("12.3455"), "12.346")
+  assert.equal(roundDecimal(1e-7), "0")
+  assert.equal(roundDecimal("abc"), null)
+  assert.equal(sumDecimals(["0.1", "0.2"]), "0.3")
+  assert.equal(sumDecimals([1.1, "2.2"]), "3.3")
+  assert.equal(sumDecimals(["0.125", "0.0005"]), "0.1255")
+  assert.equal(sumDecimals(["1", "x"]), null)
+  assert.equal(sumDecimals([]), null)
 })
 
 let server
