@@ -1,5 +1,5 @@
 import InlineError from "src/components/InlineError"
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import {
   Button,
   FormControl,
@@ -18,6 +18,7 @@ import {
   loadGradeMenuDetails,
   gradeComparisonRows,
 } from "src/services/MenuService/gradeDetail"
+import { preferredScope } from "src/services/MenuService/scopePreference"
 import styles from "./MenuGradeDetails.module.scss"
 
 export function MenuGradeComparisonTable({ scopes, allergyResults = {} }) {
@@ -131,6 +132,11 @@ export default function MenuGradeDetails({
     error: "",
   })
   const [retry, setRetry] = useState(0)
+  const selectedScopeRef = useRef(selectedScope)
+  selectedScopeRef.current = selectedScope
+  // onNavigate là hàm tạo mới mỗi lần render ở trang cha: giữ qua ref để không kích hoạt tải lại liên tục.
+  const onNavigateRef = useRef(onNavigate)
+  onNavigateRef.current = onNavigate
   const [compare, setCompare] = useState(false)
   const [allergies, setAllergies] = useState({ key: "", results: {} })
   const current =
@@ -154,14 +160,21 @@ export default function MenuGradeDetails({
       .then((scopes) => {
         if (!active) return
         setData({ key: requestKey, scopes, loading: false, error: "" })
-        onScopeChange(
-          (previous) =>
-            scopes.find(
-              (scope) =>
-                scope.key === previous?.key &&
-                scope.candidate.id === weeklyMenu.id,
-            ) || scopes.find((scope) => scope.candidate.id === weeklyMenu.id),
+        const ofThisMenu = (scope) => scope.candidate.id === weeklyMenu.id
+        // Khối người dùng đã chọn (hoặc đang xem) được giữ nguyên.
+        const kept = scopes.find(
+          (scope) =>
+            scope.key === selectedScopeRef.current?.key && ofThisMenu(scope),
         )
+        if (kept) return onScopeChange(kept)
+        // Chưa chọn khối: ưu tiên khối có dữ liệu; chưa khối nào hoặc nhiều khối có dữ liệu thì toàn trường.
+        const preferred = preferredScope(scopes)
+        if (preferred) {
+          onScopeChange(preferred)
+          if (!ofThisMenu(preferred)) onNavigateRef.current(preferred)
+          return
+        }
+        onScopeChange(scopes.find(ofThisMenu))
       })
       .catch((error) => {
         if (active)

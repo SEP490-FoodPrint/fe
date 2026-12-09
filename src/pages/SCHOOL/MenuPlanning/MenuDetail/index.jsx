@@ -235,6 +235,7 @@ export default function MenuDetail() {
         <MenuReviewLog
           menuId={rawWeeklyMenu?.id}
           version={rawWeeklyMenu?.status}
+          showEmpty
           hint={revisionRequested ? "Chỉnh sửa thực đơn theo nhận xét, sau đó gửi lại Ban Giám hiệu." : undefined}
         />
         <MenuGradeDetails
