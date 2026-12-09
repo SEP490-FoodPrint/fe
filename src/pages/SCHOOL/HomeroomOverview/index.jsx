@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
+import MealPauseBanner from "src/components/MealPause/MealPauseBanner"
 import { Alert, Button, Chip } from "@mui/material"
 import dayjs from "dayjs"
 import {
@@ -116,6 +117,7 @@ function HomeroomOverview() {
 
   return (
     <div className="homeroom-overview">
+      <MealPauseBanner />
       {loading && (
         <div
           className="homeroom-overview__loading"

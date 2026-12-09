@@ -5,6 +5,7 @@ import PropTypes from "prop-types"
 import { Button, Checkbox, FormControlLabel } from "@mui/material"
 import {
   CheckCircleOutlined,
+  InfoOutlined,
   LocalShippingOutlined,
   RefreshOutlined,
 } from "@mui/icons-material"
@@ -18,8 +19,8 @@ import workflow from "./OrderFulfillmentWorkflow.module.scss"
 import styles from "./SampleTopUpStep.module.scss"
 
 /**
- * Bước 3 (Đợt 2, trường nấu riêng — TASK-10 v8, V22/V24/V31):
- * NCC thấy lượng cần lấy thêm cho lưu mẫu theo từng nguyên liệu → nguồn/lô ngay khi món đã lập mẻ;
+ * Bước 3 "Xác nhận bổ sung nguyên liệu" (Đợt 2, trường nấu riêng — TASK-10 v8, V22/V24/V31):
+ * NCC thấy lượng nhà trường yêu cầu thêm để lưu mẫu, theo từng nguyên liệu → nguồn/lô ngay khi món đã lập mẻ;
  * nút "Xác nhận đã chuẩn bị" chỉ bật khi mọi nguyên liệu của đơn đã được kho duyệt.
  */
 export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) {
@@ -63,7 +64,7 @@ export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) 
     <section className={workflow.workflowCard} aria-labelledby="sample-step-heading">
       <div className={workflow.cardHeader}>
         <h2 id="sample-step-heading" className={workflow.sectionTitle}>
-          3. Xác nhận bổ sung lưu mẫu
+          3. Xác nhận bổ sung nguyên liệu
         </h2>
         <Button
           type="button"
@@ -77,6 +78,13 @@ export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) 
         </Button>
       </div>
       <div className={workflow.cardBody}>
+        <div className={styles.schoolNote} role="note">
+          <InfoOutlined fontSize="small" className={styles.schoolNoteIcon} aria-hidden="true" />
+          <p>
+            <strong>Nhà trường yêu cầu thêm nguyên liệu</strong> dưới đây để phục vụ việc lưu mẫu của nhà
+            trường. Vui lòng chuẩn bị đủ lượng, giao kèm chuyến này và đánh dấu <em>Đã chuẩn bị</em> cho từng lô.
+          </p>
+        </div>
         {stage !== "TOP_UP_PENDING" && (
           <div className={styles.noticeBox} role="status">
             Hệ thống lập mẻ khi các nhà cung cấp của món đã khai báo lô. Nguyên liệu nào đã
@@ -86,7 +94,7 @@ export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) 
         )}
         {groups.length > 0 && visibleGroups.length === 0 && (
           <div className={styles.noticeBox} role="status">
-            Không có nguyên liệu nào cần bổ sung cho lưu mẫu.
+            Không có nguyên liệu nào cần bổ sung.
           </div>
         )}
         <ul className={styles.ingredientList}>
@@ -101,13 +109,16 @@ export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) 
                 <div className={styles.ingredientHead}>
                   <span>{group.ingredientName}</span>
                   <span>
-                    {group.approved
-                      ? "Kho đã duyệt"
-                      : group.ready
-                        ? "Đã lập mẻ · chờ kho duyệt"
-                        : "Chờ lập mẻ"}
+                    {group.approved ? "Kho đã duyệt" : group.ready ? "" : "Chờ lập mẻ"}
                   </span>
                 </div>
+                {group.ready && group.lots.length > 0 && (
+                  <div className={styles.lotHead} aria-hidden="true">
+                    <span>Nguồn cung · Lô</span>
+                    <span>Cần bổ sung thêm</span>
+                    <span>Xác nhận</span>
+                  </div>
+                )}
                 {group.ready &&
                   group.lots.map((lot) => (
                     <div key={lot.ingredientLotId} className={styles.lotRow}>
@@ -143,7 +154,7 @@ export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) 
                 )}
                 {group.lots.length > 0 && group.ready && (
                   <div className={styles.totalRow}>
-                    <span>Tổng bổ sung cho lưu mẫu</span>
+                    <span>Tổng cần bổ sung</span>
                     <span>{`${formatQuantityVi(total)} ${unit}`}</span>
                   </div>
                 )}
@@ -226,8 +237,8 @@ export function SampleDispatchStep({ delivery, busy, error, onDispatch }) {
         {delivery?.deliveryNo && (
           <div className={styles.doneBox} role="status">
             {topUpSkipped(delivery)
-              ? `Chuyến ${delivery.deliveryNo} không cần bổ sung lưu mẫu. Nhập thông tin vận chuyển để giao.`
-              : `Chuyến ${delivery.deliveryNo} đã khai báo lô và chuẩn bị đủ phần lưu mẫu.`}
+              ? `Chuyến ${delivery.deliveryNo} không cần bổ sung nguyên liệu. Nhập thông tin vận chuyển để giao.`
+              : `Chuyến ${delivery.deliveryNo} đã khai báo lô và chuẩn bị đủ nguyên liệu bổ sung.`}
           </div>
         )}
         <div className={workflow.logisticsGrid}>

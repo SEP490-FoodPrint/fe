@@ -10,6 +10,7 @@ import AnalyticsGrid from "./component/AnalyticsGrid"
 import OverviewHeader from "./component/OverviewHeader"
 import "./style.scss"
 import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
+import MealPauseBanner from "src/components/MealPause/MealPauseBanner"
 
 const labels = {
   DRAFT: "Bản nháp",
@@ -82,6 +83,7 @@ function SchoolOverview() {
     <div className="schoolOverviewPage">
       <OverviewHeader />
       <TerminationNotices />
+      <MealPauseBanner />
       {loading && <Skeleton variant="rounded" height={300} />}
       {error && (
         <Alert

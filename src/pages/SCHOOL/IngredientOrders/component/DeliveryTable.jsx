@@ -25,10 +25,8 @@ import {
   Eye,
   PlusCircle,
   RotateCcw,
-  ClipboardCheck,
 } from "lucide-react"
 import styles from "./DeliveryTable.module.scss"
-import { hasSampleStep, sampleTopUpKey } from "./sampleTopUp"
 
 // Nhãn tiếng Việt cho mọi trạng thái phiếu/chuyến giao (không hiện mã tiếng Anh)
 const STATUS_VI = {
@@ -68,9 +66,7 @@ export default function DeliveryTable({
   deliveries = [],
   onViewDetail,
   onAddBatch2,
-  onConfirmSample,
   cookingMode = null,
-  sampleTopUpByDate = {},
 }) {
   // Render badge trạng thái 4 bên
   const renderApprovalMatrix = approvals => {
@@ -288,15 +284,6 @@ export default function DeliveryTable({
                 item.status === "REJECTED"
 
               const canAddBatch2 = isBatch1 && !hasBatch2ForDate && !isBatch1Failed
-              // TASK-10 v8 (V10) + TASK-24: trường nấu riêng cần kho xác nhận lượng bổ sung lưu mẫu ở Đợt 2,
-              // và ở Đợt 1 khi đơn có món bữa trước Đợt 2.
-              // UC 23: chỉ hiện khi còn chuyến chờ kho duyệt (đã khai báo lô / chờ kho duyệt).
-              const sampleStep = hasSampleStep(item, cookingMode)
-              // BUG-2 3.Q: món không cần bổ sung lưu mẫu được hệ thống tự duyệt, kho không cần xác nhận.
-              const noSampleTopUp =
-                sampleStep && sampleTopUpByDate[sampleTopUpKey(item)] === "NOT_REQUIRED"
-              const canConfirmSample =
-                sampleStep && !noSampleTopUp && Boolean(item.awaitingWarehouse)
 
               return (
                 <TableRow
@@ -361,30 +348,6 @@ export default function DeliveryTable({
                           Thêm Đợt 2
                         </Button>
                       )}
-
-                      {noSampleTopUp && (
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          disabled
-                          startIcon={<ClipboardCheck size={14} />}
-                          className={styles.addBatch2Btn}
-                        >
-                          Không cần bổ sung lưu mẫu
-                        </Button>
-                      )}
-
-                      {canConfirmSample && (
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          startIcon={<ClipboardCheck size={14} />}
-                          onClick={() => onConfirmSample && onConfirmSample(item)}
-                          className={styles.addBatch2Btn}
-                        >
-                          Xác nhận lưu mẫu
-                        </Button>
-                      )}
                     </Box>
                   </TableCell>
                 </TableRow>
@@ -401,7 +364,5 @@ DeliveryTable.propTypes = {
   deliveries: PropTypes.arrayOf(PropTypes.object).isRequired,
   onViewDetail: PropTypes.func,
   onAddBatch2: PropTypes.func,
-  onConfirmSample: PropTypes.func,
   cookingMode: PropTypes.string,
-  sampleTopUpByDate: PropTypes.objectOf(PropTypes.string),
 }

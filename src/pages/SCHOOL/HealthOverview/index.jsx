@@ -6,6 +6,7 @@ import HealthPendingTasksTable from "./component/HealthPendingTasksTable"
 import HealthAllergyByClass from "./component/HealthAllergyByClass"
 import styles from "./index.module.scss"
 import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
+import MealPauseBanner from "src/components/MealPause/MealPauseBanner"
 
 /**
  * HealthOverview - Màn hình Tổng quan dành cho Chuyên viên Y tế / Dinh dưỡng học đường
@@ -79,6 +80,7 @@ export default function HealthOverview() {
     <div className={styles.healthOverviewContainer}>
       <div className={styles.contentWrap}>
         <TerminationNotices />
+        <MealPauseBanner />
         {/* Header trang */}
         <HealthHeader />
 

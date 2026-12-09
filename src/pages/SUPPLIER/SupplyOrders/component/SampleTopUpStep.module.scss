@@ -84,3 +84,60 @@
   font-size: 14px;
   line-height: 20px;
 }
+
+
+/* Chú thích của nhà trường ở đầu bước 3 */
+.schoolNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #eff8ff;
+  border: 1px solid #bfdcf5;
+  color: #1e4f7a;
+  font-size: 14px;
+  line-height: 21px;
+
+  p {
+    margin: 0;
+  }
+
+  strong {
+    color: #12426b;
+  }
+}
+
+.schoolNoteIcon {
+  flex: none;
+  margin-top: 2px;
+  color: #2b78b8;
+}
+
+/* Hàng tiêu đề cột của danh sách lô */
+.lotHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  padding: 8px 14px;
+  border-top: 1px solid #eef1ef;
+  background: #fbfcfb;
+  color: #6b7a74;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  span:nth-child(2) {
+    text-align: right;
+  }
+}
+
+.lotRow:hover {
+  background: #fafcfb;
+}
+
+.lotQty {
+  min-width: 96px;
+  text-align: right;
+}
