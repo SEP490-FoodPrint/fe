@@ -33,6 +33,7 @@ import DeliveryQrLabelsModal from "./DeliveryQrLabelsModal"
 import DeliveryStatusBadge from "./DeliveryStatusBadge"
 import DeliveryStageStepper from "./DeliveryStageStepper"
 import styles from "./DeliveryDetailView.module.scss"
+import { quantityWithSample, sampleLine, sampleShare } from "src/utils/sampleQuantity"
 
 const DELIVERY_PROGRESS_STEPS = [
   { key: "PREPARE", title: "1. Chuẩn bị hàng", statusText: "Đang chuẩn bị hàng" },
@@ -717,7 +718,6 @@ function DeliveryDetailView({
                     <th scope="col" className={styles.colQuantity}>
                       Số lượng giao
                     </th>
-                    <th scope="col">Lưu mẫu</th>
                     <th scope="col" className={styles.colUnit}>
                       Đơn vị
                     </th>
@@ -750,9 +750,13 @@ function DeliveryDetailView({
                         )}
                       </td>
                       <td className={styles.colQuantity}>
-                        {formatQuantityVi(item.actualQuantity)}
+                        {formatQuantityVi(quantityWithSample(item.actualQuantity, item.sampleTopUpQuantity))}
+                        {sampleShare(item.sampleTopUpQuantity) > 0 && (
+                          <small style={{ display: "block", color: "#64748b", fontWeight: 400 }}>
+                            {sampleLine(sampleShare(item.sampleTopUpQuantity), item.unit, formatQuantityVi)}
+                          </small>
+                        )}
                       </td>
-                      <td>{item.sampleTopUpQuantity ? formatQuantityVi(item.sampleTopUpQuantity) : "—"}</td>
                       <td className={styles.colUnit}>{item.unit || "—"}</td>
                       <td className={styles.colNote}>{item.note || "—"}</td>
                       <td className={styles.colQr}>
@@ -783,7 +787,7 @@ function DeliveryDetailView({
                       {`${idx + 1}. ${item.ingredientName}`}
                     </span>
                     <span className={styles.mobileItemQty}>
-                      {`${formatQuantityVi(item.actualQuantity)} ${item.unit || ""}`.trim()}
+                      {`${formatQuantityVi(quantityWithSample(item.actualQuantity, item.sampleTopUpQuantity))} ${item.unit || ""}`.trim()}
                     </span>
                   </div>
                   <p className={styles.mobileFacilityLine}>
@@ -793,8 +797,8 @@ function DeliveryDetailView({
                         : "Chưa gắn cơ sở"
                     }`}
                   </p>
-                  {item.sampleTopUpQuantity && (
-                    <p className={styles.mobileItemNote}>Lưu mẫu {formatQuantityVi(item.sampleTopUpQuantity)} {item.unit}</p>
+                  {sampleShare(item.sampleTopUpQuantity) > 0 && (
+                    <p className={styles.mobileItemNote}>{sampleLine(sampleShare(item.sampleTopUpQuantity), item.unit, formatQuantityVi)}</p>
                   )}
                   {item.note && (
                     <p className={styles.mobileItemNote}>{`Ghi chú: ${item.note}`}</p>

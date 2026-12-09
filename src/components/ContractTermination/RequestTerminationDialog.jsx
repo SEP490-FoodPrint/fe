@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react"
+import dayjs from "dayjs"
 import PropTypes from "prop-types"
 import {
   Alert,
@@ -13,6 +14,7 @@ import {
   TextField,
 } from "@mui/material"
 import ContractTerminationService from "src/services/ContractTerminationService"
+import { resetMealPauses } from "src/components/MealPause/useMealPauses"
 import styles from "./RequestTerminationDialog.module.scss"
 
 /**
@@ -32,17 +34,33 @@ function RequestTerminationDialog({
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const tomorrow = dayjs().add(1, "day").format("YYYY-MM-DD")
+  const [fromDate, setFromDate] = useState(tomorrow)
 
   useEffect(() => {
     if (!open) return
     setUrgent(false)
     setReason("")
     setError("")
+    setFromDate(dayjs().add(1, "day").format("YYYY-MM-DD"))
   }, [open])
+
+  const pauseError =
+    urgent && canUrgent
+      ? !fromDate
+        ? "Vui lòng chọn ngày bắt đầu tạm dừng bán trú."
+        : fromDate < tomorrow
+          ? "Tạm dừng bán trú bắt đầu từ ngày mai trở đi."
+          : ""
+      : ""
 
   const submit = async () => {
     if (!reason.trim()) {
       setError("Vui lòng nhập lý do.")
+      return
+    }
+    if (pauseError) {
+      setError(pauseError)
       return
     }
     setBusy(true)
@@ -52,7 +70,9 @@ function RequestTerminationDialog({
         contractId: contract.id,
         reason: reason.trim(),
         ...(canUrgent ? { urgent } : {}),
+        ...(canUrgent && urgent ? { pause: { fromDate } } : {}),
       })
+      resetMealPauses()
       onDone(response.data)
     } catch (failure) {
       setError(failure?.message || "Chưa gửi được yêu cầu. Vui lòng thử lại.")
@@ -135,6 +155,32 @@ function RequestTerminationDialog({
           </p>
         )}
 
+        {urgent && canUrgent && (
+          <div className={styles.pause}>
+            <strong>Tạm dừng bán trú</strong>
+            <small>
+              Trường nghỉ bán trú từ ngày này cho đến khi bạn gửi thông báo ăn
+              bán trú trở lại (nhập ngày trở lại lúc đó). Trong thời gian nghỉ,
+              thực đơn hiện &quot;Nghỉ bán trú&quot; và đơn hàng, mẻ nấu, phân
+              bổ suất ăn đều bị hủy. Sau khi gửi, bạn bấm &quot;Gửi thông
+              báo&quot; ở chi tiết yêu cầu để báo nhà cung cấp khác và phụ
+              huynh.
+            </small>
+            <TextField
+              type="date"
+              label="Tạm dừng từ ngày"
+              value={fromDate}
+              onChange={event => setFromDate(event.target.value)}
+              disabled={busy}
+              required
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { min: tomorrow },
+              }}
+            />
+          </div>
+        )}
+
         <TextField
           autoFocus
           fullWidth
@@ -155,7 +201,7 @@ function RequestTerminationDialog({
         <Button
           variant="contained"
           color="error"
-          disabled={busy || !reason.trim()}
+          disabled={busy || !reason.trim() || Boolean(pauseError)}
           onClick={submit}
         >
           {busy

@@ -64,13 +64,16 @@ function TerminationNotices() {
             }
             className={styles.notice}
             action={
-              <IconButton
-                aria-label="Tắt cảnh báo"
-                size="small"
-                onClick={() => dismiss(item.id)}
-              >
-                <X size={16} />
-              </IconButton>
+              // Cảnh báo sắp bán trú trở lại tự hết khi đủ việc, không tắt tay.
+              item.stage === "RESUME" ? null : (
+                <IconButton
+                  aria-label="Tắt cảnh báo"
+                  size="small"
+                  onClick={() => dismiss(item.id)}
+                >
+                  <X size={16} />
+                </IconButton>
+              )
             }
           >
             <AlertTitle>{item.title}</AlertTitle>

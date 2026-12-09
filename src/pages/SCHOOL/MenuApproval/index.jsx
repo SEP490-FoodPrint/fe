@@ -20,6 +20,7 @@ import { StoreContext } from "src/contexts"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
 import "./style.scss"
 import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
+import MealPauseBanner from "src/components/MealPause/MealPauseBanner"
 
 const EMPTY_WEEK = {
   weekStartDate: null,
@@ -263,6 +264,7 @@ function MenuApproval() {
   return (
     <div className="menu-approval-page">
       <TerminationNotices />
+      <MealPauseBanner />
       <MenuApprovalHeader
         week={week}
         pendingCount={pendingCount}

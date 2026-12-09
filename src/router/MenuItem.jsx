@@ -484,12 +484,6 @@ export const MenuItemSchool = () => [
     roles: [ROLES.INGREDIENT_MANAGEMENT],
   },
   {
-    key: ROUTER.SCHOOL_SUPPLY_ROUND_PLAN,
-    label: "Bổ sung nguyên liệu lưu mẫu",
-    icon: <FactCheckOutlinedIcon />,
-    roles: [ROLES.INGREDIENT_MANAGEMENT],
-  },
-  {
     // Ban quản lý nguyên liệu (chỉ xem): sau các mục nhập hàng, trước Thống kê
     key: ROUTER.SCHOOL_CONTRACT_TERMINATIONS,
     label: "Chấm dứt hợp đồng",

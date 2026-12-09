@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import PropTypes from "prop-types";
 import IngredientOrderService from "src/services/IngredientOrderService";
-import SupplyRoundService from "src/services/SupplyRoundService";
 import notice from "src/components/Notice";
 import {
   Box,
@@ -47,16 +46,14 @@ import {
   Copy,
   X,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import ROUTER from "src/router/ROUTER";
 import {
   PageTitleBar,
   Section,
   listToolbarStyles,
 } from "src/components/ListToolbar";
 import styles from "./DeliveryDetailView.module.scss";
-import { batchNoOf, hasSampleStep } from "./sampleTopUp";
 import { driverText } from "src/utils/driverText"
+import { quantityWithSample, sampleLine, sampleShare } from "src/utils/sampleQuantity"
 
 // Helper format ngày theo chuẩn Việt Nam DD/MM/YYYY
 const formatDateVN = (dateInput) => {
@@ -143,30 +140,6 @@ export default function DeliveryDetailView({
   }, [internalDelivery?.id, internalDelivery?.items?.length]);
 
   const delivery = internalDelivery || propDelivery;
-  const navigate = useNavigate();
-
-  // BUG-2 3.Q: đợt nấu riêng không có món cần bổ sung lưu mẫu thì kho không cần xác nhận.
-  // TASK-24: Đợt 1 có bước này khi đơn có món bữa trước Đợt 2 (chuyến đang chờ kho duyệt).
-  const roundDate = delivery?.deliveryDate
-    ? String(delivery.deliveryDate).slice(0, 10)
-    : "";
-  const roundBatchNo = batchNoOf(delivery);
-  const sampleStep = hasSampleStep(delivery, cookingMode);
-  const [sampleTopUp, setSampleTopUp] = useState(null);
-  useEffect(() => {
-    if (!sampleStep || !roundDate) return undefined;
-    let active = true;
-    SupplyRoundService.get({ date: roundDate, batchNo: String(roundBatchNo) })
-      .then((result) => {
-        if (active) setSampleTopUp(result?.data?.sampleTopUp ?? null);
-      })
-      .catch(() => {
-        if (active) setSampleTopUp(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [sampleStep, roundDate, roundBatchNo]);
 
   const [attendanceInput, setAttendanceInput] = useState(
     delivery?.actualAttendance || 820,
@@ -717,10 +690,6 @@ export default function DeliveryDetailView({
 
   const isBatch1 = delivery.batchType === "BATCH_1";
   const isBatch2 = delivery.batchType === "BATCH_2";
-  const noSampleTopUp = sampleStep && sampleTopUp === "NOT_REQUIRED";
-  // UC 23: chỉ mời "Xác nhận lưu mẫu" khi trường nấu riêng và còn chuyến chờ kho duyệt.
-  const canConfirmSample =
-    sampleStep && !noSampleTopUp && Boolean(delivery.awaitingWarehouse);
   const isWaitingAttendance = delivery.status === "WAITING_ATTENDANCE";
   const approvals = delivery.approvals || {};
   const isCancelled =
@@ -764,27 +733,6 @@ export default function DeliveryDetailView({
           title={`Phiếu ${delivery.deliveryNo}`}
           actions={
             <>
-              {noSampleTopUp && (
-                <Button variant="outlined" startIcon={<Layers size={16} />} disabled>
-                  Không cần bổ sung lưu mẫu
-                </Button>
-              )}
-              {(isBatch1 || isBatch2) && delivery.deliveryDate && (
-                <Button
-                  variant={canConfirmSample ? "contained" : "outlined"}
-                  disableElevation
-                  startIcon={<Layers size={16} />}
-                  onClick={() =>
-                    navigate(
-                      `${ROUTER.SCHOOL_SUPPLY_ROUND_PLAN}?date=${String(delivery.deliveryDate).slice(0, 10)}&batchNo=${roundBatchNo}`,
-                    )
-                  }
-                >
-                  {canConfirmSample
-                    ? `Xác nhận lưu mẫu Đợt ${roundBatchNo}`
-                    : `Kế hoạch mẻ Đợt ${roundBatchNo}`}
-                </Button>
-              )}
             </>
           }
         />
@@ -1001,11 +949,10 @@ export default function DeliveryDetailView({
         <Box className={listToolbarStyles.tableWrap}>
           <Table size="small" className={`${styles.cleanTable} ${styles.itemsGrid}`}>
             <colgroup>
+              <col style={{ width: "26%" }} />
               <col style={{ width: "24%" }} />
-              <col style={{ width: "22%" }} />
-              <col style={{ width: "16%" }} />
-              <col style={{ width: "10%" }} />
-              <col style={{ width: "16%" }} />
+              <col style={{ width: "20%" }} />
+              <col style={{ width: "18%" }} />
               <col style={{ width: "12%" }} />
             </colgroup>
             <TableHead>
@@ -1013,7 +960,6 @@ export default function DeliveryDetailView({
                 <TableCell>Nguyên liệu</TableCell>
                 <TableCell>Nhà cung cấp</TableCell>
                 <TableCell align="right">Số lượng đặt</TableCell>
-                <TableCell align="right">Lưu mẫu</TableCell>
                 <TableCell>Cảm quan &amp; ATTP</TableCell>
                 <TableCell align="right">QR bao bì</TableCell>
               </TableRow>
@@ -1113,12 +1059,13 @@ export default function DeliveryDetailView({
                         {getItemSupplierName(item)}
                       </TableCell>
                       <TableCell align="right">
+                        {/* Số lượng đặt đã gồm phần lưu mẫu; dòng nhỏ bên dưới cho biết bao nhiêu dành cho lưu mẫu */}
                         <span className={styles.qtyCell}>
-                          {displayedOrderedQty}{" "}
+                          {quantityWithSample(displayedOrderedQty, item.sampleTopUpQuantity)}{" "}
                           <span className={styles.mutedCell}>{item.unit}</span>
                         </span>
                         {(item.carryOverQuantity > 0 ||
-                          item.sampleCompensationQuantity > 0) && (
+                          sampleShare(item.sampleTopUpQuantity, item.sampleCompensationQuantity) > 0) && (
                           <Typography
                             variant="caption"
                             sx={{ display: "block", color: "#64748b" }}
@@ -1127,9 +1074,10 @@ export default function DeliveryDetailView({
                               item.carryOverQuantity > 0
                                 ? `gồm bù làm tròn Đợt 1 ${item.carryOverQuantity} ${item.unit}`
                                 : null,
-                              item.sampleCompensationQuantity > 0
-                                ? `bù lưu mẫu Đợt 1 ${item.sampleCompensationQuantity} ${item.unit}`
-                                : null,
+                              sampleLine(
+                                sampleShare(item.sampleTopUpQuantity, item.sampleCompensationQuantity),
+                                item.unit,
+                              ) || null,
                             ]
                               .filter(Boolean)
                               .join(" · ")}
@@ -1153,9 +1101,6 @@ export default function DeliveryDetailView({
                             {isExpanded ? "Thu gọn ▲" : "Xem thêm ▼"}
                           </Button>
                         )}
-                      </TableCell>
-                      <TableCell align="right" className={item.sampleTopUpQuantity ? "" : styles.mutedCell}>
-                        {item.sampleTopUpQuantity ?? "—"}
                       </TableCell>
                       <TableCell>
                         <span className={styles.statusLine}>
@@ -1198,7 +1143,7 @@ export default function DeliveryDetailView({
                     {isExpanded && isMulti && (
                       <TableRow sx={{ bgcolor: "#f8fafc" }}>
                         <TableCell
-                          colSpan={6}
+                          colSpan={5}
                           sx={{
                             py: 1.25,
                             px: 3,

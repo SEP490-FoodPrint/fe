@@ -8,6 +8,7 @@ import {
   Search,
 } from "@mui/icons-material";
 import notice from "src/components/Notice";
+import MealPauseBanner from "src/components/MealPause/MealPauseBanner";
 import ROUTER from "src/router/ROUTER";
 import SupplierIngredientService, {
   INGREDIENT_STATUS,
@@ -326,6 +327,7 @@ const IngredientCatalog = () => {
 
   return (
     <>
+      <MealPauseBanner />
       {detailId ? (
         <IngredientDetailView
           ingredient={detailItem}

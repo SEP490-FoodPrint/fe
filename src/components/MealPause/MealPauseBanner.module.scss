@@ -1,0 +1,11 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.notice {
+  border-radius: var(--radius-lg);
+  line-height: var(--leading-normal);
+}

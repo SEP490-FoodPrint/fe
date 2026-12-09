@@ -6,11 +6,13 @@ import {
   Chip,
   CircularProgress,
   Dialog,
+  TextField,
   DialogActions,
   DialogContent,
   DialogTitle,
   Skeleton,
 } from "@mui/material"
+import dayjs from "dayjs"
 import { ArrowLeft } from "lucide-react"
 import { Link } from "react-router-dom"
 import notice from "src/components/Notice"
@@ -24,6 +26,8 @@ import {
 } from "src/lib/contractTermination"
 import ROUTER from "src/router/ROUTER"
 import ContractTerminationService from "src/services/ContractTerminationService"
+import MealPauseService from "src/services/MealPauseService"
+import { resetMealPauses } from "src/components/MealPause/useMealPauses"
 import ReplacementTable from "./ReplacementTable"
 import TerminationOutcome from "./TerminationOutcome"
 import styles from "./TerminationDetail.module.scss"
@@ -41,6 +45,9 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [confirmWithdraw, setConfirmWithdraw] = useState(false)
+  const [confirmNotice, setConfirmNotice] = useState(false)
+  const [resumeOpen, setResumeOpen] = useState(false)
+  const [resumeDate, setResumeDate] = useState("")
 
   const load = useCallback(
     async signal => {
@@ -105,10 +112,21 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
     side === "SCHOOL" ? data.contract.supplier.name : data.contract.school.name
   const meta = statusMeta(data)
   const pending = data.status === "PENDING"
-  const canWithdraw = canWrite && data.canWithdraw
+  const canWithdraw =
+    canWrite && data.canWithdraw && !data.pause?.noticeSent
   const canAcknowledge = canWrite && data.canAcknowledge
   const later = data.openOrders.filter(order => order.afterEffective)
   const kept = data.openOrders.filter(order => !order.afterEffective)
+  const pause = data.pause && data.pause.status === "ACTIVE" ? data.pause : null
+  const canSendNotice =
+    Boolean(pause) &&
+    role === ROLES.SCHOOL_MANAGEMENT_BOARD &&
+    !pause.noticeSent
+  const canSendResume =
+    Boolean(pause) &&
+    role === ROLES.SCHOOL_MANAGEMENT_BOARD &&
+    pause.noticeSent &&
+    !pause.resumeNoticeSent
 
   return (
     <div className={styles.page}>
@@ -205,6 +223,73 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
         )}
       </section>
 
+      {pause && (
+        <section className={styles.card}>
+          <h2 className={styles.sectionTitle}>Tạm dừng bán trú</h2>
+          <dl className={styles.facts}>
+            <div>
+              <dt>Tạm dừng từ ngày</dt>
+              <dd>{dayText(pause.fromDate)}</dd>
+            </div>
+            <div>
+              <dt>Ăn bán trú trở lại từ</dt>
+              <dd>
+                {pause.resumeOn
+                  ? dayText(pause.resumeOn)
+                  : "Chưa có (nghỉ cho đến khi gửi thông báo ăn bán trú trở lại)"}
+              </dd>
+            </div>
+            <div>
+              <dt>Thông báo tạm dừng</dt>
+              <dd>
+                {pause.noticeSent
+                  ? `Đã gửi lúc ${dateTimeText(pause.noticeSentAt)}`
+                  : "Chưa gửi cho nhà cung cấp khác và phụ huynh"}
+              </dd>
+            </div>
+            <div>
+              <dt>Thông báo ăn bán trú trở lại</dt>
+              <dd>
+                {pause.resumeNoticeSent
+                  ? `Đã gửi lúc ${dateTimeText(pause.resumeNoticeSentAt)}`
+                  : "Chưa gửi"}
+              </dd>
+            </div>
+          </dl>
+          <p className={styles.hint}>
+            Mọi ngày nghỉ bị khóa: thực đơn hiện &quot;Nghỉ bán trú&quot;, đơn
+            hàng, mẻ nấu và phân bổ suất ăn bị hủy cho đến khi có ngày ăn bán
+            trú trở lại.
+          </p>
+          {(canSendNotice || canSendResume) && (
+            <div className={styles.actions}>
+              {canSendNotice && (
+                <Button
+                  variant="contained"
+                  disabled={busy}
+                  onClick={() => setConfirmNotice(true)}
+                >
+                  Gửi thông báo tạm dừng
+                </Button>
+              )}
+              {canSendResume && (
+                <Button
+                  variant="contained"
+                  color="success"
+                  disabled={busy}
+                  onClick={() => {
+                    setResumeDate("")
+                    setResumeOpen(true)
+                  }}
+                >
+                  Gửi thông báo ăn bán trú trở lại
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {pending && data.openOrders.length > 0 && (
         <section className={styles.card}>
           <h2 className={styles.sectionTitle}>Đơn hàng còn mở</h2>
@@ -277,6 +362,120 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
 
       {data.outcome && (
         <TerminationOutcome outcome={data.outcome} supplierName={partner} />
+      )}
+
+      {pause && (
+        <Dialog
+          open={resumeOpen}
+          onClose={() => !busy && setResumeOpen(false)}
+          maxWidth="xs"
+          fullWidth
+        >
+          <DialogTitle>Gửi thông báo ăn bán trú trở lại</DialogTitle>
+          <DialogContent>
+            <p>
+              Chọn ngày học sinh ăn bán trú trở lại bình thường. Thông báo gửi
+              một lần cho nhà cung cấp khác và phụ huynh, không sửa lại được.
+            </p>
+            <TextField
+              type="date"
+              fullWidth
+              required
+              label="Ngày ăn bán trú trở lại"
+              value={resumeDate}
+              onChange={event => setResumeDate(event.target.value)}
+              disabled={busy}
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: {
+                  min: dayjs().add(1, "day").format("YYYY-MM-DD"),
+                },
+              }}
+              helperText="Phải là ngày học, từ ngày mai trở đi. Từ ngày này thực đơn và đơn hàng dùng lại bình thường."
+            />
+          </DialogContent>
+          <DialogActions>
+            <Button disabled={busy} onClick={() => setResumeOpen(false)}>
+              Quay lại
+            </Button>
+            <Button
+              variant="contained"
+              disabled={busy || !resumeDate}
+              onClick={async () => {
+                setBusy(true)
+                try {
+                  await MealPauseService.sendResume(pause.id, resumeDate)
+                  resetMealPauses()
+                  notice({
+                    msg: "Đã gửi thông báo ăn bán trú trở lại",
+                    isSuccess: true,
+                  })
+                  setResumeOpen(false)
+                  await load()
+                } catch {
+                  // Lỗi đã được thông báo chung.
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            >
+              Gửi thông báo
+            </Button>
+          </DialogActions>
+        </Dialog>
+      )}
+
+      {pause && (
+        <Dialog
+          open={confirmNotice}
+          onClose={() => !busy && setConfirmNotice(false)}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle>Gửi thông báo tạm dừng bán trú?</DialogTitle>
+          <DialogContent>
+            <p>
+              Thông báo gửi một lần, theo mẫu cố định, qua email và cảnh báo ở
+              trang đầu.
+            </p>
+            <strong>Nhà cung cấp khác đang hợp tác với trường</strong>
+            {(pause.preview?.supplier || []).map(line => (
+              <p key={line}>{line}</p>
+            ))}
+            <strong>Phụ huynh (Ban đại diện phụ huynh)</strong>
+            {(pause.preview?.parent || []).map(line => (
+              <p key={line}>{line}</p>
+            ))}
+          </DialogContent>
+          <DialogActions>
+            <Button disabled={busy} onClick={() => setConfirmNotice(false)}>
+              Quay lại
+            </Button>
+            <Button
+              variant="contained"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true)
+                try {
+                  await MealPauseService.sendNotice(pause.id)
+                  resetMealPauses()
+                  notice({
+                    msg: "Đã gửi thông báo tạm dừng bán trú",
+                    isSuccess: true,
+                  })
+                  setConfirmNotice(false)
+                  await load()
+                } catch {
+                  // Lỗi đã được thông báo chung.
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            >
+              Gửi thông báo
+            </Button>
+          </DialogActions>
+        </Dialog>
       )}
 
       <Dialog

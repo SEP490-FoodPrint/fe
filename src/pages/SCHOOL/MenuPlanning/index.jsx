@@ -29,11 +29,15 @@ import {
 } from "src/services/MenuService/academicWeekView"
 import { buildMenuAuthoringUrl } from "src/services/MenuService/authoringTarget"
 import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
+import MealPauseBanner from "src/components/MealPause/MealPauseBanner"
+import { useMealPauses } from "src/components/MealPause/useMealPauses"
+import { pauseOn } from "src/lib/mealPause"
 
 export default function MenuPlanning() {
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
+  const mealPauses = useMealPauses()
 
   // Master data: Ban đầu rỗng, tải 100% từ API thật
   const [allMenus, setMenus] = useState([])
@@ -332,7 +336,10 @@ export default function MenuPlanning() {
         d.getUTCMonth() + 1,
       )}-${pad(d.getUTCDate())}`
 
-      const holidayMatch = holidays.find(h => h.date === dateISO)
+      const pause = pauseOn(mealPauses, dateISO)
+      const holidayMatch =
+        holidays.find(h => h.date === dateISO) ||
+        (pause ? { reason: pause.reason } : null)
 
       days.push({
         dayOfWeek: i + 1,
@@ -345,7 +352,7 @@ export default function MenuPlanning() {
       })
     }
     return days
-  }, [selectedWeekObj, currentAcademicYearConfig])
+  }, [selectedWeekObj, currentAcademicYearConfig, mealPauses])
 
   // Nhãn tuần được chọn
   const selectedWeekLabel = useMemo(() => {
@@ -563,6 +570,7 @@ export default function MenuPlanning() {
   return (
     <div className={styles.menuListPage}>
       <TerminationNotices />
+      <MealPauseBanner />
       {/* Toast Notification */}
       {toast && (
         <div className={`${styles.toastNotice} ${styles[toast.type]}`}>
