@@ -56,6 +56,7 @@ import {
 } from "src/components/ListToolbar";
 import styles from "./DeliveryDetailView.module.scss";
 import { batchNoOf, hasSampleStep } from "./sampleTopUp";
+import { driverText } from "src/utils/driverText"
 
 // Helper format ngày theo chuẩn Việt Nam DD/MM/YYYY
 const formatDateVN = (dateInput) => {
@@ -349,6 +350,7 @@ export default function DeliveryDetailView({
         qrCode:
           supInfo.qrCode ||
           `QR-PENDING-${delivery.deliveryNo || "DEL"}-0${idx + 1}`,
+        driver: driverText(supInfo.driverName, supInfo.driverPhone),
         note: supInfo.note || "",
         status: supInfo.status || delivery.status || "CREATED",
       };
@@ -381,6 +383,7 @@ export default function DeliveryDetailView({
 
     return {
       vehicle: delivery.vehiclePlate || "Chưa phân công (Chờ NCC điều xe)",
+      driver: driverText(delivery.driverName, delivery.driverPhone),
       expectedTime: delivery.expectedArrivalAt
         ? `${formatTimeStr(delivery.expectedArrivalAt)} — Ngày ${formatDateVN(delivery.expectedArrivalAt)}`
         : delivery.deliveryTime
@@ -959,7 +962,7 @@ export default function DeliveryDetailView({
               <TableRow>
                 <TableCell>Nhà cung cấp</TableCell>
                 <TableCell>Trạng thái</TableCell>
-                <TableCell>Phương tiện</TableCell>
+                <TableCell>Phương tiện · Tài xế</TableCell>
                 <TableCell>Dự kiến đến</TableCell>
                 <TableCell>Ghi chú</TableCell>
                 <TableCell align="right">Mặt hàng</TableCell>
@@ -976,6 +979,9 @@ export default function DeliveryDetailView({
                     <TableCell>{renderSupplierStatusBadge(transport.status)}</TableCell>
                     <TableCell className={unassigned ? styles.mutedCell : ""}>
                       {unassigned ? "Chờ NCC điều xe" : vehicle}
+                      {!unassigned && transport.driver && (
+                        <div className={styles.mutedCell}>Tài xế: {transport.driver}</div>
+                      )}
                     </TableCell>
                     <TableCell>{transport.expectedTime}</TableCell>
                     <TableCell className={styles.mutedCell}>

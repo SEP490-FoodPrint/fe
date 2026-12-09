@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
+import DispatchDueTime, { vietnamClock } from "src/components/DispatchDueTime"
+import DriverFields from "src/components/DriverFields"
 import { lotDateError } from "src/utils/lotDates"
 import PropTypes from "prop-types"
 import { Button } from "@mui/material"
@@ -65,6 +67,7 @@ function OrderFulfillmentWorkflow({
   // Dự kiến đến: đồ tươi "HH:mm" trong hôm nay; đồ lưu kho "YYYY-MM-DDTHH:mm" từ hiện tại trở đi.
   const [expectedArrivalLocal, setExpectedArrivalLocal] = useState("")
   const [vehiclePlate, setVehiclePlate] = useState("")
+  const [driver, setDriver] = useState({ driverName: "", driverPhone: "" })
   const [note, setNote] = useState("")
   const [fieldErrors, setFieldErrors] = useState({})
 
@@ -79,6 +82,8 @@ function OrderFulfillmentWorkflow({
   // TASK-10 v8: chỉ Đợt 2 của trường nấu riêng tách "Khai báo lô" khỏi bước vận chuyển
   // (giữa hai bước là bước xác nhận bổ sung lưu mẫu). Đợt 1 và nấu chung đi 3 bước.
   const requiresWarehouseApproval = Boolean(order?.requiresSampleStep)
+  // Giờ giao xong do BGH cấu hình (Đợt 1/2, đồ tươi): NCC không sửa. Đồ lưu kho tự hẹn ngày giờ như cũ.
+  const dueAt = !isDryOrder ? order?.dispatchDueAt || null : null
 
   const loadFacilities = useCallback(async () => {
     setLoadingFacilities(true)
@@ -137,6 +142,7 @@ function OrderFulfillmentWorkflow({
     }
     setExpectedArrivalLocal("")
     setVehiclePlate("")
+    setDriver({ driverName: "", driverPhone: "" })
     setFieldErrors({})
     if (
       order.status === SUPPLY_ORDER_STATUS.ACCEPTED ||
@@ -309,21 +315,27 @@ function OrderFulfillmentWorkflow({
     const logisticsCheck = validateDeliveryLogisticsStep({
       expectedArrivalLocal,
       vehiclePlate,
+      ...driver,
       note,
       allowFutureDate: isDryOrder,
     })
+    // Giờ giao xong cố định theo BGH: bỏ qua kiểm tra giờ NCC nhập.
+    const { expectedArrivalAt: _ignored, ...otherErrors } = logisticsCheck.errors || {}
+    const errors = dueAt ? otherErrors : logisticsCheck.errors || {}
 
-    if (!logisticsCheck.valid) {
-      setFieldErrors(prev => ({ ...prev, ...logisticsCheck.errors }))
+    if (Object.keys(errors).length) {
+      setFieldErrors(prev => ({ ...prev, ...errors }))
       return
     }
 
     setFieldErrors({})
     onSubmitDelivery?.({
       sources: buildSourcesPayload(),
-      expectedArrivalLocal,
+      expectedArrivalLocal: dueAt ? vietnamClock(dueAt) : expectedArrivalLocal,
+      dispatchDueAt: dueAt,
       allowFutureDate: isDryOrder,
       vehiclePlate: String(vehiclePlate || "").trim(),
+      ...driver,
       note,
     })
   }
@@ -405,7 +417,7 @@ function OrderFulfillmentWorkflow({
     >
       <div className={styles.cardHeader}>
         <h2 id="step-logistics-heading" className={styles.sectionTitle}>
-          3. Nhập thời gian dự kiến &amp; biển số xe
+          {dueAt ? "3. Giờ giao xong, biển số xe & tài xế" : "3. Nhập thời gian dự kiến & biển số xe"}
         </h2>
         <OrderStatusBadge status="PREPARING" showDot />
       </div>
@@ -459,30 +471,41 @@ function OrderFulfillmentWorkflow({
               htmlFor="order-expected-arrival"
             >
               <span>
-                {isDryOrder
-                  ? "Ngày giờ dự kiến đến trường "
-                  : "Giờ dự kiến đến trường (hôm nay) "}
+                {dueAt
+                  ? "Giờ giao xong (BGH cấu hình) "
+                  : isDryOrder
+                    ? "Ngày giờ dự kiến đến trường "
+                    : "Giờ dự kiến đến trường (hôm nay) "}
               </span>
-              <span className={styles.requiredMark}>*</span>
+              {!dueAt && <span className={styles.requiredMark}>*</span>}
             </label>
-            <input
-              id="order-expected-arrival"
-              type={isDryOrder ? "datetime-local" : "time"}
-              className={styles.textInput}
-              min={isDryOrder ? getMinArrivalDateTime() : getMinArrivalTime()}
-              value={expectedArrivalLocal}
-              disabled={submitting}
-              onChange={e => {
-                setExpectedArrivalLocal(e.target.value)
-                setFieldErrors(prev => ({
-                  ...prev,
-                  expectedArrivalAt: arrivalTimeError(e.target.value, {
-                    allowFutureDate: isDryOrder,
-                  }),
-                }))
-                onDraftChange?.()
-              }}
-            />
+            {dueAt ? (
+              <DispatchDueTime
+                id="order-expected-arrival"
+                dueAt={dueAt}
+                inputClassName={styles.textInput}
+                hintClassName={styles.hint}
+              />
+            ) : (
+              <input
+                id="order-expected-arrival"
+                type={isDryOrder ? "datetime-local" : "time"}
+                className={styles.textInput}
+                min={isDryOrder ? getMinArrivalDateTime() : getMinArrivalTime()}
+                value={expectedArrivalLocal}
+                disabled={submitting}
+                onChange={e => {
+                  setExpectedArrivalLocal(e.target.value)
+                  setFieldErrors(prev => ({
+                    ...prev,
+                    expectedArrivalAt: arrivalTimeError(e.target.value, {
+                      allowFutureDate: isDryOrder,
+                    }),
+                  }))
+                  onDraftChange?.()
+                }}
+              />
+            )}
             {fieldErrors.expectedArrivalAt && (
               <p className={styles.fieldError} role="alert">
                 {fieldErrors.expectedArrivalAt}
@@ -518,6 +541,19 @@ function OrderFulfillmentWorkflow({
               </p>
             )}
           </div>
+
+          <DriverFields
+            idPrefix="order"
+            values={driver}
+            errors={fieldErrors}
+            disabled={submitting}
+            classes={{ group: styles.fieldGroup, label: styles.fieldLabel, input: styles.textInput, error: styles.fieldError }}
+            onChange={(key, value) => {
+              setDriver(prev => ({ ...prev, [key]: value }))
+              setFieldErrors(prev => ({ ...prev, [key]: undefined }))
+              onDraftChange?.()
+            }}
+          />
         </div>
 
         <div className={styles.fieldGroup}>

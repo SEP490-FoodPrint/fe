@@ -28,7 +28,7 @@ export const statusMeta = item => {
     return { label: "Đã kết thúc", tone: "default" }
   return item.urgent
     ? { label: "Đang chấm dứt khẩn", tone: "error" }
-    : { label: "Sắp kết thúc", tone: "warning" }
+    : { label: "Đang hủy liên kết", tone: "warning" }
 }
 
 export const STATUS_FILTERS = [

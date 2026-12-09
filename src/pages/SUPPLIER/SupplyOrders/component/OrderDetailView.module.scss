@@ -477,3 +477,13 @@
     display: block;
   }
 }
+
+/* Chờ tải phiếu giao của đơn lưu mẫu (giữ bước hiện tại, không nhảy bước). */
+.sampleLoading {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 14px;
+}

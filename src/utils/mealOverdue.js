@@ -12,5 +12,5 @@ export function overdueForStep(list, step) {
 
 export function formatOverdueMeal({ name, servingEnd, currentStep, schoolName }) {
   const label = schoolName ? `${schoolName} · ${name}` : name;
-  return `${label} đã quá giờ kết thúc (${servingEnd}). Đang chờ: ${STEPS[currentStep]}.`;
+  return `${label} đã quá giờ hoàn thành phân bổ (${servingEnd}). Đang chờ: ${STEPS[currentStep]}.`;
 }

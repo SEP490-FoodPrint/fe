@@ -47,7 +47,7 @@ export function validateMeal(form, meals, currentMeal, times) {
 
   if (!errors.servingStart && !errors.servingEnd && servingStart && servingEnd) {
     if (servingStart >= servingEnd) {
-      errors.servingEnd = "Giờ kết thúc phải sau giờ bắt đầu."
+      errors.servingEnd = "Giờ hoàn thành phân bổ phải sau giờ bắt đầu chế biến."
     } else {
       const conflict = findOverlappingMeal(nextMeal, meals, currentMeal?.id)
       if (conflict) errors.servingEnd = `Khung giờ bị chồng với bữa "${conflict.name}".`

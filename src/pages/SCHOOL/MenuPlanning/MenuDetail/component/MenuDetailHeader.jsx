@@ -46,6 +46,7 @@ export default function MenuDetailHeader({
   menuId,
   schoolMeals = [],
   onSubmitApproval,
+  submitting = false,
   onEdit,
   onOpenTrace,
 }) {
@@ -55,6 +56,8 @@ export default function MenuDetailHeader({
   const isPending = menu?.status === "PENDING_APPROVAL" || menu?.weeklyStatus === "PENDING_APPROVAL"
   const canEdit = !isApproved && !isPending && isMenuEditable(menu?.status)
   const canSubmit = menu?.status === "DRAFT" || menu?.status === "REVISION_REQUESTED" || menu?.status === "REVISION_REQUIRED"
+  // BGH đã yêu cầu sửa: nhân viên dinh dưỡng sửa xong thì "gửi lại".
+  const isRevision = menu?.status === "REVISION_REQUESTED" || menu?.status === "REVISION_REQUIRED"
 
   const displayTitle = useMemo(() => formatWeeklyMenuTitle(menu), [menu])
   const dayOfWeek = useMemo(() => getDayOfWeekLabel(menu?.rawDate), [menu?.rawDate])
@@ -133,9 +136,16 @@ export default function MenuDetailHeader({
               type="button"
               className={styles.btnPrimary}
               onClick={onSubmitApproval}
+              disabled={submitting}
+              aria-busy={submitting || undefined}
+              data-state={submitting ? "sending" : undefined}
             >
-              <span className="material-symbols-outlined text-[18px]">send</span>
-              <span>Gửi BGH duyệt</span>
+              {submitting ? (
+                <span className={styles.spinner} aria-hidden="true" />
+              ) : (
+                <span className="material-symbols-outlined text-[18px]">send</span>
+              )}
+              <span>{submitting ? "Đang gửi…" : isRevision ? "Gửi lại BGH duyệt" : "Gửi BGH duyệt"}</span>
             </button>
           )}
         </div>

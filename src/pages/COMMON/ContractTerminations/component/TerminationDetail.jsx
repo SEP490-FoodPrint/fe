@@ -116,7 +116,8 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
       <header className={styles.header}>
         <div>
           <h1 className={styles.title}>
-            {data.urgent ? "Chấm dứt khẩn" : "Chấm dứt"} hợp đồng với {partner}
+            {data.urgent ? "Chấm dứt khẩn hợp đồng" : "Hủy liên kết"} với{" "}
+            {partner}
           </h1>
           <p className={styles.subtitle}>
             Hợp đồng {data.contract.number || "chưa có số"}

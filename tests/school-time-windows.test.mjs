@@ -205,8 +205,8 @@ test("thông báo lỗi lưu ưu tiên lỗi cụ thể đầu tiên, rồi mess
 
 test("lỗi BE cùng windows.2.time đều hiện tại ô nhận hàng đợt 1", () => {
   const messages = [
-    'Bữa "Bữa sáng" có giờ bắt đầu 07:30 sớm hơn giờ nhận hàng đợt 1 (08:00).',
-    'Bữa "Bữa phụ" có giờ bắt đầu 07:45 sớm hơn giờ nhận hàng đợt 1 (08:00).',
+    'Bữa "Bữa sáng" có giờ bắt đầu chế biến 07:30 sớm hơn giờ nhận hàng đợt 1 (08:00).',
+    'Bữa "Bữa phụ" có giờ bắt đầu chế biến 07:45 sớm hơn giờ nhận hàng đợt 1 (08:00).',
   ]
   const items = messages.map(message => ({ field: "windows.2.time", message }))
   const fields = { [fieldKey("DELIVERY_RECEIPT_BATCH_1", "time")]: messages.join("\n") }
@@ -235,6 +235,23 @@ test("D3 trên trang mốc: DR2 = 12:00 thỏa khi có bất kỳ bữa đang ho
   ]
   assert.deepEqual(validateForm(form, hiddenOnlyMeals), {
     [fieldKey("DELIVERY_RECEIPT_BATCH_2", "time")]:
-      "Cần ít nhất một bữa đang hoạt động có giờ bắt đầu từ 12:00 (giờ nhận hàng đợt 2) trở đi.",
+      "Cần ít nhất một bữa đang hoạt động có giờ bắt đầu chế biến từ 12:00 (giờ nhận hàng đợt 2) trở đi.",
   })
+})
+
+test("giờ điểm danh phải trước mốc tạo yêu cầu nhập hàng Đợt 2", () => {
+  const base = toForm(null)
+  const sr2 = withWindow(base, "SUPPLY_REQUEST_BATCH_2", { time: "08:00" })
+  const key = fieldKey("MEAL_ATTENDANCE", "time")
+  assert.deepEqual(validateForm(withWindow(sr2, "MEAL_ATTENDANCE", { time: "07:59" })), {})
+  // Thiếu một trong hai mốc thì không kiểm tra
+  assert.deepEqual(validateForm(withWindow(base, "MEAL_ATTENDANCE", { time: "23:00" })), {})
+  assert.deepEqual(validateForm(sr2), {})
+  for (const time of ["08:00", "08:01", "23:59"]) {
+    assert.deepEqual(
+      validateForm(withWindow(sr2, "MEAL_ATTENDANCE", { time })),
+      { [key]: "Giờ điểm danh phải trước Tạo yêu cầu nhập hàng đợt 2 (08:00)." },
+      time,
+    )
+  }
 })

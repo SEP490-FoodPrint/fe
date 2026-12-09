@@ -205,14 +205,17 @@ function SupplyOrders() {
     }
   }
 
-  const handleDispatchSample = async ({ expectedArrivalLocal, vehiclePlate }) => {
+  const handleDispatchSample = async ({ expectedArrivalLocal, vehiclePlate, driverName, driverPhone }) => {
     if (!sampleDelivery?.id || sampleBusy) return
     setSampleBusy(true)
     setSampleError("")
     try {
       const delivery = await SupplierDeliveryService.dispatch(sampleDelivery.id, {
-        expectedArrivalAt: buildArrivalIso(expectedArrivalLocal),
+        // Giờ giao xong do BGH cấu hình thì dùng giờ đó; BE cũng tự áp giờ này.
+        expectedArrivalAt: sampleDelivery.dispatchDueAt || buildArrivalIso(expectedArrivalLocal),
         vehiclePlate,
+        driverName,
+        driverPhone,
       })
       setCreatedDelivery({
         id: delivery.id,
@@ -313,7 +316,10 @@ function SupplyOrders() {
     sources = [],
     expectedArrivalLocal = "",
     allowFutureDate = false,
+    dispatchDueAt = null,
     vehiclePlate = "",
+    driverName = "",
+    driverPhone = "",
     note = "",
   } = {}) => {
     if (!detailOrder?.id || accepting) return
@@ -346,6 +352,8 @@ function SupplyOrders() {
         // Đợt 2 nấu riêng: ở lại trang đơn, sang bước 3 (xác nhận bổ sung lưu mẫu).
         if (detailOrder.requiresSampleStep) {
           setPendingDispatchDelivery(null)
+          // Hiện ngay bước lưu mẫu bằng phiếu vừa tạo; tải lại đơn sẽ lấy bản mới nhất.
+          setSampleDelivery(activeDraft)
           rotateDeliveryKey()
           notice({
             msg: `Đã khai báo lô ${activeDraft.deliveryNo || ""}. Chờ lập mẻ để biết lượng cần bổ sung lưu mẫu.`,
@@ -358,10 +366,13 @@ function SupplyOrders() {
         return
       }
 
-      const expectedArrivalAt = buildArrivalIso(expectedArrivalLocal, { allowFutureDate })
+      // Giờ giao xong do BGH cấu hình thì dùng giờ đó; BE cũng tự áp giờ này.
+      const expectedArrivalAt = dispatchDueAt || buildArrivalIso(expectedArrivalLocal, { allowFutureDate })
       const delivery = await SupplierDeliveryService.dispatch(activeDraft.id, {
         expectedArrivalAt,
         vehiclePlate,
+        driverName,
+        driverPhone,
       })
 
       setPendingDispatchDelivery(null)

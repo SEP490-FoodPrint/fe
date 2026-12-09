@@ -25,8 +25,8 @@ import {
 import styles from "./SchoolMealForm.module.scss"
 
 const timeFields = [
-  { name: "servingStart", label: "Giờ bắt đầu" },
-  { name: "servingEnd", label: "Giờ kết thúc" },
+  { name: "servingStart", label: "Giờ bắt đầu chế biến" },
+  { name: "servingEnd", label: "Giờ hoàn thành phân bổ" },
 ]
 
 export default function SchoolMealForm({ meal, meals, times, serverErrors, clearServerErrors, busy, onClose, onSave }) {

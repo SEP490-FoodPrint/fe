@@ -6,6 +6,8 @@ export default function CreateMenuBottomBar({
   onSaveDraft,
   onSubmitApproval,
   isSubmitting = false,
+  isSending = false,
+  isSubmitted = false,
   isLoading = false,
   readOnly = false,
   onView,
@@ -50,11 +52,19 @@ export default function CreateMenuBottomBar({
             type="button"
             className={styles.submitBtn}
             onClick={onSubmitApproval}
-            disabled={isSubmitting || isLoading || submitDisabled}
+            disabled={isSubmitting || isSubmitted || isLoading || submitDisabled}
             title={submitTitle || undefined}
+            aria-busy={isSending || undefined}
+            data-state={isSubmitted ? "submitted" : isSending ? "sending" : undefined}
           >
-            <span className={`material-symbols-outlined ${styles.btnIcon}`}>send</span>
-            <span>{submitText}</span>
+            {isSending ? (
+              <span className={styles.spinner} aria-hidden="true" />
+            ) : (
+              <span className={`material-symbols-outlined ${styles.btnIcon}`}>
+                {isSubmitted ? "check_circle" : "send"}
+              </span>
+            )}
+            <span>{isSubmitted ? "Đã gửi BGH duyệt" : isSending ? "Đang gửi…" : submitText}</span>
           </button>
           </>}
         </div>

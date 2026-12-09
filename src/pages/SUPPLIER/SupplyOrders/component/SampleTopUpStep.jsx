@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from "react"
+import DispatchDueTime from "src/components/DispatchDueTime"
+import DriverFields from "src/components/DriverFields"
 import PropTypes from "prop-types"
 import { Button, Checkbox, FormControlLabel } from "@mui/material"
 import {
@@ -46,6 +48,11 @@ export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) 
     return [...byEntry.values()]
   }, [lots, readiness, stage])
 
+  // Nguyên liệu đã lập mẻ mà không cần bổ sung thì không hiện; vẫn tính vào điều kiện kho đã duyệt.
+  const visibleGroups = useMemo(
+    () => groups.filter((group) => !(group.ready && group.lots.length === 0)),
+    [groups],
+  )
   const allApproved =
     stage === "TOP_UP_PENDING" &&
     groups.length > 0 &&
@@ -77,8 +84,13 @@ export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) 
             khi kho trường đã duyệt mọi món dùng nguyên liệu của đơn.
           </div>
         )}
+        {groups.length > 0 && visibleGroups.length === 0 && (
+          <div className={styles.noticeBox} role="status">
+            Không có nguyên liệu nào cần bổ sung cho lưu mẫu.
+          </div>
+        )}
         <ul className={styles.ingredientList}>
-          {groups.map((group) => {
+          {visibleGroups.map((group) => {
             const unit = group.lots[0]?.unit || ""
             const total = group.lots.reduce(
               (sum, lot) => sum + Number(lot.sampleTopUpQuantity || 0),
@@ -126,9 +138,6 @@ export function SampleTopUpStep({ delivery, busy, error, onReload, onConfirm }) 
                       />
                     </div>
                   ))}
-                {group.ready && !group.lots.length && (
-                  <div className={styles.waiting}>Không cần bổ sung cho nguyên liệu này.</div>
-                )}
                 {group.waitingFor?.length > 0 && (
                   <div className={styles.waiting}>{`Đang chờ: ${group.waitingFor.join("; ")}`}</div>
                 )}
@@ -189,22 +198,28 @@ export function topUpSkipped(delivery) {
 }
 
 export function SampleDispatchStep({ delivery, busy, error, onDispatch }) {
+  // Giờ giao xong do BGH cấu hình: NCC chỉ xem, không sửa. Chưa cấu hình thì NCC tự nhập như trước.
+  const dueAt = delivery?.dispatchDueAt || null
   const [expectedArrivalLocal, setExpectedArrivalLocal] = useState("")
   const [vehiclePlate, setVehiclePlate] = useState("")
+  const [driver, setDriver] = useState({ driverName: "", driverPhone: "" })
   const [fieldErrors, setFieldErrors] = useState({})
 
   const submit = () => {
-    const check = validateDeliveryLogisticsStep({ expectedArrivalLocal, vehiclePlate })
-    setFieldErrors(check.errors || {})
-    if (!check.valid) return
-    onDispatch?.({ expectedArrivalLocal, vehiclePlate: vehiclePlate.trim() })
+    const check = validateDeliveryLogisticsStep({ expectedArrivalLocal, vehiclePlate, ...driver })
+    // Giờ giao xong cố định theo BGH: bỏ qua kiểm tra giờ NCC nhập.
+    const { expectedArrivalAt: _ignored, ...otherErrors } = check.errors || {}
+    const errors = dueAt ? otherErrors : check.errors || {}
+    setFieldErrors(errors)
+    if (Object.keys(errors).length) return
+    onDispatch?.({ expectedArrivalLocal, vehiclePlate: vehiclePlate.trim(), ...driver })
   }
 
   return (
     <section className={workflow.workflowCard} aria-labelledby="dispatch-step-heading">
       <div className={workflow.cardHeader}>
         <h2 id="dispatch-step-heading" className={workflow.sectionTitle}>
-          4. Nhập thời gian dự kiến &amp; biển số xe
+          {dueAt ? "4. Giờ giao xong, biển số xe & tài xế" : "4. Nhập thời gian dự kiến, biển số xe & tài xế"}
         </h2>
       </div>
       <div className={workflow.cardBody}>
@@ -218,21 +233,25 @@ export function SampleDispatchStep({ delivery, busy, error, onDispatch }) {
         <div className={workflow.logisticsGrid}>
           <div className={workflow.fieldGroup}>
             <label className={workflow.fieldLabel} htmlFor="sample-expected-arrival">
-              <span>{"Giờ dự kiến đến trường (hôm nay) "}</span>
-              <span className={workflow.requiredMark}>*</span>
+              <span>{dueAt ? "Giờ giao xong (BGH cấu hình) " : "Giờ dự kiến đến trường (hôm nay) "}</span>
+              {!dueAt && <span className={workflow.requiredMark}>*</span>}
             </label>
-            <input
-              id="sample-expected-arrival"
-              type="time"
-              className={workflow.textInput}
-              min={getMinArrivalTime()}
-              value={expectedArrivalLocal}
-              disabled={busy}
-              onChange={(event) => {
-                setExpectedArrivalLocal(event.target.value)
-                setFieldErrors((prev) => ({ ...prev, expectedArrivalAt: arrivalTimeError(event.target.value) }))
-              }}
-            />
+            {dueAt ? (
+              <DispatchDueTime id="sample-expected-arrival" dueAt={dueAt} inputClassName={workflow.textInput} hintClassName={workflow.hint} />
+            ) : (
+              <input
+                id="sample-expected-arrival"
+                type="time"
+                className={workflow.textInput}
+                min={getMinArrivalTime()}
+                value={expectedArrivalLocal}
+                disabled={busy}
+                onChange={(event) => {
+                  setExpectedArrivalLocal(event.target.value)
+                  setFieldErrors((prev) => ({ ...prev, expectedArrivalAt: arrivalTimeError(event.target.value) }))
+                }}
+              />
+            )}
             {fieldErrors.expectedArrivalAt && (
               <p className={workflow.fieldError} role="alert">
                 {fieldErrors.expectedArrivalAt}
@@ -263,6 +282,17 @@ export function SampleDispatchStep({ delivery, busy, error, onDispatch }) {
               </p>
             )}
           </div>
+          <DriverFields
+            idPrefix="sample"
+            values={driver}
+            errors={fieldErrors}
+            disabled={busy}
+            classes={{ group: workflow.fieldGroup, label: workflow.fieldLabel, input: workflow.textInput, error: workflow.fieldError }}
+            onChange={(key, value) => {
+              setDriver((prev) => ({ ...prev, [key]: value }))
+              setFieldErrors((prev) => ({ ...prev, [key]: undefined }))
+            }}
+          />
         </div>
         {error && (
           <p className={workflow.submitErrorBanner} role="alert">

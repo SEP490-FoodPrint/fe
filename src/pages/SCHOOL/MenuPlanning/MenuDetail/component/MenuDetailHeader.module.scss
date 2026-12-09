@@ -209,3 +209,25 @@
   cursor: not-allowed;
   pointer-events: none;
 }
+
+/* Đang gửi: rõ là đã bấm, không mờ như nút chưa dùng được. */
+.btnPrimary[data-state="sending"] {
+  opacity: 1;
+  background-color: #086a55;
+  cursor: progress;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: submitSpin 0.8s linear infinite;
+}
+
+@keyframes submitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

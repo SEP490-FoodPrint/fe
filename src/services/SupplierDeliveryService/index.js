@@ -1,4 +1,5 @@
 import http from "src/services/01_axios"
+import { normalizePhone } from "src/services/SupplyWeekService"
 import { lotDateError } from "src/utils/lotDates"
 
 const BASE_URL = "/deliveries/management"
@@ -500,10 +501,33 @@ export function validateDeliveryIngredientsStep({
   }
 }
 
-/** Validate Step 3 (mandatory ETA, vehicle plate, optional note) before dispatch. */
+/** Tên tài xế gộp khoảng trắng (giống backend). */
+const cleanDriverName = value => String(value || "").trim().replace(/\s+/g, " ")
+
+/**
+ * Tài xế của chuyến khi bắt đầu giao (BE specs/foodprint-updates mục 2): không bắt buộc,
+ * có nhập thì cùng quy tắc với yêu cầu tuần. Trả lỗi theo ô driverName / driverPhone.
+ */
+export function validateDriver({ driverName = "", driverPhone = "" } = {}) {
+  const errors = {}
+  const name = cleanDriverName(driverName)
+  if (name) {
+    if (name.length < 2) errors.driverName = "Tên tài xế phải có ít nhất 2 ký tự."
+    else if (name.length > 100) errors.driverName = "Tên tài xế tối đa 100 ký tự."
+    else if (!/^\p{L}[\p{L}\p{M} .'-]*$/u.test(name))
+      errors.driverName = "Tên tài xế chỉ gồm chữ cái và khoảng trắng."
+  }
+  if (String(driverPhone || "").trim() && !/^0[35789]\d{8}$/.test(normalizePhone(driverPhone)))
+    errors.driverPhone = "Số di động Việt Nam 10 số, ví dụ 0912345678."
+  return errors
+}
+
+/** Validate Step 3 (mandatory ETA, vehicle plate, optional driver and note) before dispatch. */
 export function validateDeliveryLogisticsStep({
   expectedArrivalLocal = "",
   vehiclePlate = "",
+  driverName = "",
+  driverPhone = "",
   note = "",
   allowFutureDate = false,
   now = new Date(),
@@ -532,6 +556,8 @@ export function validateDeliveryLogisticsStep({
     errors.vehiclePlate = "Biển số xe tối đa 40 ký tự."
   }
 
+  Object.assign(errors, validateDriver({ driverName, driverPhone }))
+
   if (String(note || "").trim().length > 2000) {
     errors.note = "Ghi chú tối đa 2000 ký tự."
   }
@@ -540,6 +566,16 @@ export function validateDeliveryLogisticsStep({
     valid: Object.keys(errors).length === 0,
     errors,
   }
+}
+
+/**
+ * Giờ giao xong do BGH cấu hình (locked): NCC không nhập giờ nên bỏ lỗi giờ khỏi kết quả kiểm tra.
+ * Không locked thì giữ nguyên kết quả.
+ */
+export function withoutArrivalError(check, locked) {
+  if (!locked) return check
+  const { expectedArrivalAt: _ignored, ...errors } = check.errors || {}
+  return { valid: Object.keys(errors).length === 0, errors }
 }
 
 /** Lỗi của ô "dự kiến đến" ngay khi chọn (giờ đã qua, không hợp lệ); ô trống chưa báo. */
@@ -562,6 +598,8 @@ export function validateDeliveryDraft({
   items = [],
   expectedArrivalLocal = "",
   vehiclePlate = "",
+  driverName = "",
+  driverPhone = "",
   note = "",
   now = new Date(),
 }) {
@@ -576,6 +614,8 @@ export function validateDeliveryDraft({
   const logisticsStep = validateDeliveryLogisticsStep({
     expectedArrivalLocal,
     vehiclePlate,
+    driverName,
+    driverPhone,
     note,
     now,
   })
@@ -648,9 +688,13 @@ function adaptDeliverySummary(row = {}) {
     nextAction: row.nextAction ?? null,
     preparationStage: row.preparationStage ?? null,
     expectedArrivalAt: row.expectedArrivalAt ?? null,
+    // Giờ giao xong BGH cấu hình (chuyến lưu mẫu, chưa bắt đầu giao); NCC không sửa.
+    dispatchDueAt: row.dispatchDueAt ?? null,
     arrivedAt: row.arrivedAt ?? null,
     receivedAt: row.receivedAt ?? null,
     vehiclePlate: row.vehiclePlate ?? null,
+    driverName: row.driverName ?? null,
+    driverPhone: row.driverPhone ?? null,
     note: row.note ?? null,
     createdByUserId: row.createdByUserId ?? null,
     createdAt: row.createdAt || null,
@@ -748,6 +792,8 @@ const SupplierDeliveryService = {
             id: s.id,
             code: s.code ?? null,
             name: s.name || "Trường học",
+            // Giờ giao xong hôm nay của đơn thủ công theo cấu hình BGH (NCC không sửa).
+            dispatchDueAt: s.dispatchDueAt ?? null,
           }))
         : [],
       pagination: {
@@ -899,12 +945,17 @@ const SupplierDeliveryService = {
     return adaptDeliveryDetail(response?.data || response)
   },
 
-  async dispatch(deliveryId, { expectedArrivalAt, vehiclePlate } = {}) {
+  async dispatch(deliveryId, { expectedArrivalAt, vehiclePlate, driverName, driverPhone } = {}) {
+    const name = cleanDriverName(driverName)
+    const phone = normalizePhone(driverPhone)
     const response = await http.post(
       `${BASE_URL}/${encodeId(deliveryId)}/dispatch`,
       {
         expectedArrivalAt,
         vehiclePlate: String(vehiclePlate ?? "").trim(),
+        // Tài xế không bắt buộc: chỉ gửi khi có nhập.
+        ...(name ? { driverName: name } : {}),
+        ...(phone ? { driverPhone: phone } : {}),
       },
       { notifyOnError: false },
     )

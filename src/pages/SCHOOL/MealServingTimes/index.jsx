@@ -171,11 +171,12 @@ function MealServingTimes() {
         <p className={lt.intro}>
           Các mốc dưới đây dùng để gửi email nhắc trước giờ. Để trống mốc nào thì không nhắc mốc đó.
           Mốc hằng ngày chỉ nhắc vào ngày học từ Thứ Hai đến Thứ Sáu.
-          Khi lưu, giờ nhập và nhận hàng phải đúng thứ tự. Nếu đã đặt giờ nhận hàng, mọi bữa đang hoạt động
+          Khi lưu, giờ nhập và nhận hàng phải đúng thứ tự, và giờ điểm danh phải trước giờ tạo yêu cầu nhập hàng đợt 2.
+          Nếu đã đặt giờ nhận hàng, mọi bữa đang hoạt động
           phải nấu từ giờ nhận hàng đợt 1 và phải còn ít nhất một bữa nấu từ giờ nhận hàng đợt 2.
         </p>
         <p className={lt.intro} style={{ marginTop: 0 }}>
-          Giờ phát và giờ kết thúc của từng bữa được thiết lập tại trang Khung giờ vận hành.{" "}
+          Giờ bắt đầu chế biến và giờ hoàn thành phân bổ của từng bữa được thiết lập tại trang Khung giờ vận hành.{" "}
           <Link component={RouterLink} to={ROUTER.SCHOOL_MEALS}>Cấu hình giờ bữa ăn</Link>
         </p>
       </header>

@@ -1198,6 +1198,9 @@ const IngredientOrderService = {
                     ? "Tài xế NCC"
                     : "Chưa phân công (Chờ NCC điều xe)",
               phone: d.driverPhone || d.phone || "--",
+              // Tên, SĐT gốc để màn chi tiết hiện "Tài xế" cạnh biển số.
+              driverName: d.driverName,
+              driverPhone: d.driverPhone,
               vehicle: d.vehiclePlate || "Chưa phân công (Chờ NCC điều xe)",
               expectedTime: expectedTimeStr,
               qrCode:

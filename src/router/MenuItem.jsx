@@ -303,14 +303,11 @@ export const MenuItemSchool = () => [
     roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
   },
   {
+    // BGH: ngay sau Nhà cung cấp (gửi/rút chấm dứt khẩn, hủy liên kết)
     key: ROUTER.SCHOOL_CONTRACT_TERMINATIONS,
     label: "Chấm dứt hợp đồng",
     icon: <GavelOutlinedIcon />,
-    roles: [
-      ROLES.SCHOOL_MANAGEMENT_BOARD,
-      ROLES.SCHOOL_NUTRITION_OFFICER,
-      ROLES.INGREDIENT_MANAGEMENT,
-    ],
+    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
   },
   {
     key: ROUTER.SCHOOL_MENU_APPROVAL,
@@ -354,6 +351,13 @@ export const MenuItemSchool = () => [
     key: ROUTER.SCHOOL_INGREDIENT_INSPECT,
     label: "Kiểm tra nguyên liệu",
     icon: <FactCheckOutlinedIcon />,
+    roles: [ROLES.SCHOOL_NUTRITION_OFFICER],
+  },
+  {
+    // Dinh dưỡng: sau Kiểm tra nguyên liệu (chọn nguyên liệu thay thế)
+    key: ROUTER.SCHOOL_CONTRACT_TERMINATIONS,
+    label: "Chấm dứt hợp đồng",
+    icon: <GavelOutlinedIcon />,
     roles: [ROLES.SCHOOL_NUTRITION_OFFICER],
   },
   {
@@ -476,6 +480,13 @@ export const MenuItemSchool = () => [
     key: ROUTER.SCHOOL_SUPPLY_ROUND_PLAN,
     label: "Bổ sung nguyên liệu lưu mẫu",
     icon: <FactCheckOutlinedIcon />,
+    roles: [ROLES.INGREDIENT_MANAGEMENT],
+  },
+  {
+    // Ban quản lý nguyên liệu (chỉ xem): sau các mục nhập hàng, trước Thống kê
+    key: ROUTER.SCHOOL_CONTRACT_TERMINATIONS,
+    label: "Chấm dứt hợp đồng",
+    icon: <GavelOutlinedIcon />,
     roles: [ROLES.INGREDIENT_MANAGEMENT],
   },
   {

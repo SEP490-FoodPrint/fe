@@ -36,7 +36,7 @@ const SUPPLY_ORDER_STEPS = [
   },
   {
     key: "LOGISTICS",
-    title: "3. Vận chuyển & biển số xe",
+    title: "3. Giờ giao xong & biển số xe",
     statusText: "Đang giao hàng",
   },
 ]
@@ -60,7 +60,7 @@ const SAMPLE_ORDER_STEPS = [
   },
   {
     key: "LOGISTICS",
-    title: "4. Vận chuyển & biển số xe",
+    title: "4. Giờ giao xong & biển số xe",
     statusText: "Đang giao hàng",
   },
 ]
@@ -175,8 +175,19 @@ function OrderDetailView({
     sampleFlow && sampleDelivery?.status === "PREPARING"
       ? sampleDelivery.preparationStage
       : null
+  // Phiếu giao đang chuẩn bị nhưng chưa tải xong: chưa biết đang ở bước lưu mẫu hay vận chuyển,
+  // giữ ở bước lưu mẫu thay vì tưởng đơn đã xong (tránh nhảy sang bước cuối rồi quay lại).
+  const progress = order.orderProgress
+  const sampleLoading =
+    sampleFlow &&
+    !isAcceptedStage &&
+    !isPendingAccept &&
+    progress?.stage === "PREPARING" &&
+    Boolean(progress.deliveryId) &&
+    sampleDelivery?.id !== progress.deliveryId
   const inSampleStep =
-    !isAcceptedStage && Boolean(sampleStage) && sampleStage !== "READY_TO_DISPATCH"
+    sampleLoading ||
+    (!isAcceptedStage && Boolean(sampleStage) && sampleStage !== "READY_TO_DISPATCH")
   const inSampleDispatch = !isAcceptedStage && sampleStage === "READY_TO_DISPATCH"
   const isFulfilled =
     !inSampleStep &&
@@ -307,7 +318,13 @@ function OrderDetailView({
         />
       )}
 
-      {inSampleStep && (
+      {sampleLoading && (
+        <p className={styles.sampleLoading} role="status">
+          Đang tải thông tin phiếu giao…
+        </p>
+      )}
+
+      {inSampleStep && !sampleLoading && (
         <SampleTopUpStep
           delivery={sampleDelivery}
           busy={sampleBusy}

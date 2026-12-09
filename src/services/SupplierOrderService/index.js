@@ -127,6 +127,8 @@ function adaptOrderSummary(row = {}) {
     batchNo: row.batchNo ?? null,
     // Tiến độ chuyến giao của đơn (deliveryId, stage) — dùng cho bước lưu mẫu Đợt 2.
     orderProgress: row.orderProgress ?? null,
+    // Giờ giao xong BGH cấu hình cho đơn Đợt 1/2 (NCC không sửa); null nếu không áp dụng.
+    dispatchDueAt: row.dispatchDueAt ?? null,
     requestedDeliveryDate: row.requestedDeliveryDate || null,
     sentAt: row.sentAt || null,
     acceptedAt: row.acceptedAt || null,

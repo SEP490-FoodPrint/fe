@@ -54,6 +54,7 @@ import {
 
 import CreateMenuHeader from "../component/CreateMenuHeader"
 import CreateMenuBottomBar from "../component/CreateMenuBottomBar"
+import { isWholeWeekApproved, weekApprovalNotice } from "../menuWeekNotice"
 import ConfirmSubmitModal from "../component/ConfirmSubmitModal"
 
 import CreateMenuWeeklyGrid from "./CreateMenuWeeklyGrid"
@@ -118,17 +119,18 @@ export default function CreateMenu() {
   const weekReadOnly = deadlineLocked || weekPending || academicWeek?.weeklyMenuStatus === "APPROVED"
   // Tuần đã được BGH duyệt: không báo "quá hạn" mà báo thực đơn đã tạo thành công
   // Đã chọn khối: theo thực đơn của khối đó. Chưa chọn khối: tuần có thực đơn và mọi thực đơn của tuần đều đã duyệt.
+  const [GRADE_OPTIONS, setGradeOptions] = useState([])
   const weekMenus = Array.isArray(academicWeek?.availableMenus) ? academicWeek.availableMenus : []
+  // Xem cả tuần: chỉ coi là đã duyệt khi mọi khối của trường đều có thực đơn được duyệt (khối chưa có thực đơn thì không).
   const weekApproved = academicWeek?.weeklyMenuId
     ? academicWeek.weeklyMenuStatus === "APPROVED"
-    : weekMenus.length > 0 && weekMenus.every(menu => menu.status === "APPROVED")
+    : isWholeWeekApproved(GRADE_OPTIONS, weekMenus)
   const deadlineLockReason = deadlineLocked && !weekApproved
     ? academicWeek?.editLockReason || "Đã quá hạn lập và gửi duyệt thực đơn tuần này."
     : ""
   const menuTitle = academicWeek?.weeklyMenuTitle || (academicWeek?.weekNumber != null ? `Thực đơn dinh dưỡng tuần ${academicWeek.weekNumber}` : "")
 
   // Các khối do Ban Giám hiệu cấu hình cho trường.
-  const [GRADE_OPTIONS, setGradeOptions] = useState([])
   const [gradeError, setGradeError] = useState("")
   const [selectedGrades, setSelectedGrades] = useState([])
   const userClearedGradesRef = useRef(false)
@@ -248,6 +250,10 @@ export default function CreateMenu() {
   const [loadingSchedule, setLoadingSchedule] = useState(false)
   const [scheduleError, setScheduleError] = useState("")
   const [saving, setSaving] = useState(false)
+  // Đã gửi BGH duyệt thành công, đang chờ chuyển trang: nút giữ trạng thái "Đã gửi".
+  const [submittedToBgh, setSubmittedToBgh] = useState(false)
+  // Đang gửi BGH duyệt (khác với lưu nháp): nút gửi hiện "Đang gửi…".
+  const [sendingToBgh, setSendingToBgh] = useState(false)
   const saveLock = useRef(false)
 
   // 4. Modal Chi tiết Ngày (50/50: Nửa trái Preview ngày, Nửa phải Chọn món & Nhập gia vị)
@@ -878,6 +884,7 @@ export default function CreateMenu() {
     if (saveLock.current || loadingSchedule || scheduleError) return
     saveLock.current = true
     setSaving(true)
+    setSendingToBgh(true)
     let draftSaved = false
     try {
       const createRes = await MenuService.saveGradeBatch(payload, { submit: true })
@@ -895,6 +902,7 @@ export default function CreateMenu() {
       }
       if (!createRes.data.submitted) throw new Error("Các khối chưa cùng được gửi duyệt. Vui lòng kiểm tra lại bản nháp.")
       MenuService.invalidateMenuCache()
+      setSubmittedToBgh(true)
       showToast(
         "Đã gửi Ban Giám hiệu duyệt",
         "success"
@@ -909,8 +917,18 @@ export default function CreateMenu() {
     } finally {
       saveLock.current = false
       setSaving(false)
+      setSendingToBgh(false)
     }
   }
+
+  // Thông báo duyệt theo khối: lọc khối thì chỉ báo khối đó đã duyệt; xem cả tuần thì nêu rõ từng khối.
+  const approvalNotice = weekApprovalNotice({
+    weekRange: `${(weekInfo?.schoolDays?.[0]?.dateVN || "").slice(0, 10)}–${(weekInfo?.schoolDays?.at(-1)?.dateVN || "").slice(0, 10)}`,
+    grades: GRADE_OPTIONS,
+    menus: weekMenus,
+    selectedGradeIds: selectedGrades,
+    selectedStatus: academicWeek?.weeklyMenuStatus ?? null,
+  })
 
   const weekRangeText =
     schoolDays.length >= 5
@@ -1172,9 +1190,11 @@ export default function CreateMenu() {
       {weekPending && !loadingSchedule && !scheduleError && (
         <Alert severity="info" sx={{ mt: 2 }}>{MENU_PENDING_LOCK_MESSAGE}</Alert>
       )}
-      {weekApproved && !loadingSchedule && !scheduleError && (
-        <Alert severity="success" sx={{ mt: 2 }}>
-          Thực đơn tuần {(weekInfo?.schoolDays?.[0]?.dateVN || "").slice(0, 10)}–{(weekInfo?.schoolDays?.at(-1)?.dateVN || "").slice(0, 10)} đã được tạo và Ban Giám hiệu duyệt thành công.
+      {approvalNotice && !loadingSchedule && !scheduleError && (
+        <Alert severity={approvalNotice.severity} sx={{ mt: 2 }}>
+          {approvalNotice.lines.map((line, index) => (
+            <div key={index}>{line}</div>
+          ))}
         </Alert>
       )}
       {!GRADE_OPTIONS.length && !gradeError && <p role="status">Chưa có khối để lập thực đơn. Ban Giám hiệu cần cấu hình khối trước.</p>}
@@ -1187,8 +1207,10 @@ export default function CreateMenu() {
         submitTitle={missingDaysMessage}
         isLoading={loadingSchedule || Boolean(scheduleError)}
         isSubmitting={saving}
+        isSending={sendingToBgh}
+        isSubmitted={submittedToBgh}
         readOnly={weekReadOnly}
-        submitText="Gửi BGH duyệt"
+        submitText={revisionRequested || weekPending ? "Gửi lại BGH duyệt" : "Gửi BGH duyệt"}
       />
 
       {/* 3. POPUP MODAL TO RỘNG (50/50: NỬA TRÁI PREVIEW, NỬA PHẢI CHỌN MÓN & NHẬP GIA VỊ KHO) */}

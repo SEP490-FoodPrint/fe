@@ -17,17 +17,17 @@ export function mealWindowBlock(code, meals, now = new Date(), dayMealCodes, dat
   const meal = ordered.find((item) => item.code === code);
   if (!meal) return "";
   if (!hasClock(meal.servingStart) || !hasClock(meal.servingEnd))
-    return `BGH cần cấu hình giờ phát của ${meal.name} trước`;
+    return `BGH cần cấu hình giờ bắt đầu chế biến và giờ hoàn thành phân bổ của ${meal.name} trước`;
   if (hasPassed(meal.servingEnd, now, date))
-    return `Đã qua giờ kết thúc ${meal.name} (${meal.servingEnd}). Không tạo/bắt đầu mẻ mới`;
+    return `Đã qua giờ hoàn thành phân bổ ${meal.name} (${meal.servingEnd}). Không tạo/bắt đầu mẻ mới`;
 
   const previous = ordered.findLast((item) =>
     item.sortOrder < meal.sortOrder && (dayMealCodes === undefined || dayMealCodes.includes(item.code)),
   );
   if (!previous) return "";
   if (!hasClock(previous.servingEnd))
-    return `BGH cần cấu hình giờ phát của ${previous.name} trước`;
+    return `BGH cần cấu hình giờ bắt đầu chế biến và giờ hoàn thành phân bổ của ${previous.name} trước`;
   if (!hasPassed(previous.servingEnd, now, date))
-    return `${meal.name} mở sau ${previous.servingEnd} (giờ kết thúc ${previous.name})`;
+    return `${meal.name} mở sau ${previous.servingEnd} (giờ hoàn thành phân bổ ${previous.name})`;
   return "";
 }
