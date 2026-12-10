@@ -607,3 +607,66 @@ test("mỗi trạng thái bằng chứng đều có câu kết luận bằng l�
     assert.doesNotMatch(PROOF_VERDICTS[code].title, /hash|băm/i)
   }
 })
+
+const gap = (kind, recordId, reason) => ({ kind, recordId, reason, message: `lý do ${reason}` })
+
+test("BC-08 chặng không có bằng chứng nói lý do: theo chính sách, thiếu, chưa xác định", () => {
+  const data = traceData({
+    deliveries: [delivery("del-1"), delivery("del-2")],
+    batches: [{ cookingBatchId: "b-1", batchCode: "ME-1", completedAt: "2026-12-05T04:00:00.000Z", lots: [] }],
+    verification: {
+      chainResult: "PARTIALLY_VERIFIED",
+      reason: "x",
+      coverage: {
+        gaps: [
+          gap("deliveries", "del-2", "MISSING"),
+          gap("cooking-batches", "b-1", "POLICY_OFF"),
+          gap("deliveries", "khac-mon", "UNKNOWN"),
+        ],
+      },
+    },
+    nodes: [node({ recordId: "del-1" })],
+  })
+  const steps = stepsOf(data)
+  const inspect = steps.find(s => s.id === "step-2")
+  // Gap của món khác không lọt vào món đang xem.
+  assert.equal(inspect.gaps.length, 1)
+  assert.equal(inspect.gaps[0].label, "NCC A · PG-del-2")
+  assert.equal(inspect.gaps[0].state.label, "Thiếu bằng chứng Blockchain")
+  // Chặng có bằng chứng thì huy hiệu vẫn theo bằng chứng.
+  assert.notEqual(inspect.stepState?.label, "Không ghi blockchain")
+
+  const cook = steps.find(s => s.id === "step-3")
+  assert.equal(cook.records.length, 0)
+  assert.equal(cook.gaps[0].label, "ME-1")
+  assert.equal(cook.stepState.label, "Không ghi blockchain")
+  assert.equal(cook.stepState.tone, "neutral")
+})
+
+test("BC-08 tổng quan: đếm công đoạn không ghi theo chính sách và cả bữa tắt ghi", () => {
+  const partial = buildVerificationSummary(
+    traceData({
+      nodes: [node({ verification: { dataResult: "MATCH" } })],
+      verification: {
+        chainResult: "PARTIALLY_VERIFIED",
+        reason: "x",
+        coverage: { gaps: [gap("cooking-batches", "b-1", "POLICY_OFF"), gap("retained-samples", "s-1", "MISSING")] },
+      },
+    }),
+    { checked: true },
+  )
+  assert.match(partial.detail, /1 công đoạn thiếu bằng chứng/)
+  assert.match(partial.detail, /1 công đoạn không ghi blockchain theo chính sách của trường/)
+
+  const off = buildVerificationSummary(
+    traceData({
+      verification: {
+        chainResult: "UNVERIFIABLE",
+        reason: "x",
+        coverage: { gaps: [gap("deliveries", "del-1", "POLICY_OFF")] },
+      },
+    }),
+  )
+  assert.equal(off.headline, "Bữa này không ghi blockchain")
+  assert.equal(off.tone, "neutral")
+})

@@ -80,6 +80,7 @@ const Traceability = lazy(() => import("src/pages/SCHOOL/Traceability"))
 const ReverseTrace = lazy(() => import("src/pages/SCHOOL/ReverseTrace"))
 const RecordCorrections = lazy(() => import("src/pages/SCHOOL/RecordCorrections"))
 const AuditLogs = lazy(() => import("src/pages/SCHOOL/AuditLogs"))
+const BlockchainPolicy = lazy(() => import("src/pages/SCHOOL/BlockchainPolicy"))
 const DailyMealConfirm = lazy(() => import("src/pages/SCHOOL/DailyMealConfirm"))
 const IngredientInspect = lazy(() => import("src/pages/SCHOOL/IngredientInspect"))
 const WarehouseManage = lazy(() => import("src/pages/SCHOOL/WarehouseManage"))
@@ -336,6 +337,14 @@ const routes = [
               { path: ROUTER.SCHOOL_ACCOUNT_CREATE, element: <LazyWrapper><SchoolAccountCreate /></LazyWrapper> },
               { path: ROUTER.SCHOOL_ACCOUNT_EDIT, element: <LazyWrapper><SchoolAccountEdit /></LazyWrapper> },
               { path: ROUTER.SCHOOL_AUDIT_LOGS, element: <LazyWrapper><AuditLogs /></LazyWrapper> },
+            ],
+          },
+
+          // Ghi blockchain của trường: Quản trị trường đổi, Ban Giám hiệu xem (BC-08)
+          {
+            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_ADMINISTRATION, ROLES.SCHOOL_MANAGEMENT_BOARD]} />,
+            children: [
+              { path: ROUTER.SCHOOL_BLOCKCHAIN_POLICY, element: <LazyWrapper><BlockchainPolicy /></LazyWrapper> },
             ],
           },
 
