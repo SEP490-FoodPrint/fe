@@ -180,7 +180,7 @@ export function linkLabel(field, kind) {
   return tail || field
 }
 
-/** Chín giá trị `link.result`; `status` cũ chỉ có ba nên không đủ để đọc. */
+/** Mười giá trị `link.result`; `status` cũ chỉ có ba nên không đủ để đọc. */
 export const LINK_STATUS_LABELS = {
   MATCH: { tone: "success", label: "Khớp" },
   MISMATCH: { tone: "error", label: "Không khớp" },
@@ -191,6 +191,9 @@ export const LINK_STATUS_LABELS = {
   SOURCE_MISSING: { tone: "warning", label: "Không còn nguồn" },
   SOURCE_PENDING: { tone: "info", label: "Nguồn đang ghi nhận" },
   UNVERIFIABLE: { tone: "warning", label: "Chưa kiểm được" },
+  // Khâu nguồn không được ghi vì trường tắt blockchain (BC-08): lựa chọn có chủ đích,
+  // nên trung tính như "Chưa liên kết", không tô màu cảnh báo.
+  SOURCE_POLICY_OFF: { tone: "neutral", label: "Nguồn không ghi blockchain" },
   // Không phải kết quả của backend: xem `linkStateCode`.
   UNCHECKED: { tone: "neutral", label: "Chưa kiểm chứng" },
 }
@@ -201,6 +204,7 @@ export const LINK_RESULT_NOTES = {
   MISSING_LINK: "Có trong dữ liệu hiện tại nhưng không có trong bằng chứng đã niêm phong",
   EXTRA_LINK: "Có trong bằng chứng đã niêm phong nhưng không còn trong dữ liệu hiện tại",
   UNVERIFIABLE: "Chưa đối chiếu được liên kết này với blockchain",
+  SOURCE_POLICY_OFF: "Công đoạn nguồn không ghi blockchain theo chính sách của trường",
 }
 
 export const LINK_SOURCE_NOTES = {
