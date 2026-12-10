@@ -92,6 +92,10 @@ function DeliveryQrLabelsModal({
 
   if (!open || !delivery) return null
 
+  // Xem một nhãn (chọn từ dòng nguyên liệu): bố cục lớn, mã QR to. Xem nhiều nhãn: lưới thẻ gọn nhiều cột.
+  const singleView = visibleLabels.length === 1
+  const gridCols = Math.min(Math.max(visibleLabels.length, 1), 3)
+
   const handleCopyTraceUrl = async (labelId, url) => {
     if (!url || !navigator?.clipboard?.writeText) return
     try {
@@ -174,7 +178,7 @@ function DeliveryQrLabelsModal({
         }}
       >
         <div
-          className={styles.modal}
+          className={`${styles.modal} ${singleView ? styles.modalSingle : styles.modalAll}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="qr-labels-modal-title"
@@ -231,11 +235,14 @@ function DeliveryQrLabelsModal({
                 <p>Chưa có nhãn QR nào cho đơn giao này.</p>
               </div>
             ) : (
-              <div className={styles.stickersGrid}>
+              <div
+                className={`${styles.stickersGrid} ${singleView ? styles.stickersGridSingle : ""}`}
+                style={{ "--qr-cols": gridCols }}
+              >
                 {visibleLabels.map((label, idx) => (
                   <article
                     key={label.deliveryItemId || idx}
-                    className={styles.stickerCard}
+                    className={`${styles.stickerCard} ${singleView ? styles.stickerCardSingle : styles.stickerCardCompact}`}
                   >
                     <div className={styles.stickerHeader}>
                       <span className={styles.codeBadge}>

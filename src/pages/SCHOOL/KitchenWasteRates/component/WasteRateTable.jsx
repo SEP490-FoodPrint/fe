@@ -66,21 +66,16 @@ function WasteRateTable({
               >
                 <TableCell className={styles.nameCell}>
                   <span className={styles.name}>{row.ingredientName}</span>
-                  {dirty && <span className={styles.unsaved}>Chưa gửi</span>}
-                  {row.pendingRate !== null && row.pendingRate !== undefined && (
-                    <span className={styles.status}>
-                      Chờ BGH duyệt: {formatRatePercent(row.pendingRate)}
-                    </span>
-                  )}
+                  {dirty && <span className={styles.unsaved}>Chưa lưu</span>}
                   {row.approvedWaitingRate !== null &&
                     row.approvedWaitingRate !== undefined && (
                       <span className={styles.status}>
-                        Đã duyệt {formatRatePercent(row.approvedWaitingRate)}, áp dụng khi mở khoá
+                        Đã lưu tỷ lệ {formatRatePercent(row.approvedWaitingRate)}. Chưa dùng ngay vì nguyên liệu đang được dùng cho bữa ăn chưa phân bổ xong; hệ thống sẽ tự áp dụng sau đó.
                       </span>
                     )}
                   {row.locked && (
                     <span className={styles.status}>
-                      Đang khoá đến khi phân bổ xong ngày {row.lockedUntilDay}
+                      Đang dùng cho bữa ăn ngày {row.lockedUntilDay} (chưa phân bổ xong). Tỷ lệ mới sẽ tự áp dụng sau khi bữa đó phân bổ xong.
                     </span>
                   )}
                 </TableCell>

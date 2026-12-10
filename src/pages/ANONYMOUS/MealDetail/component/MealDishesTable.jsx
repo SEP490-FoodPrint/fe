@@ -144,7 +144,13 @@ function MealDishesTable({
 
   return (
     <div className={styles.cardContainer}>
-      <div className={styles.mealsGrid}>
+      <div
+        className={styles.mealsGrid}
+        style={{
+          "--meal-cols": Math.min(Math.max(resolvedMeals.length, 1), 3),
+          "--meal-cols-md": Math.min(Math.max(resolvedMeals.length, 1), 2),
+        }}
+      >
         {resolvedMeals.map((meal, index) => {
           const isLunch = index % 2 === 0;
           return (
