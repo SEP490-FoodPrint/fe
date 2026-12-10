@@ -195,9 +195,11 @@ function MenuApproval() {
     )
   }
 
+  const approvedMenus = visibleMenus.filter((menu) => menu.status === "APPROVED")
   // Xuất PDF các thực đơn đang hiển thị (theo tuần và khối đã lọc), kèm logo và thông tin trường
   const exportPdf = async () => {
-    if (exporting || !visibleMenus.length) return
+    // Chỉ xuất thực đơn đã được Ban Giám hiệu duyệt (kèm khối ký duyệt).
+    if (exporting || !approvedMenus.length) return
     setExporting(true)
     try {
       if (!schoolInfo.current && currentUser?.orgId) {
@@ -210,7 +212,7 @@ function MenuApproval() {
         name: currentUser?.schoolName || "",
         ...(schoolInfo.current || {}),
       }
-      await printMenuPdf({ school, week, menus: visibleMenus, schoolMeals })
+      await printMenuPdf({ school, week, menus: approvedMenus, schoolMeals })
     } catch {
       notice({
         msg: "Không thể xuất PDF thực đơn. Vui lòng thử lại.",
@@ -271,6 +273,8 @@ function MenuApproval() {
         totalCount={week.menus.length}
         onPrint={exportPdf}
         exporting={exporting}
+        exportableCount={approvedMenus.length}
+        shownCount={visibleMenus.length}
       />
 
       {week.weeks.length > 0 && (

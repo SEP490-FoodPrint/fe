@@ -12,7 +12,7 @@ const pageTitle = ({ weekNumber, weekStartDate, weekEndDate }) => {
   return weekNumber ? `Duyệt thực đơn tuần ${weekNumber} ${range}` : `Duyệt thực đơn tuần ${range}`
 }
 
-function MenuApprovalHeader({ week, pendingCount, totalCount, onPrint, exporting = false }) {
+function MenuApprovalHeader({ week, pendingCount, totalCount, onPrint, exporting = false, exportableCount = 0, shownCount = 0 }) {
   return (
     <header>
       <PageTitleBar
@@ -20,16 +20,25 @@ function MenuApprovalHeader({ week, pendingCount, totalCount, onPrint, exporting
         title={pageTitle(week)}
         actions={
           totalCount > 0 && (
+          <span
+            title={
+              exportableCount === 0
+                ? "Chỉ xuất PDF được thực đơn đã duyệt. Hiện chưa có thực đơn nào đã duyệt."
+                : exportableCount < shownCount
+                  ? `Chỉ xuất ${exportableCount}/${shownCount} thực đơn đã duyệt, kèm chữ ký Ban Giám hiệu (chọn “Lưu dưới dạng PDF” trong hộp thoại in)`
+                  : "Xuất các thực đơn đã duyệt ra PDF kèm chữ ký Ban Giám hiệu (chọn “Lưu dưới dạng PDF” trong hộp thoại in)"
+            }
+          >
           <Button
             variant="outlined"
             color="primary"
             startIcon={<FileDown size={17} />}
             onClick={onPrint}
-            disabled={exporting}
-            title="Xuất các thực đơn đang hiển thị ra PDF (chọn “Lưu dưới dạng PDF” trong hộp thoại in)"
+            disabled={exporting || exportableCount === 0}
           >
             {exporting ? "Đang chuẩn bị PDF…" : "Xuất PDF"}
           </Button>
+          </span>
           )
         }
       />
@@ -61,6 +70,8 @@ MenuApprovalHeader.propTypes = {
   totalCount: PropTypes.number.isRequired,
   onPrint: PropTypes.func.isRequired,
   exporting: PropTypes.bool,
+  exportableCount: PropTypes.number,
+  shownCount: PropTypes.number,
 }
 
 export default MenuApprovalHeader

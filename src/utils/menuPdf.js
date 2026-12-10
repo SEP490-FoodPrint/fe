@@ -1,5 +1,6 @@
 // Xuất thực đơn tuần ra PDF cho Ban Giám hiệu: văn bản A4 dọc kiểu Word (mỗi thực đơn / khối một trang,
-// thông tin chung dạng "Tiêu đề: nội dung", thực đơn là bảng ngày × bữa; không nhãn trạng thái, không phần ký — BUG-6)
+// thông tin chung dạng "Tiêu đề: nội dung", thực đơn là bảng ngày × bữa; không nhãn trạng thái. Thực đơn đã duyệt có
+// một khối ký duyệt của Ban Giám hiệu ở cuối trang cuối cùng: người duyệt, ngày giờ duyệt; ý kiến chỉ đạo (nếu có) nằm cuối từng thực đơn)
 // rồi mở hộp thoại in của trình duyệt (chọn "Lưu dưới dạng PDF"). Chữ trong PDF là văn bản thật,
 // hiển thị đúng tiếng Việt, không cần thư viện tạo PDF.
 
@@ -116,11 +117,63 @@ function menuTable({ days, orderedMealCodes, mealColumns, schoolMeals }) {
     </table>`
 }
 
+// "09:00 20/11/26" → "09:00"; không có giờ thì rỗng.
+const timeOf = (value) => {
+  const match = /(\d{1,2}):(\d{2})/.exec(String(value || ""))
+  return match ? `${match[1].padStart(2, "0")}:${match[2]}` : ""
+}
+
+// Mốc duyệt để so sánh: năm, tháng, ngày, giờ, phút ("09:00 20/11/26" → số lớn hơn là mới hơn).
+const approvedStamp = (menu) => {
+  const approval = menu?.approval || {}
+  const [year, month, day] = dateParts(approval.reviewedAt)
+  const [hour = "0", minute = "0"] = (/(\d{1,2}):(\d{2})/.exec(String(approval.reviewedAt || "")) || []).slice(1)
+  return ((((year * 100 + month) * 100 + day) * 100 + Number(hour)) * 100) + Number(minute)
+}
+
+/** Thực đơn đã duyệt gần nhất: dùng cho khối ký duy nhất ở cuối trang cuối (null nếu chưa có thực đơn nào đã duyệt). */
+export const latestApprovedMenu = (menus = []) =>
+  menus
+    .filter((menu) => menu?.status === "APPROVED")
+    .reduce((latest, menu) => (!latest || approvedStamp(menu) >= approvedStamp(latest) ? menu : latest), null)
+
+// Ý kiến chỉ đạo của Ban Giám hiệu cho một thực đơn đã duyệt (nằm cuối trang của thực đơn đó).
+export function boardNote(menu) {
+  const note = String(menu?.approval?.note || "").trim()
+  return menu?.status === "APPROVED" && note
+    ? `<p class="board-note"><strong>Ý kiến của Ban Giám hiệu:</strong> “${escapeHtml(note)}”</p>`
+    : ""
+}
+
+// Khối ký duyệt của Ban Giám hiệu (chỉ một khối, ở trang cuối): ngày duyệt, người duyệt, giờ ký.
+export function approvalSignature(menu) {
+  if (menu?.status !== "APPROVED") return ""
+  const approval = menu.approval || {}
+  const [year, month, day] = dateParts(approval.reviewedAt)
+  const time = timeOf(approval.reviewedAt)
+  const signedAt = year
+    ? `${time ? `${time} ` : ""}ngày ${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`
+    : ""
+  return `
+    <div class="sign">
+      <div class="sign-box">
+        ${year ? `<div class="sign-date">Ngày ${day} tháng ${month} năm ${year}</div>` : ""}
+        <div class="sign-title">BAN GIÁM HIỆU</div>
+        <div class="sign-hint">(Đã duyệt và ký xác nhận trên hệ thống FoodPrint)</div>
+        <div class="sign-stamp">
+          <div class="stamp-title">ĐÃ KÝ DUYỆT</div>
+          ${signedAt ? `<div class="stamp-time">${escapeHtml(signedAt)}</div>` : ""}
+        </div>
+        <div class="sign-name">${escapeHtml(approval.approver || "")}</div>
+      </div>
+    </div>`
+}
+
 // Một dòng thông tin dạng văn bản: "Tiêu đề: nội dung".
 const field = (label, value) =>
   `<p class="field"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value || "—")}</p>`
 
-function menuPage({ menu, school, week, schoolMeals = [] }) {
+function menuPage({ menu, school, week, schoolMeals = [], signedBy = null, pageNo = 1, pageTotal = 1 }) {
   const days = menu.days || []
   const mealColumns = days.map((day) => dayMealsForPdf(day, schoolMeals))
   const codesWithDishes = mealColumns.flatMap((items) =>
@@ -140,9 +193,10 @@ function menuPage({ menu, school, week, schoolMeals = [] }) {
     : `<div class="logo logo-fallback">${escapeHtml(initials(school.name))}</div>`
   const contact = [school.address, school.phone && `ĐT: ${school.phone}`, school.email].filter(Boolean)
 
-  return `
-  <section class="page">
-    <header class="head">
+  // Phần đầu (logo, tên trường, quốc hiệu) chỉ có ở trang đầu tiên.
+  const header =
+    pageNo === 1
+      ? `<header class="head">
       <div class="head-left">
         ${logo}
         <div>
@@ -154,7 +208,12 @@ function menuPage({ menu, school, week, schoolMeals = [] }) {
         <div class="nation">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
         <div class="motto">Độc lập – Tự do – Hạnh phúc</div>
       </div>
-    </header>
+    </header>`
+      : ""
+
+  return `
+  <section class="page">
+    ${header}
 
     <div class="doc-title">
       <h1>${escapeHtml(docTitle)}</h1>
@@ -169,6 +228,9 @@ function menuPage({ menu, school, week, schoolMeals = [] }) {
 
     <h2>II. Nội dung thực đơn</h2>
     ${menuTable({ days, orderedMealCodes, mealColumns, schoolMeals })}
+    ${boardNote(menu)}
+    ${signedBy ? approvalSignature(signedBy) : ""}
+    <div class="page-no">Trang ${pageNo}/${pageTotal}</div>
   </section>`
 }
 
@@ -180,7 +242,7 @@ const PAGE_RULE = "@page { size: A4 portrait; margin: 0; }"
 const RAW_STYLES = `
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { margin: 0; color: #000; font-family: "Times New Roman", Times, serif; font-size: 13px; line-height: 1.45; background: #fff; }
-  .page { display: flex; flex-direction: column; gap: 10px; min-height: 296mm; padding: 16mm 18mm 18mm; page-break-after: always; break-after: page; }
+  .page { position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 296mm; padding: 16mm 18mm 18mm; page-break-after: always; break-after: page; }
   .page:last-child { page-break-after: auto; break-after: auto; }
   .head { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 12px; }
   .head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -206,6 +268,17 @@ const RAW_STYLES = `
   .menu-table .num { text-align: center; vertical-align: middle; }
   .menu-table tr { page-break-inside: avoid; break-inside: avoid; }
   .empty { color: #64748b; }
+  .page-no { position: absolute; left: 0; right: 0; bottom: 7mm; text-align: center; font-size: 11px; color: #334155; }
+  .board-note { margin: 10px 0 0; font-style: italic; }
+  .sign { margin-top: auto; display: flex; justify-content: flex-end; padding-top: 18px; page-break-inside: avoid; break-inside: avoid; }
+  .sign-box { width: 72mm; text-align: center; }
+  .sign-date { font-style: italic; }
+  .sign-title { margin-top: 2px; font-weight: 700; }
+  .sign-hint { font-size: 11px; font-style: italic; color: #334155; }
+  .sign-stamp { display: inline-block; margin: 10px 0 8px; padding: 6px 16px; border: 1.5pt solid #15803d; border-radius: 4px; color: #15803d; transform: rotate(-3deg); }
+  .stamp-title { font-weight: 700; letter-spacing: 1px; }
+  .stamp-time { font-size: 11px; }
+  .sign-name { font-weight: 700; }
 `
 
 const SCOPE = ".fp-menu-pdf"
@@ -228,7 +301,21 @@ const STYLES = scopeStyles(RAW_STYLES)
 
 /** Phần thân để in: các trang thực đơn trong khung .fp-menu-pdf. */
 export function buildMenuPdfBody({ school = {}, week = {}, menus = [], schoolMeals = [] }) {
-  return `<div class="fp-menu-pdf">${menus.map((menu) => menuPage({ menu, school, week, schoolMeals })).join("")}</div>`
+  // Một khối ký duy nhất ở cuối trang cuối, theo lần duyệt gần nhất trong các thực đơn được xuất.
+  const signer = latestApprovedMenu(menus)
+  return `<div class="fp-menu-pdf">${menus
+    .map((menu, index) =>
+      menuPage({
+        menu,
+        school,
+        week,
+        schoolMeals,
+        signedBy: index === menus.length - 1 ? signer : null,
+        pageNo: index + 1,
+        pageTotal: menus.length,
+      }),
+    )
+    .join("")}</div>`
 }
 
 /** Tài liệu HTML hoàn chỉnh (xem thử / kiểm thử). */

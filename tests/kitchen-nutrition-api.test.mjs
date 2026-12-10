@@ -926,7 +926,7 @@ test("manual delivery ingredient picker groups ingredients by category (2 levels
   assert.match(picked, /aria-invalid="true"/)
 })
 
-test("menu PDF is an A4 portrait Word-style document: one page per menu, info as label lines, no status and no signature", async () => {
+test("menu PDF is an A4 portrait Word-style document: one page per menu, info as label lines, no status badge, signature only for approved menus", async () => {
   const { buildMenuPdfHtml, menuPdfTitle, pdfDayLabel, formatPdfLongDate } = await server.ssrLoadModule("/src/utils/menuPdf.js")
   assert.deepEqual(pdfDayLabel("2026-11-23"), { weekday: "Thứ Hai", date: "23/11" })
   // Dạng ngày thật của API phê duyệt: "dd/mm/yyyy" và "HH:mm dd/mm/yy"
@@ -954,6 +954,11 @@ test("menu PDF is an A4 portrait Word-style document: one page per menu, info as
     schoolMeals,
   })
   assert.equal((html.match(/<section class="page">/g) || []).length, 2)
+  // Phần đầu (logo, quốc hiệu) chỉ ở trang đầu; mỗi trang đánh số "Trang i/n"
+  assert.equal((html.match(/<header class="head">/g) || []).length, 1)
+  assert.ok(html.indexOf('<header class="head">') < html.indexOf('<section class="page">', html.indexOf('<section class="page">') + 1))
+  assert.match(html, /<div class="page-no">Trang 1\/2<\/div>/)
+  assert.match(html, /<div class="page-no">Trang 2\/2<\/div>/)
   assert.match(html, /<img class="logo" src="https:\/\/cdn\.example\/logo\.png"/)
   // Văn bản: quốc hiệu, tiêu đề thực đơn tuần (không còn "Biên bản"/"Phê duyệt"), các mục
   assert.match(html, /CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM/)
@@ -988,8 +993,31 @@ test("menu PDF is an A4 portrait Word-style document: one page per menu, info as
   assert.doesNotMatch(html.replace(/@page \{[^}]*\}/, ""), /(^|\})\s*(body|\.page|h1)\s*\{/)
   // Không còn người lập, nhãn trạng thái ở đầu trang
   assert.doesNotMatch(html, /Người lập|Y tế &lt;A&gt;|class="badge|Đã phê duyệt<|Chờ phê duyệt|Yêu cầu điều chỉnh/)
-  // Không còn phần ký (BUG-6): không khối ký, không ngày ký, không tên người duyệt
-  assert.doesNotMatch(html, /class="signs|sign-|\(Ký, ghi rõ họ tên\)|Ban Giám hiệu|Hiệu trưởng|ngày 20 tháng 11 năm 2026/)
+  // Chỉ một khối ký duyệt của Ban Giám hiệu, ở trang cuối, theo thực đơn đã duyệt (trang cuối là thực đơn chưa duyệt)
+  assert.equal((html.match(/class="sign-box"/g) || []).length, 1)
+  assert.ok(html.lastIndexOf('class="sign-box"') > html.lastIndexOf('<section class="page">'))
+  const twoApproved = buildMenuPdfHtml({
+    school: {}, week, schoolMeals,
+    menus: [
+      { ...menu("x", [], "APPROVED"), approval: { approver: "Cô Mai", reviewedAt: "09:00 18/11/26", note: "" } },
+      { ...menu("y", [], "APPROVED"), approval: { approver: "Thầy Hùng", reviewedAt: "10:15 19/11/26", note: "" } },
+    ],
+  })
+  assert.equal((twoApproved.match(/class="sign-box"/g) || []).length, 1)
+  assert.match(twoApproved, /<div class="sign-name">Thầy Hùng<\/div>/)
+  assert.doesNotMatch(twoApproved, /Cô Mai/)
+  assert.match(html, /<div class="sign-title">BAN GIÁM HIỆU<\/div>/)
+  assert.match(html, /<div class="sign-date">Ngày 20 tháng 11 năm 2026<\/div>/)
+  assert.match(html, /<div class="stamp-time">09:00 ngày 20\/11\/2026<\/div>/)
+  assert.match(html, /<div class="sign-name">Hiệu trưởng<\/div>/)
+  assert.doesNotMatch(html, /class="board-note"/)
+  const withNote = buildMenuPdfHtml({
+    school: { name: "Trường FoodPrint" }, week, schoolMeals,
+    menus: [{ ...menu("n", [], "APPROVED"), approval: { approver: "Cô Lan", reviewedAt: "14:30 21/11/26", note: "Bổ sung rau xanh" } }],
+  })
+  assert.match(withNote, /Ý kiến của Ban Giám hiệu:<\/strong> “Bổ sung rau xanh”/)
+  assert.match(withNote, /<div class="sign-name">Cô Lan<\/div>/)
+  assert.doesNotMatch(buildMenuPdfHtml({ school: {}, week, schoolMeals, menus: [menu("p", [], "PENDING_APPROVAL")] }), /class="sign-box"/)
   assert.doesNotMatch(html, /Nhà cung cấp|Ý kiến|Xuất từ FoodPrint|Tổng suất dự kiến/)
   const noLogo = buildMenuPdfHtml({ school: { name: "Trường Tiểu học Cầu Giấy" }, week, menus: [menu("c", [], "APPROVED")], schoolMeals })
   assert.match(noLogo, /logo-fallback">CG</)
