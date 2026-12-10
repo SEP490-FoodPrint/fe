@@ -134,7 +134,6 @@ export default function MenuYearWeeksTable({
           </>
         }
       />
-      <p className={styles.subtitle}>Chọn một tuần để xem thực đơn.</p>
       {loading ? (
         <div className={styles.notice} role="status"><FoodPrintLoading /></div>
       ) : error ? (

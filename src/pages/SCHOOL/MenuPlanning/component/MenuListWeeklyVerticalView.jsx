@@ -19,6 +19,7 @@ import {
   CalendarOff,
   MessageSquareText,
 } from "lucide-react"
+import { dayTintStyle } from "src/utils/dayTint"
 import styles from "./MenuListWeeklyVerticalView.module.scss"
 import useMenuRevisionReview from "src/services/MenuService/useMenuRevisionReview"
 import MenuRevisionNotice from "./MenuRevisionNotice"
@@ -425,6 +426,7 @@ export default function MenuListWeeklyVerticalView({
                 <div
                   className={`${styles.dayCard} ${sd.isToday ? styles.todayDayCard : ""
                     } ${sd.isHoliday ? styles.holidayDayCard : ""}`}
+                  style={dayTintStyle(sd.dateISO, { holiday: sd.isHoliday })}
                 >
                   {/* HÀNG 1: Header Cột Ngày - CHIỀU CAO CỐ ĐỊNH 64px ĐỒNG BỘ CẢ 5 NGÀY */}
                   <div className={styles.dayHeader}>

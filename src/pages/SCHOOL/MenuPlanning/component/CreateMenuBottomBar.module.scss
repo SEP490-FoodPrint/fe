@@ -168,3 +168,34 @@
     font-size: 12.5px;
   }
 }
+
+/* Thanh thao tác cuối trang: nút dạng viên, không đổ bóng */
+.bottomBarContainer {
+  background-color: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid var(--border-color, #e2e8f0);
+  box-shadow: none;
+}
+
+.cancelBtn,
+.draftBtn,
+.submitBtn {
+  height: 38px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 999px;
+}
+
+.draftBtn {
+  box-shadow: none;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+
+  &:hover:not(:disabled) {
+    background-color: var(--color-primary-soft, #e8f5f1);
+    border-color: var(--color-primary);
+  }
+}
+
+.submitBtn {
+  box-shadow: none;
+}

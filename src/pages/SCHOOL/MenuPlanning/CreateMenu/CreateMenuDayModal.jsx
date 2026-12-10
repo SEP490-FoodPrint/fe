@@ -26,7 +26,7 @@ import {
   dishCategoryKey,
   dishSchoolMealCodes,
 } from "src/services/DishService"
-import { inspectMenuMealSelection } from "src/services/MenuService"
+import MenuService, { inspectMenuMealSelection } from "src/services/MenuService"
 import { mealLabel, orderMealCodes } from "src/utils/schoolMeals"
 import MenuRevisionNotice from "../component/MenuRevisionNotice"
 
@@ -88,6 +88,9 @@ export default function CreateMenuDayModal({
   const [recipeLoading, setRecipeLoading] = useState(false)
   const [allergyLoading, setAllergyLoading] = useState(false)
   const [allergyIssuesByMeal, setAllergyIssuesByMeal] = useState({})
+  // Nguyên liệu trong danh mục món trùng dị ứng đã khai của các khối đang chọn (kiểm tra theo TÊN ở BE),
+  // để cảnh báo ngay cả món chưa được chọn vào bữa.
+  const [catalogConflicts, setCatalogConflicts] = useState([])
   const [edited, setEdited] = useState(false)
   const [recipeOptions, setRecipeOptions] = useState([])
   const [dishCatalog, setDishCatalog] = useState([])
@@ -297,6 +300,22 @@ export default function CreateMenuDayModal({
     }
   }, [isOpen, edited, dishesByMeal, substitutesByMeal, gradeIds, dayMenu?.gradeSnapshots, mealCodes])
 
+  // Các nguyên liệu gây dị ứng mà món `dish` đang chứa: theo kết quả kiểm tra của bữa và theo danh mục món.
+  const allergenConflictsOf = useCallback(
+    (dish, mealType) => {
+      const ids = dishIngredientIds(dish)
+      const found = new Map()
+      for (const conflict of [
+        ...(allergiesByMeal[mealType]?.conflicts || []),
+        ...catalogConflicts,
+      ])
+        if (ids.includes(conflict.ingredientId) && !found.has(conflict.ingredientId))
+          found.set(conflict.ingredientId, conflict)
+      return [...found.values()]
+    },
+    [allergiesByMeal, catalogConflicts],
+  )
+
   const getDishAllergyConflict = useCallback(
     (dish, mealType) => {
       const ids = dishIngredientIds(dish)
@@ -317,6 +336,27 @@ export default function CreateMenuDayModal({
       ),
     [dishCatalog, selectedMealType]
   )
+  // Kiểm tra dị ứng cả danh mục món của bữa đang chọn một lần để gắn nhãn cảnh báo cho từng món.
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const ids = [...new Set(mealCatalog.flatMap((dish) => dishIngredientIds(dish)))]
+    if (!ids.length) {
+      setCatalogConflicts([])
+      return undefined
+    }
+    let active = true
+    MenuService.checkAllergies(ids, gradeIds)
+      .then((result) => {
+        if (active) setCatalogConflicts(result?.data?.conflicts || [])
+      })
+      .catch(() => {
+        if (active) setCatalogConflicts([])
+      })
+    return () => {
+      active = false
+    }
+  }, [isOpen, mealCatalog, gradeIds])
+
   const unclassifiedMealCount = useMemo(
     () => dishCatalog.filter((dish) => dishSchoolMealCodes(dish).length === 0).length,
     [dishCatalog]
@@ -474,6 +514,15 @@ export default function CreateMenuDayModal({
   const handleSelectSubstituteFromRightColumn = (chosenDish) => {
     if (!selectingSubstituteFor || !chosenDish) return
     const { dish, conflict, mealType } = selectingSubstituteFor
+    // Món thay thế không được chứa nguyên liệu mà học sinh dị ứng (của món gốc hay của món khác trong bữa).
+    const carried = allergenConflictsOf(chosenDish, mealType)
+    if (carried.length) {
+      setSaveError(
+        `Món “${chosenDish.name}” vẫn chứa ${carried.map((item) => item.ingredientName).join(", ")} mà học sinh dị ứng. Vui lòng chọn món khác để thay thế.`,
+      )
+      return
+    }
+    setSaveError("")
 
     setEdited(true)
     const dishKey = dish.dishId || dish.id
@@ -700,21 +749,44 @@ export default function CreateMenuDayModal({
   // Xung đột đã có món riêng thay thế: mọi món chứa nguyên liệu dị ứng đều đã được chọn món thay (suất thường
   // vẫn giữ món gốc nên xung đột vẫn được báo, nhưng không còn cần cảnh báo). Món thay thế vẫn chứa nguyên liệu
   // dị ứng, hoặc nguyên liệu nằm ngoài món (ví dụ gia vị) thì vẫn là xung đột chưa xử lý.
-  const hasUnresolvedAllergyConflict = useMemo(
-    () =>
-      mealCodes.some((code) =>
-        (allergiesByMeal[code]?.conflicts || []).some((conflict) => {
-          const carriers = (dishesByMeal[code] || []).filter((dish) =>
-            dishIngredientIds(dish).includes(conflict.ingredientId),
+  // Mỗi xung đột chưa xử lý là một câu nói rõ món nào chứa nguyên liệu nào và lớp nào bị ảnh hưởng.
+  const unresolvedAllergyMessages = useMemo(() => {
+    const messages = []
+    for (const code of mealCodes) {
+      const prefix = mealCodes.length > 1 ? `${mealLabel(code, schoolMeals)}: ` : ""
+      for (const conflict of allergiesByMeal[code]?.conflicts || []) {
+        const classes = (conflict.affectedClasses || []).map((row) => row.className).filter(Boolean).join(", ")
+        const who = classes ? ` (lớp ${classes})` : ""
+        const carriers = (dishesByMeal[code] || []).filter((dish) =>
+          dishIngredientIds(dish).includes(conflict.ingredientId),
+        )
+        // Món thay thế vẫn chứa nguyên liệu dị ứng (kể cả nguyên liệu khác mã nhưng cũng bị dị ứng) thì chưa xử lý được.
+        const badSubstitutes = Object.values(substitutesByMeal[code] || {}).filter((sub) =>
+          dishIngredientIds(sub).includes(conflict.ingredientId),
+        )
+        if (badSubstitutes.length) {
+          for (const sub of badSubstitutes)
+            messages.push(
+              `${prefix}Món thay thế “${sub.name}” vẫn chứa ${conflict.ingredientName}${who}. Hãy chọn món thay thế khác không chứa nguyên liệu này.`,
+            )
+          continue
+        }
+        if (!carriers.length) {
+          messages.push(
+            `${prefix}${conflict.ingredientName}${who} nằm ở gia vị hoặc nguyên liệu chung của bữa, chưa có món riêng thay thế. Kiểm tra lại gia vị của bữa.`,
           )
-          if (!carriers.length) return true
-          return carriers.some(
-            (dish) => !substitutesByMeal[code]?.[dish.dishId || dish.id],
-          )
-        }),
-      ),
-    [allergiesByMeal, dishesByMeal, substitutesByMeal, mealCodes],
-  )
+          continue
+        }
+        for (const dish of carriers)
+          if (!substitutesByMeal[code]?.[dish.dishId || dish.id])
+            messages.push(
+              `${prefix}Món “${dish.name}” chứa ${conflict.ingredientName}${who}. Hãy chọn món riêng thay thế ở cột bên trái.`,
+            )
+      }
+    }
+    return [...new Set(messages)]
+  }, [allergiesByMeal, dishesByMeal, substitutesByMeal, mealCodes, schoolMeals])
+  const hasUnresolvedAllergyConflict = unresolvedAllergyMessages.length > 0
 
   const allergyIssues = mealCodes.flatMap((code) =>
     (allergyIssuesByMeal[code] || []).map((message) => `${mealLabel(code, schoolMeals)}: ${message}`),
@@ -1167,7 +1239,7 @@ export default function CreateMenuDayModal({
                           aria-label="Tìm loại món ăn"
                         />
                       </div>
-                      <div role="listbox" aria-label="Loại món ăn">
+                      <div role="listbox" aria-label="Loại món ăn" className={styles.categoryList}>
                       {!visibleCategories.length && (
                         <p className={styles.categoryEmpty}>Không có loại món phù hợp.</p>
                       )}
@@ -1235,13 +1307,11 @@ export default function CreateMenuDayModal({
                         ]
                       const isThisSub =
                         (currentSub?.dishId || currentSub?.id) === dish.id
-                      const containsAllergen =
-                        Boolean(
-                          selectingSubstituteFor.conflict?.ingredientId &&
-                          dishIngredientIds(dish).includes(
-                            selectingSubstituteFor.conflict.ingredientId
-                          )
-                        )
+                      const carriedConflicts = allergenConflictsOf(
+                        dish,
+                        selectingSubstituteFor.mealType,
+                      )
+                      const containsAllergen = carriedConflicts.length > 0
 
                       return (
                         <div
@@ -1260,7 +1330,7 @@ export default function CreateMenuDayModal({
                                 <span className={styles.subAllergyWarnBadge}>
                                   <AlertTriangle size={11} />
                                   <span>
-                                    Chứa {selectingSubstituteFor.conflict?.ingredientName}
+                                    Chứa {carriedConflicts.map((item) => item.ingredientName).join(", ")}
                                   </span>
                                 </span>
                               )}
@@ -1273,8 +1343,11 @@ export default function CreateMenuDayModal({
                             className={`${styles.pickActionBtn} ${
                               isThisSub ? styles.btnPickedSub : styles.btnAddSub
                             }`}
-                            disabled={Boolean(dish.gradeRecipeIssue)}
-                            title={dish.gradeRecipeIssue || ""}
+                            disabled={Boolean(dish.gradeRecipeIssue) || containsAllergen}
+                            title={
+                              dish.gradeRecipeIssue ||
+                              (containsAllergen ? "Món này vẫn chứa nguyên liệu học sinh dị ứng, không dùng làm món thay thế." : "")
+                            }
                             onClick={() =>
                               handleSelectSubstituteFromRightColumn(dish)
                             }
@@ -1310,6 +1383,15 @@ export default function CreateMenuDayModal({
                               {dish.name}
                             </h4>
                             {renderCategoryBadge(dish)}
+                            {(() => {
+                              const carried = allergenConflictsOf(dish, selectedMealType)
+                              return carried.length > 0 ? (
+                                <span className={styles.subAllergyWarnBadge}>
+                                  <AlertTriangle size={11} />
+                                  <span>Dị ứng: {carried.map((item) => item.ingredientName).join(", ")}</span>
+                                </span>
+                              ) : null
+                            })()}
                           </div>
                           {dish.gradeRecipeIssue && <p role="status">{dish.gradeRecipeIssue}</p>}
                         </div>
@@ -1356,7 +1438,14 @@ export default function CreateMenuDayModal({
               <div className={styles.footerStatusWarn}>
                 <AlertTriangle size={15} />
                 <span>
-                  Phát hiện món chứa nguyên liệu dị ứng của học sinh. Bạn có thể chọn món riêng thay thế ở cột bên trái.
+                  {unresolvedAllergyMessages.slice(0, 2).map((message) => (
+                    <span key={message} style={{ display: "block" }}>{message}</span>
+                  ))}
+                  {unresolvedAllergyMessages.length > 2 && (
+                    <span style={{ display: "block" }}>
+                      Còn {unresolvedAllergyMessages.length - 2} cảnh báo dị ứng khác.
+                    </span>
+                  )}
                 </span>
               </div>
             ) : allergyIssues.length === 0 && hasSelectedDishes ? (

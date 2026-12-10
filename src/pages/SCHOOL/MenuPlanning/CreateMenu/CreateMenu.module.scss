@@ -691,3 +691,245 @@
   box-sizing: border-box;
   background-color: #ffffff;
 }
+
+/* ========================================================
+   Giao diện cùng phong cách màn Ban quản lý nguyên liệu:
+   ít khung, viền mảnh, ô chọn và nút dạng viên, trạng thái dạng chấm màu.
+   ======================================================== */
+.pageContainer {
+  background-color: #fbfcfd;
+  padding: 20px 28px 100px;
+
+  @media (max-width: 768px) {
+    padding: 14px 16px 110px;
+  }
+}
+
+.contentWrapper {
+  max-width: 1320px;
+  gap: 14px;
+}
+
+.topControlsCard {
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  gap: 12px;
+}
+
+.sectionTitle {
+  font-size: 1rem;
+  gap: 10px;
+}
+
+.sectionTitle svg {
+  color: var(--color-primary);
+}
+
+/* Trạng thái tuần: chấm màu + chữ */
+.weekStatusBadge {
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #475569);
+  font-weight: 500;
+
+  &::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #94a3b8;
+  }
+}
+
+.weekStatusDraft,
+.weekStatusEmpty {
+  background: transparent;
+  color: var(--text-secondary, #475569);
+}
+
+.weekStatusPending,
+.weekStatusRevision,
+.weekStatusApproved {
+  background: transparent;
+}
+
+.weekStatusPending::before {
+  background-color: #2563eb;
+}
+
+.weekStatusRevision::before {
+  background-color: #dc2626;
+}
+
+.weekStatusApproved::before {
+  background-color: #16a34a;
+}
+
+/* Bộ chọn tuần và ô chọn khối: dạng viên cao 36px */
+.weekStepper,
+.compactField .weekStepper {
+  min-height: 36px;
+  padding: 0 4px;
+  gap: 4px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 999px;
+  background-color: var(--card-bg, #ffffff);
+}
+
+.weekNavBtn {
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+}
+
+.weekRangeText {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.selectTrigger {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border-color: var(--border-color, #e2e8f0);
+}
+
+.selectTrigger:focus,
+.selectTriggerOpen {
+  border-color: var(--color-primary) !important;
+  box-shadow: none !important;
+}
+
+.selectDropdownMenu {
+  border-color: var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+}
+
+.compactLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary, #64748b);
+}
+
+.compactValue {
+  min-height: 36px;
+  font-size: 0.875rem;
+}
+
+/* Nút Sao chép / Bỏ sao chép: viền mảnh dạng viên, không đổ bóng */
+.copyPrevWeekBtn,
+.undoCopyBtn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  box-shadow: none;
+  background-color: var(--card-bg, #ffffff);
+}
+
+.copyPrevWeekBtn {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+
+  &:hover:not(:disabled) {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #ffffff;
+    box-shadow: none;
+  }
+}
+
+.undoCopyBtn {
+  border-color: #fdba74;
+  color: #c2410c;
+
+  &:hover {
+    box-shadow: none;
+  }
+}
+
+.confirmModalBox {
+  border-radius: 16px;
+  box-shadow: 0 16px 40px -12px rgba(15, 23, 42, 0.25);
+}
+
+.confirmCancelBtn,
+.confirmAcceptBtn {
+  border-radius: 999px;
+  height: 38px;
+}
+
+/* Bố cục gọn: khoảng cách dọc nhỏ hơn, hàng chọn bữa tùy chọn không kẻ ngang */
+.compactControlsRow {
+  gap: 10px 20px;
+}
+
+.weeklySectionWrap {
+  gap: 8px;
+}
+
+/* Khối chọn tuần: một thẻ riêng, ba ô ngăn cách bằng vạch dọc để dễ đọc */
+.topControlsCard {
+  margin-top: 4px;
+  padding: 16px 20px;
+  background-color: var(--card-bg, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 14px;
+  gap: 14px;
+}
+
+.compactControlsRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(220px, 280px);
+  align-items: stretch;
+  gap: 0;
+}
+
+.compactField {
+  justify-content: center;
+  padding: 0 24px;
+  border-left: 1px solid #eef2f6;
+
+  &:first-child {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  &:last-child {
+    padding-right: 0;
+  }
+}
+
+.compactFieldGrow,
+.compactFieldGrade {
+  flex: none;
+  min-width: 0;
+}
+
+.compactLabel {
+  margin-bottom: 2px;
+}
+
+@media (max-width: 900px) {
+  .compactControlsRow {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .compactField {
+    padding: 0;
+    border-left: none;
+  }
+
+  .compactField + .compactField {
+    padding-top: 14px;
+    border-top: 1px solid #eef2f6;
+  }
+}

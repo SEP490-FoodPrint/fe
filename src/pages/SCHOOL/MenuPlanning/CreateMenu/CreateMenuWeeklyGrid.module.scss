@@ -783,3 +783,40 @@
     overflow: visible;
   }
 }
+
+/* Giao diện nhẹ như màn Ban quản lý nguyên liệu: viền mảnh, không đổ bóng, nút tròn */
+.dayCard {
+  border-radius: 14px;
+  border-color: var(--border-color, #e2e8f0);
+
+  &:hover {
+    border-color: #cbd5e1;
+    box-shadow: none;
+  }
+}
+
+.todayDayCard {
+  border: 1.5px solid var(--color-primary) !important;
+  box-shadow: none !important;
+  border-radius: 14px !important;
+}
+
+.dayAddBtn {
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+
+  &:hover {
+    transform: none;
+  }
+}
+
+.todayPill {
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 10px;
+}
+
+.weeklyGrid {
+  gap: 10px;
+}

@@ -1,31 +1,38 @@
 import React from "react"
+import { ArrowLeft, CalendarDays } from "lucide-react"
+import { PageTitleBar } from "src/components/ListToolbar"
+import listStyles from "src/components/ListToolbar/ListToolbar.module.scss"
 import styles from "./CreateMenuHeader.module.scss"
 
-export default function CreateMenuHeader({ onBack, selectedDayMenu, readOnly = false, statusLabel, title, subtitle, showStatus = true }) {
+// Tiêu đề màn tạo/soạn thực đơn: cùng bộ khung với màn danh sách (nút quay lại + biểu tượng + tiêu đề, đoạn mô tả bên dưới).
+export default function CreateMenuHeader({ onBack, selectedDayMenu, readOnly = false, statusLabel, title, subtitle, showStatus = true, badge = null, actions = null }) {
   const hasMeal = Boolean(selectedDayMenu?.hasMeal)
   return (
     <div className={styles.headerContainer}>
-      <div className={styles.titleRow}>
-        <div className={styles.titleBlock}>
-          <div className={styles.titleWithBadge}>
-            <h1 className={styles.pageTitle}>{title || (readOnly ? "Xem thực đơn" : hasMeal ? "Chỉnh sửa thực đơn" : "Tạo thực đơn")}</h1>
+      <PageTitleBar
+        before={
+          <button type="button" className={styles.backBtn} onClick={onBack} aria-label="Quay lại danh sách" title="Quay lại danh sách">
+            <ArrowLeft size={18} />
+          </button>
+        }
+        icon={<CalendarDays size={20} />}
+        actions={actions}
+        title={
+          <span className={styles.titleText}>
+            {title || (readOnly ? "Xem thực đơn" : hasMeal ? "Chỉnh sửa thực đơn" : "Tạo thực đơn")}
             {showStatus && (
               <span className={styles.statusPill}>
                 <span className={styles.statusDot}></span>
                 {statusLabel || (hasMeal ? "Chỉnh sửa" : "Bản nháp mới")}
               </span>
             )}
-          </div>
-          <p className={styles.pageSubtitle}>
-            {subtitle || "Chọn món từ danh sách món ăn bán trú để thiết lập cơ cấu dinh dưỡng và hoàn thiện thực đơn tuần học đường."}
-          </p>
-        </div>
-
-        <button type="button" className={styles.backBtn} onClick={onBack}>
-          <span className={`material-symbols-outlined ${styles.backIcon}`}>arrow_back</span>
-          <span>Quay lại danh sách</span>
-        </button>
-      </div>
+            {badge}
+          </span>
+        }
+      />
+      {subtitle && (
+        <p className={`${listStyles.intro} ${styles.introOffset}`}>{subtitle}</p>
+      )}
     </div>
   )
 }
