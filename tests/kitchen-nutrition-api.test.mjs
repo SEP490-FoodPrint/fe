@@ -977,7 +977,7 @@ test("menu PDF is an A4 portrait Word-style document: one page per menu, info as
   assert.equal((html.match(/<table class="menu-table">/g) || []).length, 2)
   assert.match(html, /<th>Bữa trưa<\/th>/)
   assert.match(html, /<td class="day-cell"><strong>Thứ Hai<\/strong><br \/>23\/11<\/td>/)
-  assert.match(html, /<td>Cơm &amp; canh<\/td>/)
+  assert.match(html, /<td><div class="dish-line">Cơm &amp; canh<\/div><\/td>/)
   assert.doesNotMatch(html, /<ul class="dishes">|<li>/)
   assert.doesNotMatch(html, /\.fp-menu-pdf th \{[^}]*background/)
   assert.doesNotMatch(html, /Bữa xế/)
@@ -985,7 +985,18 @@ test("menu PDF is an A4 portrait Word-style document: one page per menu, info as
     school: { name: "Trường FoodPrint" }, week, schoolMeals,
     menus: [{ ...menu("e", [], "APPROVED"), days: [{ ...menu("e", [], "APPROVED").days[0], meals: [{ mealType: "LUNCH", dishes: [{ name: "Cơm" }, { name: "Canh chua" }] }] }] }],
   })
-  assert.match(twoDishes, /<td>Cơm, Canh chua<\/td>/)
+  // Mỗi món một dòng, không nối bằng dấu phẩy
+  assert.match(twoDishes, /<td><div class="dish-line">Cơm<\/div><div class="dish-line">Canh chua<\/div><\/td>/)
+  assert.doesNotMatch(twoDishes, /Cơm, Canh chua/)
+  // Món thay thế (dị ứng) nằm dưới món bị thay, trong ngoặc, in nghiêng
+  const withSub = buildMenuPdfHtml({
+    school: { name: "Trường FoodPrint" }, week, schoolMeals,
+    menus: [{ ...menu("s", [], "APPROVED"), days: [{ ...menu("s", [], "APPROVED").days[0], meals: [{ mealType: "LUNCH", dishes: [{ name: "Canh tôm", substituteDishes: [{ name: "Canh bí" }] }, { name: "Cơm" }] }] }] }],
+  })
+  assert.match(
+    withSub,
+    /<td><div class="dish-line">Canh tôm<div class="sub-dish"><em>\(Món cho các em bị dị ứng: Canh bí\)<\/em><\/div><\/div><div class="dish-line">Cơm<\/div><\/td>/,
+  )
   // A4 dọc, CSS chỉ áp trong khung .fp-menu-pdf (in ngay trên trang app, không đè giao diện app)
   assert.match(html, /size: A4 portrait; margin: 0/)
   assert.doesNotMatch(html, /A4 landscape/)

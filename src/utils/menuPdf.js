@@ -84,10 +84,22 @@ export const formatPdfLongDate = (iso) => {
   return year ? `ngày ${day} tháng ${month} năm ${year}` : ""
 }
 
-// Món trong ô cách nhau bằng dấu phẩy, như bảng soạn trong Word.
+// Mỗi món một dòng. Món thay thế cho học sinh dị ứng nằm ngay dưới món bị thay, trong ngoặc, chữ nghiêng,
+// ghi rõ "Món cho các em bị dị ứng: …".
+export const SUBSTITUTE_LABEL = "Món cho các em bị dị ứng"
 const dishCell = (dishes) =>
   dishes?.length
-    ? dishes.map((dish) => escapeHtml(dish.name)).join(", ")
+    ? dishes
+        .map(
+          (dish) =>
+            `<div class="dish-line">${escapeHtml(dish.name)}${(dish.substituteDishes || [])
+              .map(
+                (sub) =>
+                  `<div class="sub-dish"><em>(${SUBSTITUTE_LABEL}: ${escapeHtml(sub.name)})</em></div>`,
+              )
+              .join("")}</div>`,
+        )
+        .join("")
     : `<span class="empty">—</span>`
 
 // Bảng thực đơn: mỗi dòng một ngày, mỗi cột một bữa ăn (A4 dọc nên ngày xếp theo dòng).
@@ -268,6 +280,8 @@ const RAW_STYLES = `
   .menu-table .num { text-align: center; vertical-align: middle; }
   .menu-table tr { page-break-inside: avoid; break-inside: avoid; }
   .empty { color: #64748b; }
+  .dish-line + .dish-line { margin-top: 3px; }
+  .sub-dish { font-style: italic; color: #000; font-size: 12px; }
   .page-no { position: absolute; left: 0; right: 0; bottom: 7mm; text-align: center; font-size: 11px; color: #334155; }
   .board-note { margin: 10px 0 0; font-style: italic; }
   .sign { margin-top: auto; display: flex; justify-content: flex-end; padding-top: 18px; page-break-inside: avoid; break-inside: avoid; }
