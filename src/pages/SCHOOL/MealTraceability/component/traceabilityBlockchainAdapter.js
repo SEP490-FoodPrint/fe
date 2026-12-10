@@ -2,6 +2,7 @@ import { mealLabel } from "../../../../utils/schoolMeals.js";
 import { safeExplorerUrl } from "../../../../services/BlockchainProofService/adapter.js";
 import {
   RECORD_STATES,
+  GAP_STATES,
   recordStateCode,
   proofDifferences,
   storedHashNote,
@@ -273,6 +274,10 @@ export function buildBlockchainSteps(
     ),
   ).length;
   const sampleIds = unique(samples.map((s) => s.id));
+  // Công đoạn đã niêm phong mà không có bằng chứng, kèm lý do (BC-08).
+  const gaps = Array.isArray(chain?.verification?.coverage?.gaps)
+    ? chain.verification.coverage.gaps
+    : [];
 
   const pick = (kind, ids, eventTypes) =>
     nodes.filter(
@@ -367,13 +372,35 @@ export function buildBlockchainSteps(
     plates: unique((s.deliveries || []).map((d) => d.vehiclePlate)),
   }));
 
+  const gapRows = (kind, ids, labelOf) =>
+    gaps
+      .filter((g) => g.kind === kind && ids.includes(g.recordId))
+      .map((g) => ({
+        id: `gap-${kind}-${g.recordId}`,
+        label: labelOf(g.recordId),
+        reason: g.reason,
+        state: GAP_STATES[g.reason] || GAP_STATES.UNKNOWN,
+        note: g.message || null,
+      }));
+
   const withStepState = (step) => {
     const records = Array.isArray(step.records) ? step.records : [];
+    const stepGaps = Array.isArray(step.gaps) ? step.gaps : [];
     const code = worstStateCode(records.map((r) => r.stateCode));
+    // Chặng không có bằng chứng nào: huy hiệu nói lý do thay vì "Chưa ghi nhận".
+    // "Thiếu bằng chứng" nặng hơn hai lý do còn lại nên được ưu tiên.
+    const gapState =
+      records.length === 0 && stepGaps.length > 0
+        ? (stepGaps.find((g) => g.reason === "MISSING") ||
+            stepGaps.find((g) => g.reason === "UNKNOWN") ||
+            stepGaps[0]
+          ).state
+        : null;
     return {
       ...step,
+      gaps: stepGaps,
       stepStateCode: code,
-      stepState: code ? RECORD_STATES[code] : null,
+      stepState: code ? RECORD_STATES[code] : gapState,
     };
   };
 
@@ -416,6 +443,7 @@ export function buildBlockchainSteps(
       records: inspected.map((n) =>
         toRecord(n, deliveryLabel(n.recordId), view),
       ),
+      gaps: gapRows("deliveries", deliveryIds, deliveryLabel),
     }),
     withStepState({
       id: "step-3",
@@ -434,6 +462,7 @@ export function buildBlockchainSteps(
       iconType: "cooking",
       innerTitle: "Bếp chế biến hoàn thành lô nấu",
       records: cooked.map((n) => toRecord(n, batchLabel(n.recordId), view)),
+      gaps: gapRows("cooking-batches", batchIds, batchLabel),
     }),
     withStepState({
       id: "step-4",
@@ -454,6 +483,9 @@ export function buildBlockchainSteps(
         ...stored.map((n) => toRecord(n, sampleLabel(n, n.eventType), view)),
         ...disposed.map((n) => toRecord(n, sampleLabel(n, n.eventType), view)),
       ],
+      gaps: gapRows("retained-samples", sampleIds, (id) =>
+        sampleLabel({ recordId: id }, "SAMPLE_STORED"),
+      ),
     }),
     withStepState({
       id: "step-5",
@@ -506,6 +538,8 @@ export function buildVerificationSummary(
   // Dùng kết quả đó thay vì tự suy ra từ các con số đếm được, để giao diện và API
   // không nói khác nhau. Khi backend chưa trả, quay về cách đếm cũ.
   const chain = traceData?.blockchainProof?.verification || null;
+  const gaps = Array.isArray(chain?.coverage?.gaps) ? chain.coverage.gaps : [];
+  const gapCount = (reason) => gaps.filter((g) => g.reason === reason).length;
 
   const counts = {
     verified: 0,
@@ -555,6 +589,19 @@ export function buildVerificationSummary(
       error,
       false,
     );
+  // Trường tắt ghi blockchain cho cả bữa: nói thẳng lý do, không để người xem
+  // tưởng bằng chứng bị mất (BC-08).
+  if (
+    nodes.length === 0 &&
+    gaps.length > 0 &&
+    gaps.every((g) => g.reason === "POLICY_OFF")
+  )
+    return summaryOf(
+      "neutral",
+      "Bữa này không ghi blockchain",
+      "Trường không ghi blockchain giai đoạn này theo chính sách của trường.",
+      false,
+    );
   if (nodes.length === 0)
     return summaryOf(
       "neutral",
@@ -591,7 +638,17 @@ export function buildVerificationSummary(
     if (counts.missing > 0) parts.push(`${counts.missing} thiếu bằng chứng`);
     if (counts.unverifiable > 0)
       parts.push(`${counts.unverifiable} chưa kiểm được`);
-    return parts.length > 0 ? `Còn ${parts.join(" · ")}.` : null;
+    if (gapCount("MISSING") > 0)
+      parts.push(`${gapCount("MISSING")} công đoạn thiếu bằng chứng`);
+    if (gapCount("UNKNOWN") > 0)
+      parts.push(`${gapCount("UNKNOWN")} công đoạn chưa xác định`);
+    const left = parts.length > 0 ? `Còn ${parts.join(" · ")}.` : null;
+    const off = gapCount("POLICY_OFF");
+    const offText =
+      off > 0
+        ? `${off} công đoạn không ghi blockchain theo chính sách của trường.`
+        : null;
+    return [left, offText].filter(Boolean).join(" ") || null;
   };
 
   if (chain?.chainResult) {

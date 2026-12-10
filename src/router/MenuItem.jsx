@@ -32,6 +32,7 @@ import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined"
 import ManageSearchOutlinedIcon from "@mui/icons-material/ManageSearchOutlined"
 import GavelOutlinedIcon from "@mui/icons-material/GavelOutlined"
 import PolicyOutlinedIcon from "@mui/icons-material/PolicyOutlined"
+import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined"
 import FeedbackOutlinedIcon from "@mui/icons-material/FeedbackOutlined"
 import { ROLES } from "src/constants/roles"
 import ROUTER from "./ROUTER"
@@ -287,6 +288,12 @@ export const MenuItemSchool = () => [
         label: "Phân quyền duyệt nguyên liệu",
         icon: <FactCheckOutlinedIcon />,
         roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+      },
+      {
+        key: ROUTER.SCHOOL_BLOCKCHAIN_POLICY,
+        label: "Ghi blockchain",
+        icon: <LinkOutlinedIcon />,
+        roles: [ROLES.SCHOOL_ADMINISTRATION, ROLES.SCHOOL_MANAGEMENT_BOARD],
       },
     ],
   },

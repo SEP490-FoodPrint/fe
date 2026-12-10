@@ -177,6 +177,7 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
           // Đường nối chỉ xanh khi cả chặng này và chặng sau đều đã có dữ liệu.
           const lineDone = step.done && Boolean(steps[idx + 1]?.done);
           const records = Array.isArray(step.records) ? step.records : [];
+          const gaps = Array.isArray(step.gaps) ? step.gaps : [];
           const deliveryRounds = Array.isArray(step.deliveryRounds)
             ? step.deliveryRounds
             : [];
@@ -218,7 +219,7 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
               >
                 <div className={styles.cardHeaderRow}>
                   <h4 className={styles.cardTitle}>{step.title}</h4>
-                  {records.length === 0 ? (
+                  {records.length === 0 && !step.stepState ? (
                     <span className={`${styles.statePill} ${styles.tone_neutral}`}>
                       Chưa ghi nhận
                     </span>
@@ -353,6 +354,23 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                         </div>
                       );
                     })}
+                  </div>
+                )}
+
+                {/* Công đoạn đã niêm phong nhưng không có bằng chứng: nói lý do (BC-08) */}
+                {gaps.length > 0 && (
+                  <div className={styles.recordsList}>
+                    {gaps.map((g) => (
+                      <div key={g.id} className={styles.recordRow}>
+                        <span className={styles.recordLabel}>
+                          {g.label || "Công đoạn"}
+                          {g.note && (
+                            <span className={styles.recordNote}>{g.note}</span>
+                          )}
+                        </span>
+                        <RecordStatePill state={g.state} />
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

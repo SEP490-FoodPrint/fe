@@ -21,6 +21,17 @@ export const RECORD_STATES = {
   VERIFIED: { tone: "success", label: "Đã xác thực Blockchain" },
 }
 
+/**
+ * Công đoạn đã niêm phong mà không có bằng chứng, kèm lý do backend suy ra từ
+ * chính sách blockchain của trường (be/specs/blockchain-policy-coverage). Trường
+ * tắt ghi là lựa chọn có chủ đích nên giọng trung tính, không tô màu cảnh báo.
+ */
+export const GAP_STATES = {
+  POLICY_OFF: { tone: "neutral", label: "Không ghi blockchain" },
+  MISSING: { tone: "warning", label: "Thiếu bằng chứng Blockchain" },
+  UNKNOWN: { tone: "neutral", label: "Chưa xác định" },
+}
+
 const RECORD_SEVERITY = [
   "MISMATCH",
   "INVALID_PROOF",
