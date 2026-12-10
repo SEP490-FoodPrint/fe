@@ -986,6 +986,12 @@ test("menu PDF is an A4 portrait Word-style document: one page per menu, info as
     menus: [{ ...menu("e", [], "APPROVED"), days: [{ ...menu("e", [], "APPROVED").days[0], meals: [{ mealType: "LUNCH", dishes: [{ name: "Cơm" }, { name: "Canh chua" }] }] }] }],
   })
   assert.match(twoDishes, /<td>Cơm, Canh chua<\/td>/)
+  // Món thay thế (dị ứng) nằm dưới món bị thay, trong ngoặc, in nghiêng
+  const withSub = buildMenuPdfHtml({
+    school: { name: "Trường FoodPrint" }, week, schoolMeals,
+    menus: [{ ...menu("s", [], "APPROVED"), days: [{ ...menu("s", [], "APPROVED").days[0], meals: [{ mealType: "LUNCH", dishes: [{ name: "Canh tôm", substituteDishes: [{ name: "Canh bí" }] }, { name: "Cơm" }] }] }] }],
+  })
+  assert.match(withSub, /<td>Canh tôm<br \/><em class="sub-dish">\(Canh bí\)<\/em>, Cơm<\/td>/)
   // A4 dọc, CSS chỉ áp trong khung .fp-menu-pdf (in ngay trên trang app, không đè giao diện app)
   assert.match(html, /size: A4 portrait; margin: 0/)
   assert.doesNotMatch(html, /A4 landscape/)

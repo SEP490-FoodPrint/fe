@@ -16,7 +16,12 @@ function DishCell({ dishes }) {
         const detail = [dish.description, dish.supplier && `NCC: ${dish.supplier}`]
           .filter(Boolean)
           .join(" · ")
-        const sub = dish.substituteDish || dish.substitute
+        // Món thay thế cho học sinh dị ứng: hiện dưới món bị thay, trong ngoặc, chữ nghiêng đen
+        const substitutes = dish.substituteDishes?.length
+          ? dish.substituteDishes
+          : dish.substituteDish || dish.substitute
+            ? [dish.substituteDish || dish.substitute]
+            : []
         return (
           <li key={`${dish.name}-${index}`} className={styles.dishListItem}>
             {detail ? (
@@ -26,11 +31,11 @@ function DishCell({ dishes }) {
             ) : (
               <span className={styles.dishName}>{dish.name}</span>
             )}
-            {sub && (
-              <span className={styles.substituteDishNote}>
+            {substitutes.map((sub, subIndex) => (
+              <span key={`${sub.name || sub}-${subIndex}`} className={styles.substituteDishNote}>
                 ({sub.name || sub})
               </span>
-            )}
+            ))}
             {/* Món chỉ dành cho nhóm suất riêng (dị ứng), không phải món của suất thường */}
             {dish.specialPortionGroups?.length > 0 && (
               <span className={styles.specialDishNote}>

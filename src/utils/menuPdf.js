@@ -85,9 +85,17 @@ export const formatPdfLongDate = (iso) => {
 }
 
 // Món trong ô cách nhau bằng dấu phẩy, như bảng soạn trong Word.
+// Món thay thế (nhóm suất dị ứng) nằm dưới món bị thay, trong ngoặc, chữ nghiêng.
 const dishCell = (dishes) =>
   dishes?.length
-    ? dishes.map((dish) => escapeHtml(dish.name)).join(", ")
+    ? dishes
+        .map(
+          (dish) =>
+            `${escapeHtml(dish.name)}${(dish.substituteDishes || [])
+              .map((sub) => `<br /><em class="sub-dish">(${escapeHtml(sub.name)})</em>`)
+              .join("")}`,
+        )
+        .join(", ")
     : `<span class="empty">—</span>`
 
 // Bảng thực đơn: mỗi dòng một ngày, mỗi cột một bữa ăn (A4 dọc nên ngày xếp theo dòng).
@@ -268,6 +276,7 @@ const RAW_STYLES = `
   .menu-table .num { text-align: center; vertical-align: middle; }
   .menu-table tr { page-break-inside: avoid; break-inside: avoid; }
   .empty { color: #64748b; }
+  .sub-dish { font-style: italic; color: #000; }
   .page-no { position: absolute; left: 0; right: 0; bottom: 7mm; text-align: center; font-size: 11px; color: #334155; }
   .board-note { margin: 10px 0 0; font-style: italic; }
   .sign { margin-top: auto; display: flex; justify-content: flex-end; padding-top: 18px; page-break-inside: avoid; break-inside: avoid; }
