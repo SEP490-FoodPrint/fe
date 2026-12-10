@@ -10,6 +10,7 @@ import {
   differenceSummary,
   recordStateCode,
   storedHashNote,
+  versionLabel,
 } from "src/services/BlockchainProofService/verification"
 import HashLine from "./HashLine"
 import styles from "./ReverseTraceProofs.module.scss"
@@ -35,7 +36,7 @@ function LinkRow({ link }) {
         <span className={styles.linkLabel}>{link.label || link.field}</span>
         <Pill tone={state.tone}>{state.label}</Pill>
       </div>
-      {link.sourceVersion !== null && <span className={styles.linkMeta}>Nguồn phiên bản {link.sourceVersion}</span>}
+      {link.sourceVersion !== null && <span className={styles.linkMeta}>Giữ dấu nguồn: {versionLabel(link.sourceVersion)?.toLowerCase()}</span>}
       {link.note && <p className={styles.linkNote}>{link.note}</p>}
       {link.supersededNote && <p className={styles.linkNote}>{link.supersededNote}</p>}
     </li>
@@ -63,7 +64,7 @@ function ProofRow({ proof, checked, checking }) {
         <div className={styles.rowBody}>
           <span className={styles.rowTitle}>{proof.eventLabel}</span>
           <span className={styles.rowMeta}>
-            <span>Phiên bản {proof.version}</span>
+            {versionLabel(proof.version) && <span>{versionLabel(proof.version)}</span>}
             {proof.statusLabel && <span>{proof.statusLabel}</span>}
             {proof.recordedAt && <span>{proof.recordedAtText}</span>}
           </span>

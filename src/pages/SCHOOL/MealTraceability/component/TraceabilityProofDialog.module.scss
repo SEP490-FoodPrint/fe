@@ -261,6 +261,39 @@
   color: var(--color-warning, #9b650a);
 }
 
+.versionRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--neutral-200, #e7edea);
+  border-radius: var(--radius-md, 8px);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--neutral-50);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.versionRowCurrent {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.versionMeta {
+  font-size: 12px;
+  color: var(--neutral-600, #6b7c74);
+}
+
 .linkPill {
   flex-shrink: 0;
   font-size: 12px;

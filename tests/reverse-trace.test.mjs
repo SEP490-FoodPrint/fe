@@ -379,7 +379,10 @@ void test("liên kết đọc kết quả chín giá trị, kèm phiên bản ng
   assert.equal(links[0].sourceVersion, 2)
   // Nguồn đã được điều chỉnh: liên kết vẫn hợp lệ, pin một phiên bản cũ là đúng.
   assert.equal(links[1].result, "MATCH")
-  assert.match(links[1].supersededNote, /phiên bản 3 mới hơn phiên bản 1/)
+  // Không còn "phiên bản 3": nói bằng số lần điều chỉnh, phiên bản 1 là bản gốc.
+  assert.match(links[1].supersededNote, /nay là điều chỉnh lần 2/)
+  assert.match(links[1].supersededNote, /giữ dấu của bản gốc/)
+  assert.doesNotMatch(links[1].supersededNote, /phiên bản/)
   assert.equal(supersededNote({ supersededBy: null }), null)
 
   // Lượt không kiểm chứng: `status` ba giá trị vẫn đọc được, không vỡ, nhưng một

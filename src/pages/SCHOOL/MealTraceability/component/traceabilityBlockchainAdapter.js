@@ -12,6 +12,9 @@ import {
   LINK_STATUS_LABELS,
   LINK_RESULT_NOTES,
   LINK_SOURCE_NOTES,
+  versionLabel,
+  correctionCount,
+  supersededNote,
 } from "../../../../services/BlockchainProofService/verification.js";
 
 /**
@@ -118,9 +121,7 @@ function toLinks(node) {
         LINK_RESULT_NOTES[result] || LINK_SOURCE_NOTES[link.sourceState] || null,
       // Nguồn đã có phiên bản mới hơn phiên bản được niêm phong. Liên kết vẫn
       // hợp lệ: niêm phong một phiên bản cũ là đúng.
-      supersededNote: link.supersededBy
-        ? `Nguồn đã được điều chỉnh, nay là phiên bản ${link.supersededBy.version}`
-        : null,
+      supersededNote: supersededNote(link),
     };
   });
   // Nhiều lô cùng trỏ về biên bản kiểm nhận: đánh số để phân biệt, không lộ id nội bộ.
@@ -141,6 +142,7 @@ function toRecord(node, label, { checked = false, checking = false } = {}) {
   return {
     id: node.id,
     kind: node.kind,
+    recordId: node.recordId || null,
     label,
     stateCode,
     state: RECORD_STATES[stateCode],
@@ -149,6 +151,7 @@ function toRecord(node, label, { checked = false, checking = false } = {}) {
     transactionStatus: node.transactionStatus,
     eventType: node.eventType,
     version: Number.isInteger(node.version) ? node.version : null,
+    versionLabel: versionLabel(node.version),
     recordedTime: formatStepTime(node.recordedAt || node.createdAt),
     dataHash: node.dataHash,
     shortHash: formatShortHash(node.dataHash),
@@ -169,6 +172,49 @@ function toRecord(node, label, { checked = false, checking = false } = {}) {
 }
 
 const unique = (values) => [...new Set(values.filter(Boolean))];
+
+/**
+ * Một bản ghi được điều chỉnh có nhiều phiên bản bằng chứng (bản gốc, điều chỉnh
+ * lần 1, lần 2…). Mỗi bản ghi chỉ hiện một dòng, là bản đang có hiệu lực (phiên
+ * bản mới nhất); mọi phiên bản nằm trong `history` để hộp bằng chứng liệt kê.
+ * Ba dòng giống hệt nhau khiến người xem tưởng có ba lô hàng.
+ *
+ * Nhãn của dòng lấy mức nặng nhất trong mọi phiên bản: một bản cũ bị lệch vẫn
+ * phải lộ ra ngoài. Mỗi mục trong `history` giữ nhãn riêng của phiên bản đó, nên
+ * hộp bằng chứng mở đúng kết luận của từng bản.
+ */
+export function latestVersions(records) {
+  const groups = new Map();
+  records.forEach((record) => {
+    const key = `${record.kind}:${record.recordId || record.id}:${record.eventType}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(record);
+  });
+  return [...groups.values()].map((versions) => {
+    const sorted = [...versions].sort(
+      (a, b) => (a.version || 0) - (b.version || 0),
+    );
+    const latest = sorted[sorted.length - 1];
+    const corrections = correctionCount(latest.version);
+    if (sorted.length === 1) return { ...latest, corrections, history: [] };
+    const history = sorted.map((version) => ({
+      ...version,
+      corrections,
+      latestId: latest.id,
+    }));
+    history.forEach((entry) => {
+      entry.history = history;
+    });
+    const worst = worstStateCode(sorted.map((version) => version.stateCode));
+    return {
+      ...latest,
+      corrections,
+      history,
+      stateCode: worst,
+      state: RECORD_STATES[worst],
+    };
+  });
+}
 
 /**
  * Phân đợt nhập theo dữ liệu thật: mỗi `batchNo` có thật là một đợt; phiếu
@@ -421,8 +467,8 @@ export function buildBlockchainSteps(
       iconType: "truck",
       innerTitle: "Nhà cung cấp khai báo giao hàng",
       deliveryRounds,
-      records: declared.map((n) =>
-        toRecord(n, deliveryLabel(n.recordId), view),
+      records: latestVersions(
+        declared.map((n) => toRecord(n, deliveryLabel(n.recordId), view)),
       ),
     }),
     withStepState({
@@ -440,8 +486,8 @@ export function buildBlockchainSteps(
       iconType: "check",
       innerTitle: "",
       photos: inspectionPhotos,
-      records: inspected.map((n) =>
-        toRecord(n, deliveryLabel(n.recordId), view),
+      records: latestVersions(
+        inspected.map((n) => toRecord(n, deliveryLabel(n.recordId), view)),
       ),
       gaps: gapRows("deliveries", deliveryIds, deliveryLabel),
     }),
@@ -461,7 +507,9 @@ export function buildBlockchainSteps(
       timeStr: formatStepTime(earliest(batches.map((b) => b?.completedAt))),
       iconType: "cooking",
       innerTitle: "Bếp chế biến hoàn thành lô nấu",
-      records: cooked.map((n) => toRecord(n, batchLabel(n.recordId), view)),
+      records: latestVersions(
+        cooked.map((n) => toRecord(n, batchLabel(n.recordId), view)),
+      ),
       gaps: gapRows("cooking-batches", batchIds, batchLabel),
     }),
     withStepState({
@@ -479,10 +527,10 @@ export function buildBlockchainSteps(
       innerTitle: "Niêm phong lưu mẫu thức ăn",
       photos: samplePhotos,
       // Tiêu hủy mẫu là các dòng riêng sau các dòng lưu mẫu, không trộn thứ tự.
-      records: [
+      records: latestVersions([
         ...stored.map((n) => toRecord(n, sampleLabel(n, n.eventType), view)),
         ...disposed.map((n) => toRecord(n, sampleLabel(n, n.eventType), view)),
-      ],
+      ]),
       gaps: gapRows("retained-samples", sampleIds, (id) =>
         sampleLabel({ recordId: id }, "SAMPLE_STORED"),
       ),
@@ -511,7 +559,9 @@ export function buildBlockchainSteps(
           ? ` ngày ${String(meal.mealDate).split("-").reverse().join("/")}`
           : ""
       } (bao gồm ${gradeName})`,
-      records: distributed.map((n) => toRecord(n, "Toàn trường", view)),
+      records: latestVersions(
+        distributed.map((n) => toRecord(n, "Toàn trường", view)),
+      ),
     }),
   ];
 }
@@ -540,6 +590,15 @@ export function buildVerificationSummary(
   const chain = traceData?.blockchainProof?.verification || null;
   const gaps = Array.isArray(chain?.coverage?.gaps) ? chain.coverage.gaps : [];
   const gapCount = (reason) => gaps.filter((g) => g.reason === reason).length;
+  // Backend liệt kê từng phiên bản điều chỉnh, và không kèm `recordId`. Một bản
+  // ghi điều chỉnh hai lần vẫn là một bản ghi, nên đếm theo bản ghi từ các bằng
+  // chứng; chỉ khi bằng chứng thiếu `recordId` mới quay về số phiên bản.
+  const correctedNodes = nodes.filter((n) => correctionCount(n.version) > 0);
+  const correctedRecords = correctedNodes.every((n) => n.recordId)
+    ? new Set(
+        correctedNodes.map((n) => `${n.kind}:${n.recordId}:${n.eventType}`),
+      ).size
+    : chain?.corrections?.length || 0;
 
   const counts = {
     verified: 0,
@@ -578,7 +637,7 @@ export function buildVerificationSummary(
     total: nodes.length,
     chainResult: chain?.chainResult || null,
     coverage: chain?.coverage || null,
-    corrections: chain?.corrections?.length || 0,
+    corrections: correctedRecords,
     verifiedAtText: withTime ? formatStepTime(verifiedAt || lastVerifiedAt) : "",
   });
 
@@ -673,8 +732,8 @@ export function buildVerificationSummary(
     return summaryOf(
       "success",
       "Toàn bộ chuỗi khớp Blockchain",
-      chain.corrections?.length
-        ? `Có ${chain.corrections.length} bản ghi đã được điều chỉnh; điều chỉnh không làm chuỗi mất hiệu lực.`
+      correctedRecords
+        ? `Có ${correctedRecords} bản ghi đã được điều chỉnh có Ban Giám hiệu duyệt; điều chỉnh không làm chuỗi mất hiệu lực.`
         : null,
     );
   }

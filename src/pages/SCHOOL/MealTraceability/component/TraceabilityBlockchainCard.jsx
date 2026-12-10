@@ -59,7 +59,11 @@ RecordStatePill.propTypes = {
 
 RecordStatePill.defaultProps = { state: null };
 
-export default function TraceabilityBlockchainCard({ steps, onNotify }) {
+/**
+ * `publicView`: trang công khai cho phụ huynh. Bản ghi đã điều chỉnh chỉ mang dấu
+ * "Đã điều chỉnh", không kèm số lần hay danh sách các bản trước.
+ */
+export default function TraceabilityBlockchainCard({ steps, onNotify, publicView }) {
   // Giữ khoá chứ không giữ bản sao: trang tự kiểm chứng sau khi mở, popup đang
   // mở phải đổi theo kết quả vừa về thay vì đứng ở "Đang kiểm chứng".
   const [selectedRoundKey, setSelectedRoundKey] = useState(null);
@@ -122,10 +126,15 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
         .find((round) => round.key === selectedRoundKey) || null,
     [steps, selectedRoundKey],
   );
+  // Mỗi dòng là bản đang hiệu lực; hộp bằng chứng mở được cả các bản trước của
+  // nó, nên tìm trong `history` trước — mục ở đó giữ kết luận riêng của bản ấy.
   const selectedProof = useMemo(
     () =>
       (Array.isArray(steps) ? steps : [])
         .flatMap((step) => step.records || [])
+        .flatMap((record) =>
+          record.history?.length ? record.history : [record],
+        )
         .find((record) => record.id === selectedProofId) || null,
     [steps, selectedProofId],
   );
@@ -336,12 +345,14 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
                             )}
                           </span>
                           <RecordStatePill state={r.state} />
-                          {r.version > 1 && (
+                          {r.corrections > 0 && (
                             <span
                               className={styles.correctedPill}
-                              title="Dữ liệu đã được điều chỉnh có Ban Giám hiệu duyệt; các phiên bản cũ vẫn được lưu trên blockchain."
+                              title="Đã điều chỉnh có Ban Giám hiệu duyệt; các bản trước vẫn được giữ trên blockchain."
                             >
-                              Đã điều chỉnh · v{r.version}
+                              {publicView
+                                ? "Đã điều chỉnh"
+                                : `Đã điều chỉnh ${r.corrections} lần`}
                             </span>
                           )}
                           <button
@@ -389,7 +400,9 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
       <TraceabilityProofDialog
         proof={selectedProof}
         onClose={() => setSelectedProofId(null)}
+        onSelectVersion={setSelectedProofId}
         onNotify={onNotify}
+        publicView={publicView}
       />
 
       <TraceabilityEvidencePhoto
@@ -415,9 +428,11 @@ export default function TraceabilityBlockchainCard({ steps, onNotify }) {
 TraceabilityBlockchainCard.propTypes = {
   steps: PropTypes.array,
   onNotify: PropTypes.func,
+  publicView: PropTypes.bool,
 };
 
 TraceabilityBlockchainCard.defaultProps = {
   steps: [],
   onNotify: null,
+  publicView: false,
 };

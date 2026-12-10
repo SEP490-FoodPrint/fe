@@ -230,14 +230,34 @@ export function linkStateCode(link) {
 }
 
 /**
+ * Tên một phiên bản bằng chứng bằng lời thường. Phiên bản 1 là bản niêm phong
+ * đầu tiên; mỗi điều chỉnh có Ban Giám hiệu duyệt thêm một phiên bản, nên phiên
+ * bản N là lần điều chỉnh thứ N − 1. Không hiện "v2", "v3": người đọc không
+ * chuyên không hiểu ký hiệu đó, và số của nó lệch một so với số lần điều chỉnh.
+ */
+export function versionLabel(version) {
+  if (!Number.isInteger(version) || version < 1) return null
+  return version === 1 ? "Bản gốc" : `Điều chỉnh lần ${version - 1}`
+}
+
+/** Số lần đã điều chỉnh khi phiên bản mới nhất là `version`. */
+export function correctionCount(version) {
+  return Number.isInteger(version) && version > 1 ? version - 1 : 0
+}
+
+const lowerFirst = (value) => value.charAt(0).toLowerCase() + value.slice(1)
+
+/**
  * Bản ghi nguồn có phiên bản mới hơn phiên bản đã được pin. Liên kết vẫn hợp
  * lệ: pin một phiên bản cũ là đúng, và điều chỉnh không phải vi phạm.
  */
 export function supersededNote(link) {
-  const version = link?.supersededBy?.version
-  if (!Number.isFinite(version)) return null
-  const pinned = Number.isFinite(link?.sourceVersion) ? `phiên bản ${link.sourceVersion}` : "phiên bản đã pin"
-  return `Nguồn đã có phiên bản ${version} mới hơn ${pinned}; liên kết vẫn hợp lệ`
+  const latest = versionLabel(link?.supersededBy?.version)
+  if (!latest) return null
+  const pinned = versionLabel(link?.sourceVersion)
+  return pinned
+    ? `Nguồn đã được điều chỉnh sau đó (nay là ${lowerFirst(latest)}); bước này giữ dấu của ${lowerFirst(pinned)}, liên kết vẫn hợp lệ`
+    : `Nguồn đã được điều chỉnh sau đó (nay là ${lowerFirst(latest)}); liên kết vẫn hợp lệ`
 }
 
 /** Bốn giá trị `chainResult` của backend cho một phạm vi bằng chứng. */

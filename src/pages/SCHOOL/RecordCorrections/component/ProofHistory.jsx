@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react"
 import PropTypes from "prop-types"
 import { Alert, Skeleton } from "@mui/material"
 import RecordCorrectionService from "src/services/RecordCorrectionService"
+import { versionLabel } from "src/services/BlockchainProofService/verification"
 import { PROOF_STATUS_LABELS, formatDateTime } from "../correctionFormat"
 import styles from "./ProofHistory.module.scss"
 
@@ -27,7 +28,7 @@ function ProofHistory({ kind, recordId }) {
     <ol className={styles.list}>
       {state.proofs.map(proof => (
         <li key={proof.id} className={styles.item}>
-          <span className={styles.version}>v{proof.version}</span>
+          <span className={styles.version}>{versionLabel(proof.version) || "—"}</span>
           <div className={styles.body}>
             <span className={styles.reason}>{proof.version === 1 ? "Niêm phong lần đầu" : proof.changeReason || "Điều chỉnh"}</span>
             <span className={styles.meta}>
