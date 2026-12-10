@@ -471,6 +471,7 @@ test("BC05-2 mọi kết quả liên kết đều có nhãn, và chỉ ba loại
     "SOURCE_PENDING",
     "NOT_LINKED",
     "UNVERIFIABLE",
+    "SOURCE_POLICY_OFF",
   ]
   for (const result of results)
     assert.ok(LINK_STATUS_LABELS[result], `thiếu nhãn cho ${result}`)
@@ -669,4 +670,32 @@ test("BC-08 tổng quan: đếm công đoạn không ghi theo chính sách và c
   )
   assert.equal(off.headline, "Bữa này không ghi blockchain")
   assert.equal(off.tone, "neutral")
+})
+
+test("BC-08 liên kết tới khâu tắt theo chính sách: nhãn trung tính kèm câu giải thích", () => {
+  const data = traceData({
+    batches: [{ cookingBatchId: "b-1", batchCode: "ME-1", completedAt: "2026-12-15T04:00:00.000Z", lots: [] }],
+    nodes: [
+      node({
+        id: "proof-b1",
+        kind: "cooking-batches",
+        recordId: "b-1",
+        eventType: "COOKING_COMPLETED",
+        links: [
+          {
+            field: "lots.lot-1.deliveryInspectionHash",
+            status: "NOT_LINKED",
+            sourceState: "NOT_LINKED",
+            result: "SOURCE_POLICY_OFF",
+            live: true,
+          },
+        ],
+      }),
+    ],
+  })
+  const cook = stepsOf(data, { checked: true }).find(s => s.id === "step-3")
+  const link = cook.records[0].links[0]
+  assert.equal(link.result, "SOURCE_POLICY_OFF")
+  assert.equal(LINK_STATUS_LABELS[link.result].tone, "neutral")
+  assert.match(link.sourceNote, /theo chính sách của trường/)
 })
