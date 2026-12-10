@@ -1618,3 +1618,293 @@
 .dropdownCheckItem .dropdownItemCount {
   margin-left: auto;
 }
+
+/* Các bữa (sáng, trưa, xế…) luôn nằm trên một hàng, chia đều chiều rộng */
+.mealTypeSwitchTabs {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.mealTabBtn {
+  min-width: 0;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.mealTabText {
+  min-width: 0;
+}
+
+.mealTabName,
+.mealTabMeta {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ========================================================
+   Làm mượt popup: bo góc lớn, bớt viền cứng, nút dạng viên, khoảng thở rộng hơn
+   ======================================================== */
+.modalOverlay {
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.modalContainer {
+  border: none;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.35);
+  animation: modalRise 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modalHeader {
+  padding: 16px 24px;
+  border-bottom: 1px solid #eef2f6;
+}
+
+.dayBadge {
+  padding: 5px 14px;
+  border: none;
+  border-radius: 999px;
+  background-color: var(--color-primary-soft, #e8f5f1);
+  color: var(--color-primary, #0a8066);
+}
+
+.headerTitle {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.closeBtn {
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+
+.modalBody {
+  background-color: #ffffff;
+}
+
+.previewColumn {
+  border-right: 1px solid #eef2f6;
+  background-color: #fbfcfd;
+}
+
+.previewScrollArea {
+  padding: 18px 20px;
+  gap: 14px;
+}
+
+.previewMealCard {
+  border: 1px solid #e8edf2;
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.mealBanner {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 14px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #eef2f6;
+}
+
+.lunchBanner,
+.afternoonBanner {
+  border-left: none;
+}
+
+.dishesCountBadge {
+  border: none;
+  border-radius: 999px;
+  background-color: #f1f5f9;
+  padding: 2px 10px;
+}
+
+.previewDishesList {
+  padding: 10px 12px;
+  gap: 2px;
+}
+
+.previewDishItem {
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+
+.columnStickyHeaderRight {
+  padding: 16px 20px 14px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #eef2f6;
+  gap: 10px;
+}
+
+.mealPickerLabel {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.mealTabBtn {
+  border-radius: 12px;
+  border-width: 1px;
+  border-color: #e2e8f0;
+}
+
+.searchAndFiltersBar {
+  padding: 12px 20px;
+  border-bottom: none;
+}
+
+.searchBox {
+  height: 38px;
+  border-radius: 999px;
+  border-color: #e2e8f0;
+  background-color: #f8fafc;
+  padding: 0 14px;
+
+  &:focus-within {
+    border-color: var(--color-primary, #0a8066);
+    box-shadow: 0 0 0 3px rgba(10, 128, 102, 0.1);
+  }
+}
+
+.catalogListScroll {
+  gap: 10px;
+  padding: 6px 20px 18px;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: #dbe2ea;
+    border-radius: 999px;
+  }
+}
+
+.previewScrollArea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.previewScrollArea::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+}
+
+.catalogCard {
+  padding: 12px 16px;
+  border-color: #e8edf2;
+  border-radius: 14px;
+
+  &:hover {
+    border-color: #bfe3d7;
+    box-shadow: none;
+    background-color: #fbfefd;
+  }
+}
+
+.cardPicked {
+  background-color: var(--color-primary-soft, #e8f5f1);
+  border-color: #bfe3d7;
+
+  &:hover {
+    border-color: #9fd3c2;
+    box-shadow: none;
+    background-color: var(--color-primary-soft, #e8f5f1);
+  }
+}
+
+.pickActionBtn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+}
+
+.btnAddPick,
+.btnAddSub {
+  background-color: var(--color-primary, #0a8066);
+
+  &:hover:not(:disabled) {
+    background-color: var(--color-primary-hover, #08735c);
+  }
+
+  &:disabled {
+    background-color: #cbd5e1;
+    cursor: not-allowed;
+  }
+}
+
+.modalFooter {
+  padding: 14px 24px;
+  border-top: 1px solid #eef2f6;
+  align-items: flex-end;
+}
+
+.footerStatusWarn {
+  align-items: flex-start;
+  padding: 8px 12px;
+  border-radius: 10px;
+  line-height: 1.5;
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+}
+
+.cancelBtn,
+.confirmSaveBtn {
+  height: 38px;
+  padding: 0 20px;
+  border-radius: 999px;
+}
+
+.confirmSaveBtn {
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .modalContainer {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+}
+
+/* Danh sách loại món trong bộ lọc: nhiều loại thì cuộn lên xuống, ô tìm kiếm giữ nguyên ở trên */
+.categoryList {
+  max-height: min(320px, 45vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 2px;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: #dbe2ea;
+    border-radius: 999px;
+  }
+}

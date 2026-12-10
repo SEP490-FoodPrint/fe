@@ -965,91 +965,71 @@ export default function CreateMenu() {
           const header = ({
             DRAFT: {
               title: "Tiếp tục soạn thực đơn",
-              subtitle: "Hoàn thiện các ngày còn thiếu rồi gửi Ban Giám hiệu duyệt.",
             },
             PENDING_APPROVAL: {
               title: "Sửa thực đơn",
-              subtitle: "Thực đơn tuần đang chờ Ban Giám hiệu duyệt. Bạn vẫn có thể sửa; thay đổi sẽ được gửi duyệt lại.",
             },
             REVISION_REQUIRED: {
               title: "Sửa thực đơn theo yêu cầu BGH",
-              subtitle: "Sửa thực đơn theo nhận xét của Ban Giám hiệu, sau đó gửi duyệt lại.",
             },
             REVISION_REQUESTED: {
               title: "Sửa thực đơn theo yêu cầu BGH",
-              subtitle: "Sửa thực đơn theo nhận xét của Ban Giám hiệu, sau đó gửi duyệt lại.",
             },
             APPROVED: {
               title: "Xem thực đơn",
-              subtitle: "Thực đơn tuần đã được Ban Giám hiệu duyệt.",
             },
           })[status] || { title: "Tạo thực đơn" }
+          const meta = ({
+            DRAFT: ["Bản nháp", styles.weekStatusDraft],
+            PENDING_APPROVAL: ["Chờ duyệt", styles.weekStatusPending],
+            REVISION_REQUIRED: ["Cần chỉnh sửa", styles.weekStatusRevision],
+            REVISION_REQUESTED: ["Cần chỉnh sửa", styles.weekStatusRevision],
+            APPROVED: ["Đã duyệt", styles.weekStatusApproved],
+          })[status] || ["Chưa tạo", styles.weekStatusEmpty]
           return (
             <CreateMenuHeader
               onBack={() => navigate(returnTo || ROUTER.SCHOOL_MENU_PLANNING)}
               title={header.title}
               subtitle={header.subtitle}
               showStatus={false}
+              badge={
+                loadingSchedule || scheduleError ? null : (
+                  <span className={`${styles.weekStatusBadge} ${meta[1]}`} title="Trạng thái thực đơn của tuần">{meta[0]}</span>
+                )
+              }
+              actions={
+                weekReadOnly ? null : (
+                  <>
+                    {hasCopiedPreviousWeek && (
+                      <button
+                        type="button"
+                        className={styles.undoCopyBtn}
+                        onClick={handleUndoCopyPreviousWeek}
+                        title="Hủy bỏ sao chép và khôi phục lại thực đơn trước khi sao chép"
+                      >
+                        <RotateCcw size={14} />
+                        <span>Bỏ sao chép</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={styles.copyPrevWeekBtn}
+                      onClick={handleTriggerCopyPreviousWeek}
+                      disabled={isCopying || loadingSchedule || saving || Boolean(scheduleError)}
+                      title="Sao chép toàn bộ món ăn và gia vị từ thực đơn của tuần liền trước sang tuần này"
+                    >
+                      {isCopying ? <Loader2 size={15} className={styles.spin} /> : <Copy size={15} />}
+                      <span>{isCopying ? "Đang sao chép..." : hasCopiedPreviousWeek ? "Sao chép lại" : "Sao chép từ tuần trước"}</span>
+                    </button>
+                  </>
+                )
+              }
             />
           )
         })()}
 
         {/* 1. THANH ĐIỀU KHIỂN ĐẦU TRANG: CHỌN TUẦN & THÔNG TIN THỰC ĐƠN */}
         <div className={styles.topControlsCard}>
-          <div className={styles.sectionHeaderRow}>
-            <h3 className={styles.sectionTitle}>
-              <CalendarDays size={18} />
-              <span>Bảng thực đơn tuần</span>
-              {!loadingSchedule && !scheduleError && (() => {
-                const status = academicWeek?.weeklyMenuStatus
-                const meta = ({
-                  DRAFT: ["Bản nháp", styles.weekStatusDraft],
-                  PENDING_APPROVAL: ["Chờ duyệt", styles.weekStatusPending],
-                  REVISION_REQUIRED: ["Cần chỉnh sửa", styles.weekStatusRevision],
-                  REVISION_REQUESTED: ["Cần chỉnh sửa", styles.weekStatusRevision],
-                  APPROVED: ["Đã duyệt", styles.weekStatusApproved],
-                })[status] || ["Chưa tạo", styles.weekStatusEmpty]
-                return <span className={`${styles.weekStatusBadge} ${meta[1]}`} title="Trạng thái thực đơn của tuần">{meta[0]}</span>
-              })()}
-            </h3>
-
-            <div className={styles.headerActionsWrap}>
-              {hasCopiedPreviousWeek && (
-                <button
-                  type="button"
-                  className={styles.undoCopyBtn}
-                  onClick={handleUndoCopyPreviousWeek}
-                  title="Hủy bỏ sao chép và khôi phục lại thực đơn trước khi sao chép"
-                >
-                  <RotateCcw size={14} />
-                  <span>Bỏ sao chép</span>
-                </button>
-              )}
-
-              {/* Nút Sao chép thực đơn tuần trước */}
-              <button
-                type="button"
-                className={styles.copyPrevWeekBtn}
-                onClick={handleTriggerCopyPreviousWeek}
-                disabled={isCopying || loadingSchedule || saving || Boolean(scheduleError) || weekReadOnly}
-                title="Sao chép toàn bộ món ăn và gia vị từ thực đơn của tuần liền trước sang tuần này"
-              >
-                {isCopying ? (
-                  <Loader2 size={15} className={styles.spin} />
-                ) : (
-                  <Copy size={15} />
-                )}
-                <span>
-                  {isCopying
-                    ? "Đang sao chép..."
-                    : hasCopiedPreviousWeek
-                    ? "Sao chép lại"
-                    : "Sao chép từ tuần trước"}
-                </span>
-              </button>
-            </div>
-          </div>
-
           {/* Hàng điều khiển gọn: Tuần · Tên thực đơn · Khối áp dụng */}
           <div className={styles.compactControlsRow}>
             <div className={styles.compactField}>
