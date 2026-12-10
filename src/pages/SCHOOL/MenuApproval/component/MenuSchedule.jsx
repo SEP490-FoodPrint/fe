@@ -33,7 +33,7 @@ function DishCell({ dishes }) {
             )}
             {substitutes.map((sub, subIndex) => (
               <span key={`${sub.name || sub}-${subIndex}`} className={styles.substituteDishNote}>
-                ({sub.name || sub})
+                (Món cho các em bị dị ứng: {sub.name || sub})
               </span>
             ))}
             {/* Món chỉ dành cho nhóm suất riêng (dị ứng), không phải món của suất thường */}
