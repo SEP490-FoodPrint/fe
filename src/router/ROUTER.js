@@ -102,6 +102,7 @@ const ROUTER = {
   SCHOOL_REVERSE_TRACE: "/school/reverse-trace", // Truy xuất ngược theo mã giao dịch blockchain (BGH)
   SCHOOL_AUDIT_LOGS: "/school/audit-logs", // Quản trị trường xem nhật ký thao tác (BC-07)
   SCHOOL_RECORD_CORRECTIONS: "/school/record-corrections", // BGH duyệt điều chỉnh dữ liệu đã niêm phong blockchain
+  SCHOOL_WASTE_RATE_APPROVAL: "/school/waste-rate-approval", // BGH duyệt đề xuất tỷ lệ hao hụt (TASK-30)
   SCHOOL_KITCHEN_WASTE_RATES: "/school/waste-rates", // Bếp cấu hình tỷ lệ hao hụt nguyên liệu
   SCHOOL_MEAL_TRACEABILITY: "/school/meal-traceability", // Truy xuất nguồn gốc suất ăn lớp
   SCHOOL_DAILY_CONFIRM: "/school/daily-meal-confirmation", // GVCN

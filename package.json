@@ -16,6 +16,7 @@
     "test:process-reminders": "node --test tests/process-reminders.test.mjs",
     "test:school-time-windows": "node --test tests/school-time-windows.test.mjs",
     "test:dish-versions": "node --test tests/dish-versions.test.mjs",
+    "test:waste-rate-sample-steps": "node --test tests/waste-rate-and-sample-steps.test.mjs",
     "test:contract-termination": "node --test tests/contract-termination.test.mjs",
     "build": "vite build",
     "preview": "vite preview"

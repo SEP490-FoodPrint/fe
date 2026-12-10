@@ -1,7 +1,7 @@
 import React, { useState } from "react"
 import DispatchDueTime from "src/components/DispatchDueTime"
 import PropTypes from "prop-types"
-import { Link, generatePath } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { Button, CircularProgress } from "@mui/material"
 import {
   Add,
@@ -32,6 +32,7 @@ import SupplierDeliveryService, {
 import DeliveryQrLabelsModal from "./DeliveryQrLabelsModal"
 import DeliveryStatusBadge from "./DeliveryStatusBadge"
 import DeliveryStageStepper from "./DeliveryStageStepper"
+import { SampleNotice } from "src/pages/SUPPLIER/SupplyOrders/component/SampleSteps"
 import styles from "./DeliveryDetailView.module.scss"
 import { quantityWithSample, sampleLine, sampleShare } from "src/utils/sampleQuantity"
 
@@ -204,7 +205,6 @@ function DeliveryDetailView({
     (delivery.status === DELIVERY_STATUS.PREPARING && !delivery.nextAction))
   const canEnterShipping = canManageShipping &&
     (!delivery.preparationStage || delivery.preparationStage === "READY_TO_DISPATCH")
-  const topUpLots = delivery.topUpLots ?? []
   const recreateUrl =
     isRequestSource && delivery.supplyRequestId
       ? `${ROUTER.SUPPLIER_DELIVERY_CREATE}?supplyRequestId=${encodeURIComponent(delivery.supplyRequestId)}&replacesDeliveryId=${encodeURIComponent(delivery.id)}`
@@ -489,28 +489,9 @@ function DeliveryDetailView({
         <section className={styles.detailCard} aria-labelledby="preparation-heading">
           <h2 id="preparation-heading" className={styles.sectionTitle}>Chuẩn bị giao hàng</h2>
           <p>{PREPARATION_STAGE_LABEL[delivery.preparationStage]}</p>
-          {topUpLots.length > 0 && (
-            <ul>
-              {topUpLots.map(lot => (
-                <li key={lot.ingredientLotId}>
-                  {lot.lotCode} · {formatQuantityVi(lot.sampleTopUpQuantity)} {lot.unit}
-                </li>
-              ))}
-            </ul>
-          )}
+          <SampleNotice delivery={delivery} />
           {onRetry && delivery.status === DELIVERY_STATUS.PREPARING && delivery.preparationStage !== "READY_TO_DISPATCH" && (
             <Button type="button" onClick={onRetry}>Tải lại trạng thái</Button>
-          )}
-          {/* Xác nhận lấy thêm làm ở bước 3 của màn "Đơn hàng" (đánh dấu từng lô); màn chuyến giao chỉ xem. */}
-          {canManageShipping && delivery.preparationStage === "TOP_UP_PENDING" && delivery.supplyRequestId && (
-            <Button
-              type="button"
-              variant="contained"
-              component={Link}
-              to={generatePath(ROUTER.SUPPLIER_ORDER_DETAIL, { id: delivery.supplyRequestId })}
-            >
-              Mở bước xác nhận lấy thêm
-            </Button>
           )}
         </section>
       )}

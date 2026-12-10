@@ -8,7 +8,10 @@ export function formatAllocationDecimal(value, places = 2) {
     BigInt(padded.slice(0, places) || "0");
   if (Number(padded[places]) >= 5) scaled += 1n;
   const formatted = scaled.toString().padStart(places + 1, "0");
-  return `${formatted.slice(0, -places)},${formatted.slice(-places)}`;
+  // Bỏ số 0 thừa ở cuối: "30,00" → "30", "30,50" → "30,5" (BUG-6 mục 7).
+  const decimals = formatted.slice(-places).replace(/0+$/, "");
+  const integer = formatted.slice(0, -places);
+  return decimals ? `${integer},${decimals}` : integer;
 }
 
 export function portionCents(value) {

@@ -176,3 +176,10 @@
   font-size: var(--text-sm);
   text-align: center;
 }
+
+.status {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--text-warning);
+  font-size: var(--text-xs);
+}

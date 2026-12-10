@@ -11,6 +11,7 @@ import {
   TableRow,
   TextField,
 } from "@mui/material"
+import { formatRatePercent } from "src/components/WasteRateRequest/wasteRateRequestFormat"
 import { isDirty, parsePercent, rateToPercent, rawPerCooked } from "./wasteRate"
 import styles from "./WasteRateTable.module.scss"
 
@@ -24,6 +25,7 @@ function WasteRateTable({
   rows,
   drafts,
   saving,
+  readOnly,
   onDraft,
   page,
   pageSize,
@@ -64,7 +66,23 @@ function WasteRateTable({
               >
                 <TableCell className={styles.nameCell}>
                   <span className={styles.name}>{row.ingredientName}</span>
-                  {dirty && <span className={styles.unsaved}>Chưa lưu</span>}
+                  {dirty && <span className={styles.unsaved}>Chưa gửi</span>}
+                  {row.pendingRate !== null && row.pendingRate !== undefined && (
+                    <span className={styles.status}>
+                      Chờ BGH duyệt: {formatRatePercent(row.pendingRate)}
+                    </span>
+                  )}
+                  {row.approvedWaitingRate !== null &&
+                    row.approvedWaitingRate !== undefined && (
+                      <span className={styles.status}>
+                        Đã duyệt {formatRatePercent(row.approvedWaitingRate)}, áp dụng khi mở khoá
+                      </span>
+                    )}
+                  {row.locked && (
+                    <span className={styles.status}>
+                      Đang khoá đến khi phân bổ xong ngày {row.lockedUntilDay}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell className={styles.typeCell}>
                   <span
@@ -80,7 +98,7 @@ function WasteRateTable({
                     size="small"
                     fullWidth
                     value={value}
-                    disabled={saving}
+                    disabled={saving || readOnly}
                     error={Boolean(parsed.error)}
                     helperText={parsed.error}
                     onChange={event => onDraft(row.id, event.target.value)}
@@ -148,6 +166,7 @@ WasteRateTable.propTypes = {
   rows: PropTypes.arrayOf(PropTypes.object).isRequired,
   drafts: PropTypes.objectOf(PropTypes.string).isRequired,
   saving: PropTypes.bool.isRequired,
+  readOnly: PropTypes.bool,
   onDraft: PropTypes.func.isRequired,
   page: PropTypes.number.isRequired,
   pageSize: PropTypes.number.isRequired,

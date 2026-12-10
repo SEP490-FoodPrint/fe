@@ -1,6 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
-import { Alert, Button, Skeleton } from "@mui/material"
-import { shortList } from "src/utils/shortList"
+import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Skeleton,
+  Tab,
+  Tabs,
+  TextField,
+} from "@mui/material"
+import WasteRateRequestCard from "src/components/WasteRateRequest/WasteRateRequestCard"
+import WasteRateRequestHistory from "src/components/WasteRateRequest/WasteRateRequestHistory"
 import { normalizeRequestSearch } from "src/lib/registration"
 import notice from "src/components/Notice"
 import IngredientWasteRateService from "src/services/IngredientWasteRateService"
@@ -23,15 +35,25 @@ function KitchenWasteRates() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const savingRef = useRef(false)
+  const [tab, setTab] = useState("rates")
+  const [pendingRequest, setPendingRequest] = useState(null)
+  const [reasonOpen, setReasonOpen] = useState(false)
+  const [reason, setReason] = useState("")
+  const [reasonError, setReasonError] = useState("")
+  const [historyKey, setHistoryKey] = useState(0)
 
   useEffect(() => {
     let active = true
     setLoading(true)
     setError("")
-    IngredientWasteRateService.getWasteRates()
-      .then(response => {
+    Promise.all([
+      IngredientWasteRateService.getWasteRates(),
+      IngredientWasteRateService.listRequests({ status: "PENDING", limit: 1 }),
+    ])
+      .then(([response, pending]) => {
         if (!active) return
         setRows(response)
+        setPendingRequest(pending.items[0] || null)
         setDrafts({})
       })
       .catch(failure => {
@@ -84,43 +106,61 @@ function KitchenWasteRates() {
     setPage(1)
   }
 
-  const save = async () => {
+  const reload = () => {
+    setRetry(value => value + 1)
+    setHistoryKey(value => value + 1)
+  }
+
+  // Bếp không sửa trực tiếp: gửi một đề xuất gồm mọi dòng đã đổi để BGH duyệt (TASK-30).
+  const submit = async () => {
     if (savingRef.current || invalidCount || !pending.length) return
+    const value = reason.trim()
+    if (!value) return setReasonError("Nhập lý do để BGH xem xét.")
+    if (value.length > 500) return setReasonError("Tối đa 500 ký tự.")
     savingRef.current = true
     setSaving(true)
-    const failed = []
-    const updated = new Map()
-    for (const change of pending) {
-      try {
-        const response = await IngredientWasteRateService.updateWasteRate(
-          change.row.id,
-          change.rate,
-        )
-        updated.set(change.row.id, response)
-      } catch (failure) {
-        failed.push(
-          `${change.row.ingredientName}: ${errorMessage(failure, "không lưu được")}`,
-        )
-      }
-    }
-    setRows(current => current.map(row => updated.get(row.id) || row))
-    setDrafts(current => {
-      const next = { ...current }
-      for (const id of updated.keys()) delete next[id]
-      return next
-    })
-    if (failed.length) {
+    try {
+      await IngredientWasteRateService.createRequest(
+        value,
+        pending.map(change => ({
+          ingredientEntryId: change.row.id,
+          wasteRate: change.rate,
+        })),
+      )
       notice({
-        msg: `Còn ${failed.length} nguyên liệu chưa lưu được`,
-        desc: shortList(failed),
+        msg: `Đã gửi đề xuất cho ${pending.length} nguyên liệu`,
+        desc: "Tỷ lệ chỉ đổi sau khi BGH duyệt.",
+      })
+      setReasonOpen(false)
+      setReason("")
+      if (filters.rate === "UNSAVED") changeFilters(EMPTY_FILTERS)
+      reload()
+    } catch (failure) {
+      setReasonError(errorMessage(failure, "Không gửi được đề xuất."))
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
+  }
+
+  const cancelPending = async () => {
+    if (!pendingRequest || savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
+    try {
+      await IngredientWasteRateService.cancelRequest(pendingRequest.id)
+      notice({ msg: "Đã huỷ đề xuất" })
+      reload()
+    } catch (failure) {
+      notice({
+        msg: "Không huỷ được đề xuất",
+        desc: errorMessage(failure, "Vui lòng thử lại."),
         isSuccess: false,
       })
-    } else {
-      notice({ msg: `Đã lưu tỷ lệ hao hụt cho ${updated.size} nguyên liệu` })
-      if (filters.rate === "UNSAVED") changeFilters(EMPTY_FILTERS)
+    } finally {
+      savingRef.current = false
+      setSaving(false)
     }
-    savingRef.current = false
-    setSaving(false)
   }
 
   return (
@@ -131,12 +171,26 @@ function KitchenWasteRates() {
         </h1>
         <p className={styles["waste-rates-page__intro"]}>
           Dùng để tính lượng nguyên liệu sống cần đặt và lấy từ kho. Không áp
-          dụng cho gia vị dùng chung của bữa.
+          dụng cho gia vị dùng chung của bữa. Mọi thay đổi cần Ban Giám hiệu
+          duyệt; nguyên liệu đang dùng trong quy trình suất ăn sẽ áp dụng khi
+          ngày đó phân bổ xong.
         </p>
       </header>
 
-      {loading && <Skeleton variant="rounded" height={360} />}
-      {!loading && error && (
+      <Tabs value={tab} onChange={(_, next) => setTab(next)}>
+        <Tab value="rates" label="Tỷ lệ hao hụt" />
+        <Tab value="history" label="Lịch sử đề xuất" />
+      </Tabs>
+
+      {tab === "history" && (
+        <WasteRateRequestHistory
+          reloadKey={historyKey}
+          emptyText="Bếp chưa gửi đề xuất nào."
+        />
+      )}
+
+      {tab === "rates" && loading && <Skeleton variant="rounded" height={360} />}
+      {tab === "rates" && !loading && error && (
         <Alert
           severity="error"
           action={
@@ -151,13 +205,29 @@ function KitchenWasteRates() {
           {error}
         </Alert>
       )}
-      {!loading && !error && rows.length === 0 && (
+      {tab === "rates" && !loading && !error && rows.length === 0 && (
         <Alert severity="info">
           Trường chưa có nguyên liệu nào trong danh mục.
         </Alert>
       )}
-      {!loading && !error && rows.length > 0 && (
+      {tab === "rates" && !loading && !error && rows.length > 0 && (
         <>
+          {pendingRequest && (
+            <>
+              <Alert severity="warning">
+                Đang có một đề xuất chờ BGH duyệt. Huỷ đề xuất này nếu muốn gửi
+                đề xuất khác.
+              </Alert>
+              <WasteRateRequestCard
+                request={pendingRequest}
+                actions={
+                  <Button color="error" disabled={saving} onClick={cancelPending}>
+                    Huỷ đề xuất
+                  </Button>
+                }
+              />
+            </>
+          )}
           <section className={styles["waste-rates-page__card"]}>
             <WasteRateFilters
               filters={filters}
@@ -168,6 +238,7 @@ function KitchenWasteRates() {
               rows={pageRows}
               drafts={drafts}
               saving={saving}
+              readOnly={Boolean(pendingRequest)}
               onDraft={(id, value) =>
                 setDrafts(current => ({ ...current, [id]: value }))
               }
@@ -192,7 +263,7 @@ function KitchenWasteRates() {
               >
                 {invalidCount
                   ? `${invalidCount} dòng nhập chưa đúng.`
-                  : `${pending.length} nguyên liệu chưa lưu.`}
+                  : `${pending.length} nguyên liệu chưa gửi duyệt.`}
               </span>
               <div className={styles["waste-rates-page__actions"]}>
                 {filters.rate !== "UNSAVED" && (
@@ -217,15 +288,54 @@ function KitchenWasteRates() {
                 <Button
                   variant="contained"
                   disabled={saving || invalidCount > 0}
-                  onClick={save}
+                  onClick={() => {
+                    setReasonError("")
+                    setReasonOpen(true)
+                  }}
                 >
-                  {saving ? "Đang lưu..." : "Lưu"}
+                  Gửi BGH duyệt
                 </Button>
               </div>
             </div>
           )}
         </>
       )}
+
+      <Dialog
+        open={reasonOpen}
+        onClose={saving ? undefined : () => setReasonOpen(false)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Gửi đề xuất tỷ lệ hao hụt</DialogTitle>
+        <DialogContent>
+          <p>
+            {pending.length} nguyên liệu sẽ được gửi để Ban Giám hiệu duyệt.
+          </p>
+          <TextField
+            autoFocus
+            fullWidth
+            multiline
+            minRows={3}
+            label="Lý do đề xuất"
+            value={reason}
+            error={Boolean(reasonError)}
+            helperText={reasonError || `${reason.trim().length}/500`}
+            onChange={event => {
+              setReason(event.target.value)
+              if (reasonError) setReasonError("")
+            }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={saving} onClick={() => setReasonOpen(false)}>
+            Huỷ
+          </Button>
+          <Button variant="contained" disabled={saving} onClick={submit}>
+            {saving ? "Đang gửi..." : "Gửi"}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </div>
   )
 }

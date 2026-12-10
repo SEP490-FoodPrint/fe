@@ -21,6 +21,11 @@
   gap: var(--space-3);
 }
 
+.lockedChipWrap {
+  display: inline-flex;
+  cursor: not-allowed;
+}
+
 .mealChip {
   :global(.MuiChip-label) {
     font-size: var(--text-sm);
