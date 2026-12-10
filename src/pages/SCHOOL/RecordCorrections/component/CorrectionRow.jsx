@@ -95,7 +95,7 @@ function CorrectionRow({ correction, busy, onApprove, onReject }) {
             </p>
           )}
           <div className={styles.history}>
-            <div className={styles.historyTitle}>Các phiên bản bằng chứng</div>
+            <div className={styles.historyTitle}>Lịch sử điều chỉnh</div>
             <ProofHistory kind={correction.kind} recordId={correction.recordId} />
           </div>
         </div>

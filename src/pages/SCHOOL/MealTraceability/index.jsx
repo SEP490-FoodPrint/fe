@@ -252,6 +252,7 @@ export default function MealTraceability() {
         <TraceabilityBlockchainCard
           steps={blockchainSteps}
           onNotify={showToast}
+          publicView
         />
       </div>
     </div>

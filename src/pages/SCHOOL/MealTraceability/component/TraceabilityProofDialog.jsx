@@ -19,7 +19,10 @@ import {
 import ProofChanges from "src/components/Traceability/ProofChanges";
 import useProofChanges from "src/hooks/useProofChanges";
 import { readableResult } from "src/services/BlockchainProofService/chainAdapter";
-import { PROOF_VERDICTS } from "src/services/BlockchainProofService/verification";
+import {
+  PROOF_VERDICTS,
+  correctionCount,
+} from "src/services/BlockchainProofService/verification";
 import { FingerprintValue } from "./DeliveryRoundModal";
 import { LINK_STATUS_LABELS } from "./traceabilityBlockchainAdapter";
 import styles from "./TraceabilityProofDialog.module.scss";
@@ -32,12 +35,33 @@ const STATE_ICONS = {
   neutral: Clock3,
 };
 
+/** Câu nói bản đang xem đứng ở đâu trong các lần điều chỉnh. */
+function versionNote(proof, publicView) {
+  if (proof.latestId && proof.id !== proof.latestId)
+    return `Đây là ${proof.versionLabel?.toLowerCase() || "bản trước"}, đã được thay bằng bản điều chỉnh mới hơn có Ban Giám hiệu duyệt. Bản này vẫn được giữ nguyên trên blockchain.`;
+  const count = proof.corrections ?? correctionCount(proof.version);
+  if (count === 0) return null;
+  return publicView
+    ? "Thông tin này đã được điều chỉnh có Ban Giám hiệu duyệt; các bản trước vẫn được giữ trên blockchain."
+    : `Thông tin này đã được điều chỉnh ${count} lần, có Ban Giám hiệu duyệt; các bản trước vẫn được giữ trên blockchain.`;
+}
+
 /**
  * Popup một bằng chứng blockchain, viết cho phụ huynh trước: câu kết luận dễ
  * hiểu, rồi "đã thay đổi gì" khi không khớp, rồi liên kết với các bước trước.
  * Mã băm, giao dịch, mạng, khối gom vào "Thông tin kỹ thuật", đóng sẵn.
+ *
+ * Bản ghi đã điều chỉnh có mục "Lịch sử điều chỉnh": bản gốc và từng lần điều
+ * chỉnh, mỗi bản một nhãn khớp blockchain riêng, bấm để xem bản đó. Trang công
+ * khai (`publicView`) không có mục này.
  */
-export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
+export default function TraceabilityProofDialog({
+  proof,
+  onClose,
+  onSelectVersion,
+  onNotify,
+  publicView,
+}) {
   const fullScreen = useMediaQuery("(max-width: 640px)");
   const [showTech, setShowTech] = useState(false);
   const { differences, loading } = useProofChanges(proof);
@@ -51,6 +75,12 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
     proof.stateCode === "MISMATCH" && !differences && proof.verificationResult
       ? readableResult(proof.verificationResult)
       : null;
+
+  const note = versionNote(proof, publicView);
+  const history =
+    !publicView && Array.isArray(proof.history) && proof.history.length > 1
+      ? proof.history
+      : [];
 
   const handleClose = () => {
     setShowTech(false);
@@ -69,7 +99,12 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
       <DialogTitle className={styles.dialogHeader}>
         <div className={styles.headerText}>
           <h3 className={styles.title}>Bằng chứng blockchain</h3>
-          <p className={styles.subtitle}>{proof.label}</p>
+          <p className={styles.subtitle}>
+            {proof.label}
+            {history.length > 0 && proof.versionLabel
+              ? ` · ${proof.versionLabel}`
+              : ""}
+          </p>
         </div>
         <IconButton
           aria-label="Đóng popup"
@@ -123,11 +158,52 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
           </p>
         )}
 
-        {proof.version > 1 && (
-          <p className={styles.versionNote}>
-            Thông tin này đã được điều chỉnh có Ban Giám hiệu duyệt (lần{" "}
-            {proof.version}); các bản trước vẫn được giữ trên blockchain.
-          </p>
+        {note && <p className={styles.versionNote}>{note}</p>}
+
+        {history.length > 0 && (
+          <>
+            <div className={styles.sectionTitle}>Lịch sử điều chỉnh</div>
+            <p className={styles.sectionHint}>
+              Mỗi lần điều chỉnh được niêm phong thành một bản mới; bản cũ không
+              bị xoá.
+            </p>
+            <ul className={styles.linksList}>
+              {history.map((entry) => {
+                const current = entry.id === proof.id;
+                return (
+                  <li key={entry.id}>
+                    <button
+                      type="button"
+                      className={`${styles.versionRow} ${current ? styles.versionRowCurrent : ""}`}
+                      onClick={() => onSelectVersion?.(entry.id)}
+                      disabled={current || !onSelectVersion}
+                      aria-current={current ? "true" : undefined}
+                    >
+                      <div className={styles.linkText}>
+                        <span className={styles.linkLabel}>
+                          {entry.versionLabel}
+                          {entry.id === entry.latestId && " · đang dùng"}
+                        </span>
+                        {entry.recordedTime && (
+                          <span className={styles.versionMeta}>
+                            Niêm phong lúc {entry.recordedTime}
+                            {current && " · đang xem"}
+                          </span>
+                        )}
+                      </div>
+                      {entry.state && (
+                        <span
+                          className={`${styles.linkPill} ${styles[`tone_${entry.state.tone}`]}`}
+                        >
+                          {entry.state.label}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
 
         {/* 3. Liên kết với các bước trước */}
@@ -213,7 +289,7 @@ export default function TraceabilityProofDialog({ proof, onClose, onNotify }) {
               <dt>Khối</dt>
               <dd>{proof.blockNumber ? `#${proof.blockNumber}` : "Chưa có"}</dd>
               <dt>Phiên bản</dt>
-              <dd>{proof.version != null ? `v${proof.version}` : "—"}</dd>
+              <dd>{proof.versionLabel || "—"}</dd>
             </dl>
             {proof.explorerUrl && (
               <a
@@ -248,6 +324,10 @@ TraceabilityProofDialog.propTypes = {
     explorerUrl: PropTypes.string,
     recordedTime: PropTypes.string,
     version: PropTypes.number,
+    versionLabel: PropTypes.string,
+    corrections: PropTypes.number,
+    latestId: PropTypes.string,
+    history: PropTypes.array,
     blockchainStatus: PropTypes.string,
     verificationResult: PropTypes.string,
     storedHashNote: PropTypes.string,
@@ -255,10 +335,14 @@ TraceabilityProofDialog.propTypes = {
     links: PropTypes.array,
   }),
   onClose: PropTypes.func.isRequired,
+  onSelectVersion: PropTypes.func,
   onNotify: PropTypes.func,
+  publicView: PropTypes.bool,
 };
 
 TraceabilityProofDialog.defaultProps = {
   proof: null,
+  onSelectVersion: null,
   onNotify: null,
+  publicView: false,
 };

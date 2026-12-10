@@ -14,7 +14,10 @@ import {
 import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import ProofChanges from "src/components/Traceability/ProofChanges";
 import useProofChanges from "src/hooks/useProofChanges";
-import { PROOF_VERDICTS } from "src/services/BlockchainProofService/verification";
+import {
+  PROOF_VERDICTS,
+  versionLabel,
+} from "src/services/BlockchainProofService/verification";
 import {
   LINK_STATUS_LABELS,
   inspectionRoleLabel,
@@ -183,7 +186,7 @@ function ProofRowDetail({ proof: p, onNotify }) {
         <dt>Thời điểm ghi</dt>
         <dd>{p.recordedTime || "Chưa ghi nhận"}</dd>
         <dt>Phiên bản</dt>
-        <dd>{p.version != null ? `v${p.version}` : "—"}</dd>
+        <dd>{versionLabel(p.version) || "—"}</dd>
       </dl>
 
       {Array.isArray(p.links) && p.links.length > 0 && (
@@ -222,6 +225,10 @@ ProofRowDetail.defaultProps = { onNotify: null };
 function ProofRows({ proofs, onNotify }) {
   const [openId, setOpenId] = useState(null);
   if (!proofs.length) return null;
+  // Một bằng chứng đã điều chỉnh có nhiều bản; ghi rõ bản nào để các dòng không
+  // trông giống hệt nhau.
+  const versionsOf = (eventType) =>
+    proofs.filter((proof) => proof.eventType === eventType).length;
 
   return (
     <div className={styles.proofRows}>
@@ -238,6 +245,9 @@ function ProofRows({ proofs, onNotify }) {
               <Link2 size={14} aria-hidden="true" />
               <span className={styles.proofRowTitle}>
                 {EVENT_SHORT_LABELS[p.eventType] || "Bằng chứng blockchain"}
+                {versionsOf(p.eventType) > 1 && p.versionLabel
+                  ? ` · ${p.versionLabel}`
+                  : ""}
               </span>
               {p.state && (
                 <span

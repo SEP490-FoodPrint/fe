@@ -11,6 +11,8 @@ import {
 } from "../src/pages/SCHOOL/MealTraceability/component/traceabilityBlockchainAdapter.js"
 import {
   PROOF_VERDICTS,
+  correctionCount,
+  versionLabel,
   differenceSummary,
   differencesHaveValues,
   proofDifferences,
@@ -446,6 +448,31 @@ test("BC05-2 chuỗi VERIFIED nói rõ toàn bộ khớp, và điều chỉnh kh
   assert.equal(summary.chainResult, "VERIFIED")
   assert.equal(summary.corrections, 1)
   assert.match(summary.detail, /không làm chuỗi mất hiệu lực/)
+
+  // Một bản ghi điều chỉnh hai lần là một bản ghi, không phải hai.
+  const twice = buildVerificationSummary(
+    traceData({
+      // Backend không kèm recordId trong `corrections`; đếm từ các bằng chứng.
+      nodes: [
+        node({ id: "v1", version: 1, verification: { dataResult: "MATCH" } }),
+        node({ id: "v2", version: 2, verification: { dataResult: "MATCH" } }),
+        node({ id: "v3", version: 3, verification: { dataResult: "MATCH" } }),
+      ],
+      verification: {
+        chainResult: "VERIFIED",
+        reason: "Mọi công đoạn khớp bản ghi trên blockchain",
+        linkIntegrity: { ok: 3, broken: 0, notLinked: 0, unverifiable: 0 },
+        coverage: { proofs: 3, anchored: 3, pending: [], missing: [] },
+        corrections: [
+          { kind: "deliveries", recordId: null, version: 2 },
+          { kind: "deliveries", recordId: null, version: 3 },
+        ],
+      },
+    }),
+    { checked: true },
+  )
+  assert.equal(twice.corrections, 1)
+  assert.match(twice.detail, /^Có 1 bản ghi đã được điều chỉnh/)
 })
 
 test("BC05-2 backend chưa trả verification thì giữ nguyên cách đếm cũ", () => {
@@ -698,4 +725,65 @@ test("BC-08 liên kết tới khâu tắt theo chính sách: nhãn trung tính k
   assert.equal(link.result, "SOURCE_POLICY_OFF")
   assert.equal(LINK_STATUS_LABELS[link.result].tone, "neutral")
   assert.match(link.sourceNote, /theo chính sách của trường/)
+})
+
+test("phiên bản đọc bằng lời thường: bản gốc và điều chỉnh lần N, không còn v2/v3", () => {
+  assert.equal(versionLabel(1), "Bản gốc")
+  assert.equal(versionLabel(2), "Điều chỉnh lần 1")
+  assert.equal(versionLabel(3), "Điều chỉnh lần 2")
+  assert.equal(versionLabel(null), null)
+  assert.equal(versionLabel(0), null)
+  assert.equal(correctionCount(1), 0)
+  assert.equal(correctionCount(3), 2)
+  assert.equal(correctionCount(undefined), 0)
+})
+
+test("một biên bản điều chỉnh hai lần hiện một dòng, các bản trước nằm trong lịch sử", () => {
+  const data = traceData({
+    deliveries: [delivery("del-1")],
+    nodes: [
+      node({ id: "v1", version: 1, verificationStatus: "VERIFIED", recordedAt: "2026-12-05T01:00:00.000Z" }),
+      node({ id: "v3", version: 3, verificationStatus: "VERIFIED", recordedAt: "2026-12-05T03:00:00.000Z" }),
+      node({ id: "v2", version: 2, verificationStatus: "VERIFIED", recordedAt: "2026-12-05T02:00:00.000Z" }),
+    ],
+  })
+  const step2 = stepsOf(data, { checked: true })[1]
+  assert.equal(step2.records.length, 1)
+  const row = step2.records[0]
+  assert.equal(row.id, "v3")
+  assert.equal(row.corrections, 2)
+  assert.equal(row.versionLabel, "Điều chỉnh lần 2")
+  assert.deepEqual(row.history.map((h) => h.id), ["v1", "v2", "v3"])
+  assert.deepEqual(row.history.map((h) => h.versionLabel), ["Bản gốc", "Điều chỉnh lần 1", "Điều chỉnh lần 2"])
+  // Mỗi mục lịch sử biết bản đang dùng và mở lại được cả danh sách.
+  assert.ok(row.history.every((h) => h.latestId === "v3" && h.history === row.history))
+})
+
+test("bản cũ bị lệch vẫn lộ ra ở dòng, còn mỗi bản giữ kết luận riêng", () => {
+  const data = traceData({
+    deliveries: [delivery("del-1")],
+    nodes: [
+      node({ id: "v1", version: 1, verificationStatus: "MISMATCH" }),
+      node({ id: "v2", version: 2, verificationStatus: "VERIFIED" }),
+    ],
+  })
+  const step2 = stepsOf(data, { checked: true })[1]
+  const row = step2.records[0]
+  assert.equal(row.stateCode, "MISMATCH")
+  assert.equal(step2.stepStateCode, "MISMATCH")
+  assert.equal(row.history.find((h) => h.id === "v2").stateCode, "VERIFIED")
+  assert.equal(row.history.find((h) => h.id === "v1").stateCode, "MISMATCH")
+})
+
+test("bản ghi chỉ có một phiên bản không có lịch sử, và biên bản khác nhau không bị gộp", () => {
+  const data = traceData({
+    deliveries: [delivery("del-1"), delivery("del-2")],
+    nodes: [
+      node({ id: "a", recordId: "del-1", version: 1 }),
+      node({ id: "b", recordId: "del-2", version: 1 }),
+    ],
+  })
+  const rows = stepsOf(data, { checked: true })[1].records
+  assert.equal(rows.length, 2)
+  assert.ok(rows.every((r) => r.history.length === 0 && r.corrections === 0))
 })
