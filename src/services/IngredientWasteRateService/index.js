@@ -1,41 +1,31 @@
 import { readRequest, readRequestList, readWasteRates } from "./adapter"
 import http from "../01_axios"
-import { apiWasteRateRequest, apiWasteRateRequests, apiWasteRates } from "./urls"
+import { apiWasteRateRequests, apiWasteRates } from "./urls"
 
 /**
- * Danh sách nguyên liệu kèm tỷ lệ hao hụt ("0.2000" = 20%), trạng thái khoá,
- * tỷ lệ đang chờ duyệt và tỷ lệ đã duyệt chờ áp dụng.
+ * Danh sách nguyên liệu kèm tỷ lệ hao hụt ("0.2000" = 20%), trạng thái khoá
+ * và tỷ lệ đã lưu đang chờ mở khoá để áp dụng.
  */
 const getWasteRates = () => http.get(apiWasteRates).then(readWasteRates)
 
-/** Lịch sử đề xuất; status: PENDING | APPROVED | REJECTED | CANCELLED. */
+/** Lịch sử thay đổi tỷ lệ hao hụt của trường. */
 const listRequests = (params = {}) =>
   http.get(apiWasteRateRequests, { params }).then(readRequestList)
 
-/** Bếp gửi đề xuất: items [{ ingredientEntryId, wasteRate (0 <= r < 1) }]. */
+/** Bếp lưu thay đổi (áp dụng ngay hoặc chờ mở khoá): items [{ ingredientEntryId, wasteRate (0 <= r < 1) }]; lý do tuỳ chọn. */
 const createRequest = (reason, items) =>
   http
-    .post(apiWasteRateRequests, { reason, items }, { notifyOnError: false })
+    .post(
+      apiWasteRateRequests,
+      { ...(reason ? { reason } : {}), items },
+      { notifyOnError: false },
+    )
     .then(readRequest)
-
-const cancelRequest = id =>
-  http.post(apiWasteRateRequest(id, "cancel"), {}, { notifyOnError: false }).then(readRequest)
-
-const approveRequest = (id, note) =>
-  http
-    .post(apiWasteRateRequest(id, "approve"), note ? { note } : {}, { notifyOnError: false })
-    .then(readRequest)
-
-const rejectRequest = (id, note) =>
-  http.post(apiWasteRateRequest(id, "reject"), { note }, { notifyOnError: false }).then(readRequest)
 
 const IngredientWasteRateService = {
   getWasteRates,
   listRequests,
   createRequest,
-  cancelRequest,
-  approveRequest,
-  rejectRequest,
 }
 
 export default IngredientWasteRateService

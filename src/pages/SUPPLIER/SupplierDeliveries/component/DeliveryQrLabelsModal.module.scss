@@ -493,3 +493,141 @@
     color: #374151;
   }
 }
+
+/* ===== Bố cục theo chế độ xem =====
+   - Xem một nhãn (một nguyên liệu đã chọn): cửa sổ rộng, mã QR và chữ lớn, dễ quét/in.
+   - Xem tất cả: lưới thẻ gọn, tối đa 3 cột, mỗi thẻ xếp dọc (mã QR trên, thông tin dưới). */
+.modalSingle {
+  max-width: 1040px;
+}
+
+.modalAll {
+  max-width: 1180px;
+}
+
+.stickersGrid {
+  grid-template-columns: repeat(var(--qr-cols, 2), minmax(0, 1fr));
+  align-items: stretch;
+
+  @media (max-width: 1000px) {
+    grid-template-columns: repeat(min(var(--qr-cols, 2), 2), minmax(0, 1fr));
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stickersGridSingle {
+  grid-template-columns: 1fr;
+}
+
+/* Một nhãn: QR bên trái rất to, thông tin bên phải chữ lớn */
+.stickerCardSingle {
+  gap: 22px;
+  padding: 28px;
+
+  .stickerContent {
+    grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+    gap: 32px;
+    align-items: center;
+
+    @media (max-width: 760px) {
+      grid-template-columns: 1fr;
+      justify-items: center;
+    }
+  }
+
+  .qrFrame {
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .qrFallbackIcon {
+    font-size: 120px !important;
+  }
+
+  .infoCol {
+    gap: 14px;
+  }
+
+  .ingredientName {
+    font-size: 28px;
+    line-height: 36px;
+  }
+
+  .qtyLine {
+    font-size: 22px;
+    line-height: 30px;
+  }
+
+  .facilityBox {
+    padding: 12px 14px;
+  }
+
+  .facilityLabel {
+    font-size: 13px;
+  }
+
+  .facilityValue {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .codeBadge {
+    font-size: 14px;
+    padding: 6px 12px;
+  }
+
+  .supplierText,
+  .traceUrlText {
+    font-size: 13px;
+  }
+
+  .miniActionBtn {
+    height: 40px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+}
+
+/* Nhiều nhãn: thẻ xếp dọc, QR giữa thẻ */
+.stickerCardCompact {
+  padding: 14px;
+  gap: 12px;
+
+  .stickerContent {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 12px;
+    text-align: center;
+  }
+
+  .qrFrame {
+    width: 168px;
+    height: 168px;
+    padding: 8px;
+  }
+
+  .infoCol {
+    width: 100%;
+    align-items: center;
+  }
+
+  .ingredientName {
+    font-size: 16px;
+  }
+
+  .facilityBox {
+    width: 100%;
+    text-align: left;
+  }
+
+  .stickerActions {
+    justify-content: center;
+  }
+}

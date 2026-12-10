@@ -260,12 +260,6 @@ export const MenuItemSchool = () => [
         roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
       },
       {
-        key: ROUTER.SCHOOL_WASTE_RATE_APPROVAL,
-        label: "Duyệt tỷ lệ hao hụt",
-        icon: <ScaleOutlinedIcon />,
-        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-      },
-      {
         key: ROUTER.SCHOOL_MEAL_TIMES,
         label: "Lịch nhắc việc",
         icon: <ScheduleOutlinedIcon />,

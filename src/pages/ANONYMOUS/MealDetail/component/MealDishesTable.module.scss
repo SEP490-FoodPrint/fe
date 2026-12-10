@@ -4,16 +4,32 @@
   width: 100%;
 }
 
-/* Lưới 2 cột: hiển thị đồng thời Bữa trưa và Bữa xế */
+/*
+ * Lưới các bữa trong ngày: màn hình rộng xếp các bữa trên cùng một hàng (tối đa 3 cột, 3 bữa nằm đủ một hàng),
+ * màn hình vừa 2 cột (bữa lẻ cuối chiếm cả hàng), điện thoại 1 cột. Các thẻ cùng hàng cao bằng nhau.
+ * `--meal-cols` / `--meal-cols-md` do component đặt theo số bữa.
+ */
 .mealsGrid {
   display: grid;
   grid-template-columns: 1fr;
   gap: 22px;
-  align-items: start;
+  align-items: stretch;
   width: 100%;
 
-  @media (min-width: 900px) {
-    grid-template-columns: 1fr 1fr;
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(var(--meal-cols-md, 2), minmax(0, 1fr));
+
+    > .mealPanel:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (min-width: 1040px) {
+    grid-template-columns: repeat(var(--meal-cols, 3), minmax(0, 1fr));
+
+    > .mealPanel:last-child:nth-child(odd) {
+      grid-column: auto;
+    }
   }
 }
 

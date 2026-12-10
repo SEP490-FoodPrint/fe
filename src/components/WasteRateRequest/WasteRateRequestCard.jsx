@@ -9,7 +9,7 @@ import {
 } from "./wasteRateRequestFormat"
 import styles from "./WasteRateRequestCard.module.scss"
 
-/** Một đề xuất đổi tỷ lệ hao hụt: ai gửi / duyệt, khi nào, từng nguyên liệu cũ → mới (TASK-30). */
+/** Một lần Bếp lưu tỷ lệ hao hụt: ai lưu, khi nào, từng nguyên liệu cũ → mới. */
 function WasteRateRequestCard({ request, actions }) {
   const status = REQUEST_STATUS[request.status] || REQUEST_STATUS.PENDING
   return (
@@ -17,32 +17,20 @@ function WasteRateRequestCard({ request, actions }) {
       <div className={styles.head}>
         <div>
           <p className={styles.meta}>
-            {request.requestedBy.fullName} gửi lúc {formatDateTime(request.requestedAt)}
+            {request.requestedBy.fullName} lưu lúc {formatDateTime(request.requestedAt)}
           </p>
-          {request.reviewedBy && (
-            <p className={styles.meta}>
-              {request.reviewedBy.fullName}{" "}
-              {request.status === "REJECTED" ? "từ chối" : "duyệt"} lúc{" "}
-              {formatDateTime(request.reviewedAt)}
-            </p>
-          )}
         </div>
         <Chip size="small" color={status.tone} label={status.label} />
       </div>
       <p className={styles.reason}>
         <strong>Lý do:</strong> {request.reason}
       </p>
-      {request.reviewNote && (
-        <p className={styles.reason}>
-          <strong>Ghi chú BGH:</strong> {request.reviewNote}
-        </p>
-      )}
       <table className={styles.items}>
         <thead>
           <tr>
             <th>Nguyên liệu</th>
             <th>Tỷ lệ cũ</th>
-            <th>Tỷ lệ đề xuất</th>
+            <th>Tỷ lệ mới</th>
             {request.status === "APPROVED" && <th>Áp dụng</th>}
           </tr>
         </thead>

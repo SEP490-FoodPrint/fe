@@ -46,7 +46,7 @@ test("TASK-30: màn khai báo xe có bảng nguyên liệu: số đặt, thêm l
   assert.match(html, /Trại A/)
 })
 
-test("TASK-30: thẻ đề xuất tỷ lệ hao hụt hiện người gửi, người duyệt, tỷ lệ cũ → mới và trạng thái áp dụng", async () => {
+test("Bếp tự quản lý: thẻ lịch sử tỷ lệ hao hụt hiện người lưu, tỷ lệ cũ → mới và trạng thái áp dụng", async () => {
   const { default: Card } = await server.ssrLoadModule("/src/components/WasteRateRequest/WasteRateRequestCard.jsx")
   const { formatRatePercent } = await server.ssrLoadModule("/src/components/WasteRateRequest/wasteRateRequestFormat.js")
   assert.equal(formatRatePercent("0.1250"), "12,5%")
@@ -56,17 +56,18 @@ test("TASK-30: thẻ đề xuất tỷ lệ hao hụt hiện người gửi, ng�
       reason: "Rau mùa mưa hao nhiều",
       requestedAt: "2026-12-10T01:00:00.000Z",
       requestedBy: { fullName: "Bếp trưởng" },
-      reviewedBy: { fullName: "Hiệu trưởng" },
-      reviewedAt: "2026-12-10T02:00:00.000Z",
+      reviewedBy: null,
+      reviewedAt: "2026-12-10T01:00:00.000Z",
       reviewNote: null,
       items: [
         { id: "1", ingredientName: "Rau cải", oldRate: "0.1000", newRate: "0.2500", applyStatus: "WAITING", appliedAt: null, note: null },
       ],
     },
   }))
-  assert.match(html, /Bếp trưởng gửi lúc/)
-  assert.match(html, /Hiệu trưởng.*duyệt lúc/)
+  assert.match(html, /Bếp trưởng lưu lúc/)
+  assert.doesNotMatch(html, /BGH|duyệt lúc|Ghi chú BGH/)
+  assert.match(html, /Đã lưu/)
   assert.match(html, /10%/)
   assert.match(html, /25%/)
-  assert.match(html, /Chờ mở khoá để áp dụng/)
+  assert.match(html, /Chờ bữa đang chạy phân bổ xong rồi tự áp dụng/)
 })

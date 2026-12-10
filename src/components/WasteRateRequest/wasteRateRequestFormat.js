@@ -15,15 +15,16 @@ export const formatDateTime = iso =>
       }).format(new Date(iso))
     : ""
 
+// Bếp tự quản lý: mỗi lần lưu là một dòng lịch sử (APPROVED = Bếp đã lưu). Trạng thái cũ giữ để đọc lịch sử.
 export const REQUEST_STATUS = {
-  PENDING: { label: "Chờ BGH duyệt", tone: "warning" },
-  APPROVED: { label: "Đã duyệt", tone: "success" },
+  PENDING: { label: "Đang xử lý", tone: "warning" },
+  APPROVED: { label: "Đã lưu", tone: "success" },
   REJECTED: { label: "Đã từ chối", tone: "error" },
-  CANCELLED: { label: "Bếp đã huỷ", tone: "default" },
+  CANCELLED: { label: "Đã huỷ", tone: "default" },
 }
 
 export const APPLY_STATUS = {
-  WAITING: { label: "Chờ mở khoá để áp dụng", tone: "warning" },
+  WAITING: { label: "Chờ bữa đang chạy phân bổ xong rồi tự áp dụng", tone: "warning" },
   APPLIED: { label: "Đã áp dụng", tone: "success" },
   SUPERSEDED: { label: "Không áp dụng", tone: "default" },
 }
