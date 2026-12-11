@@ -120,6 +120,23 @@ function DeliveryDetailView({
   const [dispatchSubmitError, setDispatchSubmitError] = useState("")
   const [dispatching, setDispatching] = useState(false)
 
+  const canEditDeclaration =
+    !loading &&
+    !error &&
+    Boolean(delivery) &&
+    delivery?.status === DELIVERY_STATUS.IN_TRANSIT &&
+    !delivery?.arrivedAt &&
+    isWithinCorrectionWindow(delivery?.declarationSeal?.sealedAt || delivery?.updatedAt)
+
+  useEffect(() => {
+    if (searchParams.get("correct") === "1" && canEditDeclaration) {
+      setCorrectionOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete("correct")
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, canEditDeclaration, setSearchParams])
+
   if (loading) {
     return (
       <div className={styles.detailPage}>
@@ -219,20 +236,6 @@ function DeliveryDetailView({
     delivery.preparationStage && delivery.preparationStage !== "READY_TO_DISPATCH"
     ? null
     : getLifecycleBanner(delivery.status, isRequestSource)
-
-  const canEditDeclaration =
-    delivery?.status === DELIVERY_STATUS.IN_TRANSIT &&
-    !delivery?.arrivedAt &&
-    isWithinCorrectionWindow(delivery?.declarationSeal?.sealedAt || delivery?.updatedAt)
-
-  useEffect(() => {
-    if (searchParams.get("correct") === "1" && canEditDeclaration) {
-      setCorrectionOpen(true)
-      const next = new URLSearchParams(searchParams)
-      next.delete("correct")
-      setSearchParams(next, { replace: true })
-    }
-  }, [searchParams, canEditDeclaration, setSearchParams])
   // Giờ giao xong do BGH cấu hình (chuyến lưu mẫu, đơn Đợt 1/2, đơn thủ công): NCC không sửa.
   const dueAt = delivery.dispatchDueAt || null
 
