@@ -293,7 +293,8 @@ export default function Traceability() {
     setLoadingMenu(true);
     setMenuError(false);
 
-    const prefetchMealType = selectedMealType || schoolMeals[0]?.code;
+    // Chỉ tải trước khi đã biết bữa đang chọn: đoán bữa đầu của trường sẽ gọi bữa không có trong ngày (404).
+    const prefetchMealType = selectedMealType;
     if (prefetchMealType) {
       fetchGradeTraceCached({
         schoolCode,

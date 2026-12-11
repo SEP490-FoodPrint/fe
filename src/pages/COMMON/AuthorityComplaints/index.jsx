@@ -330,7 +330,7 @@ export default function AuthorityComplaints({ basePath: basePathProp }) {
     : REQUESTER_STATUS_OPTIONS
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.header}>
         <h1>{isAuthority ? "Khiếu nại chuyển đến" : "Khiếu nại chuyển Cơ quan ATTP"}</h1>
       </header>
@@ -580,6 +580,6 @@ export default function AuthorityComplaints({ basePath: basePathProp }) {
           </>
         )}
       </section>
-    </main>
+    </div>
   )
 }

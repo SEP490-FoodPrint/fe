@@ -70,7 +70,7 @@ export default function AuthoritySchoolDetailPage() {
 
   if (loading) {
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <div className={styles.headerBar}>
           <div className={styles.headerLeft}>
             <Link
@@ -95,7 +95,7 @@ export default function AuthoritySchoolDetailPage() {
             <Skeleton variant="rounded" height={160} />
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -103,7 +103,7 @@ export default function AuthoritySchoolDetailPage() {
     const isNotFound = error?.status === 404 || !error
     const isForbidden = error?.status === 403
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <div className={styles.headerBar}>
           <div className={styles.headerLeft}>
             <Link
@@ -149,7 +149,7 @@ export default function AuthoritySchoolDetailPage() {
             )}
           </div>
         </section>
-      </main>
+      </div>
     )
   }
 
@@ -157,7 +157,7 @@ export default function AuthoritySchoolDetailPage() {
   const suppliers = school.suppliers || []
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.headerBar}>
         <div className={styles.headerLeft}>
           <Link
@@ -346,6 +346,6 @@ export default function AuthoritySchoolDetailPage() {
           </>
         )}
       </section>
-    </main>
+    </div>
   )
 }

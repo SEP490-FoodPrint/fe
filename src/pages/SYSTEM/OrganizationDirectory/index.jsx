@@ -129,7 +129,7 @@ export function DirectoryList({ kind }) {
   const changePage = next => setParams(next > 1 ? { page: String(next) } : {})
   const detailLink = item => `${base}/${encodeURIComponent(item.id)}?page=${page}`
   const Icon = school ? SchoolOutlined : LocalShippingOutlined
-  return <main className={`${styles.page} ${styles.schoolPage}`}>
+  return <div className={`${styles.page} ${styles.schoolPage}`}>
     <header className={styles.heading}><h1>{title}</h1><p>Tra cứu và xem thông tin các {entity} tham gia FoodPrint.</p></header>
     <div className={styles.schoolStats} aria-label="Thống kê toàn hệ thống">
       <div className={styles.schoolStat}><div><span>Tổng số {entity}</span><Icon /></div><strong>{summary.data?.total ?? "—"}</strong></div>
@@ -177,7 +177,7 @@ export function DirectoryList({ kind }) {
         </div> : <Pagination page={page} count={Math.max(1, Math.ceil(pagination.total / 5))} onChange={(_, value) => changePage(value)} color="primary" shape="rounded" siblingCount={1} boundaryCount={1} getItemAriaLabel={(type, number) => type === "page" ? `Trang ${number}` : type === "next" ? "Trang sau" : "Trang trước"} />}
       </div>}
     </section>
-  </main>
+  </div>
 }
 
 function DataGroup({ kind, id, group, title, columns, onDocument }) {
@@ -332,11 +332,11 @@ export function DirectoryDetail({ kind }) {
   const record = request.data
   const listUrl = `${school ? ROUTER.SYSTEM_SCHOOL_LIST : ROUTER.SYSTEM_SUPPLIER_LIST}${page > 1 ? `?page=${page}` : ""}`
   const back = <div className={styles.detailHeading}><IconButton component={Link} to={listUrl} className={styles.back} aria-label="Quay lại danh sách"><KeyboardArrowLeft /></IconButton><span>Xem chi tiết</span></div>
-  if (request.loading) return <main className={`${styles.page} ${styles.schoolPage}`}>{back}<CircularProgress aria-label="Đang tải chi tiết" /></main>
-  if (request.error) return <main className={`${styles.page} ${styles.schoolPage}`}>{back}<RequestError error={request.error} retry={request.retry} /></main>
-  if (!record) return <main className={`${styles.page} ${styles.schoolPage}`}>{back}<Alert severity="warning">Không tìm thấy thông tin.</Alert></main>
+  if (request.loading) return <div className={`${styles.page} ${styles.schoolPage}`}>{back}<CircularProgress aria-label="Đang tải chi tiết" /></div>
+  if (request.error) return <div className={`${styles.page} ${styles.schoolPage}`}>{back}<RequestError error={request.error} retry={request.retry} /></div>
+  if (!record) return <div className={`${styles.page} ${styles.schoolPage}`}>{back}<Alert severity="warning">Không tìm thấy thông tin.</Alert></div>
   const name = school ? "trường học" : "nhà cung cấp"
-  return <main className={`${styles.page} ${styles.schoolPage}`}>{back}<header className={styles.schoolDetailTitle}><div><h1>{display(record.name)}</h1><p>{school ? "Mã trường" : "Mã số thuế"}: {display(school ? record.code : record.taxCode)}</p></div><Status value={record.status} /></header>
+  return <div className={`${styles.page} ${styles.schoolPage}`}>{back}<header className={styles.schoolDetailTitle}><div><h1>{display(record.name)}</h1><p>{school ? "Mã trường" : "Mã số thuế"}: {display(school ? record.code : record.taxCode)}</p></div><Status value={record.status} /></header>
     <section className={`${styles.panel} ${styles.detailSection}`}>
       <h2>Thông tin {name}</h2>
       <div className={styles.fields}>
@@ -384,5 +384,5 @@ export function DirectoryDetail({ kind }) {
         request.retry()
       }}
     />
-  </main>
+  </div>
 }

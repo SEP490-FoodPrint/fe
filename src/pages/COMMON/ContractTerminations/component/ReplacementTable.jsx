@@ -138,7 +138,7 @@ function ReplacementTable({ data, canEdit, onSaved }) {
                     )}
                     {Number(row.stockQuantity) > 0 && (
                       <span>
-                        Còn trong kho: {row.stockQuantity} {row.unit}
+                        Còn trong kho: {Number(Number(row.stockQuantity).toFixed(3)).toLocaleString("vi-VN", { maximumFractionDigits: 3 })} {row.unit}
                       </span>
                     )}
                   </td>

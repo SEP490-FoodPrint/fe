@@ -12,7 +12,7 @@ export default function OrderPagination({ page, count, totalItems, pageSize, onP
   return (
     <Box className={styles.paginationContainer}>
       <Typography variant="body2" className={styles.pageInfo}>
-        Hiển thị {from} - {to} trên tổng số {totalItems} nguyên liệu
+        Hiển thị {from} - {to} trên tổng số {totalItems} đơn hàng
       </Typography>
       <Pagination
         count={count}

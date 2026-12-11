@@ -342,7 +342,7 @@ export default function MenuListWeeklyVerticalView({
         </div>
       </div>
 
-      {weekStatus === "APPROVED" && !weekProgressStats.isAllCompleted && (
+      {weekStatus === "APPROVED" && weekProgressStats.totalDays > 0 && !weekProgressStats.isAllCompleted && (
         <div className={styles.weekFeedbackBanner} role="status">
           <AlertTriangle size={16} className={styles.feedbackIcon} />
           <p className={styles.feedbackText}>Thực đơn đang được ghi nhận đã duyệt nhưng chưa đủ ngày/bữa ăn. Chỉ {weekProgressStats.completedDays}/{weekProgressStats.totalDays} ngày đủ hai bữa; các ngày trống chưa có thực đơn.</p>

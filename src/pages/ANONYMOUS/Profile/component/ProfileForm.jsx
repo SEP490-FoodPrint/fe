@@ -4,6 +4,7 @@ import UserAvatar from "src/components/Common/UserAvatar"
 import AuthField from "src/components/Auth/AuthField"
 import FormErrors from "src/components/Auth/FormErrors"
 import AuthService from "src/services/AuthService"
+import { ROLE_LABELS } from "src/constants/roles"
 import styles from "./ProfileForm.module.scss"
 
 export default function ProfileForm({ user, onUpdated }) {
@@ -69,6 +70,8 @@ export default function ProfileForm({ user, onUpdated }) {
           <AuthField id="profile-phone" label="Số điện thoại" disabled={fetching || loading} type="tel" autoComplete="tel" value={values.phone} onChange={event => { setValues(previous => ({ ...previous, phone: event.target.value })); setSaved(false) }} error={errors["profile-phone"]} inputProps={{ maxLength: 30 }} placeholder="Nhập số điện thoại" />
         </div>
         <div className={`${styles.fields} ${styles.locked}`}>
+          <AuthField id="profile-role" label="Vai trò" value={ROLE_LABELS[user.roleCode] || ROLE_LABELS[user.role] || user.roleCode || user.role || ""} disabled inputProps={{ readOnly: true }} />
+          <AuthField id="profile-organization" label="Đơn vị" value={user.schoolName || user.organizationName || ""} placeholder="Chưa có thông tin" disabled inputProps={{ readOnly: true }} />
           <AuthField id="profile-username" label="Tên đăng nhập" value={user.username || ""} disabled inputProps={{ readOnly: true }} hint="Tên đăng nhập không thể thay đổi." />
           <AuthField id="profile-email" label="Email tài khoản" type="email" value={user.email || ""} placeholder="Chưa có thông tin" disabled inputProps={{ readOnly: true }} />
         </div>

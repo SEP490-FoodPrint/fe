@@ -1005,7 +1005,7 @@ export default function KitchenSamples() {
       <CreateSampleModal
         open={isCreateOpen}
         availableBatches={activeDate ? unsampledBatchesWithMealLabel.filter((batch) => batch.menuDate === activeDate) : unsampledBatchesWithMealLabel}
-        dateLabel={activeDate ? activeDate.split("-").reverse().join("/") : ""}
+        dateLabel={/^\d{4}-\d{2}-\d{2}$/.test(activeDate || "") ? activeDate.split("-").reverse().join("/") : ""}
         onClose={() => setIsCreateOpen(false)}
         onSubmit={handleCreateSampleSubmit}
         submitting={submitting}

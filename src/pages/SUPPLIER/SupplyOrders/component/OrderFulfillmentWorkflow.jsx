@@ -345,7 +345,12 @@ function OrderFulfillmentWorkflow({
     [facilityOptions],
   )
 
-  if (!order || order.status !== SUPPLY_ORDER_STATUS.ACCEPTED) {
+  // Giao lại phiếu bị từ chối: đơn đã IN_PROGRESS nhưng vẫn phải hiện form khai lô/xe.
+  const canFulfill =
+    order?.status === SUPPLY_ORDER_STATUS.ACCEPTED ||
+    (order?.status === SUPPLY_ORDER_STATUS.IN_PROGRESS &&
+      Boolean(replacesDelivery?.id))
+  if (!order || !canFulfill) {
     return null
   }
 

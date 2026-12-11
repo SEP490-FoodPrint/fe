@@ -720,6 +720,7 @@ function adaptDeliveryLabel(label = {}) {
           facilityCode: label.sourceFacility.facilityCode || "",
         }
       : null,
+    lotCodes: Array.isArray(label.lotCodes) ? label.lotCodes.filter(Boolean) : [],
     traceUrl: label.traceUrl || "",
     qrImageDataUrl: label.qrImageDataUrl || "",
   }

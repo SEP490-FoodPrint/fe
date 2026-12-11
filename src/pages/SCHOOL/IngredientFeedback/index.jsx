@@ -202,7 +202,7 @@ export default function IngredientFeedback() {
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <PageTitleBar
         icon={<PackageSearch size={20} />}
         title="Phản ánh chất lượng nguyên liệu"
@@ -463,6 +463,6 @@ export default function IngredientFeedback() {
           onCreated={handleCreated}
         />
       ) : null}
-    </main>
+    </div>
   )
 }

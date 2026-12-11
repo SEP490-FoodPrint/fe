@@ -120,7 +120,7 @@ function SchoolLanding() {
 
   return (
     <div className="school-landing-wrapper">
-      <main className="school-landing-main">
+      <div className="school-landing-main">
         {/* Giới thiệu trường & điểm truy xuất nguồn gốc */}
         <SchoolHero
           school={school}
@@ -139,7 +139,7 @@ function SchoolLanding() {
           onWeekChange={handleWeekChange}
           onGroupChange={handleGradeChange}
         />
-      </main>
+      </div>
     </div>
   );
 }

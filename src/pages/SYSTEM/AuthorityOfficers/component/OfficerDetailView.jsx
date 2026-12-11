@@ -65,7 +65,7 @@ export default function OfficerDetailView({ userId }) {
 
   if (loading) {
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <div className={styles.detailHeader}>
           <div className={styles.detailNavLeft}>
             <Link
@@ -88,7 +88,7 @@ export default function OfficerDetailView({ userId }) {
             <Skeleton variant="rounded" height={180} />
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -96,7 +96,7 @@ export default function OfficerDetailView({ userId }) {
     const isNotFound = error?.status === 404 || !error
     const isForbidden = error?.status === 403
     return (
-      <main className={styles.page}>
+      <div className={styles.page}>
         <div className={styles.detailHeader}>
           <div className={styles.detailNavLeft}>
             <Link
@@ -143,7 +143,7 @@ export default function OfficerDetailView({ userId }) {
             )}
           </div>
         </section>
-      </main>
+      </div>
     )
   }
 
@@ -153,7 +153,7 @@ export default function OfficerDetailView({ userId }) {
     : null
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.detailHeader}>
         <div className={styles.detailNavLeft}>
           <Link
@@ -275,7 +275,7 @@ export default function OfficerDetailView({ userId }) {
         cấp tài khoản, cán bộ đăng nhập lần đầu bằng tên đăng nhập và tự xác minh
         email công việc qua mã OTP.
       </p>
-    </main>
+    </div>
   )
 }
 

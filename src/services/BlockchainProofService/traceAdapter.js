@@ -76,8 +76,10 @@ export const formatDay = value => {
 }
 
 export const mealLabel = meal => {
-  const type = MEAL_TYPE_LABELS[meal.mealType] || meal.mealType || "Bữa ăn"
-  return meal.mealName ? `${meal.mealName} (${type})` : type
+  // Mã bữa của trường (MEAL_1, MEAL_3...) không phải nhãn đọc được: có tên bữa thì chỉ hiện tên bữa.
+  const known = MEAL_TYPE_LABELS[meal.mealType]
+  if (meal.mealName) return known && known !== meal.mealName ? `${meal.mealName} (${known})` : meal.mealName
+  return known || "Bữa ăn"
 }
 
 const meal = value => ({
