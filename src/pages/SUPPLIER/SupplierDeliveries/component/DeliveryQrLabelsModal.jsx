@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from "react"
-import { createPortal } from "react-dom"
 import PropTypes from "prop-types"
 import { Button, CircularProgress } from "@mui/material"
 import {
@@ -7,7 +6,6 @@ import {
   ContentCopy,
   DownloadOutlined,
   OpenInNew,
-  PrintOutlined,
   QrCode2,
 } from "@mui/icons-material"
 import SupplierDeliveryService, {
@@ -15,6 +13,8 @@ import SupplierDeliveryService, {
   formatQuantityVi,
   formatSourceFacilityLabel,
 } from "src/services/SupplierDeliveryService"
+import notice from "src/components/Notice"
+import { labelFileName, renderLabelBlob, saveBlob } from "src/utils/qrLabelImage"
 import styles from "./DeliveryQrLabelsModal.module.scss"
 
 function DeliveryQrLabelsModal({
@@ -28,6 +28,7 @@ function DeliveryQrLabelsModal({
   const [error, setError] = useState("")
   const [showAllLabels, setShowAllLabels] = useState(true)
   const [copiedId, setCopiedId] = useState("")
+  const [downloading, setDownloading] = useState(false)
 
   useEffect(() => {
     setShowAllLabels(!initialItemId)
@@ -72,15 +73,9 @@ function DeliveryQrLabelsModal({
         onClose?.()
       }
     }
-    const handleAfterPrint = () => {
-      document.body.classList.remove("printing-qr-labels")
-    }
     window.addEventListener("keydown", handleKeyDown)
-    window.addEventListener("afterprint", handleAfterPrint)
     return () => {
       window.removeEventListener("keydown", handleKeyDown)
-      window.removeEventListener("afterprint", handleAfterPrint)
-      document.body.classList.remove("printing-qr-labels")
     }
   }, [open, onClose])
 
@@ -109,62 +104,24 @@ function DeliveryQrLabelsModal({
     }
   }
 
-  const handlePrint = () => {
-    if (visibleLabels.length === 0) return
-    document.body.classList.add("printing-qr-labels")
-    window.print()
+  // Tải ảnh PNG của nhãn: mã QR kèm mã chuyển giao, NCC, nguyên liệu, cơ sở nguồn cung, mã lô.
+  const downloadLabels = async (items, startIndex = 0) => {
+    if (downloading || items.length === 0) return
+    setDownloading(true)
+    try {
+      for (let index = 0; index < items.length; index += 1) {
+        const label = items[index]
+        const blob = await renderLabelBlob(label, delivery.deliveryNo)
+        saveBlob(blob, labelFileName(label, startIndex + index, delivery.deliveryNo))
+        // Trình duyệt cần một nhịp giữa các lần tải liên tiếp.
+        if (index < items.length - 1) await new Promise(resolve => window.setTimeout(resolve, 300))
+      }
+    } catch (failure) {
+      notice({ msg: failure?.message || "Không tải được mã QR.", isSuccess: false })
+    } finally {
+      setDownloading(false)
+    }
   }
-
-  const printSheet =
-    typeof document !== "undefined" && visibleLabels.length > 0
-      ? createPortal(
-          <div className={styles.printOnlySheet} data-qr-print-sheet="true">
-            <div className={styles.printSheetHeader}>
-              <strong>{`NHÃN QR TRUY XUẤT BAO BÌ · ${delivery.deliveryNo || ""}`}</strong>
-              <span>{delivery.schoolName || ""}</span>
-            </div>
-            <div className={styles.printStickersGrid}>
-              {visibleLabels.map(label => (
-                <article
-                  key={`print-${label.deliveryItemId}`}
-                  className={styles.printStickerCard}
-                >
-                  <div className={styles.stickerTopRow}>
-                    <span className={styles.stickerOrderNo}>
-                      {label.deliveryNo || delivery.deliveryNo}
-                    </span>
-                    <span className={styles.stickerSupplier}>
-                      {label.supplierName}
-                    </span>
-                  </div>
-
-                  <div className={styles.printQrBody}>
-                    {label.qrImageDataUrl && (
-                      <img
-                        src={label.qrImageDataUrl}
-                        alt={`Mã QR ${label.ingredientName}`}
-                        className={styles.printQrImg}
-                      />
-                    )}
-                    <div className={styles.printMetaCol}>
-                      <div className={styles.stickerIngredient}>
-                        {label.ingredientName}
-                      </div>
-                      <div className={styles.stickerQty}>
-                        {`Định lượng: ${formatQuantityVi(label.actualQuantity)} ${label.unit}`}
-                      </div>
-                      <div className={styles.stickerFacility}>
-                        {`Cơ sở nguồn: ${formatSourceFacilityLabel(label.sourceFacility)}`}
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>,
-          document.body,
-        )
-      : null
 
   return (
     <>
@@ -281,6 +238,12 @@ function DeliveryQrLabelsModal({
                             {formatSourceFacilityLabel(label.sourceFacility)}
                           </span>
                         </div>
+                        <div className={styles.facilityBox}>
+                          <span className={styles.facilityLabel}>Mã lô</span>
+                          <span className={styles.facilityValue}>
+                            {label.lotCodes?.length ? label.lotCodes.join(", ") : "Chưa khai lô"}
+                          </span>
+                        </div>
                       </div>
                     </div>
 
@@ -323,14 +286,15 @@ function DeliveryQrLabelsModal({
                         )}
 
                         {label.qrImageDataUrl && (
-                          <a
-                            href={label.qrImageDataUrl}
-                            download={`${label.deliveryNo || "QR"}-${idx + 1}.png`}
+                          <button
+                            type="button"
                             className={styles.miniActionBtn}
+                            disabled={downloading}
+                            onClick={() => downloadLabels([label], idx)}
                           >
                             <DownloadOutlined fontSize="inherit" />
-                            <span>Tải PNG</span>
-                          </a>
+                            <span>Tải mã</span>
+                          </button>
                         )}
                       </div>
                     </div>
@@ -355,17 +319,16 @@ function DeliveryQrLabelsModal({
               variant="contained"
               color="primary"
               className={styles.footerBtn}
-              startIcon={<PrintOutlined />}
-              disabled={loading || Boolean(error) || visibleLabels.length === 0}
-              onClick={handlePrint}
+              startIcon={<DownloadOutlined />}
+              disabled={loading || downloading || Boolean(error) || visibleLabels.length === 0}
+              onClick={() => downloadLabels(visibleLabels)}
             >
-              In nhãn dán bao bì
+              {downloading ? "Đang tải..." : "Tải tất cả mã"}
             </Button>
           </footer>
         </div>
       </div>
 
-      {printSheet}
     </>
   )
 }
