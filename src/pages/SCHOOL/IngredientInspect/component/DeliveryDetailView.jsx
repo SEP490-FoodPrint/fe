@@ -17,14 +17,17 @@ import {
   XCircle,
   Truck,
   Lock,
+  RotateCcw,
 } from "lucide-react"
 import InlineError from "src/components/InlineError"
 import { StoreContext } from "src/contexts"
 import BlockchainProofCard from "src/components/BlockchainProof/BlockchainProofCard"
 import SealBadge from "src/components/SealBadge"
 import { isSealed } from "src/services/BlockchainProofService/seal"
+import { isWithinCorrectionWindow } from "src/utils/correctionWindow"
 import DeliveryStatusBadge from "./DeliveryStatusBadge"
 import LotQRTraceModal from "./LotQRTraceModal"
+import InspectionCorrectionModal from "./InspectionCorrectionModal"
 import { LOT_STATUS_CONFIG } from "src/services/DeliveryInspectionService"
 import styles from "./DeliveryDetailView.module.scss"
 import { driverText } from "src/utils/driverText"
@@ -41,6 +44,7 @@ export default function DeliveryDetailView({
   const [activeQRRow, setActiveQRRow] = useState(null)
   // Ảnh thực tế của bộ phận kiểm tra đang phóng to
   const [zoomPhoto, setZoomPhoto] = useState(null)
+  const [correctionOpen, setCorrectionOpen] = useState(false)
 
   const handleOpenQRModal = (row) => setActiveQRRow(row)
 
@@ -154,6 +158,17 @@ export default function DeliveryDetailView({
 
   const primaryRole = (delivery.requiredRoles || []).find((r) => r.tier === "PRIMARY")
   const primaryRoleName = primaryRole?.name || "Bếp trưởng"
+  const canRequestReinspection =
+    (delivery.status === "RECEIVED" || delivery.status === "REJECTED") &&
+    Boolean(primaryRole && primaryRole.code === delivery.currentRole) &&
+    Boolean(healthApproval) &&
+    permissions.includes("record_correction.request") &&
+    isWithinCorrectionWindow(
+      delivery.inspectionSeal?.sealedAt ||
+        delivery.receivedAt ||
+        healthApproval?.decidedAt ||
+        delivery.updatedAt,
+    )
 
   const tierOrder = { PRIMARY: 1, REQUIRED: 2, OPTIONAL: 3 }
   const sortedRoles = [...(delivery.requiredRoles || [])].sort((a, b) => {
@@ -203,7 +218,19 @@ export default function DeliveryDetailView({
               )}
               <Lock size={12} className={styles.decidedLock} aria-label="Đã chốt" />
             </div>
-          ) : isCancelled ? (
+          ) : null}
+          {canRequestReinspection && (
+            <button
+              type="button"
+              className={styles.approvalPrimaryBtn}
+              onClick={() => setCorrectionOpen(true)}
+              title="Gửi yêu cầu lên Ban Giám hiệu để duyệt lại kết quả kiểm nhận"
+            >
+              <RotateCcw size={15} />
+              <span>Yêu cầu duyệt lại</span>
+            </button>
+          )}
+          {healthApproval ? null : isCancelled ? (
             <button
               type="button"
               className={styles.approvalDisabledBtn}
@@ -549,6 +576,14 @@ export default function DeliveryDetailView({
           </table>
         </div>
       </div>
+
+      {/* Modal Yêu cầu duyệt lại kiểm nhận (gửi BGH) */}
+      <InspectionCorrectionModal
+        open={correctionOpen}
+        delivery={delivery}
+        primaryApproval={healthApproval}
+        onClose={() => setCorrectionOpen(false)}
+      />
 
       {/* Modal Xem / Quét tem QR truy xuất nguồn gốc */}
       {activeQRRow && (

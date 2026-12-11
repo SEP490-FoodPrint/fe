@@ -1,6 +1,6 @@
 import InlineError from "src/components/InlineError"
 import { formatSampleQuantity } from "src/utils/sampleRules"
-import React, { useEffect, useState } from "react"
+import React, { useContext, useEffect, useState } from "react"
 import KitchenService from "src/services/KitchenService"
 import PropTypes from "prop-types"
 import {
@@ -11,8 +11,12 @@ import {
   Trash2,
   ArrowUpRight,
   ZoomIn,
+  Edit3,
 } from "lucide-react"
+import { StoreContext } from "src/contexts"
 import SealBadge from "src/components/SealBadge"
+import { isWithinCorrectionWindow } from "src/utils/correctionWindow"
+import SampleCorrectionModal from "./SampleCorrectionModal"
 import { get24hRetainedStatus, formatSampleDateTime } from "../retainedStatusHelper"
 import styles from "./SampleDetailModal.module.scss"
 
@@ -23,9 +27,12 @@ export default function SampleDetailModal({
   onOpenDisposeModal,
   onNavigateBatch,
 }) {
+  const { userStore } = useContext(StoreContext) || {}
+  const permissions = userStore?.user?.permissions || []
   const [photoUrl, setPhotoUrl] = useState(sample?.photoUrl || "")
   const [photoError, setPhotoError] = useState("")
   const [isZoomOpen, setIsZoomOpen] = useState(false)
+  const [correctionOpen, setCorrectionOpen] = useState(false)
   useEffect(() => {
     if (!open || !sample?.id) return undefined
     let active = true
@@ -269,6 +276,17 @@ export default function SampleDetailModal({
 
           {sample.status === "STORED" && (
             <div className={styles.footerRightActions}>
+              {permissions.includes("record_correction.request") &&
+                isWithinCorrectionWindow(sample.seal?.sealedAt || sample.sampledAt || sample.createdAt) && (
+                  <button
+                    type="button"
+                    className={styles.closeBtnSecondary}
+                    onClick={() => setCorrectionOpen(true)}
+                  >
+                    <Edit3 size={14} />
+                    <span>Yêu cầu điều chỉnh mẫu</span>
+                  </button>
+                )}
               <button
                 type="button"
                 className={`${styles.disposeBtn} ${
@@ -286,6 +304,12 @@ export default function SampleDetailModal({
           )}
         </div>
       </div>
+
+      <SampleCorrectionModal
+        open={correctionOpen}
+        sample={sample}
+        onClose={() => setCorrectionOpen(false)}
+      />
 
       {isZoomOpen && photoUrl && (
         <div

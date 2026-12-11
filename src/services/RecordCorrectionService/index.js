@@ -1,10 +1,12 @@
 import http from "../01_axios"
 import {
+  CORRECTION_KINDS,
   apiApproveCorrection,
   apiCorrectionSummary,
   apiCorrectionHistory,
   apiRecordCorrections,
   apiRejectCorrection,
+  apiWithdrawCorrection,
 } from "./urls"
 
 /** Keeps the HTTP status so the page can explain 403 and 409 in its own words. */
@@ -32,7 +34,11 @@ const call = async request => {
 const quiet = signal => ({ signal, notifyOnError: false })
 
 const RecordCorrectionService = {
-  /** status: PENDING | APPROVED | REJECTED | WITHDRAWN; kind: DELIVERY_INSPECTION | COOKING_BATCH; q: từ khóa. Trống = tất cả. */
+  /**
+   * status: PENDING | APPROVED | REJECTED | WITHDRAWN;
+   * kind: DELIVERY_DECLARATION | DELIVERY_INSPECTION | RETAINED_SAMPLE | MEAL_DISTRIBUTION;
+   * q: từ khóa. Trống = tất cả.
+   */
   list: ({ status, kind, q, page = 1, limit = 20 } = {}, { signal } = {}) =>
     call(() =>
       http.get(apiRecordCorrections, {
@@ -61,6 +67,19 @@ const RecordCorrectionService = {
   approve: id => call(() => http.post(apiApproveCorrection(id), {}, { notifyOnError: false })),
 
   reject: (id, note) => call(() => http.post(apiRejectCorrection(id), { note }, { notifyOnError: false })),
+
+  withdraw: id => call(() => http.post(apiWithdrawCorrection(id), {}, { notifyOnError: false })),
+
+  create: (body, photoFile = null) => {
+    if (photoFile) {
+      const formData = new FormData()
+      formData.append("payload", JSON.stringify(body))
+      formData.append("photo", photoFile)
+      return call(() => http.post(apiRecordCorrections, formData, { notifyOnError: false }))
+    }
+    return call(() => http.post(apiRecordCorrections, body, { notifyOnError: false }))
+  },
 }
 
+export { CORRECTION_KINDS }
 export default RecordCorrectionService

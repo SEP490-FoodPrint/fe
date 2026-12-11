@@ -192,6 +192,15 @@ export const MenuItemSupplier = () => [
     ],
   },
   {
+    key: ROUTER.SUPPLIER_RECORD_CORRECTIONS,
+    label: "Điều chỉnh giao hàng",
+    icon: <FactCheckOutlinedIcon />,
+    roles: [
+      ROLES.INGREDIENT_SUPPLIER_ADMIN,
+      ROLES.INGREDIENT_SUPPLIER_STAFF,
+    ],
+  },
+  {
     key: ROUTER.SUPPLIER_COMPLAINTS,
     label: "Phản ánh nguyên liệu",
     icon: <ChatBubbleOutlineOutlinedIcon />,

@@ -34,9 +34,11 @@ export function formatValue(value, unit) {
   return unit ? `${text} ${unit}` : text
 }
 
-/** Một dòng tóm tắt cho hàng danh sách: "Gạo tẻ · Số lượng nhận: 15 kg → 14 kg". */
+/** Một dòng tóm tắt cho hàng danh sách: ưu tiên fromDisplay/toDisplay nếu có. */
 export function summarizeChange(change) {
   const lot = change.label ? change.label.split("·").pop().trim() : ""
   const target = [lot, change.dishName].filter(Boolean).join(" – ")
-  return `${target ? `${target} · ` : ""}${change.fieldLabel}: ${formatValue(change.from, change.unit)} → ${formatValue(change.to, change.unit)}`
+  const fromText = change.fromDisplay ?? formatValue(change.from, change.unit)
+  const toText = change.toDisplay ?? formatValue(change.to, change.unit)
+  return `${target ? `${target} · ` : ""}${change.fieldLabel}: ${fromText} → ${toText}`
 }

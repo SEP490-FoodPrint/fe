@@ -58,6 +58,7 @@ const ROUTER = {
   SUPPLIER_DELIVERIES: "/supplier/deliveries",
   SUPPLIER_DELIVERY_CREATE: "/supplier/deliveries/create",
   SUPPLIER_DELIVERY_DETAIL: "/supplier/deliveries/:id",
+  SUPPLIER_RECORD_CORRECTIONS: "/supplier/record-corrections",
   SUPPLIER_STAFF: "/supplier/staff",
   SUPPLIER_STAFF_DETAIL: "/supplier/staff/:id",
   SUPPLIER_SCHOOLS: "/supplier/schools",

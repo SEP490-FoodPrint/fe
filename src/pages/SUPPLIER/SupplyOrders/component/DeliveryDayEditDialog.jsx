@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react"
 import PropTypes from "prop-types"
+import { useNavigate } from "react-router-dom"
 import {
   Alert,
   Box,
@@ -12,6 +13,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material"
+import ROUTER from "src/router/ROUTER"
 import notice from "src/components/Notice"
 import styles from "./DeliveryDayEditDialog.module.scss"
 import { formatSourceFacilityLabel } from "src/services/SupplierDeliveryService"
@@ -28,6 +30,7 @@ import SupplyWeekService, {
  * Chuyến đang giao mà đổi nguồn hoặc biển số thì hệ thống ghi bản khai báo lại.
  */
 export default function DeliveryDayEditDialog({ open, week, day, facilities, onClose, onUpdated }) {
+  const navigate = useNavigate()
   const delivery = day?.delivery
   const [plate, setPlate] = useState("")
   const [driverName, setDriverName] = useState("")
@@ -90,7 +93,7 @@ export default function DeliveryDayEditDialog({ open, week, day, facilities, onC
       <DialogContent dividers>
         <Alert severity={inTransit ? "warning" : "info"} className={styles.notice}>
           {inTransit
-            ? "Chuyến đang giao. Đổi cơ sở cung ứng hoặc biển số sẽ ghi bản khai báo lại; bản cũ vẫn được giữ để truy vết. Chỉ sửa được tới khi trường xác nhận xe đến."
+            ? "Chuyến đang giao đã niêm phong khai báo. Mọi thay đổi (cơ sở, lô hàng, số lượng, hạn dùng, xe, tài xế) phải gửi điều chỉnh để Quản trị NCC duyệt và tạo bằng chứng phiên bản mới."
             : "Chỉ thay đổi chuyến của ngày này, các ngày khác trong tuần giữ nguyên."}
         </Alert>
 
@@ -166,9 +169,21 @@ export default function DeliveryDayEditDialog({ open, week, day, facilities, onC
         <Button onClick={onClose} disabled={saving}>
           Hủy
         </Button>
-        <Button variant="contained" onClick={handleSave} disabled={saving}>
-          {saving ? "Đang lưu..." : "Lưu thay đổi"}
-        </Button>
+        {inTransit ? (
+          <Button
+            variant="contained"
+            onClick={() => {
+              onClose()
+              navigate(`${ROUTER.SUPPLIER_DELIVERIES}/${encodeURIComponent(delivery.id)}?correct=1`)
+            }}
+          >
+            Mở form điều chỉnh khai báo
+          </Button>
+        ) : (
+          <Button variant="contained" onClick={handleSave} disabled={saving}>
+            {saving ? "Đang lưu..." : "Lưu thay đổi"}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   )

@@ -1,10 +1,11 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import DispatchDueTime from "src/components/DispatchDueTime"
 import PropTypes from "prop-types"
-import { Link } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { Button, CircularProgress } from "@mui/material"
 import {
   Add,
+  EditOutlined,
   InfoOutlined,
   KeyboardArrowLeft,
   LocalShippingOutlined,
@@ -30,8 +31,10 @@ import SupplierDeliveryService, {
   arrivalTimeError,
 } from "src/services/SupplierDeliveryService"
 import DeliveryQrLabelsModal from "./DeliveryQrLabelsModal"
+import DeclarationCorrectionModal from "./DeclarationCorrectionModal"
 import DeliveryStatusBadge from "./DeliveryStatusBadge"
 import DeliveryStageStepper from "./DeliveryStageStepper"
+import { isWithinCorrectionWindow } from "src/utils/correctionWindow"
 import { SampleNotice } from "src/pages/SUPPLIER/SupplyOrders/component/SampleSteps"
 import styles from "./DeliveryDetailView.module.scss"
 import { quantityWithSample, sampleLine, sampleShare } from "src/utils/sampleQuantity"
@@ -107,6 +110,8 @@ function DeliveryDetailView({
 }) {
   const [qrModalOpen, setQrModalOpen] = useState(false)
   const [focusedQrItemId, setFocusedQrItemId] = useState(null)
+  const [correctionOpen, setCorrectionOpen] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
   const [expectedArrivalLocal, setExpectedArrivalLocal] = useState("")
   const [vehiclePlate, setVehiclePlate] = useState("")
   const [driverName, setDriverName] = useState("")
@@ -215,6 +220,19 @@ function DeliveryDetailView({
     ? null
     : getLifecycleBanner(delivery.status, isRequestSource)
 
+  const canEditDeclaration =
+    delivery?.status === DELIVERY_STATUS.IN_TRANSIT &&
+    !delivery?.arrivedAt &&
+    isWithinCorrectionWindow(delivery?.declarationSeal?.sealedAt || delivery?.updatedAt)
+
+  useEffect(() => {
+    if (searchParams.get("correct") === "1" && canEditDeclaration) {
+      setCorrectionOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete("correct")
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, canEditDeclaration, setSearchParams])
   // Giờ giao xong do BGH cấu hình (chuyến lưu mẫu, đơn Đợt 1/2, đơn thủ công): NCC không sửa.
   const dueAt = delivery.dispatchDueAt || null
 
@@ -313,6 +331,18 @@ function DeliveryDetailView({
         </div>
 
         <div className={styles.headerActions}>
+          {canEditDeclaration && (
+            <Button
+              type="button"
+              variant="outlined"
+              color="primary"
+              className={styles.createBtn}
+              startIcon={<EditOutlined />}
+              onClick={() => setCorrectionOpen(true)}
+            >
+              Điều chỉnh khai báo
+            </Button>
+          )}
           {isTraceable && items.length > 0 && (
             <Button
               type="button"
@@ -806,6 +836,12 @@ function DeliveryDetailView({
         delivery={delivery}
         initialItemId={focusedQrItemId}
         onClose={() => setQrModalOpen(false)}
+      />
+      <DeclarationCorrectionModal
+        open={correctionOpen}
+        delivery={delivery}
+        onClose={() => setCorrectionOpen(false)}
+        onSubmitted={() => onRetry?.()}
       />
     </div>
   )

@@ -1,7 +1,7 @@
 import React, { useState } from "react"
 import PropTypes from "prop-types"
-import { Chip, IconButton, Tooltip } from "@mui/material"
-import { Check, ChevronDown, ChevronUp, X } from "lucide-react"
+import { Button, Chip, IconButton, Tooltip } from "@mui/material"
+import { Check, ChevronDown, ChevronUp, Undo2, X } from "lucide-react"
 import ChangeTable from "./ChangeTable"
 import ProofHistory from "./ProofHistory"
 import { PROOF_STATUS_LABELS, STATUS_LABELS, formatDateTime, summarizeChange } from "../correctionFormat"
@@ -10,10 +10,11 @@ import styles from "./CorrectionRow.module.scss"
 const STATUS_COLORS = { PENDING: "warning", APPROVED: "success", REJECTED: "error", WITHDRAWN: "default" }
 
 /** Một yêu cầu là một hộp riêng: phần đầu gọn (bản ghi, thay đổi, người gửi, trạng thái), bấm để mở chi tiết ngay trong hộp. */
-function CorrectionRow({ correction, busy, onApprove, onReject }) {
+function CorrectionRow({ correction, busy, onApprove, onReject, onWithdraw }) {
   const [open, setOpen] = useState(false)
   const canApprove = correction.allowedActions.includes("APPROVE")
   const canReject = correction.allowedActions.includes("REJECT")
+  const canWithdraw = Boolean(onWithdraw) && correction.allowedActions.includes("WITHDRAW")
   const first = correction.changes[0]
   const more = correction.changes.length - 1
   const decided = correction.status !== "PENDING" && correction.decidedAt
@@ -41,6 +42,18 @@ function CorrectionRow({ correction, busy, onApprove, onReject }) {
           {decided && <div className={styles.meta}>{correction.decidedBy?.fullName}</div>}
         </div>
         <div className={styles.actions} onClick={event => event.stopPropagation()}>
+          {canWithdraw && (
+            <Button
+              size="small"
+              color="inherit"
+              variant="outlined"
+              startIcon={<Undo2 size={14} />}
+              disabled={busy}
+              onClick={() => onWithdraw(correction)}
+            >
+              Rút
+            </Button>
+          )}
           {canReject && (
             <Tooltip title="Từ chối">
               <span>
@@ -107,7 +120,13 @@ function CorrectionRow({ correction, busy, onApprove, onReject }) {
 CorrectionRow.propTypes = {
   correction: PropTypes.shape({
     id: PropTypes.string.isRequired,
-    kind: PropTypes.oneOf(["DELIVERY_INSPECTION", "COOKING_BATCH"]).isRequired,
+    kind: PropTypes.oneOf([
+      "DELIVERY_DECLARATION",
+      "DELIVERY_INSPECTION",
+      "RETAINED_SAMPLE",
+      "MEAL_DISTRIBUTION",
+      "COOKING_BATCH",
+    ]).isRequired,
     kindLabel: PropTypes.string,
     recordId: PropTypes.string.isRequired,
     recordLabel: PropTypes.string,
@@ -126,6 +145,7 @@ CorrectionRow.propTypes = {
   busy: PropTypes.bool,
   onApprove: PropTypes.func.isRequired,
   onReject: PropTypes.func.isRequired,
+  onWithdraw: PropTypes.func,
 }
 
 export default CorrectionRow

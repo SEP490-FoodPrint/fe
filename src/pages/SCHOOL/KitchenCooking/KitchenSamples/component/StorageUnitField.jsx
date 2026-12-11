@@ -7,10 +7,12 @@ import fieldStyles from "./StorageUnitField.module.scss"
 const UNAVAILABLE_LABEL = { MAINTENANCE: "đang bảo trì", INACTIVE: "ngưng dùng" }
 
 // Lý do tủ không nhận thêm mẫu (khớp kiểm tra ở BE: trạng thái và sức chứa); "" nếu dùng được.
-export const storageUnitBlockReason = unit => {
+export const storageUnitBlockReason = (unit, allowCurrentUnitId = "") => {
   if (!unit) return "Chưa chọn tủ lưu mẫu."
   if (unit.status !== "ACTIVE") return `Tủ ${unit.name} ${UNAVAILABLE_LABEL[unit.status] || "không hoạt động"}.`
-  if (Number(unit.currentUsage) >= Number(unit.capacity)) return `Tủ ${unit.name} đã đầy (${unit.currentUsage}/${unit.capacity} mẫu).`
+  if (unit.id !== allowCurrentUnitId && Number(unit.currentUsage) >= Number(unit.capacity)) {
+    return `Tủ ${unit.name} đã đầy (${unit.currentUsage}/${unit.capacity} mẫu).`
+  }
   return ""
 }
 
@@ -33,6 +35,8 @@ export default function StorageUnitField({
   onPositionChange,
   disabled,
   onUnitsLoaded,
+  excludeSampleId = "",
+  allowCurrentUnitId = "",
 }) {
   const [units, setUnits] = useState([])
   const [loading, setLoading] = useState(true)
@@ -53,7 +57,7 @@ export default function StorageUnitField({
         setUnits(items)
         onUnitsLoaded?.(items)
         if (!unitId) {
-          const firstAvailable = items.find(unit => !storageUnitBlockReason(unit))
+          const firstAvailable = items.find(unit => !storageUnitBlockReason(unit, allowCurrentUnitId))
           if (firstAvailable) onUnitChange(firstAvailable.id)
         }
       })
@@ -75,6 +79,7 @@ export default function StorageUnitField({
         if (!active) return
         const data = res?.data?.data || res?.data || res
         const occupied = (data?.retainedSamples || [])
+          .filter(sample => !excludeSampleId || sample.id !== excludeSampleId)
           .map(sample => /(?:^| – )(Ngăn [1-9]\d*)$/.exec(sample.storageLocation || "")?.[1])
           .filter(Boolean)
         setOccupiedCompartments(occupied)
@@ -83,14 +88,14 @@ export default function StorageUnitField({
       })
       .catch(() => { if (active) setCompartmentError("Không tải được tình trạng các ngăn. Vui lòng thử lại.") })
     return () => { active = false }
-  }, [unitId])
+  }, [unitId, excludeSampleId])
 
   const standardCompartments = useMemo(() => {
     if (!selectedUnit || compartmentCount <= 0) return []
     return Array.from({ length: compartmentCount }, (_, i) => `Ngăn ${i + 1}`)
   }, [selectedUnit, compartmentCount])
 
-  const noUsableUnit = !loading && !error && !units.some(unit => !storageUnitBlockReason(unit))
+  const noUsableUnit = !loading && !error && !units.some(unit => !storageUnitBlockReason(unit, allowCurrentUnitId))
 
   return (
     <>
@@ -112,10 +117,10 @@ export default function StorageUnitField({
           >
             <option value="" disabled>{loading ? "Đang tải tủ lưu mẫu..." : "Chọn tủ lưu mẫu"}</option>
             {units.map(unit => {
-              const blocked = storageUnitBlockReason(unit)
+              const blocked = storageUnitBlockReason(unit, allowCurrentUnitId)
               const state = unit.status !== "ACTIVE"
                 ? ` – ${UNAVAILABLE_LABEL[unit.status] || "không hoạt động"}`
-                : Number(unit.currentUsage) >= Number(unit.capacity) ? " – đã đầy" : ""
+                : unit.id !== allowCurrentUnitId && Number(unit.currentUsage) >= Number(unit.capacity) ? " – đã đầy" : ""
               return (
                 <option key={unit.id} value={unit.id} disabled={Boolean(blocked)}>
                   {unit.name}{unit.location ? ` (${unit.location})` : ""} · {unit.currentUsage}/{unit.capacity} mẫu{state}
@@ -188,4 +193,6 @@ StorageUnitField.propTypes = {
   onPositionChange: PropTypes.func.isRequired,
   disabled: PropTypes.bool,
   onUnitsLoaded: PropTypes.func,
+  excludeSampleId: PropTypes.string,
+  allowCurrentUnitId: PropTypes.string,
 }
