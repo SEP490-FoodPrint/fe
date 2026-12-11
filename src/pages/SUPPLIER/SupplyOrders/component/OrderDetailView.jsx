@@ -67,6 +67,8 @@ const SAMPLE_ORDER_STEPS = [
 function OrderDetailView({
   order,
   replacesDelivery = null,
+  replacesDeliveryId = "",
+  loadingReplaces = false,
   createdDelivery = null,
   pendingDispatchDelivery = null,
   fulfillmentStage = ORDER_CREATION_STAGE.INGREDIENTS,
@@ -162,10 +164,11 @@ function OrderDetailView({
   }
 
   const isPendingAccept = order.status === SUPPLY_ORDER_STATUS.SENT
+  const isRedelivering =
+    order.status === SUPPLY_ORDER_STATUS.IN_PROGRESS &&
+    Boolean(replacesDelivery?.id || replacesDeliveryId || order.pendingRedeliveryId)
   const isAcceptedStage =
-    order.status === SUPPLY_ORDER_STATUS.ACCEPTED ||
-    (order.status === SUPPLY_ORDER_STATUS.IN_PROGRESS &&
-      Boolean(replacesDelivery?.id))
+    order.status === SUPPLY_ORDER_STATUS.ACCEPTED || isRedelivering
   const isPreparingStage =
     isAcceptedStage && fulfillmentStage === ORDER_CREATION_STAGE.LOGISTICS
   const sampleFlow = Boolean(order.requiresSampleStep)
@@ -303,17 +306,23 @@ function OrderDetailView({
       )}
 
       {isAcceptedStage && (
-        <OrderFulfillmentWorkflow
-          order={order}
-          replacesDelivery={replacesDelivery}
-          fulfillmentStage={fulfillmentStage}
-          pendingDispatchDelivery={pendingDispatchDelivery}
-          submitting={accepting}
-          error={acceptError}
-          onChangeStage={onChangeFulfillmentStage}
-          onSubmitDelivery={onSubmitDelivery}
-          onDraftChange={onDraftChange}
-        />
+        loadingReplaces && !replacesDelivery?.id ? (
+          <p className={styles.sampleLoading} role="status">
+            Đang tải thông tin chuyến cần giao lại…
+          </p>
+        ) : (
+          <OrderFulfillmentWorkflow
+            order={order}
+            replacesDelivery={replacesDelivery || (replacesDeliveryId ? { id: replacesDeliveryId } : null)}
+            fulfillmentStage={fulfillmentStage}
+            pendingDispatchDelivery={pendingDispatchDelivery}
+            submitting={accepting}
+            error={acceptError}
+            onChangeStage={onChangeFulfillmentStage}
+            onSubmitDelivery={onSubmitDelivery}
+            onDraftChange={onDraftChange}
+          />
+        )
       )}
 
       {sampleLoading && (
@@ -536,6 +545,9 @@ function OrderDetailView({
 
 OrderDetailView.propTypes = {
   order: PropTypes.object,
+  replacesDelivery: PropTypes.object,
+  replacesDeliveryId: PropTypes.string,
+  loadingReplaces: PropTypes.bool,
   createdDelivery: PropTypes.shape({
     id: PropTypes.string,
     deliveryNo: PropTypes.string,

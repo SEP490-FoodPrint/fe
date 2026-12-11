@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react"
 import PropTypes from "prop-types"
+import { useNavigate } from "react-router-dom"
 import {
   Alert,
   Box,
@@ -18,6 +19,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material"
+import ROUTER from "src/router/ROUTER"
 import notice from "src/components/Notice"
 import SupplierDeliveryService, { formatSourceFacilityLabel } from "src/services/SupplierDeliveryService"
 import SupplyWeekService, {
@@ -41,6 +43,7 @@ const headCellSx = { fontWeight: 700, bgcolor: "#f8fafc", whiteSpace: "nowrap" }
  * Số lượng do trường đặt theo thực đơn từng ngày, NCC không sửa. Đồ tươi hạn dùng là ngày giao.
  */
 function WeekCard({ week, facilities, onUpdated }) {
+  const navigate = useNavigate()
   const [open, setOpen] = useState(week.status === "WAITING_SUPPLIER")
   const [plate, setPlate] = useState(week.vehiclePlate || "")
   const [driverName, setDriverName] = useState(week.driverName || "")
@@ -145,7 +148,13 @@ function WeekCard({ week, facilities, onUpdated }) {
                 <TableRow key={day.date}>
                   <TableCell>{dayLabel(day.date)}</TableCell>
                   <TableCell>{day.deliveryTime}</TableCell>
-                  <TableCell>{day.statusLabel}</TableCell>
+                  <TableCell>
+                    {day.delivery?.status === "REJECTED" ? (
+                      <Chip size="small" color="error" label={day.statusLabel} />
+                    ) : (
+                      day.statusLabel
+                    )}
+                  </TableCell>
                   <TableCell>{day.delivery?.deliveryNo || "—"}</TableCell>
                   <TableCell>
                     {day.delivery?.vehiclePlate
@@ -155,11 +164,24 @@ function WeekCard({ week, facilities, onUpdated }) {
                       : "—"}
                   </TableCell>
                   <TableCell align="right">
-                    {day.delivery?.supplierEditable && (
+                    {day.delivery?.supplierEditable ? (
                       <Button size="small" variant="outlined" onClick={() => setEditingDate(day.date)}>
                         Sửa chuyến
                       </Button>
-                    )}
+                    ) : day.delivery?.canRedeliver ? (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="error"
+                        onClick={() =>
+                          navigate(
+                            `${ROUTER.SUPPLIER_ORDERS}/${encodeURIComponent(day.requestId)}?replacesDeliveryId=${encodeURIComponent(day.delivery.id)}`,
+                          )
+                        }
+                      >
+                        Giao lại
+                      </Button>
+                    ) : null}
                   </TableCell>
                 </TableRow>
               ))}
