@@ -26,8 +26,8 @@ const DEFAULT_PAGE_SIZE = 20
 
 function SupplyOrders() {
   const { id } = useParams()
-  const [searchParams] = useSearchParams()
-  const replacesDeliveryId = searchParams.get("replacesDeliveryId") || ""
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlReplacesDeliveryId = searchParams.get("replacesDeliveryId") || ""
   const navigate = useNavigate()
   const isDetailView = Boolean(id)
 
@@ -44,6 +44,7 @@ function SupplyOrders() {
 
   const [detailOrder, setDetailOrder] = useState(null)
   const [replacesDelivery, setReplacesDelivery] = useState(null)
+  const [loadingReplaces, setLoadingReplaces] = useState(false)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [detailError, setDetailError] = useState(null)
 
@@ -143,25 +144,37 @@ function SupplyOrders() {
         }
       })
 
-    if (replacesDeliveryId) {
-      SupplierDeliveryService.getById(replacesDeliveryId, {
-        signal: controller.signal,
-      })
-        .then(result => {
-          if (!controller.signal.aborted) setReplacesDelivery(result)
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setReplacesDelivery(null)
-        })
-    } else {
-      setReplacesDelivery(null)
-    }
-
     return () => controller.abort()
-  }, [isDetailView, id, reloadTick, replacesDeliveryId])
+  }, [isDetailView, id, reloadTick])
+
+  const effectiveReplacesDeliveryId =
+    urlReplacesDeliveryId || detailOrder?.pendingRedeliveryId || ""
+
+  useEffect(() => {
+    if (!isDetailView || !effectiveReplacesDeliveryId) {
+      setReplacesDelivery(null)
+      setLoadingReplaces(false)
+      return undefined
+    }
+    const controller = new AbortController()
+    setLoadingReplaces(true)
+    SupplierDeliveryService.getById(effectiveReplacesDeliveryId, {
+      signal: controller.signal,
+    })
+      .then(result => {
+        if (!controller.signal.aborted) setReplacesDelivery(result)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setReplacesDelivery(null)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingReplaces(false)
+      })
+    return () => controller.abort()
+  }, [isDetailView, effectiveReplacesDeliveryId])
 
   const sampleDeliveryId =
-    detailOrder?.id === id && detailOrder?.requiresSampleStep
+    detailOrder?.id === id && detailOrder?.requiresSampleStep && !effectiveReplacesDeliveryId
       ? detailOrder.orderProgress?.deliveryId || null
       : null
   useEffect(() => {
@@ -321,7 +334,9 @@ function SupplyOrders() {
           {
             sourceType: DELIVERY_SOURCE_TYPE.REQUEST,
             supplyRequestId: orderId,
-            ...(replacesDeliveryId ? { replacesDeliveryId } : {}),
+            ...(effectiveReplacesDeliveryId
+              ? { replacesDeliveryId: effectiveReplacesDeliveryId }
+              : {}),
             sources,
             note,
           },
@@ -330,10 +345,21 @@ function SupplyOrders() {
         setPendingDispatchDelivery(activeDraft)
       }
 
+      const clearRedeliveryQuery = () => {
+        setReplacesDelivery(null)
+        setDetailOrder(prev => (prev ? { ...prev, pendingRedeliveryId: null } : prev))
+        if (searchParams.has("replacesDeliveryId")) {
+          const next = new URLSearchParams(searchParams)
+          next.delete("replacesDeliveryId")
+          setSearchParams(next, { replace: true })
+        }
+      }
+
       if (activeDraft.preparationStage && (!expectedArrivalLocal || activeDraft.preparationStage !== "READY_TO_DISPATCH")) {
         // Đợt 2 nấu riêng: ở lại trang đơn, sang bước 3 (xác nhận bổ sung lưu mẫu).
         if (detailOrder.requiresSampleStep) {
           setPendingDispatchDelivery(null)
+          clearRedeliveryQuery()
           // Hiện ngay bước lưu mẫu bằng phiếu vừa tạo; tải lại đơn sẽ lấy bản mới nhất.
           setSampleDelivery(activeDraft)
           rotateDeliveryKey()
@@ -358,6 +384,7 @@ function SupplyOrders() {
       })
 
       setPendingDispatchDelivery(null)
+      clearRedeliveryQuery()
       setCreatedDelivery({
         id: delivery.id,
         deliveryNo: delivery.deliveryNo,
@@ -368,6 +395,7 @@ function SupplyOrders() {
           ? {
               ...prev,
               status: SUPPLY_ORDER_STATUS.IN_PROGRESS,
+              pendingRedeliveryId: null,
             }
           : prev,
       )
@@ -401,6 +429,8 @@ function SupplyOrders() {
         <OrderDetailView
           order={detailOrder}
           replacesDelivery={replacesDelivery}
+          replacesDeliveryId={effectiveReplacesDeliveryId}
+          loadingReplaces={loadingReplaces}
           createdDelivery={createdDelivery}
           pendingDispatchDelivery={pendingDispatchDelivery}
           fulfillmentStage={fulfillmentStage}

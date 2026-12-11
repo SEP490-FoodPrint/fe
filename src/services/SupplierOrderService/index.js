@@ -42,6 +42,10 @@ const STATUS_META = {
     label: "Đã đến trường",
     tone: "success",
   },
+  REJECTED: {
+    label: "Yêu cầu giao hàng lại",
+    tone: "warning",
+  },
   [SUPPLY_ORDER_STATUS.COMPLETED]: {
     label: "Hoàn thành",
     tone: "success",
@@ -55,12 +59,13 @@ const STATUS_META = {
 /** Chuyến giao của đơn đã tới trường (đang chờ hoặc đang kiểm nhận). */
 const ARRIVED_DELIVERY_STAGES = new Set(["ARRIVED", "PENDING_APPROVAL"])
 
-/** Trạng thái hiển thị: đơn đang giao mà xe đã tới trường thì hiện "Đã đến trường". */
+/** Trạng thái hiển thị: đơn đang giao mà xe đã tới trường thì hiện "Đã đến trường", chuyến bị từ chối hiện "Yêu cầu giao hàng lại". */
 export function orderDisplayStatus(order) {
-  return order?.status === SUPPLY_ORDER_STATUS.IN_PROGRESS &&
-    ARRIVED_DELIVERY_STAGES.has(order?.orderProgress?.stage)
-    ? "ARRIVED"
-    : order?.status
+  if (order?.status === SUPPLY_ORDER_STATUS.IN_PROGRESS) {
+    if (order?.orderProgress?.stage === "REJECTED") return "REJECTED"
+    if (ARRIVED_DELIVERY_STAGES.has(order?.orderProgress?.stage)) return "ARRIVED"
+  }
+  return order?.status
 }
 
 export function getOrderStatusMeta(status) {
@@ -127,6 +132,8 @@ function adaptOrderSummary(row = {}) {
     batchNo: row.batchNo ?? null,
     // Tiến độ chuyến giao của đơn (deliveryId, stage) — dùng cho bước lưu mẫu Đợt 2.
     orderProgress: row.orderProgress ?? null,
+    // ID chuyến bị từ chối khi đơn đang chờ NCC tạo chuyến giao lại.
+    pendingRedeliveryId: row.pendingRedeliveryId || null,
     // Giờ giao xong BGH cấu hình cho đơn Đợt 1/2 (NCC không sửa); null nếu không áp dụng.
     dispatchDueAt: row.dispatchDueAt ?? null,
     requestedDeliveryDate: row.requestedDeliveryDate || null,
