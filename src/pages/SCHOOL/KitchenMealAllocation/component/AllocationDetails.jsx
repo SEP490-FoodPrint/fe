@@ -1,15 +1,18 @@
 import { isVietnamWeekend, WEEKEND_LOCK_MESSAGE } from "src/utils/weekend";
 import { NO_DATA_TEXT } from "src/constants/ui";
 import { formatAllocationDecimal as fmt, sumAllocationPortions as sumPortions, compareAllocationPortions as compare } from "src/utils/allocationDecimal";
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Button,
   Dialog, DialogActions, DialogContent, DialogTitle, ToggleButton, ToggleButtonGroup,
 } from "@mui/material";
-import { BarChart3, CheckCircle2, ChevronDown, GraduationCap, Info } from "lucide-react";
+import { BarChart3, CheckCircle2, ChevronDown, Edit3, GraduationCap, Info } from "lucide-react";
+import { StoreContext } from "src/contexts";
 import SealBadge from "src/components/SealBadge";
+import { isWithinCorrectionWindow } from "src/utils/correctionWindow";
 import { mealLabel as resolveMealLabel, mealTone, orderMealCodes } from "src/utils/schoolMeals";
 import ClassAllocationDetailModal from "./ClassAllocationDetailModal";
+import DistributionCorrectionModal from "./DistributionCorrectionModal";
 import styles from "./AllocationDetails.module.scss";
 
 export function distributionBlockMessage(mealDistribution, meals = []) {
@@ -51,10 +54,13 @@ function AllocationRow({ title, summary, icon, badge, expanded, onChange, childr
 }
 
 export default function AllocationDetails({ data, meals = [], activeMeals = [], dirty, saving, onDiscard, onConfirm, meal, onMealChange, locked = isVietnamWeekend() }) {
+  const { userStore } = useContext(StoreContext) || {};
+  const permissions = userStore?.user?.permissions || [];
   const [groupBy, setGroupBy] = useState("batch");
   const [expandedBatches, setExpandedBatches] = useState(() => new Set());
   const [confirmMeal, setConfirmMeal] = useState(null);
   const [selectedClassDetail, setSelectedClassDetail] = useState(null);
+  const [correctionOpen, setCorrectionOpen] = useState(false);
 
   const { distribution, grades } = data || {};
   const mealTypes = orderMealCodes(
@@ -109,6 +115,10 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
   const incomplete = visibleDemands.filter(isIncomplete);
   const mealDistribution = data?.mealDistribution?.find((entry) => entry.mealType === meal);
   const delivered = mealDistribution?.status === "DISTRIBUTED";
+  const canRequestDistributionCorrection =
+    delivered &&
+    permissions.includes("record_correction.request") &&
+    isWithinCorrectionWindow(mealDistribution?.seal?.sealedAt || mealDistribution?.distributedAt);
   const ready = mealDistribution?.status === "READY";
   const canConfirm = ready && !saving && !dirty && !locked;
   const mealLabel = meal ? lowerLabelOf(meal) : NO_DATA_TEXT;
@@ -493,15 +503,34 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
           <SealBadge seal={mealDistribution?.seal} fallback={delivered} />
         </div>
 
-        <Button
-          variant="contained"
-          disabled={!canConfirm}
-          title={locked ? WEEKEND_LOCK_MESSAGE : undefined}
-          onClick={() => setConfirmMeal(meal)}
-        >
-          {`${delivered ? "Đã giao" : "Xác nhận giao"} ${mealLabel}`}
-        </Button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {canRequestDistributionCorrection && (
+            <Button
+              variant="outlined"
+              startIcon={<Edit3 size={15} />}
+              onClick={() => setCorrectionOpen(true)}
+            >
+              Yêu cầu điều chỉnh phân bổ
+            </Button>
+          )}
+          <Button
+            variant="contained"
+            disabled={!canConfirm}
+            title={locked ? WEEKEND_LOCK_MESSAGE : undefined}
+            onClick={() => setConfirmMeal(meal)}
+          >
+            {`${delivered ? "Đã giao" : "Xác nhận giao"} ${mealLabel}`}
+          </Button>
+        </div>
       </div>
+
+      <DistributionCorrectionModal
+        open={correctionOpen}
+        data={data}
+        meal={meal}
+        mealTitle={labelOf(meal)}
+        onClose={() => setCorrectionOpen(false)}
+      />
 
       <Dialog open={Boolean(confirmMeal && confirmMeal === meal)} onClose={() => setConfirmMeal(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Xác nhận giao {mealLabel}</DialogTitle>

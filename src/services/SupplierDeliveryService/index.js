@@ -668,6 +668,7 @@ function adaptDeliveryItem(item = {}) {
         : "0",
     unit: item.unit || "",
     note: item.note ?? null,
+    lots: Array.isArray(item.lots) ? item.lots : [],
   }
 }
 

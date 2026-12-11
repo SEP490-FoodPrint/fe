@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
+import PropTypes from "prop-types"
 import { Alert, Button, InputAdornment, Skeleton, TextField } from "@mui/material"
 import { ChevronLeft, ChevronRight, Search } from "lucide-react"
 import notice from "src/components/Notice"
@@ -12,29 +13,35 @@ const STATUSES = [
   { id: "PENDING", label: "Chờ duyệt", empty: "Không có yêu cầu nào đang chờ duyệt." },
   { id: "APPROVED", label: "Đã duyệt", empty: "Chưa có điều chỉnh nào được duyệt." },
   { id: "REJECTED", label: "Đã từ chối", empty: "Chưa có yêu cầu nào bị từ chối." },
+  { id: "WITHDRAWN", label: "Đã rút", empty: "Chưa có yêu cầu nào được rút." },
 ]
-const KIND_OPTIONS = [
+const SCHOOL_KIND_OPTIONS = [
   { value: "ALL", label: "Tất cả" },
   { value: "DELIVERY_INSPECTION", label: "Kiểm nhận" },
-  { value: "COOKING_BATCH", label: "Mẻ nấu" },
+  { value: "RETAINED_SAMPLE", label: "Lưu mẫu" },
+  { value: "MEAL_DISTRIBUTION", label: "Phân bổ" },
+]
+const SUPPLIER_KIND_OPTIONS = [
+  { value: "DELIVERY_DECLARATION", label: "Khai báo giao hàng" },
 ]
 const PAGE_SIZE = 15
 const SEARCH_DELAY_MS = 350
 
 const errorText = error => {
-  if (error.status === 403) return "Tài khoản không có quyền duyệt điều chỉnh."
+  if (error.status === 403) return "Tài khoản không có quyền xem hoặc duyệt điều chỉnh."
   return error.message || "Không tải được danh sách yêu cầu."
 }
 
 /**
- * Ban Giám hiệu duyệt yêu cầu điều chỉnh kiểm nhận và mẻ nấu đã niêm phong
- * (be/specs/blockchain-correction-workflow). Duyệt ghi giá trị mới và tạo bằng chứng
+ * Ban Giám hiệu (hoặc Quản trị Nhà cung cấp khi scope="supplier") duyệt yêu cầu điều chỉnh
+ * dữ liệu đã niêm phong blockchain trong 2 ngày. Duyệt ghi giá trị mới và tạo bằng chứng
  * blockchain phiên bản mới; bằng chứng cũ giữ nguyên.
- * Lọc theo loại, từ khóa và phân trang đều chạy ở máy chủ (be/specs/record-correction-list-and-summary).
  */
-export default function RecordCorrections() {
+export default function RecordCorrections({ scope = "school" }) {
+  const isSupplier = scope === "supplier"
+  const kindOptions = isSupplier ? SUPPLIER_KIND_OPTIONS : SCHOOL_KIND_OPTIONS
   const [status, setStatus] = useState("PENDING")
-  const [kind, setKind] = useState("ALL")
+  const [kind, setKind] = useState(isSupplier ? "DELIVERY_DECLARATION" : "ALL")
   const [search, setSearch] = useState("")
   const [query, setQuery] = useState("")
   const [page, setPage] = useState(1)
@@ -126,17 +133,32 @@ export default function RecordCorrections() {
     }
   }
 
+  const withdraw = async correction => {
+    if (!correction || submitting) return
+    setSubmitting(true)
+    try {
+      await RecordCorrectionService.withdraw(correction.id)
+      notice({ msg: "Đã rút yêu cầu điều chỉnh" })
+      await reload()
+    } catch (error) {
+      notice({ msg: "Chưa rút được yêu cầu", desc: error.message, isSuccess: false })
+      if (error.status === 409) await reload()
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const pills = STATUSES.map(item => ({
     id: item.id,
     label: item.label,
     count: counts ? counts[item.id] : undefined,
   }))
-  const filtering = kind !== "ALL" || Boolean(query)
+  const filtering = (!isSupplier && kind !== "ALL") || Boolean(query)
   const empty = filtering ? "Không có yêu cầu nào khớp bộ lọc." : STATUSES.find(item => item.id === status).empty
 
   return (
     <div className="record-corrections">
-      <PageTitleBar title="Duyệt điều chỉnh dữ liệu" />
+      <PageTitleBar title={isSupplier ? "Điều chỉnh khai báo giao hàng" : "Duyệt điều chỉnh dữ liệu"} />
 
       <ToolbarRow
         divider
@@ -159,7 +181,7 @@ export default function RecordCorrections() {
                 },
               }}
             />
-            <InlineSelect name="Loại" value={kind} options={KIND_OPTIONS} onChange={changeKind} />
+            {!isSupplier && <InlineSelect name="Loại" value={kind} options={kindOptions} onChange={changeKind} />}
           </>
         }
       />
@@ -187,6 +209,7 @@ export default function RecordCorrections() {
                 busy={submitting}
                 onApprove={correction => setDialog({ type: "approve", correction })}
                 onReject={correction => setDialog({ type: "reject", correction })}
+                onWithdraw={withdraw}
               />
             ))}
         {!state.loading && !state.error && !state.items.length && <p className="record-corrections__empty">{empty}</p>}
@@ -225,4 +248,8 @@ export default function RecordCorrections() {
       />
     </div>
   )
+}
+
+RecordCorrections.propTypes = {
+  scope: PropTypes.oneOf(["school", "supplier"]),
 }

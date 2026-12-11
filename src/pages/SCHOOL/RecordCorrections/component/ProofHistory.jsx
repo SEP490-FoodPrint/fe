@@ -43,7 +43,12 @@ function ProofHistory({ kind, recordId }) {
 }
 
 ProofHistory.propTypes = {
-  kind: PropTypes.oneOf(["DELIVERY_INSPECTION", "COOKING_BATCH"]).isRequired,
+  kind: PropTypes.oneOf([
+    "DELIVERY_DECLARATION",
+    "DELIVERY_INSPECTION",
+    "RETAINED_SAMPLE",
+    "MEAL_DISTRIBUTION",
+  ]).isRequired,
   recordId: PropTypes.string.isRequired,
 }
 

@@ -116,8 +116,9 @@ function SchoolOverview() {
                   liệu đang chờ duyệt
                 </strong>
                 <small>
-                  Kiểm nhận {data.corrections.pendingByKind.DELIVERY_INSPECTION}
-                  {" · "}Mẻ nấu {data.corrections.pendingByKind.COOKING_BATCH}
+                  Kiểm nhận {data.corrections.pendingByKind.DELIVERY_INSPECTION ?? 0}
+                  {" · "}Lưu mẫu {data.corrections.pendingByKind.RETAINED_SAMPLE ?? 0}
+                  {" · "}Phân bổ {data.corrections.pendingByKind.MEAL_DISTRIBUTION ?? 0}
                   {data.corrections.oldestPendingAt
                     ? ` · Cũ nhất ${daysSince(data.corrections.oldestPendingAt)} ngày`
                     : ""}
