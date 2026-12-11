@@ -136,7 +136,7 @@ export default function AuthorityOfficersPage() {
     `${ROUTER.SYSTEM_AUTHORITY_OFFICERS}/${encodeURIComponent(id)}`
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.pageHeader}>
         <div className={styles.headingGroup}>
           <h1 className={styles.pageTitle}>Quản lý tài khoản cán bộ ATTP</h1>
@@ -504,6 +504,6 @@ export default function AuthorityOfficersPage() {
         onClose={() => setCreateOpen(false)}
         onCreated={handleCreated}
       />
-    </main>
+    </div>
   )
 }

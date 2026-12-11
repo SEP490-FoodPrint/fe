@@ -24,10 +24,11 @@ const groupRows = (rows, key, labels) => Object.entries(rows.reduce((groups, row
 }, {})).map(([code, value]) => ({ name: labels[code] || code, value, color: colors[code] || "var(--color-info)" }))
 
 function ChartCard({ title, subtitle, rows, to, children }) {
+  // Vai trò không có quyền xem loại dữ liệu này thì ẩn hẳn thẻ, không hiện câu "chưa có quyền".
+  if (rows === null) return null
   return <article className={styles.chartCard}>
     <div className={styles.chartHeader}><div><h2>{title}</h2><p>{subtitle}</p></div></div>
-    {rows === null ? <p>Bạn chưa có quyền xem dữ liệu này.</p>
-      : rows.length === 0 ? <p>Chưa có bản ghi.</p> : children}
+    {rows.length === 0 ? <p>Chưa có bản ghi.</p> : children}
     <div className={styles.cardFooter}><span>Dữ liệu từ hệ thống</span>{to && <Link to={to}>Xem chi tiết →</Link>}</div>
   </article>
 }
@@ -75,6 +76,7 @@ export default function AnalyticsGrid({ data, complaintRoute }) {
     const month = months.find(item => item.key === `${date.getFullYear()}-${date.getMonth()}`)
     if (month) month.value++
   }
+  if (menus === null && complaints === null && suppliers === null && data.incidents === null) return null
   return <section className={styles.grid} aria-label="Phân tích dữ liệu">
     <ChartCard title="Trạng thái thẩm định thực đơn" subtitle="Phân bổ thực đơn hiện có" rows={menus} to={ROUTER.SCHOOL_MENU_APPROVAL}>
       <Donut rows={menus || []} unit="thực đơn" />

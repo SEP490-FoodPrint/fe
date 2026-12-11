@@ -28,6 +28,8 @@ import DeliveryApprovalModal from "./component/DeliveryApprovalModal"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import notice from "src/components/Notice"
 import { isSealedError } from "src/services/BlockchainProofService/seal"
+import { useNavigate, useParams } from "react-router-dom"
+import ROUTER from "src/router/ROUTER"
 import styles from "./index.module.scss"
 
 const getTodayDateString = () => {
@@ -66,6 +68,8 @@ function getPageNumbers(currentPage, totalPages) {
 }
 
 export default function IngredientInspect() {
+  const { id: routeDeliveryId } = useParams()
+  const navigate = useNavigate()
   const [deliveries, setDeliveries] = useState([])
   const [stats, setStats] = useState(null)
   const [pagination, setPagination] = useState(null)
@@ -137,6 +141,12 @@ export default function IngredientInspect() {
   const changeFilter = setter => value => {
     setter(value)
   }
+  // Mở thẳng phiếu theo URL /school/ingredient-inspection/:id (link từ email, thông báo, tìm kiếm).
+  useEffect(() => {
+    if (routeDeliveryId) openDelivery({ id: routeDeliveryId })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeDeliveryId])
+
   const resetFilters = () => {
     setSearchTerm("")
     setStatusFilter("ALL")
@@ -335,6 +345,7 @@ export default function IngredientInspect() {
           onBack={() => {
             selectionRevision.current++
             setSelectedDelivery(null)
+            if (routeDeliveryId) navigate(ROUTER.SCHOOL_INGREDIENT_INSPECT, { replace: true })
           }}
           onOpenApprovalModal={setDeliveryForApproval}
           onConfirmArrival={askConfirmArrival}

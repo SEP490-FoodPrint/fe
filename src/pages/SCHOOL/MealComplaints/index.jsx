@@ -271,7 +271,7 @@ export default function MealComplaints() {
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.header}>
         <h1>Khiếu nại bữa ăn</h1>
         <Button
@@ -627,6 +627,6 @@ export default function MealComplaints() {
           onClose={() => setShowForm(false)}
         />
       ) : null}
-    </main>
+    </div>
   )
 }

@@ -389,6 +389,7 @@ const routes = [
             element: <RoleRoute allowedRoles={[ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.PARENTS_COMMITTEE, ROLES.INGREDIENT_MANAGEMENT, ROLES.SCHOOL_KITCHEN_STAFF]} />,
             children: [
               { path: ROUTER.SCHOOL_INGREDIENT_INSPECT, element: <LazyWrapper><IngredientInspect /></LazyWrapper> },
+              { path: `${ROUTER.SCHOOL_INGREDIENT_INSPECT}/:id`, element: <LazyWrapper><IngredientInspect /></LazyWrapper> },
             ],
           },
 

@@ -36,5 +36,10 @@ const service = {
       })
     ).data;
   },
+  async remove(id) {
+    return (
+      await http.delete(apiMeasurementUnit(id), { notifyOnError: false })
+    ).data;
+  },
 };
 export default service;

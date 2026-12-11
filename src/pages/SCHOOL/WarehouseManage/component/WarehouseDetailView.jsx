@@ -53,7 +53,12 @@ function stockLevel(item) {
 export default function WarehouseDetailView({ item, onBack, onQuickOrder }) {
   if (!item) return null
   const level = stockLevel(item)
-  const lots = item.lots || []
+  // Xuất kho theo FEFO: lô hết hạn sớm nhất lên đầu, lô không có hạn xuống cuối.
+  const lots = [...(item.lots || [])].sort((a, b) => {
+    const left = a.expiryDate ? new Date(a.expiryDate).getTime() : Infinity
+    const right = b.expiryDate ? new Date(b.expiryDate).getTime() : Infinity
+    return left - right
+  })
 
   return (
     <Box className={styles.container}>

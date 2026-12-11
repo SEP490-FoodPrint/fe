@@ -99,7 +99,7 @@ export default function AuthoritySchoolsPage() {
     `${ROUTER.AUTHORITY_SCHOOLS}/${encodeURIComponent(schoolId)}`
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.header}>
         <h1 className={styles.title}>Trường học trên địa bàn</h1>
       </header>
@@ -402,6 +402,6 @@ export default function AuthoritySchoolsPage() {
           </div>
         ) : null}
       </section>
-    </main>
+    </div>
   )
 }

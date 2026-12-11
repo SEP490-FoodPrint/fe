@@ -40,7 +40,12 @@ function SchoolPublicLayout() {
       } catch (err) {
         if (isMounted) {
           console.error("Lỗi khi tải thông tin trường học tại SchoolPublicLayout:", err);
-          setError("Chưa tải được thông tin trường. Vui lòng thử lại.");
+          const status = err?.response?.status;
+          setError(
+            status === 404 || status === 400
+              ? "Không tìm thấy trường này. Kiểm tra lại đường dẫn hoặc mã trường."
+              : "Chưa tải được thông tin trường. Vui lòng thử lại.",
+          );
         }
       } finally {
         if (isMounted) {

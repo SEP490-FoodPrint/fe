@@ -220,7 +220,7 @@ function Accounts() {
   }
 
   return (
-    <main className={styles.accountsPageContainer}>
+    <div className={styles.accountsPageContainer}>
       <AccountHeader onCreateAccount={handleNavigateToCreate} />
 
       <section className={styles.surface} aria-label="Danh sách tài khoản các ban">
@@ -265,7 +265,7 @@ function Accounts() {
         }
         onConfirm={handleConfirmToggleStatus}
       />
-    </main>
+    </div>
   )
 }
 

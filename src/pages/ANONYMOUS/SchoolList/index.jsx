@@ -198,7 +198,7 @@ function SchoolList() {
         )}
 
         {/* Vùng hiển thị Lưới 4 cột x 3 hàng = 12 trường */}
-        <main className={styles.contentArea}>
+        <div className={styles.contentArea}>
           {loading ? (
             /* Skeleton Loading Grid */
             <div className={styles.schoolsGrid}>
@@ -252,7 +252,7 @@ function SchoolList() {
               )}
             </div>
           )}
-        </main>
+        </div>
 
         {/* Thanh Phân Trang chuẩn theo Backend */}
         {!loading && schools.length > 0 && (

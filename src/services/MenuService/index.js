@@ -537,13 +537,25 @@ const MenuService = {
       return { isOk: true, data: { hasConflict: false, conflicts: [] } };
     }
 
-    const response = await http.post(
-      apiAllergyCheck,
-      { ingredientIds, ...(gradeIds.length ? { gradeIds } : {}) },
-      { notifyOnError: false },
+    // BE nhận tối đa 100 nguyên liệu mỗi lần; danh mục món lớn thì gọi theo lô rồi gộp kết quả.
+    const batches = [];
+    for (let index = 0; index < ingredientIds.length; index += 100) {
+      batches.push(ingredientIds.slice(index, index + 100));
+    }
+    const results = await Promise.all(
+      batches.map(async (batch) => {
+        const response = await http.post(
+          apiAllergyCheck,
+          { ingredientIds: batch, ...(gradeIds.length ? { gradeIds } : {}) },
+          { notifyOnError: false },
+        );
+        const batchData = response?.data || response;
+        if (!Array.isArray(batchData?.conflicts)) throw new Error("Kết quả đối soát dị ứng không hợp lệ.");
+        return batchData;
+      }),
     );
-    const data = response?.data || response;
-    if (!Array.isArray(data?.conflicts)) throw new Error("Kết quả đối soát dị ứng không hợp lệ.");
+    const conflicts = results.flatMap((item) => item.conflicts);
+    const data = { ...results[0], conflicts, hasConflict: results.some((item) => item.hasConflict) || conflicts.length > 0 };
     return { isOk: true, success: true, data, isMock: false };
   },
 

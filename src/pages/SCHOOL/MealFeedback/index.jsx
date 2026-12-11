@@ -223,7 +223,7 @@ function MealFeedback() {
   }
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <PageTitleBar icon={<MessageSquareText size={20} />} title="Ý kiến & phản ánh bữa ăn" />
 
       <section
@@ -541,7 +541,7 @@ function MealFeedback() {
           </>
         )}
       </section>
-    </main>
+    </div>
   )
 }
 

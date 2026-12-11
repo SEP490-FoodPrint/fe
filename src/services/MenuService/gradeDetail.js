@@ -83,7 +83,9 @@ export async function loadGradeMenuDetails(
               portionLabel += ` dùng chung (${(candidate.gradeNames || []).filter(Boolean).join(", ")})`
             else if (candidate.isSchoolWide === true) portionLabel += " toàn trường"
           } else if (demand) portionLabel = "Chưa chốt đủ suất"
-        } catch {
+        } catch (error) {
+          // 409: lớp chưa chốt đủ suất hoặc suất riêng chưa khớp; không phải lỗi tải.
+          if (error?.response?.status === 409) portionLabel = "Chưa chốt đủ suất"
           /* Quantities remain readable when meal attendance is unavailable. */
         }
         const ingredientIds = [

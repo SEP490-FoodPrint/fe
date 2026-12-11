@@ -358,7 +358,7 @@ function MealDetail() {
 
   return (
     <div className="mealDetailPage">
-      <main className="mainContent">
+      <div className="mainContent">
         {loading ? (
           <div className="loadingWrapper">
             <CircularProgress
@@ -444,7 +444,7 @@ function MealDetail() {
             </section>
           </>
         )}
-      </main>
+      </div>
 
       {/* Chi tiết nguyên liệu của món đang chọn */}
       <DishIngredientsModal

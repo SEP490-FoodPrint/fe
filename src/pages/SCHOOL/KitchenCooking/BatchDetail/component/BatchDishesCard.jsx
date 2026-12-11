@@ -52,6 +52,22 @@ export default function BatchDishesCard({ batchData = {} }) {
     return { raw, cooked, unit: rows[0].unit }
   }
 
+  // Nhà cung cấp và mã lô của nguyên liệu trong món (mỗi lô có thể của một NCC khác nhau).
+  const lotSources = (dish, name) => {
+    const key = String(name || "").trim().toLowerCase()
+    const rows = (Array.isArray(batchData.ingredients) ? batchData.ingredients : []).filter(
+      (lot) =>
+        String(lot.name || "").trim().toLowerCase() === key &&
+        (dishes.length === 1 ||
+          (lot.dishId && lot.dishId === dish.dishId) ||
+          (lot.dishName && lot.dishName === dish.name)),
+    )
+    const suppliers = [...new Set(rows.map((lot) => lot.supplierName).filter(Boolean))]
+    const lotCodes = [...new Set(rows.map((lot) => lot.lotCode).filter((code) => code && code !== "—"))]
+    if (!suppliers.length && !lotCodes.length) return null
+    return { suppliers, lotCodes }
+  }
+
   const toggleExpand = (index) => {
     setExpandedIds((prev) => {
       const next = new Set(prev)
@@ -210,6 +226,16 @@ export default function BatchDishesCard({ batchData = {} }) {
                                     <span className={styles.chipTotals}>
                                       Sống {formatLargeQuantity(totals.raw, totals.unit)} · Thành phẩm{" "}
                                       {formatLargeQuantity(totals.cooked, totals.unit)}
+                                    </span>
+                                  ) : null
+                                })()}
+                                {(() => {
+                                  const sources = lotSources(dish, ing.name)
+                                  return sources ? (
+                                    <span className={styles.chipTotals}>
+                                      {sources.suppliers.length > 0 && `NCC: ${sources.suppliers.join(", ")}`}
+                                      {sources.suppliers.length > 0 && sources.lotCodes.length > 0 && " · "}
+                                      {sources.lotCodes.length > 0 && `Lô: ${sources.lotCodes.join(", ")}`}
                                     </span>
                                   ) : null
                                 })()}

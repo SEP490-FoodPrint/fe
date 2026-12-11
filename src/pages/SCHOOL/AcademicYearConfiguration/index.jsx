@@ -203,7 +203,7 @@ function AcademicYearConfiguration() {
           {error}
         </Alert>
       )}
-      <main className="academic-year-page__workspace">
+      <div className="academic-year-page__workspace">
         <AcademicYearList
           years={years}
           selectedId={selectedId}
@@ -250,9 +250,10 @@ function AcademicYearConfiguration() {
                     duplicateLabel
                       ? "Niên khóa này đã tồn tại."
                       : creating
-                        ? "Không bắt buộc theo một định dạng cố định."
+                        ? "Nhập theo dạng năm-năm sau, ví dụ 2027-2028. Khoảng ngày không được chồng niên khóa khác."
                         : undefined
                   }
+                  placeholder="2027-2028"
                   slotProps={{ htmlInput: { maxLength: 30 } }}
                   onChange={event =>
                     setForm(current => ({
@@ -341,7 +342,7 @@ function AcademicYearConfiguration() {
             </>
           )}
         </section>
-      </main>
+      </div>
       <Dialog
         open={Boolean(pendingAction)}
         onClose={() => setPendingAction(null)}

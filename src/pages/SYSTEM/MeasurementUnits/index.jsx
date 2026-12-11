@@ -71,12 +71,26 @@ export default function MeasurementUnits() {
       controller.abort();
     };
   }, [page, search, group, status, version]);
+  const remove = async (unit) => {
+    if (!window.confirm(`Xóa đơn vị “${unit.name} (${unit.symbol})”? Chỉ xóa được đơn vị chưa được dùng ở đâu.`))
+      return;
+    try {
+      await service.remove(unit.id);
+      setVersion((v) => v + 1);
+      notice({ msg: "Đã xóa đơn vị tính", isSuccess: true });
+    } catch (e) {
+      notice({
+        msg: e?.response?.data?.message || e.message || "Không xóa được đơn vị tính",
+        isSuccess: false,
+      });
+    }
+  };
   const filter = (setter, value) => {
     setter(value);
     setPage(1);
   };
   return (
-    <main className={styles.root}>
+    <div className={styles.root}>
       <header className={styles.header}>
         <div>
           <h1>Đơn vị tính</h1>
@@ -173,6 +187,9 @@ export default function MeasurementUnits() {
                       <Button onClick={() => setEditing(unit)}>
                         Chỉnh sửa
                       </Button>
+                      <Button color="error" onClick={() => remove(unit)}>
+                        Xóa
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -188,6 +205,9 @@ export default function MeasurementUnits() {
                 <p>{groups[unit.group]}</p>
                 <p>{unit.status === "ACTIVE" ? "Đang dùng" : "Ngừng dùng"}</p>
                 <Button onClick={() => setEditing(unit)}>Chỉnh sửa</Button>
+                <Button color="error" onClick={() => remove(unit)}>
+                  Xóa
+                </Button>
               </article>
             ))}
           </div>
@@ -210,6 +230,6 @@ export default function MeasurementUnits() {
           }}
         />
       )}
-    </main>
+    </div>
   );
 }

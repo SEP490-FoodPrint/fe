@@ -36,10 +36,10 @@ function PublicLayout() {
                   <Link to={ROUTER.DEFAULT} className={styles.footerLink}>Trang chủ</Link>
                 </li>
                 <li>
-                  <a href="#about" className={styles.footerLink}>Giới thiệu</a>
+                  <a href="/#about" className={styles.footerLink}>Giới thiệu</a>
                 </li>
                 <li>
-                  <a href="#schools" className={styles.footerLink}>Tìm trường học</a>
+                  <a href="/#schools" className={styles.footerLink}>Tìm trường học</a>
                 </li>
               </ul>
             </div>
@@ -52,10 +52,10 @@ function PublicLayout() {
                   <Link to={ROUTER.LOGIN} className={styles.footerLink}>Đăng nhập</Link>
                 </li>
                 <li>
-                  <a href="#register-school" className={styles.footerLink}>Đăng ký trường học</a>
+                  <a href="/#register-school" className={styles.footerLink}>Đăng ký trường học</a>
                 </li>
                 <li>
-                  <a href="#register-supplier" className={styles.footerLink}>Đăng ký nhà cung cấp</a>
+                  <a href="/#register-supplier" className={styles.footerLink}>Đăng ký nhà cung cấp</a>
                 </li>
               </ul>
             </div>
@@ -65,10 +65,10 @@ function PublicLayout() {
               <h4 className={styles.columnTitle}>Thông tin</h4>
               <ul className={styles.linkList}>
                 <li>
-                  <a href="#about" className={styles.footerLink}>Giới thiệu nền tảng</a>
+                  <a href="/#about" className={styles.footerLink}>Giới thiệu nền tảng</a>
                 </li>
                 <li>
-                  <a href="#how-it-works" className={styles.footerLink}>Hướng dẫn sử dụng</a>
+                  <a href="/#how-it-works" className={styles.footerLink}>Hướng dẫn sử dụng</a>
                 </li>
               </ul>
             </div>
