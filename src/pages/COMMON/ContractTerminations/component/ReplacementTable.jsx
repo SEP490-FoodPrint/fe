@@ -3,7 +3,10 @@ import PropTypes from "prop-types"
 import { Alert, Button, Chip, MenuItem, TextField } from "@mui/material"
 import notice from "src/components/Notice"
 import {
+  collectCategoryOptions,
+  collectSupplierOptions,
   dayText,
+  matchesIngredientFilter,
   replacementChanges,
   sameHandling,
   savedChoice,
@@ -20,18 +23,45 @@ const candidateLabel = item => `${item.name} – ${item.supplierName}`
  */
 function ReplacementTable({ data, canEdit, onSaved }) {
   const [selected, setSelected] = useState({})
+  const [supplierFilter, setSupplierFilter] = useState("")
+  const [categoryFilter, setCategoryFilter] = useState("")
+  const [search, setSearch] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const completed = data.status === "COMPLETED"
 
   useEffect(() => {
     setSelected({})
+    setSupplierFilter("")
+    setCategoryFilter("")
+    setSearch("")
   }, [data])
 
   const byId = useMemo(
     () => new Map(data.candidates.map(item => [item.entryId, item])),
     [data.candidates],
   )
+  const supplierOptions = useMemo(
+    () => collectSupplierOptions(data.candidates),
+    [data.candidates],
+  )
+  const categoryOptions = useMemo(
+    () => collectCategoryOptions(data.affected),
+    [data.affected],
+  )
+  const filteredAffected = useMemo(
+    () =>
+      data.affected.filter(row =>
+        matchesIngredientFilter(row, { categoryFilter, search }),
+      ),
+    [data.affected, categoryFilter, search],
+  )
+  const hasFilter = Boolean(supplierFilter || categoryFilter || search.trim())
+  const clearFilters = () => {
+    setSupplierFilter("")
+    setCategoryFilter("")
+    setSearch("")
+  }
   const changes = replacementChanges(data.affected, selected)
   const waiting = data.affected.filter(
     row => !row.replacement && !row.autoToEntryId,
@@ -78,11 +108,13 @@ function ReplacementTable({ data, canEdit, onSaved }) {
           <h2 className={styles.title}>Nguyên liệu thay thế</h2>
           <p className={styles.hint}>
             {completed
-              ? `Hợp đồng đã kết thúc. Chọn nguyên liệu thay thế bây giờ thì các món dùng nguyên liệu cũ sẽ đổi sang ngay: món đã ngừng sẽ dùng được trở lại, thông tin dị ứng đã tạm ẩn sẽ hiện lại. Món đã bị bỏ khỏi thực đơn thì cần thêm lại vào thực đơn.`
-              : `Sau ngày ${dayText(data.effectiveOn)}, các nguyên liệu dưới đây không đặt được từ nhà cung cấp cũ nữa. Chọn nguyên liệu thay thế từ nhà cung cấp khác đang hợp tác với trường; khi hợp đồng kết thúc, các món sẽ tự đổi sang nguyên liệu đã chọn, định lượng giữ nguyên.`}
+              ? canEdit
+                ? "Hợp đồng đã kết thúc. Ban Giám hiệu chọn nguyên liệu thay thế từ nhà cung cấp mới đang hợp tác với trường: món đã ngừng dùng sẽ hoạt động trở lại, thông tin dị ứng đã tạm ẩn sẽ hiện lại (món đã bị bỏ khỏi thực đơn cần thêm lại vào thực đơn)."
+                : "Hợp đồng đã kết thúc. Chỉ Ban Giám hiệu có quyền chọn nguyên liệu thay thế khi liên kết nhà cung cấp mới (hoặc tại đây)."
+              : `Sau ngày ${dayText(data.effectiveOn)}, các nguyên liệu dưới đây không đặt được từ nhà cung cấp cũ nữa. Việc chọn nguyên liệu thay thế do Ban Giám hiệu thực hiện sau khi hợp đồng kết thúc và liên kết, kích hoạt hợp đồng với nhà cung cấp mới.`}
           </p>
         </div>
-        {!completed && (
+        {completed && (
           <Chip
             color={waiting ? "warning" : "success"}
             label={
@@ -94,13 +126,61 @@ function ReplacementTable({ data, canEdit, onSaved }) {
         )}
       </div>
 
-      {!data.candidates.length && (
+      {completed && waiting > 0 && !data.candidates.length && (
         <Alert severity="warning">
-          Trường chưa có nhà cung cấp nào khác để chọn nguyên liệu thay thế. Ban
-          Giám hiệu cần liên kết và kích hoạt hợp đồng với nhà cung cấp khác
-          trước.
+          Trường chưa có nhà cung cấp mới có nguyên liệu phù hợp. Ban Giám hiệu
+          cần liên kết và kích hoạt hợp đồng với nhà cung cấp mới để chọn nguyên
+          liệu thay thế.
         </Alert>
       )}
+
+      <div className={styles.filters}>
+        {completed && supplierOptions.length > 0 && (
+          <TextField
+            select
+            size="small"
+            label="Nhà cung cấp thay thế"
+            value={supplierFilter}
+            onChange={event => setSupplierFilter(event.target.value)}
+            className={styles.filterField}
+          >
+            <MenuItem value="">Tất cả NCC</MenuItem>
+            {supplierOptions.map(option => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+        <TextField
+          select
+          size="small"
+          label="Danh mục nguyên liệu"
+          value={categoryFilter}
+          onChange={event => setCategoryFilter(event.target.value)}
+          className={styles.filterField}
+        >
+          <MenuItem value="">Tất cả danh mục</MenuItem>
+          {categoryOptions.map(option => (
+            <MenuItem key={option.value} value={option.value}>
+              {option.label}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          size="small"
+          label="Tìm nguyên liệu"
+          placeholder="Nhập tên nguyên liệu…"
+          value={search}
+          onChange={event => setSearch(event.target.value)}
+          className={styles.filterField}
+        />
+        {hasFilter && (
+          <Button size="small" onClick={clearFilters}>
+            Xóa bộ lọc
+          </Button>
+        )}
+      </div>
 
       <div className={styles.tableWrap}>
         <table className={styles.table}>
@@ -112,15 +192,38 @@ function ReplacementTable({ data, canEdit, onSaved }) {
             </tr>
           </thead>
           <tbody>
-            {data.affected.map(row => {
-              const options = data.candidates.filter(item =>
+            {!filteredAffected.length && (
+              <tr>
+                <td colSpan={3} className={styles.emptyFilter}>
+                  Không có nguyên liệu nào phù hợp với bộ lọc hiện tại.
+                </td>
+              </tr>
+            )}
+            {filteredAffected.map(row => {
+              const value = selected[row.entryId] ?? savedChoice(row)
+              const allOptions = data.candidates.filter(item =>
                 sameHandling(row, item),
               )
-              const value = selected[row.entryId] ?? savedChoice(row)
+              const options = supplierFilter
+                ? allOptions.filter(
+                    item =>
+                      item.supplierId === supplierFilter ||
+                      item.entryId === value,
+                  )
+                : allOptions
+              const supplierMatchCount = supplierFilter
+                ? allOptions.filter(item => item.supplierId === supplierFilter)
+                    .length
+                : allOptions.length
               const auto = byId.get(row.autoToEntryId)
-              const suggested =
+              const rawSuggested =
                 !auto && row.suggestedToEntryId
                   ? byId.get(row.suggestedToEntryId)
+                  : null
+              const suggested =
+                rawSuggested &&
+                (!supplierFilter || rawSuggested.supplierId === supplierFilter)
+                  ? rawSuggested
                   : null
               return (
                 <tr key={row.entryId}>
@@ -148,6 +251,14 @@ function ReplacementTable({ data, canEdit, onSaved }) {
                         Đã đổi sang “{row.replacement.name}” của{" "}
                         {row.replacement.supplierName}
                       </span>
+                    ) : !completed ? (
+                      <span className={styles.meta}>
+                        Chờ Ban Giám hiệu chọn sau khi hợp đồng kết thúc và liên kết NCC mới
+                      </span>
+                    ) : !canEdit ? (
+                      <span className={styles.meta}>
+                        Chờ Ban Giám hiệu chọn nguyên liệu thay thế khi liên kết NCC mới
+                      </span>
                     ) : (
                       <>
                         <TextField
@@ -168,21 +279,13 @@ function ReplacementTable({ data, canEdit, onSaved }) {
                             },
                           }}
                         >
-                          <MenuItem value="">
-                            {auto ? "Để hệ thống tự đổi" : "Chưa chọn"}
-                          </MenuItem>
+                          <MenuItem value="">Chưa chọn</MenuItem>
                           {options.map(item => (
                             <MenuItem key={item.entryId} value={item.entryId}>
                               {candidateLabel(item)}
                             </MenuItem>
                           ))}
                         </TextField>
-                        {!value && auto && (
-                          <small className={styles.autoNote}>
-                            Nếu không chọn, hệ thống sẽ tự đổi sang “
-                            {auto.name}” của {auto.supplierName} vì trùng tên.
-                          </small>
-                        )}
                         {!value && suggested && (
                           <small className={styles.suggestNote}>
                             Gợi ý: “{suggested.name}” của{" "}
@@ -203,11 +306,13 @@ function ReplacementTable({ data, canEdit, onSaved }) {
                             )}
                           </small>
                         )}
-                        {!value && !auto && !suggested && (
+                        {!value && !suggested && (
                           <small className={styles.missingNote}>
-                            {options.length
-                              ? "Chưa chọn: món dùng nguyên liệu này sẽ ngừng sử dụng khi hợp đồng kết thúc."
-                              : "Chưa có nhà cung cấp nào có nguyên liệu cùng loại để thay thế."}
+                            {supplierMatchCount
+                              ? "Chưa chọn nguyên liệu thay thế."
+                              : supplierFilter
+                                ? "NCC đang lọc chưa có nguyên liệu cùng loại phù hợp."
+                                : "Chưa có nhà cung cấp nào có nguyên liệu cùng loại để thay thế."}
                           </small>
                         )}
                       </>
@@ -219,25 +324,6 @@ function ReplacementTable({ data, canEdit, onSaved }) {
           </tbody>
         </table>
       </div>
-
-      {!completed && data.dishesToRemove?.length > 0 && (
-        <Alert severity="warning">
-          <strong>
-            Nếu không chọn nguyên liệu thay thế, các món sau sẽ ngừng sử dụng
-            và bị bỏ khỏi thực đơn các ngày sau:
-          </strong>
-          <ul className={styles.dishes}>
-            {data.dishesToRemove.map(dish => (
-              <li key={dish.name}>
-                {dish.name}
-                {dish.ingredients.length
-                  ? ` (dùng ${dish.ingredients.join(", ")})`
-                  : ""}
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      )}
 
       {error && <Alert severity="error">{error}</Alert>}
       {canEdit && (

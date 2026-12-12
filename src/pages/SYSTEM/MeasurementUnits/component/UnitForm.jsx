@@ -19,7 +19,6 @@ const groups = {
 };
 export default function UnitForm({ unit, onClose, onSaved }) {
   const [form, setForm] = useState({
-      code: unit.code ?? "",
       name: unit.name ?? "",
       symbol: unit.symbol ?? "",
       group: unit.group ?? "COUNT",
@@ -33,28 +32,35 @@ export default function UnitForm({ unit, onClose, onSaved }) {
     setForm((f) => ({ ...f, [key]: e.target.value }));
   async function save(e) {
     e.preventDefault();
+    const name = form.name.trim();
+    if (!name) {
+      setError("Vui lòng nhập tên đơn vị");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
       if (edit)
         await service.update(unit.id, {
-          name: form.name,
+          name,
           status: form.status,
         });
-      else
-        await service.create({
-          code: form.code,
-          name: form.name,
-          symbol: form.symbol,
+      else {
+        const symbol = form.symbol.trim();
+        const payload = {
+          name,
           group: form.group,
           aliases: form.aliases
             .split(",")
             .map((v) => v.trim())
             .filter(Boolean),
-        });
+        };
+        if (symbol) payload.symbol = symbol;
+        await service.create(payload);
+      }
       onSaved();
     } catch (e) {
-      setError(e.message || "Không lưu được đơn vị");
+      setError(e?.response?.data?.message || e.message || "Không lưu được đơn vị");
     } finally {
       setBusy(false);
     }
@@ -68,13 +74,7 @@ export default function UnitForm({ unit, onClose, onSaved }) {
         <DialogContent className={styles.fields}>
           {error && <Alert severity="error">{error}</Alert>}
           <TextField
-            required
-            label="Mã đơn vị"
-            value={form.code}
-            onChange={change("code")}
-            disabled={edit || busy}
-          />
-          <TextField
+            autoFocus
             required
             label="Tên hiển thị"
             value={form.name}
@@ -82,10 +82,10 @@ export default function UnitForm({ unit, onClose, onSaved }) {
             disabled={busy}
           />
           <TextField
-            required
             label="Ký hiệu"
             value={form.symbol}
             onChange={change("symbol")}
+            helperText={!edit ? "Có thể để trống (tự lấy theo tên)." : undefined}
             disabled={edit || busy}
           />
           <TextField

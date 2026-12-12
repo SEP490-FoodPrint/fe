@@ -13,8 +13,6 @@ const VIEWERS = [
   ROLES.SCHOOL_NUTRITION_OFFICER,
   ROLES.INGREDIENT_MANAGEMENT,
 ]
-// Ban quản lý nguyên liệu chỉ xem, không chọn nguyên liệu thay thế.
-const MAPPERS = [ROLES.SCHOOL_MANAGEMENT_BOARD, ROLES.SCHOOL_NUTRITION_OFFICER]
 const SHOWN_ITEMS = 5
 
 /**
@@ -26,7 +24,6 @@ function TerminationNotices() {
   const { userStore } = useContext(StoreContext)
   const role = userStore?.user?.role
   const visible = VIEWERS.includes(role)
-  const canMap = MAPPERS.includes(role)
   const [notices, setNotices] = useState([])
   const [expanded, setExpanded] = useState({})
 
@@ -106,9 +103,7 @@ function TerminationNotices() {
                   item.id,
                 )}
               >
-                {item.stage === "PENDING" && canMap
-                  ? "Chọn nguyên liệu thay thế"
-                  : "Xem chi tiết"}
+                Xem chi tiết
               </Button>
             </div>
           </Alert>

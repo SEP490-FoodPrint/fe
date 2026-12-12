@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  UNCATEGORIZED_KEY,
+  collectCategoryOptions,
+  collectSupplierOptions,
   dayText,
   endText,
+  matchesIngredientFilter,
   outcomeGroups,
   replacementChanges,
   sameHandling,
@@ -71,4 +75,47 @@ test("outcomeGroups bỏ nhóm rỗng và ghi rõ tự đổi vì trùng tên", 
   for (const group of groups)
     for (const text of [group.title, group.hint, ...group.items])
       assert.doesNotMatch(text, /ghép|khôi phục|hiệu lực/);
+});
+
+test("bộ lọc danh mục nguyên liệu và nhà cung cấp khi chọn thay thế", () => {
+  const categories = collectCategoryOptions([
+    { category: "Thủy sản" },
+    { category: "Rau củ" },
+    { category: "Thủy sản" },
+    { category: null },
+  ]);
+  assert.deepEqual(categories, [
+    { value: "Rau củ", label: "Rau củ" },
+    { value: "Thủy sản", label: "Thủy sản" },
+    { value: UNCATEGORIZED_KEY, label: "Chưa phân loại" },
+  ]);
+
+  const suppliers = collectSupplierOptions([
+    { supplierId: "s2", supplierName: "NCC Xanh" },
+    { supplierId: "s1", supplierName: "NCC An" },
+    { supplierId: "s2", supplierName: "NCC Xanh" },
+  ]);
+  assert.deepEqual(suppliers, [
+    { value: "s1", label: "NCC An" },
+    { value: "s2", label: "NCC Xanh" },
+  ]);
+
+  assert.ok(
+    matchesIngredientFilter(
+      { name: "Cá basa phi lê", category: "Thủy sản" },
+      { categoryFilter: "Thủy sản", search: "basa" },
+    ),
+  );
+  assert.ok(
+    !matchesIngredientFilter(
+      { name: "Cá basa phi lê", category: "Thủy sản" },
+      { categoryFilter: "Rau củ" },
+    ),
+  );
+  assert.ok(
+    matchesIngredientFilter(
+      { name: "Gia vị tổng hợp", category: null },
+      { categoryFilter: UNCATEGORIZED_KEY },
+    ),
+  );
 });

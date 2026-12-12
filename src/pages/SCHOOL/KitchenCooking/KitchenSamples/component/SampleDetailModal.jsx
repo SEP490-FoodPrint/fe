@@ -276,7 +276,7 @@ export default function SampleDetailModal({
 
           {sample.status === "STORED" && (
             <div className={styles.footerRightActions}>
-              {permissions.includes("record_correction.request") &&
+              {permissions.includes("retained_sample.update") &&
                 isWithinCorrectionWindow(sample.seal?.sealedAt || sample.sampledAt || sample.createdAt) && (
                   <button
                     type="button"

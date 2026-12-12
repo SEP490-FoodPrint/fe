@@ -911,6 +911,13 @@ const SupplierDeliveryService = {
         ? {
             sourceType: DELIVERY_SOURCE_TYPE.REQUEST,
             supplyRequestId: String(input.supplyRequestId || "").trim().toLowerCase(),
+            ...(String(input.replacesDeliveryId || "").trim()
+              ? {
+                  replacesDeliveryId: String(input.replacesDeliveryId)
+                    .trim()
+                    .toLowerCase(),
+                }
+              : {}),
             sources: (input.sources || []).map(src => ({
               supplyRequestItemId: String(src.supplyRequestItemId || "")
                 .trim()

@@ -1,25 +1,22 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import {
+  Alert,
   Box,
   Typography,
   Button,
   TextField,
   InputAdornment,
   CircularProgress,
+  IconButton,
   Pagination,
 } from "@mui/material"
 import {
-  TrendingDown,
-  Clock,
-  ShieldAlert,
   CheckCircle2,
   Search,
   Download,
-  Calendar,
-  AlertTriangle,
-  BadgeAlert,
-  Sparkles,
   BarChart3,
+  RefreshCw,
+  X,
 } from "lucide-react"
 import {
   ResponsiveContainer,
@@ -35,52 +32,64 @@ import IngredientOrderService from "src/services/IngredientOrderService"
 import WarehouseService from "src/services/WarehouseService"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import notice from "src/components/Notice"
+import { displayName } from "src/lib/displayName"
 import { exportIngredientReportExcel } from "./exportExcel"
+import {
+  buildConsolidatedRows,
+  buildDeliveryChartData,
+  computeKpiStats,
+  evaluateInventoryItem,
+  filterDeliveriesByRange,
+  formatQuantity,
+  vnTodayStr,
+} from "./reportMetrics"
 import styles from "./IngredientReports.module.scss"
 
-const PORTION_PRICE = 35000 // Định mức kinh phí nguyên liệu / suất ăn trung bình
 const PAGE_SIZE = 10
 
-function CustomBarTooltip({ active, payload, label }) {
-  if (active && payload && payload.length) {
-    const max = payload.find(p => p.dataKey === "maxPortions")?.value || 0
-    const actual =
-      payload.find(p => p.dataKey === "actualAttendance")?.value || 0
-    const saved = Math.max(0, max - actual)
-    const money = saved * PORTION_PRICE
-
-    return (
-      <div className={styles.customTooltip}>
-        <p className={styles.tooltipTitle}>Ngày {label}</p>
+function DeliveryChartTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null
+  const row = payload[0]?.payload
+  if (!row) return null
+  const total = row.passed + row.pending + row.rejected
+  return (
+    <div className={styles.customTooltip}>
+      <p className={styles.tooltipTitle}>Ngày {row.fullDate}</p>
+      <p>
+        Tổng phiếu: <strong>{total}</strong>
+      </p>
+      <p>
+        Đạt chuẩn / Đã nhập: <strong>{row.passed}</strong>
+      </p>
+      {row.pending > 0 && (
         <p>
-          Suất tối đa dự kiến: <strong>{max}</strong>
+          Đang xử lý: <strong>{row.pending}</strong>
         </p>
-        <p>
-          Sĩ số thực tế chốt nhập: <strong>{actual}</strong>
+      )}
+      {row.rejected > 0 && (
+        <p className={styles.tooltipDanger}>
+          Không đạt: <strong>{row.rejected}</strong>
         </p>
-        {saved > 0 && (
-          <p className={styles.tooltipSaved}>
-            Tiết kiệm: +{saved} suất (~+{money.toLocaleString("vi-VN")} đ)
-          </p>
-        )}
-      </div>
-    )
-  }
-  return null
+      )}
+    </div>
+  )
 }
 
 export default function IngredientReports() {
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [deliveries, setDeliveries] = useState([])
-  const [inventoryData, setInventoryData] = useState({ items: [], stats: {} })
+  const [inventoryItems, setInventoryItems] = useState([])
 
-  // Filters
+  // Bộ lọc hiển thị
   const [timeFilter, setTimeFilter] = useState("ALL") // 'ALL' | 'MONTH' | 'WEEK'
   const [searchKeyword, setSearchKeyword] = useState("")
   const [typeFilter, setTypeFilter] = useState("ALL") // 'ALL' | 'FRESH' | 'DRY'
+  const [alertOnly, setAlertOnly] = useState(false)
+  const [page, setPage] = useState(1)
 
-  // Load Data
+  const todayStr = useMemo(() => vnTodayStr(), [])
+
   const loadReportData = useCallback(async () => {
     setLoading(true)
     try {
@@ -94,12 +103,12 @@ export default function IngredientReports() {
           ? delivRes
           : []
       setDeliveries(deliveryList)
-      setInventoryData(invRes || { items: [], stats: {} })
+      setInventoryItems(Array.isArray(invRes?.items) ? invRes.items : [])
     } catch (err) {
       console.error("Lỗi khi tải dữ liệu báo cáo:", err)
       notice({
         msg: "Không thể tải số liệu báo cáo nguyên liệu",
-        type: "error",
+        isSuccess: false,
       })
     } finally {
       setLoading(false)
@@ -110,287 +119,44 @@ export default function IngredientReports() {
     loadReportData()
   }, [loadReportData])
 
-  // Filter deliveries by time range
-  const filteredDeliveries = useMemo(() => {
-    if (timeFilter === "ALL") return deliveries
+  const filteredDeliveries = useMemo(
+    () => filterDeliveriesByRange(deliveries, timeFilter, todayStr),
+    [deliveries, timeFilter, todayStr],
+  )
 
-    const now = new Date()
-    return deliveries.filter(d => {
-      if (!d.deliveryDate) return true
-      const itemDate = new Date(d.deliveryDate)
-      if (isNaN(itemDate.getTime())) return true
+  const evaluatedInventory = useMemo(
+    () => inventoryItems.map(item => evaluateInventoryItem(item, todayStr)),
+    [inventoryItems, todayStr],
+  )
 
-      if (timeFilter === "MONTH") {
-        return (
-          itemDate.getMonth() === now.getMonth() &&
-          itemDate.getFullYear() === now.getFullYear()
-        )
-      }
-      if (timeFilter === "WEEK") {
-        const diffDays = (now - itemDate) / (1000 * 60 * 60 * 24)
-        return diffDays >= 0 && diffDays <= 7
-      }
-      return true
-    })
-  }, [deliveries, timeFilter])
+  const kpiStats = useMemo(
+    () => computeKpiStats(filteredDeliveries, evaluatedInventory),
+    [filteredDeliveries, evaluatedInventory],
+  )
 
-  // 1. Core KPIs
-  const kpiStats = useMemo(() => {
-    const totalDeliveries = filteredDeliveries.length
+  const chartData = useMemo(
+    () => buildDeliveryChartData(filteredDeliveries),
+    [filteredDeliveries],
+  )
 
-    // A. Suất ăn & Kinh phí tối ưu (từ Đợt 2)
-    const savedPortions = filteredDeliveries.reduce((sum, d) => {
-      if (d.batchType === "BATCH_2" && d.maxPortions && d.actualAttendance) {
-        return sum + Math.max(0, d.maxPortions - d.actualAttendance)
-      }
-      return sum
-    }, 0)
-    const savedMoney = savedPortions * PORTION_PRICE
+  const consolidatedRows = useMemo(
+    () =>
+      buildConsolidatedRows(evaluatedInventory, filteredDeliveries, {
+        searchKeyword,
+        typeFilter,
+        alertOnly,
+      }),
+    [evaluatedInventory, filteredDeliveries, searchKeyword, typeFilter, alertOnly],
+  )
 
-    // B. Tỷ lệ giao đúng giờ (On-time Delivery)
-    let onTimeCount = 0
-    let lateCount = 0
-    filteredDeliveries.forEach(d => {
-      let isLate = false
-      if (
-        d.batchType === "BATCH_1" &&
-        d.deliveryTime &&
-        d.deliveryTime > "06:15"
-      ) {
-        isLate = true
-      } else if (
-        d.batchType === "BATCH_2" &&
-        d.deliveryTime &&
-        d.deliveryTime > "08:45"
-      ) {
-        isLate = true
-      }
-      if (isLate) {
-        lateCount += 1
-      } else {
-        onTimeCount += 1
-      }
-    })
-    const onTimeRate = totalDeliveries
-      ? Math.round((onTimeCount / totalDeliveries) * 100)
-      : 100
-
-    // C. An toàn kho khô & Cảnh báo hạn dùng (Cận date)
-    const invItems = inventoryData.items || []
-    const invStats = inventoryData.stats || {}
-    const totalDry = invStats.total || invItems.length || 0
-    const safeDry = invStats.safeStockCount || 0
-    const safeRate = totalDry ? Math.round((safeDry / totalDry) * 100) : 100
-
-    // Đếm mặt hàng cận date (< 30 ngày)
-    const expiringCount = invItems.filter(it => {
-      if (it.daysUntilExpiry !== undefined && it.daysUntilExpiry !== null) {
-        return it.daysUntilExpiry <= 30
-      }
-      return Boolean(it.expiringSoon)
-    }).length
-
-    const needOrderCount =
-      (invStats.warningCount || 0) + (invStats.criticalLowCount || 0)
-
-    // D. Nghiệm thu & Chất lượng ATTP
-    const rejectedCount = filteredDeliveries.filter(
-      d => d.status === "REJECTED",
-    ).length
-    const passRate = totalDeliveries
-      ? Math.round(((totalDeliveries - rejectedCount) / totalDeliveries) * 100)
-      : 100
-
-    return {
-      totalDeliveries,
-      savedPortions,
-      savedMoney,
-      onTimeRate,
-      onTimeCount,
-      lateCount,
-      safeRate,
-      expiringCount,
-      needOrderCount,
-      passRate,
-    }
-  }, [filteredDeliveries, inventoryData])
-
-  // 2. Bar Chart Data: Attendance vs Max Portions by Delivery Date
-  const attendanceChartData = useMemo(() => {
-    const mapByDate = new Map()
-
-    filteredDeliveries.forEach(d => {
-      const dateKey = d.deliveryDate || "Chưa rõ"
-      if (!mapByDate.has(dateKey)) {
-        mapByDate.set(dateKey, {
-          rawDate: dateKey,
-          maxPortions: 0,
-          actualAttendance: 0,
-        })
-      }
-      const entry = mapByDate.get(dateKey)
-      if (d.maxPortions)
-        entry.maxPortions = Math.max(entry.maxPortions, d.maxPortions)
-      if (d.actualAttendance) {
-        entry.actualAttendance = Math.max(
-          entry.actualAttendance,
-          d.actualAttendance,
-        )
-      }
-    })
-
-    const result = Array.from(mapByDate.values())
-      .filter(e => e.rawDate !== "Chưa rõ")
-      .sort((a, b) => new Date(a.rawDate) - new Date(b.rawDate))
-      .slice(-7)
-      .map(e => {
-        const parts = e.rawDate.split("-")
-        const formattedDate =
-          parts.length === 3 ? `${parts[2]}/${parts[1]}` : e.rawDate
-        return {
-          date: formattedDate,
-          maxPortions: e.maxPortions || 520,
-          actualAttendance: e.actualAttendance || 495,
-        }
-      })
-
-    // Dữ liệu mẫu trực quan nếu DB chưa có ngày giao
-    if (result.length === 0) {
-      return [
-        { date: "10/11", maxPortions: 550, actualAttendance: 520 },
-        { date: "11/11", maxPortions: 550, actualAttendance: 535 },
-        { date: "12/11", maxPortions: 550, actualAttendance: 510 },
-        { date: "13/11", maxPortions: 550, actualAttendance: 540 },
-        { date: "14/11", maxPortions: 550, actualAttendance: 525 },
-      ]
-    }
-
-    return result
-  }, [filteredDeliveries])
-
-  // 3. Consolidated Table Data
-  const consolidatedRows = useMemo(() => {
-    const list = []
-
-    // Đồ khô từ Kho
-    ;(inventoryData.items || []).forEach(it => {
-      let stockStatus = "SAFE"
-      let stockLabel = "Đủ dùng"
-      if (it.currentStock <= (it.minThreshold || 0)) {
-        stockStatus = "DANGER"
-        stockLabel = "Báo động thiếu"
-      } else if (
-        it.currentStock < (it.standardStock || it.minThreshold * 1.5)
-      ) {
-        stockStatus = "WARNING"
-        stockLabel = "Cần nhập thêm"
-      }
-
-      // Đánh giá hạn dùng
-      let expiryLabel = "HSD an toàn"
-      let expiryType = "SAFE"
-      if (it.daysUntilExpiry !== undefined && it.daysUntilExpiry !== null) {
-        if (it.daysUntilExpiry <= 0) {
-          expiryLabel = "Đã hết hạn"
-          expiryType = "DANGER"
-        } else if (it.daysUntilExpiry <= 30) {
-          expiryLabel = `Cận date (${it.daysUntilExpiry} ngày)`
-          expiryType = "WARNING"
-        } else {
-          expiryLabel = `HSD an toàn (> ${it.daysUntilExpiry} ngày)`
-        }
-      } else if (it.expiringSoon) {
-        expiryLabel = "Cận date (< 30 ngày)"
-        expiryType = "WARNING"
-      }
-
-      list.push({
-        id: `dry-${it.id || it.code}`,
-        name: it.name,
-        type: "DRY",
-        typeLabel: "Kho khô",
-        unit: it.unit || "kg",
-        deliveredQty: it.currentStock ? Math.round(it.currentStock * 1.8) : 50,
-        currentStock: `${it.currentStock ?? 0} ${it.unit || "kg"}`,
-        supplierName: it.supplierName || "Công ty Lương Thực An Gia",
-        stockStatus,
-        stockLabel,
-        expiryLabel,
-        expiryType,
-      })
-    })
-
-    // Đồ tươi từ Phiếu nhập
-    const freshMap = new Map()
-    filteredDeliveries.forEach(d => {
-      const itemsList =
-        Array.isArray(d.items) && d.items.length > 0
-          ? d.items
-          : Array.isArray(d.deliveryItems)
-            ? d.deliveryItems
-            : []
-      itemsList.forEach(it => {
-        const ingName = it.ingredientName || it.name
-        if (!ingName) return
-        const hType = it.handlingType || "DIRECT_USE"
-        if (hType === "DIRECT_USE" || hType === "FRESH") {
-          const key = ingName
-          if (!freshMap.has(key)) {
-            freshMap.set(key, {
-              id: `fresh-${it.ingredientId || it.id || ingName}`,
-              name: ingName,
-              type: "FRESH",
-              typeLabel: "Tươi sống",
-              unit: it.unit || "kg",
-              deliveredQty: 0,
-              currentStock: "Dùng trong ngày",
-              supplierName:
-                it.supplierName || d.supplierName || "HTX Nông Sản Xanh",
-              stockStatus: "SAFE",
-              stockLabel: "Đạt chuẩn ATTP",
-              expiryLabel: "Chế biến trong ngày",
-              expiryType: "SAFE",
-            })
-          }
-          const itemRef = freshMap.get(key)
-          itemRef.deliveredQty +=
-            Number(
-              it.deliveredQty ||
-                it.actualQuantity ||
-                it.orderedQty ||
-                it.requestedQuantity,
-            ) || 0
-        }
-      })
-    })
-
-    freshMap.forEach(val => {
-      val.deliveredQty = Math.round(val.deliveredQty * 10) / 10
-      list.push(val)
-    })
-
-    // Lọc theo từ khóa & loại
-    return list.filter(r => {
-      const matchSearch =
-        searchKeyword === "" ||
-        r.name.toLowerCase().includes(searchKeyword.toLowerCase()) ||
-        r.supplierName.toLowerCase().includes(searchKeyword.toLowerCase())
-
-      const matchType =
-        typeFilter === "ALL" ||
-        (typeFilter === "FRESH" && r.type === "FRESH") ||
-        (typeFilter === "DRY" && r.type === "DRY")
-
-      return matchSearch && matchType
-    })
-  }, [inventoryData, filteredDeliveries, searchKeyword, typeFilter])
-
-  // Phân trang 10 mục / trang
-  const [page, setPage] = useState(1)
+  const attentionCount = useMemo(
+    () => evaluatedInventory.filter(it => it.needsAttention).length,
+    [evaluatedInventory],
+  )
 
   useEffect(() => {
     setPage(1)
-  }, [searchKeyword, typeFilter, timeFilter])
+  }, [searchKeyword, typeFilter, timeFilter, alertOnly])
 
   const totalItems = consolidatedRows.length
   const totalPages = Math.ceil(totalItems / PAGE_SIZE) || 1
@@ -399,18 +165,20 @@ export default function IngredientReports() {
     return consolidatedRows.slice(start, start + PAGE_SIZE)
   }, [consolidatedRows, page])
 
-  // Xuất file Excel
   const handleExportExcel = async () => {
     try {
       setExporting(true)
       await exportIngredientReportExcel({
         deliveries: filteredDeliveries,
-        inventoryItems: inventoryData.items || [],
+        consolidatedRows,
       })
-      notice({ msg: "Đã xuất báo cáo Excel", type: "success" })
+      notice({ msg: "Đã xuất báo cáo Excel", isSuccess: true })
     } catch (err) {
       console.error("Lỗi xuất Excel:", err)
-      notice({ msg: "Không xuất được Excel. Vui lòng thử lại.", type: "error" })
+      notice({
+        msg: "Không xuất được Excel. Vui lòng thử lại.",
+        isSuccess: false,
+      })
     } finally {
       setExporting(false)
     }
@@ -434,15 +202,19 @@ export default function IngredientReports() {
 
   return (
     <Box className={styles.container}>
-      {/* 1. Header & Bộ lọc thời gian + Xuất Excel */}
+      {/* 1. Tiêu đề, bộ lọc kỳ báo cáo & xuất Excel */}
       <Box className={styles.headerCard}>
         <Box className={styles.titleArea}>
           <Box className={styles.iconBadge}>
-            <BarChart3 size={24} />
+            <BarChart3 size={22} />
           </Box>
           <Box>
             <Typography variant="h6" className={styles.pageTitle}>
-              Thống kê và Báo cáo Nguyên Liệu
+              Thống kê và Báo cáo Nguyên liệu
+            </Typography>
+            <Typography className={styles.pageSubtitle}>
+              Theo dõi nhập hàng tươi sống, tiến độ giao nhận và tồn kho, hạn sử
+              dụng đồ lưu kho
             </Typography>
           </Box>
         </Box>
@@ -450,24 +222,37 @@ export default function IngredientReports() {
         <Box className={styles.controlsArea}>
           <div className={styles.filterGroup}>
             <button
+              type="button"
               className={`${styles.filterBtn} ${timeFilter === "ALL" ? styles.filterBtnActive : ""}`}
               onClick={() => setTimeFilter("ALL")}
             >
               Tất cả
             </button>
             <button
+              type="button"
               className={`${styles.filterBtn} ${timeFilter === "MONTH" ? styles.filterBtnActive : ""}`}
               onClick={() => setTimeFilter("MONTH")}
             >
               Tháng này
             </button>
             <button
+              type="button"
               className={`${styles.filterBtn} ${timeFilter === "WEEK" ? styles.filterBtnActive : ""}`}
               onClick={() => setTimeFilter("WEEK")}
             >
               7 ngày qua
             </button>
           </div>
+
+          <Button
+            variant="outlined"
+            size="small"
+            className={styles.refreshBtn}
+            onClick={loadReportData}
+            startIcon={<RefreshCw size={15} />}
+          >
+            Làm mới
+          </Button>
 
           <Button
             variant="contained"
@@ -487,137 +272,197 @@ export default function IngredientReports() {
         </Box>
       </Box>
 
-      {/* 2. 4 Thẻ chỉ số trọng yếu (5 sao & 4.5 sao) */}
+      {/* 2. Cảnh báo an toàn kho & hạn dùng */}
+      {attentionCount > 0 && (
+        <Alert
+          severity={kpiStats.expiredOrCriticalCount > 0 ? "error" : "warning"}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              variant="outlined"
+              onClick={() => {
+                setTypeFilter("DRY")
+                setAlertOnly(prev => !prev)
+              }}
+            >
+              {alertOnly ? "Hiện tất cả" : `Xem ${attentionCount} mục cần chú ý`}
+            </Button>
+          }
+        >
+          <strong>Cảnh báo kho lưu trữ:</strong>{" "}
+          {kpiStats.expiringOrExpiredCount > 0 && (
+            <span>
+              {kpiStats.expiringOrExpiredCount} nguyên liệu cận hạn hoặc hết hạn
+              sử dụng
+            </span>
+          )}
+          {kpiStats.expiringOrExpiredCount > 0 &&
+            kpiStats.needOrderCount > 0 && <span> · </span>}
+          {kpiStats.needOrderCount > 0 && (
+            <span>
+              {kpiStats.needOrderCount} nguyên liệu dưới ngưỡng tồn an toàn
+            </span>
+          )}
+          .
+        </Alert>
+      )}
+
+      {/* 3. 4 chỉ số vận hành nguyên liệu (không thống kê tiền) */}
       <Box className={styles.kpiGrid}>
-        {/* KPI 1: Kinh phí & Suất ăn tối ưu */}
         <Box className={styles.kpiCard}>
           <Box className={styles.kpiInfo}>
             <Typography className={styles.kpiLabel}>
-              Kinh phí tiết kiệm
+              Phiếu giao nhận trong kỳ
             </Typography>
-            <Typography
-              className={styles.kpiValue}
-              style={{ color: "#059669" }}
-            >
-              +{kpiStats.savedMoney.toLocaleString("vi-VN")} đ
+            <Typography className={styles.kpiValue}>
+              {kpiStats.totalDeliveries} phiếu
             </Typography>
             <Typography className={styles.kpiSubtext}>
-              +{kpiStats.savedPortions} suất tránh lãng phí (Đợt 2)
+              {kpiStats.passedCount} đã nhập · {kpiStats.pendingCount} chờ/đang
+              giao
             </Typography>
           </Box>
         </Box>
 
-        {/* KPI 2: Tỷ lệ giao đúng giờ */}
         <Box className={styles.kpiCard}>
           <Box className={styles.kpiInfo}>
             <Typography className={styles.kpiLabel}>
-              Giao đúng giờ (On-time)
+              Tỷ lệ nghiệm thu đạt chuẩn
+            </Typography>
+            <Typography
+              className={styles.kpiValue}
+              style={{ color: "#1e7e34" }}
+            >
+              {kpiStats.passRate !== null ? `${kpiStats.passRate}%` : "—"}
+            </Typography>
+            <Typography className={styles.kpiSubtextNeutral}>
+              {kpiStats.decidedCount > 0
+                ? `${kpiStats.passedCount}/${kpiStats.decidedCount} phiếu đạt${kpiStats.rejectedCount > 0 ? ` (${kpiStats.rejectedCount} không đạt)` : ""}`
+                : "Chưa có phiếu đã kiểm nhận"}
+            </Typography>
+          </Box>
+        </Box>
+
+        <Box className={styles.kpiCard}>
+          <Box className={styles.kpiInfo}>
+            <Typography className={styles.kpiLabel}>
+              Giao đúng giờ (Đợt 1 &amp; 2)
             </Typography>
             <Typography
               className={styles.kpiValue}
               style={{ color: "#2563eb" }}
             >
-              {kpiStats.onTimeRate}%
+              {kpiStats.onTimeRate !== null ? `${kpiStats.onTimeRate}%` : "—"}
             </Typography>
             <Typography
               className={`${styles.kpiSubtext} ${styles.kpiSubtextBlue}`}
             >
-              {kpiStats.onTimeCount}/{kpiStats.totalDeliveries} đợt chuẩn giờ
-              {kpiStats.lateCount > 0 && ` (${kpiStats.lateCount} trễ)`}
+              {kpiStats.checkedTimeCount > 0
+                ? `${kpiStats.onTimeCount}/${kpiStats.checkedTimeCount} chuyến đúng giờ${kpiStats.lateCount > 0 ? ` (${kpiStats.lateCount} trễ)` : ""}`
+                : "Chưa có chuyến Đợt 1 / Đợt 2 đã đến"}
             </Typography>
           </Box>
         </Box>
 
-        {/* KPI 3: An toàn kho & Hạn dùng (Cận date) */}
         <Box className={styles.kpiCard}>
           <Box className={styles.kpiInfo}>
             <Typography className={styles.kpiLabel}>
-              Kho & Hạn sử dụng
+              Kho lưu trữ &amp; Hạn dùng
             </Typography>
             <Typography
               className={styles.kpiValue}
-              style={{ color: "#d97706" }}
+              style={{
+                color:
+                  kpiStats.expiredOrCriticalCount > 0 ? "#dc2626" : "#d97706",
+              }}
             >
-              {kpiStats.safeRate}% NL đủ dùng
+              {kpiStats.safeRate}% đủ dùng
             </Typography>
             <Typography
-              className={`${styles.kpiSubtext} ${styles.kpiSubtextAmber}`}
+              className={`${styles.kpiSubtext} ${kpiStats.expiredOrCriticalCount > 0 ? styles.kpiSubtextDanger : styles.kpiSubtextAmber}`}
             >
-              {kpiStats.expiringCount > 0 ? (
-                <>{kpiStats.expiringCount} NL cận date (&lt; 30 ngày)</>
-              ) : kpiStats.needOrderCount > 0 ? (
-                <>{kpiStats.needOrderCount} NL cần nhập</>
-              ) : (
-                "100% đạt chuẩn hạn dùng"
-              )}
-            </Typography>
-          </Box>
-        </Box>
-
-        {/* KPI 4: Nghiệm thu ATTP 4 bên */}
-        <Box className={styles.kpiCard}>
-          <Box className={styles.kpiInfo}>
-            <Typography className={styles.kpiLabel}>Chất lượng ATTP</Typography>
-            <Typography className={styles.kpiValue}>
-              {kpiStats.passRate}%
+              {kpiStats.expiringOrExpiredCount > 0
+                ? `${kpiStats.expiringOrExpiredCount} NL cận hạn / hết hạn`
+                : kpiStats.needOrderCount > 0
+                  ? `${kpiStats.needOrderCount} NL cần nhập thêm`
+                  : `${kpiStats.totalDry} mặt hàng đạt chuẩn`}
             </Typography>
           </Box>
         </Box>
       </Box>
 
-      {/* 3. 1 Biểu đồ duy nhất: Trọng tâm & Trực quan (Suất tối đa vs Sĩ số thực tế) */}
+      {/* 4. Biểu đồ tình hình giao nhận & nghiệm thu theo ngày (dữ liệu thật) */}
       <Box className={styles.chartCard}>
         <Box className={styles.chartHeader}>
           <Box className={styles.chartTitleWrap}>
             <Typography className={styles.chartTitle}>
-              Hiệu Quả Cân Đối Sĩ Số Điểm Danh Theo Từng Ngày
+              Tình hình Giao nhận &amp; Nghiệm thu theo Ngày
+            </Typography>
+            <Typography className={styles.chartDesc}>
+              Số lượng phiếu giao nhận theo ngày gần nhất có phát sinh trong kỳ
+              lọc
             </Typography>
           </Box>
         </Box>
 
-        <Box className={styles.chartBox}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={attendanceChartData}
-              margin={{ top: 12, right: 15, left: -15, bottom: 0 }}
-            >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke="#f1f5f9"
-              />
-              <XAxis dataKey="date" tick={{ fontSize: 12, fill: "#64748b" }} />
-              <YAxis
-                tick={{ fontSize: 12, fill: "#64748b" }}
-                domain={[400, "auto"]}
-              />
-              <Tooltip content={<CustomBarTooltip />} />
-              <Legend
-                wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
-                formatter={value =>
-                  value === "maxPortions"
-                    ? "Suất tối đa đăng ký (Đợt 1 chuẩn bị trước)"
-                    : "Sĩ số thực tế chốt nhập (Đợt 2 theo điểm danh)"
-                }
-              />
-              <Bar
-                dataKey="maxPortions"
-                fill="#94a3b8"
-                radius={[5, 5, 0, 0]}
-                barSize={26}
-              />
-              <Bar
-                dataKey="actualAttendance"
-                fill="#1e7e34"
-                radius={[5, 5, 0, 0]}
-                barSize={26}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </Box>
+        {chartData.length === 0 ? (
+          <Box className={styles.emptyChart}>
+            Chưa có phiếu giao nhận nào trong khoảng thời gian đã chọn.
+          </Box>
+        ) : (
+          <Box className={styles.chartBox}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={chartData}
+                margin={{ top: 12, right: 16, left: -12, bottom: 0 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke="#f1f5f9"
+                />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 12, fill: "#64748b" }}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 12, fill: "#64748b" }}
+                />
+                <Tooltip content={<DeliveryChartTooltip />} />
+                <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                <Bar
+                  dataKey="passed"
+                  name="Đạt chuẩn / Đã nhập"
+                  stackId="a"
+                  fill="#1e7e34"
+                  radius={[0, 0, 0, 0]}
+                  barSize={28}
+                />
+                <Bar
+                  dataKey="pending"
+                  name="Chờ / Đang xử lý"
+                  stackId="a"
+                  fill="#94a3b8"
+                  radius={[0, 0, 0, 0]}
+                  barSize={28}
+                />
+                <Bar
+                  dataKey="rejected"
+                  name="Không đạt"
+                  stackId="a"
+                  fill="#dc2626"
+                  radius={[4, 4, 0, 0]}
+                  barSize={28}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </Box>
+        )}
       </Box>
 
-      {/* 4. Bảng Tổng hợp Cung ứng, Tồn kho & Cảnh báo hạn dùng */}
+      {/* 5. Bảng tổng hợp nguyên liệu, nhập kho & hạn sử dụng */}
       <Box className={styles.tableCard}>
         <Box className={styles.tableToolbar}>
           <Box
@@ -629,7 +474,7 @@ export default function IngredientReports() {
             }}
           >
             <Typography className={styles.chartTitle}>
-              Bảng Tổng Hợp Cung Ứng & Kiểm Soát Hạn Dùng
+              Bảng Tổng Hợp Nguyên Liệu &amp; Kiểm Soát Hạn Dùng
             </Typography>
             <Typography variant="caption" sx={{ color: "#64748b" }}>
               ({consolidatedRows.length} mặt hàng)
@@ -646,28 +491,42 @@ export default function IngredientReports() {
           >
             <div className={styles.typeTabs}>
               <button
+                type="button"
                 className={`${styles.typeTab} ${typeFilter === "ALL" ? styles.typeTabActive : ""}`}
                 onClick={() => setTypeFilter("ALL")}
               >
                 Tất cả
               </button>
               <button
+                type="button"
                 className={`${styles.typeTab} ${typeFilter === "FRESH" ? styles.typeTabActive : ""}`}
                 onClick={() => setTypeFilter("FRESH")}
               >
                 Tươi sống
               </button>
               <button
+                type="button"
                 className={`${styles.typeTab} ${typeFilter === "DRY" ? styles.typeTabActive : ""}`}
                 onClick={() => setTypeFilter("DRY")}
               >
-                Kho khô
+                Lưu kho
               </button>
             </div>
 
+            {attentionCount > 0 && (
+              <Button
+                size="small"
+                variant={alertOnly ? "contained" : "outlined"}
+                color="warning"
+                onClick={() => setAlertOnly(prev => !prev)}
+              >
+                Cần chú ý ({attentionCount})
+              </Button>
+            )}
+
             <TextField
               size="small"
-              placeholder="Tìm theo tên nguyên liệu, NCC..."
+              placeholder="Tìm tên nguyên liệu, mã, NCC..."
               value={searchKeyword}
               onChange={e => setSearchKeyword(e.target.value)}
               className={styles.searchField}
@@ -678,6 +537,17 @@ export default function IngredientReports() {
                       <Search size={16} color="#94a3b8" />
                     </InputAdornment>
                   ),
+                  endAdornment: searchKeyword ? (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        aria-label="Xóa tìm kiếm"
+                        onClick={() => setSearchKeyword("")}
+                      >
+                        <X size={14} />
+                      </IconButton>
+                    </InputAdornment>
+                  ) : null,
                 },
               }}
             />
@@ -688,19 +558,18 @@ export default function IngredientReports() {
           <table className={styles.reportTable}>
             <thead>
               <tr>
-                <th style={{ width: "22%" }}>Tên nguyên liệu</th>
-                <th style={{ width: "11%" }}>Phân loại</th>
-                <th style={{ width: "9%" }}>Đơn vị</th>
-                <th style={{ width: "15%" }}>Tổng nhập trong kỳ</th>
-                <th style={{ width: "15%" }}>Tồn kho hiện tại</th>
-                <th style={{ width: "16%" }}>Hạn dùng & Mức tồn</th>
-                <th style={{ width: "22%" }}>Nhà cung cấp chính</th>
+                <th>Nguyên liệu</th>
+                <th>Phân loại</th>
+                <th>Tổng nhập trong kỳ</th>
+                <th>Tồn kho hiện tại</th>
+                <th>Hạn dùng &amp; Mức tồn</th>
+                <th>Nhà cung cấp</th>
               </tr>
             </thead>
             <tbody>
               {paginatedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className={styles.emptyState}>
+                  <td colSpan={6} className={styles.emptyState}>
                     Không tìm thấy nguyên liệu phù hợp với điều kiện lọc.
                   </td>
                 </tr>
@@ -708,7 +577,12 @@ export default function IngredientReports() {
                 paginatedRows.map(row => (
                   <tr key={row.id}>
                     <td>
-                      <strong style={{ color: "#1e293b" }}>{row.name}</strong>
+                      <strong style={{ color: "#1e293b" }}>
+                        {displayName(row.name)}
+                      </strong>
+                      {row.code && row.code !== "--" && (
+                        <span className={styles.codeMeta}>{row.code}</span>
+                      )}
                     </td>
                     <td>
                       <span
@@ -721,15 +595,25 @@ export default function IngredientReports() {
                         {row.typeLabel}
                       </span>
                     </td>
-                    <td>{row.unit}</td>
                     <td>
-                      <strong>{row.deliveredQty}</strong> {row.unit}
+                      <strong>{formatQuantity(row.deliveredQty)}</strong>{" "}
+                      {row.unit}
                     </td>
                     <td>
                       {row.type === "DRY" ? (
-                        <strong>{row.currentStock}</strong>
+                        <div>
+                          <strong>
+                            {formatQuantity(row.currentStock)} {row.unit}
+                          </strong>
+                          {row.safetyStock > 0 && (
+                            <span className={styles.safetyMeta}>
+                              Ngưỡng an toàn: {formatQuantity(row.safetyStock)}{" "}
+                              {row.unit}
+                            </span>
+                          )}
+                        </div>
                       ) : (
-                        <span style={{ color: "#64748b", fontStyle: "italic" }}>
+                        <span className={styles.dailyUseText}>
                           Tiêu thụ trong ngày
                         </span>
                       )}
@@ -766,11 +650,13 @@ export default function IngredientReports() {
                         </div>
                       ) : (
                         <span className={styles.statusSafe}>
-                          <CheckCircle2 size={13} /> {row.expiryLabel}
+                          <CheckCircle2 size={13} /> {row.stockLabel}
                         </span>
                       )}
                     </td>
-                    <td style={{ color: "#475569" }}>{row.supplierName}</td>
+                    <td style={{ color: "#475569" }}>
+                      {displayName(row.supplierName)}
+                    </td>
                   </tr>
                 ))
               )}

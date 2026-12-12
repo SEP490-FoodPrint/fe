@@ -955,7 +955,7 @@ export default function DishCatalogPage() {
             <div className={styles.modalBody}>
               <InlineError messages={[catalogError, gradeError]} />
               <div className={styles.formGrid}>
-                {/* Tên món, nhóm món và bữa ăn dùng cùng một hàng trên desktop. */}
+                {/* Tên món và nhóm món nằm hàng đầu; bữa ăn tách xuống hàng riêng để đủ rộng cho 3+ bữa */}
                 <div className={styles.formDishInfoRow}>
                   <div>
                     <label className={styles.formLabel}>
@@ -990,61 +990,53 @@ export default function DishCatalogPage() {
                       ))}
                     </select>
                   </div>
-                  <div>
-                    <span className={styles.formLabel}>
-                      Bữa ăn <span className={styles.required}>*</span>
-                    </span>
-                    {schoolMealsLoading ? (
-                      <div style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", paddingTop: "var(--space-2)" }}>
-                        Đang tải danh sách bữa ăn...
-                      </div>
-                    ) : activeMeals.length === 0 ? (
-                      <div style={{ fontSize: "var(--text-sm)", color: "var(--text-muted)", paddingTop: "var(--space-2)" }}>
-                        Trường chưa cấu hình bữa ăn hoạt động.
-                      </div>
-                    ) : (
-                      <div
-                        role="group"
-                        aria-label="Bữa ăn áp dụng"
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          gap: "var(--space-3)",
-                          paddingTop: "var(--space-2)",
-                        }}
-                      >
-                        {activeMeals.map(meal => {
-                          const checked = (form.mealCodes || []).includes(meal.code)
-                          return (
-                            <label
-                              key={meal.code}
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "var(--space-2)",
-                                fontSize: "var(--text-sm)",
-                                color: "var(--text-primary)",
-                                cursor: saving ? "not-allowed" : "pointer",
+                </div>
+
+                <div className={styles.formFullRow}>
+                  <span className={styles.formLabel}>
+                    Bữa ăn áp dụng <span className={styles.required}>*</span>
+                  </span>
+                  {schoolMealsLoading ? (
+                    <div className={styles.mealStatusHint}>
+                      Đang tải danh sách bữa ăn...
+                    </div>
+                  ) : activeMeals.length === 0 ? (
+                    <div className={styles.mealStatusHint}>
+                      Trường chưa cấu hình bữa ăn hoạt động.
+                    </div>
+                  ) : (
+                    <div
+                      role="group"
+                      aria-label="Bữa ăn áp dụng"
+                      className={styles.mealSelectorGroup}
+                    >
+                      {activeMeals.map(meal => {
+                        const checked = (form.mealCodes || []).includes(meal.code)
+                        return (
+                          <label
+                            key={meal.code}
+                            className={`${styles.mealOptionCard} ${
+                              checked ? styles.mealOptionCardChecked : ""
+                            } ${saving ? styles.mealOptionCardDisabled : ""}`}
+                          >
+                            <input
+                              type="checkbox"
+                              className={styles.mealOptionCheckbox}
+                              checked={checked}
+                              disabled={saving}
+                              onChange={event => {
+                                const nextCodes = event.target.checked
+                                  ? [...(form.mealCodes || []), meal.code]
+                                  : (form.mealCodes || []).filter(code => code !== meal.code)
+                                handleFormChange("mealCodes", nextCodes)
                               }}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                disabled={saving}
-                                onChange={event => {
-                                  const nextCodes = event.target.checked
-                                    ? [...(form.mealCodes || []), meal.code]
-                                    : (form.mealCodes || []).filter(code => code !== meal.code)
-                                  handleFormChange("mealCodes", nextCodes)
-                                }}
-                              />
-                              <span>{meal.name || meal.code}</span>
-                            </label>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
+                            />
+                            <span>{meal.name || meal.code}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* KHU VỰC 1: BẢNG NGUYÊN LIỆU CẤU THÀNH (ĐỊNH LƯỢNG TRONG MỐC CHUẨN CỦA MÓN) */}

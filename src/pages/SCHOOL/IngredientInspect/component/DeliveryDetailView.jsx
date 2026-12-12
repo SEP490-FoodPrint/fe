@@ -162,7 +162,7 @@ export default function DeliveryDetailView({
     (delivery.status === "RECEIVED" || delivery.status === "REJECTED") &&
     Boolean(primaryRole && primaryRole.code === delivery.currentRole) &&
     Boolean(healthApproval) &&
-    permissions.includes("record_correction.request") &&
+    permissions.includes("delivery.inspect") &&
     isWithinCorrectionWindow(
       delivery.inspectionSeal?.sealedAt ||
         delivery.receivedAt ||

@@ -471,7 +471,7 @@ const routes = [
               { path: ROUTER.SCHOOL_DELIVERY_INSPECTION_ROLES, element: <LazyWrapper><DeliveryInspectionRoles /></LazyWrapper> },
             ],
           },
-          // Chấm dứt hợp đồng NCC: BGH gửi/rút/xác nhận; Dinh dưỡng chọn nguyên liệu thay thế; Ban quản lý nguyên liệu chỉ xem
+          // Chấm dứt hợp đồng NCC: BGH gửi/rút/xác nhận và chọn nguyên liệu thay thế; Dinh dưỡng & Ban quản lý nguyên liệu nhận cảnh báo và chỉ xem
           {
             element: <RoleRoute allowedRoles={[ROLES.SCHOOL_MANAGEMENT_BOARD, ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.INGREDIENT_MANAGEMENT]} />,
             children: [

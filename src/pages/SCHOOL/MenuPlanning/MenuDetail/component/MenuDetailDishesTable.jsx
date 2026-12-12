@@ -1,5 +1,6 @@
 import { formatSmallQuantity } from "src/utils/quantity"
 import React from "react"
+import { CornerDownRight, ShieldAlert, UtensilsCrossed } from "lucide-react"
 import styles from "./MenuDetailDishesTable.module.scss"
 import DishTraceButton from "src/components/Traceability/DishTraceButton"
 
@@ -14,7 +15,10 @@ function isSeasoningItem(ing, mealSeasonings = []) {
   if (cat.includes("gia vị") || cat.includes("phụ gia")) return true
 
   const name = (ing.name || "").trim().toLowerCase()
-  if (Array.isArray(mealSeasonings) && mealSeasonings.some(s => (s.name || "").trim().toLowerCase() === name)) {
+  if (
+    Array.isArray(mealSeasonings) &&
+    mealSeasonings.some((s) => (s.name || "").trim().toLowerCase() === name)
+  ) {
     return true
   }
 
@@ -22,9 +26,9 @@ function isSeasoningItem(ing, mealSeasonings = []) {
     "gia vị", "nước mắm", "muối", "hạt nêm", "mì chính", "bột ngọt", "đường kính", "đường trắng",
     "dầu ăn", "dầu thực vật", "hành khô", "tỏi xay", "hành tỏi", "tiêu xay", "hạt tiêu", "tiêu đen",
     "xì dầu", "nước tương", "giấm", "gừng", "sả", "ớt", "bột canh", "ngũ vị hương", "mắm tôm",
-    "dầu hào", "bơ thực vật", "mỡ lợn"
+    "dầu hào", "bơ thực vật", "mỡ lợn",
   ]
-  return seasoningKeywords.some(kw => name.includes(kw))
+  return seasoningKeywords.some((kw) => name.includes(kw))
 }
 
 function getDishIngredientsList(dish) {
@@ -52,29 +56,71 @@ function splitIngredients(ingredientsList, mealSeasonings) {
   return { mainIngredients, seasonings }
 }
 
+function resolveSubstitutes(dish, substituteDish) {
+  const dishKey = dish.dishId || dish.id
+  if (dish.substituteDishes?.length) return dish.substituteDishes
+  if (dish.substituteDish) return [dish.substituteDish]
+  if (substituteDish?.substituteForDishId === dishKey) return [substituteDish]
+  return []
+}
+
+function IngredientChips({ items, tone = "main", emptyText = "—" }) {
+  if (!items || items.length === 0) {
+    return <span className={styles.emptyNote}>{emptyText}</span>
+  }
+  const chipClass = tone === "seasoning" ? styles.seasoningChip : styles.mainIngChip
+  const qtyClass = tone === "seasoning" ? styles.seasoningQty : styles.mainIngQty
+  return (
+    <div className={styles.chipsWrapper}>
+      {items.map((ing, idx) => {
+        const hasQty = ing.quantityPerPortion != null && ing.quantityPerPortion !== ""
+        return (
+          <span key={ing.id || idx} className={chipClass}>
+            <span className={styles.chipName}>{ing.name}</span>
+            {hasQty && (
+              <span className={qtyClass}>
+                {formatSmallQuantity(ing.quantityPerPortion, ing.unit || "g")}
+              </span>
+            )}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function MenuDetailDishesTable({
   dishes = [],
   substituteDish = null,
   mealSeasonings = [],
   onTraceDish,
 }) {
-
   if (!dishes || dishes.length === 0) {
     return (
       <div className={styles.emptyCard}>
-        <p className="text-slate-500 font-medium">Chưa có món ăn nào trong thực đơn này.</p>
+        <div className={styles.emptyIconBox}>
+          <UtensilsCrossed size={20} />
+        </div>
+        <p className={styles.emptyTitle}>Chưa có món ăn nào trong thực đơn này.</p>
       </div>
     )
   }
 
   return (
     <div className={styles.tableCard}>
-      {/* Header chỉ có chữ tiêu đề (đã bỏ icon theo yêu cầu) */}
       <div className={styles.cardHeader}>
-        <div className={styles.headerTitleGroup}>
-          <div className={styles.titleWithBadge}>
-            <h2 className={styles.cardTitle}>Danh sách món ăn</h2>
-            <span className={styles.dishCountBadge}>{dishes.length} món</span>
+        <div className={styles.headerLeft}>
+          <div className={styles.headerIconBox}>
+            <UtensilsCrossed size={18} />
+          </div>
+          <div className={styles.headerTextBlock}>
+            <div className={styles.titleWithBadge}>
+              <h2 className={styles.cardTitle}>Danh sách món ăn</h2>
+              <span className={styles.dishCountBadge}>{dishes.length} món</span>
+            </div>
+            <p className={styles.cardSubtitle}>
+              Cơ cấu nguyên liệu chính và gia vị định lượng cho 1 suất ăn
+            </p>
           </div>
         </div>
       </div>
@@ -93,177 +139,101 @@ export default function MenuDetailDishesTable({
             {dishes.map((dish, idx) => {
               const ingredientsList = getDishIngredientsList(dish)
               const { mainIngredients, seasonings } = splitIngredients(ingredientsList, mealSeasonings)
-
               const dishKey = dish.dishId || dish.id
-              const subs = dish.substituteDishes?.length
-                ? dish.substituteDishes
-                : dish.substituteDish
-                  ? [dish.substituteDish]
-                  : substituteDish?.substituteForDishId === dishKey
-                    ? [substituteDish]
-                    : []
-
+              const subs = resolveSubstitutes(dish, substituteDish)
+              const categoryText = dish.categoryLabel || dish.category
               const rowClass = `${styles.tr} ${idx % 2 === 0 ? styles.rowEven : styles.rowOdd}`
-
-              const subRows = subs.map((sub, subIdx) => {
-                const subIngredientsList = getDishIngredientsList(sub)
-                const subSplit = splitIngredients(subIngredientsList, mealSeasonings)
-
-                return (
-                  <tr key={`sub-${dishKey}-${sub.dishId || sub.id || subIdx}`} className={`${styles.tr} ${styles.substituteRow}`}>
-                    <td className={`${styles.tdIndex} ${styles.tdSubIndex}`}>
-                      <span className={styles.subArrowIcon}>↳</span>
-                    </td>
-                    <td className={`${styles.tdDish} ${styles.tdSubDish}`}>
-                      <div className={styles.subDishContainer}>
-                        <div className={styles.subDishHeader}>
-                          <span className={styles.subDishTag}>Món thay thế dị ứng</span>
-                        </div>
-                        <span className={styles.dishNameRow}>
-                          {onTraceDish && (
-                            <DishTraceButton size="sm" dishName={sub.name} onClick={() => onTraceDish(sub)} />
-                          )}
-                          <span className={styles.subDishName}>{sub.name}</span>
-                        </span>
-                      </div>
-                    </td>
-                    <td className={styles.tdMainIngredients}>
-                      <div className={styles.textItemsWrapper}>
-                        {subSplit.mainIngredients.length > 0 ? (
-                          subSplit.mainIngredients.map((ing, iIdx) => {
-                            const hasQty = ing.quantityPerPortion != null && ing.quantityPerPortion !== ""
-                            return (
-                              <span key={iIdx} className={`${styles.mainIngItem} ${styles.subItemText}`}>
-                                <span className={styles.mainIngName}>{ing.name}</span>
-                                {hasQty && (
-                                  <>
-                                    <span className={styles.colon}>: </span>
-                                    <span className={styles.mainIngQty}>
-                                      {formatSmallQuantity(ing.quantityPerPortion, ing.unit || "g")}
-                                    </span>
-                                  </>
-                                )}
-                                {iIdx < subSplit.mainIngredients.length - 1 && <span className={styles.itemSeparator}>,</span>}
-                              </span>
-                            )
-                          })
-                        ) : (
-                          <span className={styles.emptyNote}>-</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className={styles.tdSeasonings}>
-                      <div className={styles.textItemsWrapper}>
-                        {subSplit.seasonings.length > 0 ? (
-                          subSplit.seasonings.map((ing, sIdx) => {
-                            const hasQty = ing.quantityPerPortion != null && ing.quantityPerPortion !== ""
-                            return (
-                              <span key={sIdx} className={`${styles.seasoningItem} ${styles.subItemText}`}>
-                                <span className={styles.seasoningName}>{ing.name}</span>
-                                {hasQty && (
-                                  <>
-                                    <span className={styles.colon}>: </span>
-                                    <span className={styles.seasoningQty}>
-                                      {formatSmallQuantity(ing.quantityPerPortion, ing.unit || "g")}
-                                    </span>
-                                  </>
-                                )}
-                                {sIdx < subSplit.seasonings.length - 1 && <span className={styles.itemSeparator}>,</span>}
-                              </span>
-                            )
-                          })
-                        ) : (
-                          <span className={styles.emptyNote}>Không sử dụng</span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })
 
               return (
                 <React.Fragment key={dishKey || idx}>
                   <tr className={rowClass}>
-                    <td className={styles.tdIndex}>{idx + 1}</td>
+                    <td className={styles.tdIndex}>
+                      <span className={styles.indexBadge}>{idx + 1}</span>
+                    </td>
 
-                    {/* Tên món */}
                     <td className={styles.tdDish}>
-                      <span className={styles.dishNameRow}>
-                        {onTraceDish && (
-                          <DishTraceButton dishName={dish.name} onClick={() => onTraceDish(dish)} />
+                      <div className={styles.dishCellContent}>
+                        <div className={styles.dishNameRow}>
+                          {onTraceDish && (
+                            <DishTraceButton dishName={dish.name} onClick={() => onTraceDish(dish)} />
+                          )}
+                          <span className={styles.dishName}>{dish.name}</span>
+                        </div>
+                        {categoryText && (
+                          <span className={styles.dishCategoryChip}>{categoryText}</span>
                         )}
-                        <span className={styles.dishName}>{dish.name}</span>
-                      </span>
+                      </div>
                     </td>
 
-                    {/* Nguyên liệu chính: không nền, không viền, chữ có màu, dạng tên: định lượng */}
                     <td className={styles.tdMainIngredients}>
-                      <div className={styles.textItemsWrapper}>
-                        {mainIngredients.length > 0 ? (
-                          mainIngredients.map((ing, iIdx) => {
-                            const hasQty = ing.quantityPerPortion != null && ing.quantityPerPortion !== ""
-                            return (
-                              <span key={iIdx} className={styles.mainIngItem}>
-                                <span className={styles.mainIngName}>{ing.name}</span>
-                                {hasQty && (
-                                  <>
-                                    <span className={styles.colon}>: </span>
-                                    <span className={styles.mainIngQty}>
-                                      {formatSmallQuantity(ing.quantityPerPortion, ing.unit || "g")}
-                                    </span>
-                                  </>
-                                )}
-                                {iIdx < mainIngredients.length - 1 && <span className={styles.itemSeparator}>,</span>}
-                              </span>
-                            )
-                          })
-                        ) : (
-                          <span className={styles.emptyNote}>-</span>
-                        )}
-                      </div>
+                      <IngredientChips items={mainIngredients} tone="main" emptyText="—" />
                     </td>
 
-                    {/* Gia vị: không nền, không viền, chữ có màu, dạng tên: định lượng */}
                     <td className={styles.tdSeasonings}>
-                      <div className={styles.textItemsWrapper}>
-                        {seasonings.length > 0 ? (
-                          seasonings.map((ing, sIdx) => {
-                            const hasQty = ing.quantityPerPortion != null && ing.quantityPerPortion !== ""
-                            return (
-                              <span key={sIdx} className={styles.seasoningItem}>
-                                <span className={styles.seasoningName}>{ing.name}</span>
-                                {hasQty && (
-                                  <>
-                                    <span className={styles.colon}>: </span>
-                                    <span className={styles.seasoningQty}>
-                                      {formatSmallQuantity(ing.quantityPerPortion, ing.unit || "g")}
-                                    </span>
-                                  </>
-                                )}
-                                {sIdx < seasonings.length - 1 && <span className={styles.itemSeparator}>,</span>}
-                              </span>
-                            )
-                          })
-                        ) : (
-                          <span className={styles.emptyNote}>Không sử dụng</span>
-                        )}
-                      </div>
+                      <IngredientChips items={seasonings} tone="seasoning" emptyText="Không sử dụng" />
                     </td>
-
                   </tr>
-                  {subRows}
+
+                  {subs.map((sub, subIdx) => {
+                    const subIngredientsList = getDishIngredientsList(sub)
+                    const subSplit = splitIngredients(subIngredientsList, mealSeasonings)
+                    const subCategory = sub.categoryLabel || sub.category
+
+                    return (
+                      <tr
+                        key={`sub-${dishKey}-${sub.dishId || sub.id || subIdx}`}
+                        className={`${styles.tr} ${styles.substituteRow}`}
+                      >
+                        <td className={`${styles.tdIndex} ${styles.tdSubIndex}`}>
+                          <span className={styles.subArrowIcon} aria-hidden="true">
+                            <CornerDownRight size={15} />
+                          </span>
+                        </td>
+                        <td className={`${styles.tdDish} ${styles.tdSubDish}`}>
+                          <div className={styles.subDishContainer}>
+                            <div className={styles.subDishHeader}>
+                              <span className={styles.subDishTag}>Món thay thế dị ứng</span>
+                              {sub.allergyGroup && (
+                                <span className={styles.subGroupTag}>{sub.allergyGroup}</span>
+                              )}
+                            </div>
+                            <div className={styles.dishNameRow}>
+                              {onTraceDish && (
+                                <DishTraceButton size="sm" dishName={sub.name} onClick={() => onTraceDish(sub)} />
+                              )}
+                              <span className={styles.subDishName}>{sub.name}</span>
+                            </div>
+                            {subCategory && (
+                              <span className={styles.dishCategoryChip}>{subCategory}</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className={styles.tdMainIngredients}>
+                          <IngredientChips items={subSplit.mainIngredients} tone="main" emptyText="—" />
+                        </td>
+                        <td className={styles.tdSeasonings}>
+                          <IngredientChips
+                            items={subSplit.seasonings}
+                            tone="seasoning"
+                            emptyText="Không sử dụng"
+                          />
+                        </td>
+                      </tr>
+                    )
+                  })}
+
                   {dish.excludedInGroups?.length > 0 && (
-                    <tr className={`${styles.tr} ${styles.substituteRow}`}>
+                    <tr className={`${styles.tr} ${styles.excludedRow}`}>
                       <td className={`${styles.tdIndex} ${styles.tdSubIndex}`}>
-                        <span className={styles.subArrowIcon}>↳</span>
+                        <span className={styles.excludedIcon} aria-hidden="true">
+                          <ShieldAlert size={15} />
+                        </span>
                       </td>
                       <td className={`${styles.tdDish} ${styles.tdSubDish}`} colSpan={3}>
-                        <div className={styles.subDishContainer}>
-                          <div className={styles.subDishHeader}>
-                            <span className={styles.subDishTag}>Suất kiêng dị ứng</span>
-                          </div>
-                          <span className={styles.subDishName}>
-                            Không dùng món này cho {dish.excludedInGroups.join(", ")} (chưa có món thay thế)
+                        <div className={styles.excludedContainer}>
+                          <span className={styles.excludedTag}>Suất kiêng dị ứng</span>
+                          <span className={styles.excludedText}>
+                            Không dùng món này cho nhóm: <strong>{dish.excludedInGroups.join(", ")}</strong> (chưa gán món thay thế)
                           </span>
                         </div>
                       </td>

@@ -317,7 +317,7 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
       {data.affected && (
         <ReplacementTable
           data={data}
-          canEdit={canMap && data.status !== "WITHDRAWN"}
+          canEdit={canMap && data.status === "COMPLETED"}
           onSaved={next => setData(next)}
         />
       )}
@@ -329,8 +329,9 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
           </h2>
           <p className={styles.hint}>
             Các nhà cung cấp đang hoạt động có nhiều nguyên liệu giống hoặc cùng
-            nhóm với nguyên liệu bị ảnh hưởng. Trường cần liên kết và kích hoạt
-            hợp đồng với nhà cung cấp mới thì mới chọn được nguyên liệu của họ.
+            nhóm với nguyên liệu bị ảnh hưởng. Sau khi hợp đồng kết thúc, trường
+            liên kết và kích hoạt hợp đồng với nhà cung cấp mới để chọn nguyên
+            liệu thay thế.
           </p>
           <ul className={styles.suggestions}>
             {data.suggestions.map(item => (
