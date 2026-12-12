@@ -129,3 +129,53 @@ export const outcomeGroups = (outcome, supplierName) => {
   ]
   return groups.filter(group => group.items.length)
 }
+
+export const UNCATEGORIZED_KEY = "__UNCATEGORIZED__"
+
+/** Thu thập danh sách danh mục nguyên liệu duy nhất (sắp xếp tiếng Việt), gồm cả mục chưa phân loại nếu có. */
+export const collectCategoryOptions = items => {
+  const named = new Set()
+  let hasEmpty = false
+  for (const item of items || []) {
+    const name = item?.category?.trim()
+    if (name) named.add(name)
+    else hasEmpty = true
+  }
+  const options = [...named]
+    .sort((a, b) => a.localeCompare(b, "vi"))
+    .map(name => ({ value: name, label: name }))
+  if (hasEmpty)
+    options.push({ value: UNCATEGORIZED_KEY, label: "Chưa phân loại" })
+  return options
+}
+
+/** Thu thập danh sách nhà cung cấp duy nhất (sắp xếp tiếng Việt). */
+export const collectSupplierOptions = items => {
+  const map = new Map()
+  for (const item of items || []) {
+    if (!item?.supplierId || map.has(item.supplierId)) continue
+    map.set(item.supplierId, item.supplierName || item.supplierId)
+  }
+  return [...map.entries()]
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, "vi"))
+}
+
+/** Kiểm tra dòng nguyên liệu có khớp bộ lọc danh mục và từ khóa tìm kiếm hay không. */
+export const matchesIngredientFilter = (
+  item,
+  { categoryFilter = "", search = "" } = {},
+) => {
+  if (categoryFilter) {
+    const name = item?.category?.trim() || ""
+    if (
+      categoryFilter === UNCATEGORIZED_KEY
+        ? name !== ""
+        : name !== categoryFilter
+    )
+      return false
+  }
+  const q = search.trim().toLowerCase()
+  if (q && !(item?.name || "").toLowerCase().includes(q)) return false
+  return true
+}

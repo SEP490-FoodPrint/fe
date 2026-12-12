@@ -377,7 +377,7 @@ export const MenuItemSchool = () => [
     roles: [ROLES.SCHOOL_NUTRITION_OFFICER],
   },
   {
-    // Dinh dưỡng: sau Kiểm tra nguyên liệu (chọn nguyên liệu thay thế)
+    // Dinh dưỡng: sau Kiểm tra nguyên liệu (chỉ xem, nhận cảnh báo thực đơn ảnh hưởng)
     key: ROUTER.SCHOOL_CONTRACT_TERMINATIONS,
     label: "Chấm dứt hợp đồng",
     icon: <GavelOutlinedIcon />,

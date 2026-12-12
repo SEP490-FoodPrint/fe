@@ -87,6 +87,16 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
+.refreshBtn {
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+  font-weight: 600 !important;
+  font-size: 0.825rem !important;
+  text-transform: none !important;
+  border-radius: 8px !important;
+  padding: 6px 12px !important;
+}
+
 .exportBtn {
   display: inline-flex;
   align-items: center;
@@ -173,6 +183,10 @@
   color: #d97706 !important;
 }
 
+.kpiSubtextDanger {
+  color: #dc2626 !important;
+}
+
 .kpiSubtextNeutral {
   color: #6b7280 !important;
   font-weight: 500 !important;
@@ -255,6 +269,18 @@
   height: 280px;
 }
 
+.emptyChart {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 180px;
+  color: #64748b;
+  font-size: 0.875rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  background-color: #f8fafc;
+}
+
 .customTooltip {
   background-color: rgba(17, 24, 39, 0.95);
   color: #ffffff;
@@ -276,12 +302,10 @@
     color: #f1f5f9;
   }
 
-  .tooltipSaved {
-    color: #34d399;
+  .tooltipDanger {
+    color: #fca5a5;
     font-weight: 700;
     margin-top: 4px;
-    padding-top: 4px;
-    border-top: 1px dashed rgba(255, 255, 255, 0.15);
   }
 }
 
@@ -439,6 +463,19 @@
   padding: 36px 16px;
   color: #94a3b8;
   font-size: 0.875rem;
+}
+
+.codeMeta,
+.safetyMeta {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.dailyUseText {
+  color: #64748b;
+  font-style: italic;
 }
 
 .paginationWrapper {

@@ -117,7 +117,7 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
   const delivered = mealDistribution?.status === "DISTRIBUTED";
   const canRequestDistributionCorrection =
     delivered &&
-    permissions.includes("record_correction.request") &&
+    permissions.includes("meal_allocation.update") &&
     isWithinCorrectionWindow(mealDistribution?.seal?.sealedAt || mealDistribution?.distributedAt);
   const ready = mealDistribution?.status === "READY";
   const canConfirm = ready && !saving && !dirty && !locked;

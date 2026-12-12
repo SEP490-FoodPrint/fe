@@ -133,42 +133,56 @@ export function adaptCatalogItem(item, entries = []) {
 export function adaptDeliveryItem(item) {
   if (!item) return null;
 
-  // 1. Phân tích thời gian và ngày
-  const rawDate =
+  // 1. Phân tích thời gian và ngày (ưu tiên ngày giao dự kiến của đơn thay vì ngày xe đến/kiểm nhận)
+  const formatVnDate = (value) => {
+    if (!value) return "";
+    const text = String(value).trim();
+    if (/^\d{4}-\d{2}-\d{2}(?:$|T00:00:00(?:\.000)?Z$)/.test(text)) {
+      return text.slice(0, 10);
+    }
+    const parsed = new Date(text);
+    if (isNaN(parsed.getTime())) return "";
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(parsed);
+  };
+
+  let deliveryDate =
+    formatVnDate(item.deliveryDate) ||
+    formatVnDate(item.requestedDeliveryDate || item.SupplyRequest?.requestedDeliveryDate) ||
+    formatVnDate(item.expectedArrivalAt || item.arrivedAt || item.receivedAt || item.createdAt) ||
+    "2026-11-14";
+
+  const rawTimeSource =
     item.arrivedAt ||
     item.expectedArrivalAt ||
     item.receivedAt ||
-    item.deliveryDate ||
     item.createdAt ||
     new Date().toISOString();
 
-  let deliveryDate =
-    typeof item.deliveryDate === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(item.deliveryDate)
-      ? item.deliveryDate
-      : "";
   let deliveryTime =
     typeof item.deliveryTime === "string" &&
       /^\d{2}:\d{2}$/.test(item.deliveryTime)
       ? item.deliveryTime
       : "";
 
-  if (!deliveryDate || !deliveryTime) {
+  if (!deliveryTime) {
     try {
-      const d = new Date(rawDate);
+      const d = new Date(rawTimeSource);
       if (!isNaN(d.getTime())) {
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, "0");
-        const day = String(d.getDate()).padStart(2, "0");
-        if (!deliveryDate) deliveryDate = `${year}-${month}-${day}`;
-
-        const hours = String(d.getHours()).padStart(2, "0");
-        const minutes = String(d.getMinutes()).padStart(2, "0");
-        if (!deliveryTime) deliveryTime = `${hours}:${minutes}`;
+        const parts = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Ho_Chi_Minh",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }).format(d);
+        deliveryTime = parts.slice(0, 5);
       }
     } catch {
-      if (!deliveryDate) deliveryDate = "2026-11-14";
-      if (!deliveryTime) deliveryTime = "05:30";
+      deliveryTime = "05:30";
     }
   }
 

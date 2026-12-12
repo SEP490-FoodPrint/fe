@@ -730,7 +730,11 @@ export default function DeliveryDetailView({
             </Tooltip>
           }
           icon={<Truck size={20} />}
-          title={`Phiếu ${delivery.deliveryNo}`}
+          title={
+            delivery.deliveryNo
+              ? `Chi tiết phiếu nhập hàng · ${delivery.deliveryNo}`
+              : "Chi tiết phiếu nhập hàng"
+          }
           actions={
             <>
             </>

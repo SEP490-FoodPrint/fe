@@ -1,18 +1,18 @@
 .tableCard {
-  background-color: var(--text-on-primary);
-  border-radius: 12px;
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  background-color: #ffffff;
+  border-radius: 14px;
+  border: 1px solid #dbe4ee;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
 .emptyCard {
-  background-color: var(--text-on-primary);
-  border-radius: 12px;
+  background-color: #ffffff;
+  border-radius: 14px;
   border: 1px dashed #cbd5e1;
-  padding: 36px 20px;
+  padding: 40px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -20,9 +20,27 @@
   gap: 10px;
 }
 
+.emptyIconBox {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background-color: #f1f5f9;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #64748b;
+}
+
 .cardHeader {
   padding: 16px 22px;
-  background-color: var(--text-on-primary);
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
   border-bottom: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
@@ -31,10 +49,29 @@
   gap: 12px;
 }
 
-.headerTitleGroup {
+.headerLeft {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+}
+
+.headerIconBox {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: #e6f7f2;
+  color: #0a8066;
+  border: 1px solid #ccebe0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.headerTextBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .titleWithBadge {
@@ -51,26 +88,20 @@
   letter-spacing: -0.01em;
 }
 
-.dishCountBadge {
-  font-size: 11.5px;
-  font-weight: 600;
-  background-color: #f1f5f9;
-  color: #475569;
-  padding: 2px 8px;
-  border-radius: 12px;
-  border: 1px solid #cbd5e1;
+.cardSubtitle {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748b;
 }
 
-.allergyNotice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 20px;
-  color: #b91c1c;
-  background-color: #fef2f2;
-  font-size: 12px;
-  border-bottom: 1px solid #fee2e2;
+.dishCountBadge {
+  font-size: 11.5px;
+  font-weight: 700;
+  background-color: #e6f7f2;
+  color: #065f46;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  border: 1px solid #bce3d4;
 }
 
 .tableResponsive {
@@ -85,57 +116,50 @@
   font-size: 13px;
 
   thead tr {
-    background-color: #f1f5f9;
-    border-bottom: 2px solid #cbd5e1;
+    background-color: #f8fafc;
+    border-bottom: 1px solid #cbd5e1;
   }
 
   th {
     padding: 12px 16px;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
-    color: #334155;
+    color: #475569;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     white-space: nowrap;
   }
 
   .thIndex {
-    width: 52px;
+    width: 60px;
     text-align: center;
   }
 
   .thDish {
-    width: 210px;
-    min-width: 180px;
+    width: 24%;
+    min-width: 200px;
   }
 
   .thMainIngredients {
-    min-width: 280px;
-  }
-
-  .thSeasonings {
+    width: 42%;
     min-width: 260px;
   }
 
-  .thAllergy {
-    width: 180px;
-    min-width: 160px;
-    text-align: left;
+  .thSeasonings {
+    width: 30%;
+    min-width: 220px;
   }
 }
 
-/* =========================================================================
-   HÀNG BẢNG XEN KẼ MÀU (STRIPED ROWS) & VIỀN HÀNG RÕ RÀNG
-   ========================================================================= */
 .tr {
-  transition: background-color 0.12s ease;
+  transition: background-color 0.14s ease;
 
   &.rowEven {
-    background-color: var(--text-on-primary);
+    background-color: #ffffff;
   }
 
   &.rowOdd {
-    background-color: #f8fafc;
+    background-color: #fafcfd;
   }
 
   &:hover {
@@ -143,8 +167,8 @@
   }
 
   td {
-    padding: 13px 16px;
-    vertical-align: middle;
+    padding: 14px 16px;
+    vertical-align: top;
     border-bottom: 1px solid #e2e8f0;
   }
 
@@ -155,98 +179,115 @@
 
 .tdIndex {
   text-align: center;
-  font-weight: 600;
-  color: #64748b;
-  font-size: 13px;
+  vertical-align: middle !important;
+}
+
+.indexBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background-color: #f1f5f9;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .tdDish {
-  vertical-align: middle;
+  vertical-align: middle !important;
+}
+
+.dishCellContent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.dishNameRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .dishName {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   color: #0f172a;
   line-height: 1.4;
-  display: block;
+}
+
+.dishCategoryChip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid #e2e8f0;
 }
 
 .tdMainIngredients,
 .tdSeasonings {
-  vertical-align: middle;
+  vertical-align: middle !important;
 }
 
-/* Wrapper chứa danh sách chữ không viền không nền */
-.textItemsWrapper {
+.chipsWrapper {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 3px 6px;
-  line-height: 1.6;
+  gap: 7px;
 }
 
-/* =========================================================================
-   NGUYÊN LIỆU CHÍNH: KHÔNG NỀN, KHÔNG VIỀN, CHỮ CÓ MÀU XANH LÁ ĐẬM
-   Ví dụ: Gạo tẻ: 80g
-   ========================================================================= */
-.mainIngItem {
-  display: inline;
-  background: none !important;
-  border: none !important;
-  padding: 0 !important;
-  font-size: 13px;
-  color: #047857;
-
-  .mainIngName {
-    font-weight: 500;
-    color: #047857;
-  }
-
-  .colon {
-    font-weight: 500;
-    color: #047857;
-  }
-
-  .mainIngQty {
-    font-weight: 700;
-    color: #065f46;
-  }
+.mainIngChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background-color: #f0fdf9;
+  border: 1px solid #ccebe0;
+  white-space: nowrap;
 }
 
-/* =========================================================================
-   GIA VỊ: KHÔNG NỀN, KHÔNG VIỀN, CHỮ CÓ MÀU HỔ PHÁCH / NÂU CAM ẤM
-   Ví dụ: Dầu thực vật: 2ml, Nước mắm: 4ml
-   ========================================================================= */
-.seasoningItem {
-  display: inline;
-  background: none !important;
-  border: none !important;
-  padding: 0 !important;
-  font-size: 13px;
-  color: #b45309;
-
-  .seasoningName {
-    font-weight: 500;
-    color: #b45309;
-  }
-
-  .colon {
-    font-weight: 500;
-    color: #b45309;
-  }
-
-  .seasoningQty {
-    font-weight: 700;
-    color: #92400e;
-  }
+.chipName {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #0f172a;
 }
 
-/* Dấu phẩy phân tách giữa các mục */
-.itemSeparator {
-  color: #64748b;
-  font-weight: 400;
-  margin-right: 4px;
+.mainIngQty {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #065f46;
+  background-color: #daf5eb;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.seasoningChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  white-space: nowrap;
+}
+
+.seasoningQty {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #92400e;
+  background-color: #fef3c7;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .emptyNote {
@@ -255,168 +296,133 @@
   font-style: italic;
 }
 
-.tdAllergy {
-  vertical-align: middle;
-}
-
-.unrecordedText {
-  color: #94a3b8;
-  font-size: 13px;
-  font-weight: 400;
-  display: inline-block;
-  line-height: 1.4;
-  background: none !important;
-  border: none !important;
-  padding: 0 !important;
-}
-
-.allergyConflictText {
-  color: #dc2626;
-  font-size: 13px;
-  font-weight: 600;
-  display: inline-block;
-  line-height: 1.4;
-}
-
-.allergyStatus {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.allergyChip {
-  font-size: 11.5px;
-  font-weight: 600;
-  width: fit-content;
-
-  &.clear {
-    background-color: #ecfdf5;
-    color: #047857;
-    border: 1px solid #a7f3d0;
-  }
-
-  &.conflict {
-    background-color: #fef2f2;
-    color: #b91c1c;
-    border: 1px solid #fecaca;
-  }
-
-  &.loading {
-    background-color: #f8fafc;
-    color: #64748b;
-  }
-
-  &.unknown {
-    background-color: #f1f5f9;
-    color: #475569;
-  }
-}
-
-.allergyDescription {
-  font-size: 11px;
-  color: #dc2626;
-  font-weight: 500;
-}
-
-.affectedClasses {
-  font-size: 11px;
-  color: #64748b;
-}
-
-.loadingIcon {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* =========================================================================
-   DÒNG MÓN DỊ ỨNG THAY THẾ (In nghiêng toàn bộ dòng, nền ấm nhẹ, ký hiệu nhánh)
-   ========================================================================= */
+/* Món thay thế dị ứng: rõ ràng, sạch sẽ, không ép nghiêng toàn hàng */
 .substituteRow {
-  background-color: #fffdf5 !important;
-  border-left: 3.5px solid #f59e0b;
-  font-style: italic;
+  background-color: #fffcf4 !important;
+  box-shadow: inset 3px 0 0 #f59e0b;
 
   &:hover {
-    background-color: #fef9e7 !important;
+    background-color: #fef8e7 !important;
   }
 
   td {
-    padding-top: 10px;
+    padding-top: 12px;
     padding-bottom: 12px;
-    border-bottom: 1px dashed #fed7aa;
+    border-bottom: 1px dashed #fcd34d;
   }
 }
 
 .tdSubIndex {
   text-align: center;
-  vertical-align: middle;
+  vertical-align: middle !important;
 }
 
 .subArrowIcon {
-  font-size: 18px;
-  font-weight: 700;
-  color: #d97706;
-  line-height: 1;
-  display: inline-block;
-  transform: translateY(1px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background-color: #fef3c7;
+  color: #b45309;
 }
 
 .tdSubDish {
-  vertical-align: middle;
+  vertical-align: middle !important;
 }
 
 .subDishContainer {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  align-items: flex-start;
+  gap: 5px;
 }
 
 .subDishHeader {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .subDishTag {
   display: inline-block;
-  font-size: 10.5px;
-  font-weight: 600;
-  font-style: italic;
-  color: #b45309;
+  font-size: 11px;
+  font-weight: 700;
+  color: #92400e;
   background-color: #fef3c7;
   border: 1px solid #fde68a;
-  border-radius: 4px;
-  padding: 1px 6px;
-  width: fit-content;
+  border-radius: 6px;
+  padding: 2px 8px;
+  line-height: 1.3;
+}
+
+.subGroupTag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #78350f;
+  background-color: #ffffff;
+  border: 1px solid #f3d69c;
+  border-radius: 6px;
+  padding: 2px 7px;
   line-height: 1.3;
 }
 
 .subDishName {
   font-size: 13.5px;
-  font-weight: 600;
-  font-style: italic;
-  color: #1f2937;
-  line-height: 1.35;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.4;
 }
 
-.subItemText {
-  font-style: italic;
+/* Suất kiêng dị ứng chưa gán món thay thế */
+.excludedRow {
+  background-color: #fff5f5 !important;
+  box-shadow: inset 3px 0 0 #ef4444;
+
+  &:hover {
+    background-color: #fef2f2 !important;
+  }
+
+  td {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed #fca5a5;
+  }
 }
 
-.subAllergyChip {
-  font-style: italic;
-}
-
-.dishNameRow {
+.excludedIcon {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background-color: #fee2e2;
+  color: #dc2626;
+}
+
+.excludedContainer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.excludedTag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #b91c1c;
+  background-color: #fee2e2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.excludedText {
+  font-size: 12.5px;
+  color: #7f1d1d;
 }

@@ -13,6 +13,12 @@ const ContractTerminationService = {
   // Cảnh báo không làm phiền người dùng bằng thông báo lỗi chung
   notices: signal =>
     http.get(terminationUrls.notices, { signal, notifyOnError: false }),
+  replacementOpportunities: (supplierId, signal) =>
+    http.get(terminationUrls.opportunities, {
+      params: { supplierId },
+      signal,
+      notifyOnError: false,
+    }),
   dismiss: id => http.post(terminationUrls.dismiss(id)),
 }
 

@@ -105,8 +105,8 @@ export default function MeasurementUnits() {
         </Button>
       </header>
       <Alert severity="info">
-        Bước số lượng khuyến nghị — không bắt buộc làm tròn khi nhập hàng. Mã,
-        ký hiệu và nhóm không đổi sau khi tạo.
+        Bước số lượng khuyến nghị — không bắt buộc làm tròn khi nhập hàng. Ký
+        hiệu và nhóm không đổi sau khi tạo; mã đơn vị được hệ thống tự sinh.
       </Alert>
       <div className={styles.filters}>
         <TextField

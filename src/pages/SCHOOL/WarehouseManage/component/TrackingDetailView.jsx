@@ -357,7 +357,11 @@ export default function TrackingDetailView({ item, inventoryItems = [], onBack }
             </Tooltip>
           }
           icon={<Truck size={20} />}
-          title={`Đơn ${item.deliveryNo || item.orderNo}`}
+          title={
+            item.deliveryNo || item.orderNo
+              ? `Chi tiết phiếu nhập đồ lưu kho · ${item.deliveryNo || item.orderNo}`
+              : "Chi tiết phiếu nhập đồ lưu kho"
+          }
         />
         {item.deliverySchedule && (
           <Box className={lt.metaLine}>

@@ -2,6 +2,17 @@ import { formatSmallQuantity } from "src/utils/quantity"
 import { isMenuEditable } from "../menuEditable"
 import { mealLabel } from "src/utils/schoolMeals"
 import React, { useState } from "react"
+import {
+  AlertTriangle,
+  ClipboardCheck,
+  Info,
+  Pencil,
+  QrCode,
+  ShieldCheck,
+  Sparkles,
+  UtensilsCrossed,
+  X,
+} from "lucide-react"
 import styles from "./MenuDetailModal.module.scss"
 import SelectGradeTraceModal from "../MenuDetail/component/SelectGradeTraceModal"
 
@@ -43,8 +54,8 @@ export default function MenuDetailModal({
             </div>
             <h2 className={styles.menuTitle}>{menu.name}</h2>
           </div>
-          <button type="button" className={styles.closeBtn} onClick={onClose}>
-            <span className="material-symbols-outlined">close</span>
+          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Đóng">
+            <X size={18} />
           </button>
         </div>
 
@@ -60,9 +71,11 @@ export default function MenuDetailModal({
               }`}
             >
               <div className={styles.feedbackHeader}>
-                <span className="material-symbols-outlined text-[20px]">
-                  {menu.status === "REVISION_REQUESTED" ? "report_problem" : "fact_check"}
-                </span>
+                {menu.status === "REVISION_REQUESTED" ? (
+                  <AlertTriangle size={18} />
+                ) : (
+                  <ClipboardCheck size={18} />
+                )}
                 <span className={styles.feedbackTitle}>Ý kiến phản hồi từ Ban Giám Hiệu</span>
               </div>
               <p className={styles.feedbackContent}>{menu.feedback}</p>
@@ -93,36 +106,44 @@ export default function MenuDetailModal({
 
           {/* Section: Danh sách món ăn */}
           <div className={styles.sectionBlock}>
-            <h3 className={styles.sectionTitle}>
-              <span className="material-symbols-outlined text-[18px] text-[#0a8066]">restaurant_menu</span>
-              Cơ cấu món ăn trong thực đơn
-            </h3>
+            <div className={styles.sectionHeaderRow}>
+              <h3 className={styles.sectionTitle}>
+                <UtensilsCrossed size={17} className={styles.sectionIconPrimary} />
+                <span>Cơ cấu món ăn trong thực đơn</span>
+              </h3>
+              <span className={styles.sectionCountBadge}>
+                {menu.dishes?.length || 0} món
+              </span>
+            </div>
             <div className={styles.dishesList}>
               {menu.dishes?.map((dish, idx) => {
                 const ingredientsList = dish.ingredientDetails && dish.ingredientDetails.length > 0
                   ? dish.ingredientDetails
                   : (dish.ingredients || []).map((name) => ({ name }))
+                const dishKey = dish.dishId || dish.id
+                const sub =
+                  dish.substituteDish ||
+                  (menu.substituteDish?.substituteForDishId === dishKey
+                    ? menu.substituteDish
+                    : null)
+                const categoryText = dish.categoryLabel || dish.category
 
                 return (
-                  <div key={idx} className={styles.dishCard}>
+                  <div key={dishKey || idx} className={styles.dishCard}>
                     <div className={styles.dishHeader}>
                       <span className={styles.dishIndex}>{idx + 1}</span>
                       <div className={styles.dishTitleCol}>
-                        <span className={styles.dishName}>{dish.name}</span>
-                        {(() => {
-                          const dishKey = dish.dishId || dish.id
-                          const sub =
-                            dish.substituteDish ||
-                            (menu.substituteDish?.substituteForDishId === dishKey
-                              ? menu.substituteDish
-                              : null)
-                          if (!sub) return null
-                          return (
-                            <span className={styles.substituteDishNote}>
-                              ({sub.name})
-                            </span>
-                          )
-                        })()}
+                        <div className={styles.dishTitleTop}>
+                          <span className={styles.dishName}>{dish.name}</span>
+                          {categoryText && (
+                            <span className={styles.dishCategoryChip}>{categoryText}</span>
+                          )}
+                        </div>
+                        {sub && (
+                          <span className={styles.substituteDishNote}>
+                            Món thay thế dị ứng: {sub.name}
+                          </span>
+                        )}
                       </div>
                     </div>
                     {ingredientsList.length > 0 && (
@@ -130,12 +151,12 @@ export default function MenuDetailModal({
                         <span className={styles.ingLabel}>Định lượng thành phẩm / suất:</span>
                         <div className={styles.ingTags}>
                           {ingredientsList.map((ing, iIdx) => (
-                            <span key={iIdx} className={styles.ingTag}>
-                              {ing.name}
+                            <span key={ing.id || iIdx} className={styles.ingTag}>
+                              <span>{ing.name}</span>
                               {ing.quantityPerPortion != null && (
-                                <strong className="ml-1 text-[#0f172a]">
-                                  ({formatSmallQuantity(ing.quantityPerPortion, ing.unit || "g")})
-                                </strong>
+                                <span className={styles.ingQtyPill}>
+                                  {formatSmallQuantity(ing.quantityPerPortion, ing.unit || "g")}
+                                </span>
                               )}
                             </span>
                           ))}
@@ -152,8 +173,8 @@ export default function MenuDetailModal({
           {menu.hasAllergyMenu && menu.substituteDish && (
             <div className={styles.sectionBlock}>
               <h3 className={styles.sectionTitle}>
-                <span className="material-symbols-outlined text-[18px] text-[#16a34a]">verified_user</span>
-                Bố trí suất ăn riêng & Món thay thế cho học sinh dị ứng
+                <ShieldCheck size={17} className={styles.sectionIconGreen} />
+                <span>Bố trí suất ăn riêng &amp; Món thay thế cho học sinh dị ứng</span>
               </h3>
               <div className={styles.substituteCard}>
                 <div className={styles.subHeader}>
@@ -164,19 +185,19 @@ export default function MenuDetailModal({
                   <span className={styles.ingLabel}>Định lượng thành phẩm / suất:</span>
                   <div className={styles.ingTags}>
                     {(menu.substituteDish.ingredientDetails || (menu.substituteDish.ingredients || []).map(name => ({ name }))).map((ing, sIdx) => (
-                      <span key={sIdx} className={styles.ingTagSafe}>
-                        {ing.name}
+                      <span key={ing.id || sIdx} className={styles.ingTagSafe}>
+                        <span>{ing.name}</span>
                         {ing.quantityPerPortion != null && (
-                          <strong className="ml-1 text-[#0f172a]">
-                            ({formatSmallQuantity(ing.quantityPerPortion, ing.unit || "g")})
-                          </strong>
+                          <span className={styles.ingQtyPillSafe}>
+                            {formatSmallQuantity(ing.quantityPerPortion, ing.unit || "g")}
+                          </span>
                         )}
                       </span>
                     ))}
                   </div>
                 </div>
                 <div className={styles.subNote}>
-                  <span className="material-symbols-outlined text-[15px] text-[#0284c7]">info</span>
+                  <Info size={15} className={styles.infoIconBlue} />
                   <span>Gia vị chế biến món thay thế giữ nguyên theo thực đơn chung.</span>
                 </div>
               </div>
@@ -187,13 +208,13 @@ export default function MenuDetailModal({
           {menu.seasonings && menu.seasonings.length > 0 && (
             <div className={styles.sectionBlock}>
               <h3 className={styles.sectionTitle}>
-                <span className="material-symbols-outlined text-[18px] text-[#d97706]">soup_kitchen</span>
-                Gia vị học đường dùng chung
+                <Sparkles size={17} className={styles.sectionIconAmber} />
+                <span>Gia vị học đường dùng chung</span>
               </h3>
               <div className={styles.seasoningTags}>
                 {menu.seasonings.map((s, sIdx) => {
                   const sName = (typeof s === "string" ? s : s?.name || "")
-                    .replace(/^(Bữa trưa|Bữa xế)\s*[·•-]\s*/i, "")
+                    .replace(/^(Bữa sáng|Bữa trưa|Bữa xế)\s*[·•-]\s*/i, "")
                     .trim()
                   return (
                     <span key={sIdx} className={styles.seasoningTag}>
@@ -219,7 +240,7 @@ export default function MenuDetailModal({
             onClick={() => setIsTraceModalOpen(true)}
             title="Truy xuất nguồn gốc suất ăn theo lớp học"
           >
-            <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span>
+            <QrCode size={16} />
             <span>Truy xuất suất ăn</span>
           </button>
 
@@ -232,7 +253,7 @@ export default function MenuDetailModal({
                 onEditMenu(menu)
               }}
             >
-              <span className="material-symbols-outlined text-[18px]">edit</span>
+              <Pencil size={15} />
               <span>Chỉnh sửa thực đơn này</span>
             </button>
           )}

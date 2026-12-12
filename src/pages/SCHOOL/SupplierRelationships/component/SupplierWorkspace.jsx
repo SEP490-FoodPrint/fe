@@ -61,6 +61,7 @@ import {
 } from "src/lib/ingredientHandling"
 import DateFieldVN from "src/components/Common/DateFieldVN"
 import RequestTerminationDialog from "src/components/ContractTermination/RequestTerminationDialog"
+import SupplierReplacementDialog from "./SupplierReplacementDialog"
 import { ROLES } from "src/constants/roles"
 import { StoreContext } from "src/contexts"
 import { dayText } from "src/lib/contractTermination"
@@ -167,9 +168,12 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
   // specs/supplier-contract-termination: yêu cầu chấm dứt đang chờ của từng hợp đồng
   const [pendingTerminations, setPendingTerminations] = useState([])
   const [terminating, setTerminating] = useState(false)
+  const [replacementData, setReplacementData] = useState(null)
+  const [replacementOpen, setReplacementOpen] = useState(false)
   const { userStore } = useContext(StoreContext)
   const navigate = useNavigate()
   const lock = useRef(false)
+  const canMap = userStore?.user?.role === ROLES.SCHOOL_MANAGEMENT_BOARD
 
   const selectContract = (value) => {
     setContract(value)
@@ -221,6 +225,33 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
       .catch(() => {})
     return () => controller.abort()
   }, [supplierId])
+
+  const loadReplacementOpportunities = async (signal) => {
+    if (!canMap) {
+      setReplacementData(null)
+      return null
+    }
+    try {
+      const response = await ContractTerminationService.replacementOpportunities(
+        supplierId,
+        signal,
+      )
+      if (!signal?.aborted) setReplacementData(response.data || null)
+      return response.data || null
+    } catch {
+      return null
+    }
+  }
+
+  useEffect(() => {
+    if (!canMap || !data?.relationships?.some((item) => item.status === "ACTIVE")) {
+      setReplacementData(null)
+      return undefined
+    }
+    const controller = new AbortController()
+    loadReplacementOpportunities(controller.signal)
+    return () => controller.abort()
+  }, [supplierId, canMap, data?.relationships])
 
   const refresh = async (id) => {
     const response = await Service.getDetail(supplierId)
@@ -408,6 +439,8 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
             : "Đã kích hoạt hợp đồng",
         isSuccess: true,
       })
+      const opportunities = await loadReplacementOpportunities()
+      if (opportunities?.terminations?.length) setReplacementOpen(true)
     })
 
   const decide = () =>
@@ -480,6 +513,33 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
               {error}
             </Alert>
           )}
+          {!loading &&
+            canMap &&
+            replacementData?.terminations?.length > 0 && (
+              <Alert
+                severity="info"
+                sx={{ mb: 2 }}
+                action={
+                  <Button
+                    color="inherit"
+                    size="small"
+                    variant="outlined"
+                    onClick={() => setReplacementOpen(true)}
+                  >
+                    Chọn nguyên liệu thay thế
+                  </Button>
+                }
+              >
+                Nhà cung cấp này có mặt hàng phù hợp để thay thế cho{" "}
+                <strong>
+                  {replacementData.terminations.reduce(
+                    (sum, item) => sum + item.items.length,
+                    0,
+                  )}
+                </strong>{" "}
+                nguyên liệu từ hợp đồng cũ đã kết thúc.
+              </Alert>
+            )}
           {loading ? (
             <Skeleton variant="rounded" height={400} />
           ) : (
@@ -1531,6 +1591,13 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <SupplierReplacementDialog
+        open={replacementOpen}
+        data={replacementData}
+        onClose={() => setReplacementOpen(false)}
+        onApplied={() => loadReplacementOpportunities()}
+      />
 
       <Dialog
         open={confirmLeave}
