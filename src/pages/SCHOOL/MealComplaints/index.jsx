@@ -185,15 +185,28 @@ export default function MealComplaints() {
 
   if (isDetailView) {
     const mealText = detailTicket?.meal
-      ? `${mealLabel(detailTicket.meal.mealType, schoolMeals, detailTicket.meal.mealName)} · ${formatMealDate(detailTicket.meal.mealDate)}`
-      : "—"
+      ? [
+          mealLabel(
+            detailTicket.meal.mealType,
+            schoolMeals,
+            detailTicket.meal.mealName,
+          ),
+          formatMealDate(detailTicket.meal.mealDate),
+        ]
+          .filter(v => v && v !== "—")
+          .join(" · ") || "Không gắn bữa ăn cụ thể"
+      : "Không gắn bữa ăn cụ thể"
 
     const metaItems = detailTicket
       ? [
-          {
-            label: "Lớp",
-            value: detailTicket.meal?.className || "—",
-          },
+          ...(detailTicket.meal?.className
+            ? [
+                {
+                  label: "Lớp",
+                  value: detailTicket.meal.className,
+                },
+              ]
+            : []),
           {
             label: "Bữa ăn",
             value: mealText,
@@ -491,19 +504,29 @@ export default function MealComplaints() {
                         </td>
                         <td>
                           <div>
-                            {!isTeacher && item.meal?.className
-                              ? `${item.meal.className} · `
-                              : ""}
-                            {mealLabel(
-                              item.meal?.mealType,
-                              schoolMeals,
-                              item.meal?.mealName,
-                            ) || "—"}
+                            {item.meal
+                              ? [
+                                  !isTeacher ? item.meal.className : null,
+                                  mealLabel(
+                                    item.meal.mealType,
+                                    schoolMeals,
+                                    item.meal.mealName,
+                                  ),
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ") || "—"
+                              : "Không gắn bữa ăn cụ thể"}
                           </div>
                           <span className={styles.subLine}>
-                            {formatMealDate(item.meal?.mealDate)} ·{" "}
-                            {complaintTypes[item.complaintType] ||
-                              item.complaintType}
+                            {[
+                              item.meal?.mealDate
+                                ? formatMealDate(item.meal.mealDate)
+                                : null,
+                              complaintTypes[item.complaintType] ||
+                                item.complaintType,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </span>
                         </td>
                         <td>
@@ -573,15 +596,21 @@ export default function MealComplaints() {
                       {item.title || complaintTypes[item.complaintType]}
                     </div>
                     <div className={styles.mobileMeta}>
-                      {!isTeacher && item.meal?.className
-                        ? `${item.meal.className} · `
-                        : ""}
-                      {mealLabel(
-                        item.meal?.mealType,
-                        schoolMeals,
-                        item.meal?.mealName,
-                      )} ·{" "}
-                      {formatMealDate(item.meal?.mealDate)}
+                      {item.meal
+                        ? [
+                            !isTeacher ? item.meal.className : null,
+                            mealLabel(
+                              item.meal.mealType,
+                              schoolMeals,
+                              item.meal.mealName,
+                            ),
+                            item.meal.mealDate
+                              ? formatMealDate(item.meal.mealDate)
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : "Không gắn bữa ăn cụ thể"}
                     </div>
                     <div className={styles.mobileMeta}>
                       Gửi lúc {formatTimestamp(item.submittedAt)}
