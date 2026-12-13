@@ -19,8 +19,6 @@ const SupplyWeekService = {
   /** days: [{ date, deliveryTime: "HH:mm" }] */
   create: ({ weekStart, days, note }) =>
     http.post(BASE_URL, { weekStart, days, note: note || null }, quiet).then(unwrap),
-  updateDay: (id, date, body) =>
-    http.patch(`${BASE_URL}/${id}/days/${date}`, body, quiet).then(unwrap),
   /** sources: [{ ingredientEntryId, sourceFacilityId }] */
   accept: (id, { vehiclePlate, driverName, driverPhone, sources }) =>
     http

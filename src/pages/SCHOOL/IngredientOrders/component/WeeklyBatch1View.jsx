@@ -454,8 +454,7 @@ export default function WeeklyBatch1View({ initialDate, todayStr, onBack, onCrea
       ) : weeks.length ? (
         <>
           <Alert severity="success" variant="outlined" className={styles.notice}>
-            Đã gửi yêu cầu cho nhà cung cấp. Có thể đổi giờ giao của các ngày từ ngày mai trở đi; ngày nhà cung cấp đã
-            tiếp nhận sẽ chờ nhà cung cấp tiếp nhận lại.
+            Đã gửi yêu cầu cho nhà cung cấp. Giờ giao áp dụng chung theo mốc Ban Giám hiệu đã cấu hình.
           </Alert>
           {weeks.map(week => (
             <CreatedWeek key={week.id} week={week} />

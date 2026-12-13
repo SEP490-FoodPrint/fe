@@ -22,6 +22,7 @@ import MenuDetailModal from "./component/MenuDetailModal"
 import MenuListWeeklyVerticalView from "./component/MenuListWeeklyVerticalView"
 import MenuYearWeeksTable from "./component/MenuYearWeeksTable"
 import MenuDeadlineBanner from "./component/MenuDeadlineBanner"
+import ConfirmDeleteDraftModal from "./component/ConfirmDeleteDraftModal"
 import {
   academicWeekSearch,
   mondayOfIsoDate,
@@ -235,6 +236,11 @@ export default function MenuPlanning() {
   const [selectedMenu, setSelectedMenu] = useState(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
 
+  // Delete Draft Modal state
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deletingDraft, setDeletingDraft] = useState(false)
+  const [deleteError, setDeleteError] = useState("")
+
   // Toast notification
   const [toast, setToast] = useState(null)
 
@@ -244,6 +250,13 @@ export default function MenuPlanning() {
       setToast(null)
     }, 3500)
   }
+
+  useEffect(() => {
+    if (location.state?.toastMessage) {
+      showToast(location.state.toastMessage, location.state.toastType || "success")
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+    }
+  }, [location.state, location.pathname, location.search, navigate])
 
   // Filter changes
   const handleChangeFilter = (field, value) => {
@@ -503,15 +516,69 @@ export default function MenuPlanning() {
     })
   }
 
+  const handleOpenDeleteDraft = target => {
+    if (!target?.id) return
+    setDeleteError("")
+    setDeleteTarget(target)
+  }
+
+  const handleConfirmDeleteDraft = async () => {
+    if (!deleteTarget?.id || deletingDraft) return
+    setDeletingDraft(true)
+    setDeleteError("")
+    try {
+      await MenuService.deleteMenu(deleteTarget.id)
+      setDeleteTarget(null)
+      showToast("Đã xóa bản nháp thực đơn", "success")
+      const res = await MenuService.getMenus({
+        allPages: true,
+        status: filters.status,
+        weekStartDate: selectedWeekView ? selectedWeekObj?.weekStartDate : undefined,
+        includeAllergyDishes: selectedWeekView,
+      })
+      if (Array.isArray(res?.data)) setMenus(res.data)
+    } catch (err) {
+      setDeleteError(
+        err?.response?.data?.message || err?.message || "Không thể xóa bản nháp thực đơn.",
+      )
+    } finally {
+      setDeletingDraft(false)
+    }
+  }
+
   const handleViewDetail = menu => {
     navigate(ROUTER.SCHOOL_MENU_DETAIL.replace(":id", menu.id), {
       state: { menu },
     })
   }
 
+  const deleteModal = (
+    <ConfirmDeleteDraftModal
+      open={Boolean(deleteTarget)}
+      menuTitle={deleteTarget?.title || "bản nháp thực đơn"}
+      targetScope={deleteTarget?.targetScope || ""}
+      deleting={deletingDraft}
+      error={deleteError}
+      onClose={() => {
+        if (!deletingDraft) setDeleteTarget(null)
+      }}
+      onConfirm={handleConfirmDeleteDraft}
+    />
+  )
+
+  const toastBanner = toast ? (
+    <div className={`${styles.toastNotice} ${styles[toast.type]}`}>
+      {toast.type === "success" && <CheckCircle2 size={16} />}
+      {toast.type === "warning" && <AlertTriangle size={16} />}
+      {toast.type === "info" && <Info size={16} />}
+      <span>{toast.message}</span>
+    </div>
+  ) : null
+
   if (!selectedWeekView)
     return (
       <div className={styles.menuListPage}>
+        {toastBanner}
         {/* Chỉ báo hạn chót khi đã tải xong thực đơn (tránh nhấp nháy "chưa được tạo" lúc danh sách còn rỗng)
           và đang xem mọi trạng thái (lọc theo trạng thái sẽ làm thiếu thực đơn của tuần tới) */}
         {!calendarLoading &&
@@ -557,6 +624,7 @@ export default function MenuPlanning() {
             setSearchParams(query)
             setFilters(previous => ({ ...previous, week: week.weekStartDate }))
           }}
+          onDeleteDraft={handleOpenDeleteDraft}
           action={
             <Button variant="contained" disableElevation startIcon={<Plus size={16} />} onClick={handleNavigateCreate}>
               Tạo thực đơn
@@ -564,6 +632,7 @@ export default function MenuPlanning() {
           }
           weekMenus={weekMenusMap}
         />
+        {deleteModal}
       </div>
     )
 
@@ -572,14 +641,7 @@ export default function MenuPlanning() {
       <TerminationNotices />
       <MealPauseBanner />
       {/* Toast Notification */}
-      {toast && (
-        <div className={`${styles.toastNotice} ${styles[toast.type]}`}>
-          {toast.type === "success" && <CheckCircle2 size={16} />}
-          {toast.type === "warning" && <AlertTriangle size={16} />}
-          {toast.type === "info" && <Info size={16} />}
-          <span>{toast.message}</span>
-        </div>
-      )}
+      {toastBanner}
 
       {/* 1. Tiêu đề màn hình cùng kiểu các màn của Ban quản lý nguyên liệu */}
       <PageTitleBar
@@ -726,6 +788,13 @@ export default function MenuPlanning() {
                 group.members.flatMap(member => member.menus),
               )
             }
+            onDeleteWeeklyMenu={() =>
+              handleOpenDeleteDraft({
+                id: group.id,
+                title: weeklyMenuTitle,
+                targetScope: group.targetScope,
+              })
+            }
           />
         ))
       )}
@@ -738,6 +807,7 @@ export default function MenuPlanning() {
         schoolMeals={schoolMeals}
         onEditMenu={handleEditMenu}
       />
+      {deleteModal}
     </div>
   )
 }

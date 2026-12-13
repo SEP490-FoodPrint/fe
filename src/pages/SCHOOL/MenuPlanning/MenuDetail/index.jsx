@@ -16,6 +16,8 @@ import MenuDetailDishesTable from "./component/MenuDetailDishesTable"
 import MenuDetailSeasoningsCard from "./component/MenuDetailSeasoningsCard"
 import MenuGradeDetails from "./component/MenuGradeDetails"
 import ConfirmSubmitModal from "../component/ConfirmSubmitModal"
+import ConfirmDeleteDraftModal from "../component/ConfirmDeleteDraftModal"
+import { isDraftMenuDeletable } from "../menuEditable"
 import CreateMenuDayModal from "../CreateMenu/CreateMenuDayModal"
 import SelectGradeTraceModal from "./component/SelectGradeTraceModal"
 
@@ -49,6 +51,9 @@ export default function MenuDetail() {
   )
 
   const [isConfirmSubmitOpen, setIsConfirmSubmitOpen] = useState(false)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [deletingDraft, setDeletingDraft] = useState(false)
+  const [deleteError, setDeleteError] = useState("")
   // Món đang mở truy xuất theo khối; { dishId: null } = cả bữa
   const [traceTarget, setTraceTarget] = useState(null)
   const [toast, setToast] = useState(null)
@@ -183,6 +188,36 @@ export default function MenuDetail() {
     }
   }
 
+  const canDeleteDraft = useMemo(
+    () =>
+      isDraftMenuDeletable({
+        status: rawWeeklyMenu?.status,
+        submittedAt: rawWeeklyMenu?.submittedAt,
+        reviewCount: 0,
+      }),
+    [rawWeeklyMenu?.status, rawWeeklyMenu?.submittedAt],
+  )
+
+  const handleConfirmDeleteDraft = async () => {
+    const targetId = rawWeeklyMenu?.id || menu?.weeklyMenuId || menu?.id
+    if (!targetId || deletingDraft) return
+    setDeletingDraft(true)
+    setDeleteError("")
+    try {
+      await MenuService.deleteMenu(targetId)
+      setIsDeleteModalOpen(false)
+      const query = academicWeekSearch("", rawWeeklyMenu?.academicYear, rawWeeklyMenu?.weekStartDate).toString()
+      navigate(`${ROUTER.SCHOOL_MENU_PLANNING}${query ? `?${query}` : ""}`, {
+        replace: true,
+        state: { toastMessage: "Đã xóa bản nháp thực đơn" },
+      })
+    } catch (err) {
+      setDeleteError(err?.response?.data?.message || err?.message || "Không thể xóa bản nháp thực đơn.")
+    } finally {
+      setDeletingDraft(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className={styles.loadingContainer}>
@@ -227,6 +262,11 @@ export default function MenuDetail() {
           menuId={id}
           schoolMeals={schoolMeals}
           onEdit={() => setIsEditModalOpen(true)}
+          canDeleteDraft={canDeleteDraft}
+          onDeleteDraft={() => {
+            setDeleteError("")
+            setIsDeleteModalOpen(true)
+          }}
           onSubmitApproval={() => setIsConfirmSubmitOpen(true)}
           submitting={submitting}
           onOpenTrace={() => setTraceTarget({ dishId: null, dishName: "" })}
@@ -317,6 +357,19 @@ export default function MenuDetail() {
         dishesCount={menu.dishes?.length || 0}
         selectedAllergyOption="OPTION_2"
         conflictCount={menu.hasAllergyMenu ? 12 : 0}
+      />
+
+      {/* Modal xác nhận xóa bản nháp thực đơn */}
+      <ConfirmDeleteDraftModal
+        open={isDeleteModalOpen}
+        menuTitle={menu.name || "bản nháp thực đơn"}
+        targetScope={menu.targetScope || ""}
+        deleting={deletingDraft}
+        error={deleteError}
+        onClose={() => {
+          if (!deletingDraft) setIsDeleteModalOpen(false)
+        }}
+        onConfirm={handleConfirmDeleteDraft}
       />
     </div>
   )

@@ -48,6 +48,8 @@ export default function MenuDetailHeader({
   onSubmitApproval,
   submitting = false,
   onEdit,
+  onDeleteDraft,
+  canDeleteDraft = false,
   onOpenTrace,
 }) {
   const navigate = useNavigate()
@@ -107,6 +109,18 @@ export default function MenuDetailHeader({
             <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span>
             <span>Truy xuất theo khối</span>
           </button>
+
+          {canDeleteDraft && onDeleteDraft && (
+            <button
+              type="button"
+              className={styles.btnDanger}
+              onClick={onDeleteDraft}
+              title="Xóa bản nháp thực đơn tuần này"
+            >
+              <span className="material-symbols-outlined text-[18px]">delete_outline</span>
+              <span>Xóa bản nháp</span>
+            </button>
+          )}
 
           {canEdit && onEdit && (
             <button

@@ -15,7 +15,7 @@ import {
   missingMealCodes,
   removeMealFromDays,
 } from "src/utils/menuMeals"
-import { MENU_PENDING_LOCK_MESSAGE } from "../menuEditable"
+import { isDraftMenuDeletable, MENU_PENDING_LOCK_MESSAGE } from "../menuEditable"
 import React, { useEffect, useState, useMemo, useCallback, useRef } from "react"
 import { useNavigate, useLocation } from "react-router-dom"
 import {
@@ -56,6 +56,7 @@ import CreateMenuHeader from "../component/CreateMenuHeader"
 import CreateMenuBottomBar from "../component/CreateMenuBottomBar"
 import { isWholeWeekApproved, weekApprovalNotice } from "../menuWeekNotice"
 import ConfirmSubmitModal from "../component/ConfirmSubmitModal"
+import ConfirmDeleteDraftModal from "../component/ConfirmDeleteDraftModal"
 
 import CreateMenuWeeklyGrid from "./CreateMenuWeeklyGrid"
 import CreateMenuDayModal from "./CreateMenuDayModal"
@@ -264,8 +265,11 @@ export default function CreateMenu() {
     tab: "DISHES",
   })
 
-  // 5. Modal Xác nhận gửi duyệt, Modal Sao chép tuần trước & Toast
+  // 5. Modal Xác nhận gửi duyệt, Modal Xóa nháp, Modal Sao chép tuần trước & Toast
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [deletingDraft, setDeletingDraft] = useState(false)
+  const [deleteError, setDeleteError] = useState("")
   const [isCopying, setIsCopying] = useState(false)
   const [showCopyConfirmModal, setShowCopyConfirmModal] = useState(false)
   const [preCopyMealsSnapshot, setPreCopyMealsSnapshot] = useState(null)
@@ -851,6 +855,47 @@ export default function CreateMenu() {
     }
   }
 
+  const draftMenuIds = useMemo(() => {
+    if (loadingSchedule || scheduleError || weekReadOnly) return []
+    if (Array.isArray(academicWeek?.gradeMenus) && academicWeek.gradeMenus.length) {
+      return [
+        ...new Set(
+          academicWeek.gradeMenus
+            .filter((item) => item?.id && isDraftMenuDeletable({ status: item.status }))
+            .map((item) => item.id),
+        ),
+      ]
+    }
+    if (
+      academicWeek?.weeklyMenuId &&
+      isDraftMenuDeletable({ status: academicWeek.weeklyMenuStatus })
+    ) {
+      return [academicWeek.weeklyMenuId]
+    }
+    return []
+  }, [academicWeek, loadingSchedule, scheduleError, weekReadOnly])
+
+  const handleConfirmDeleteDraft = async () => {
+    if (!draftMenuIds.length || deletingDraft) return
+    setDeletingDraft(true)
+    setDeleteError("")
+    try {
+      await Promise.all(draftMenuIds.map((menuId) => MenuService.deleteMenu(menuId)))
+      setHasUnsavedChanges(false)
+      setIsDeleteModalOpen(false)
+      navigate(returnTo || ROUTER.SCHOOL_MENU_PLANNING, {
+        replace: true,
+        state: { toastMessage: "Đã xóa bản nháp thực đơn" },
+      })
+    } catch (err) {
+      setDeleteError(
+        err?.response?.data?.message || err?.message || "Không thể xóa bản nháp thực đơn.",
+      )
+    } finally {
+      setDeletingDraft(false)
+    }
+  }
+
   // Mở modal xác nhận gửi duyệt
   const handleOpenConfirmSubmit = () => {
     if (!menuTitle.trim()) {
@@ -1183,6 +1228,14 @@ export default function CreateMenu() {
         onCancel={() => navigate(returnTo || ROUTER.SCHOOL_MENU_PLANNING)}
         onSaveDraft={handleSaveDraft}
         onSubmitApproval={handleOpenConfirmSubmit}
+        onDeleteDraft={
+          draftMenuIds.length > 0
+            ? () => {
+                setDeleteError("")
+                setIsDeleteModalOpen(true)
+              }
+            : undefined
+        }
         submitDisabled={Boolean(missingDaysMessage)}
         submitTitle={missingDaysMessage}
         isLoading={loadingSchedule || Boolean(scheduleError)}
@@ -1299,6 +1352,18 @@ export default function CreateMenu() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <ConfirmDeleteDraftModal
+        open={isDeleteModalOpen}
+        menuTitle={menuTitle || "bản nháp thực đơn"}
+        targetScope={targetScope || academicWeek?.targetScope || ""}
+        deleting={deletingDraft}
+        error={deleteError}
+        onClose={() => {
+          if (!deletingDraft) setIsDeleteModalOpen(false)
+        }}
+        onConfirm={handleConfirmDeleteDraft}
+      />
     </div>
   )
 }
