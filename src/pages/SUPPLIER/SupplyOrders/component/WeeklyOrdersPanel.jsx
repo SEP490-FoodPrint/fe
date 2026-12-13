@@ -1,10 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react"
 import PropTypes from "prop-types"
-<<<<<<< HEAD
-import { useNavigate } from "react-router-dom"
-=======
-import { Link } from "react-router-dom"
->>>>>>> e2ac99a (feat: update food safety incident v2)
+import { Link, useNavigate } from "react-router-dom"
 import {
   Alert,
   Box,
@@ -26,7 +22,6 @@ import {
 } from "@mui/material"
 import ROUTER from "src/router/ROUTER"
 import notice from "src/components/Notice"
-import ROUTER from "src/router/ROUTER"
 import SupplierDeliveryService from "src/services/SupplierDeliveryService"
 import {
   evaluateSourceFacilityOption,
