@@ -1,11 +1,12 @@
 import InlineError from "src/components/InlineError"
 import React, { useMemo, useState } from "react"
 import { IconButton } from "@mui/material"
-import { CalendarDays, Eye, RotateCcw } from "lucide-react"
+import { CalendarDays, Eye, RotateCcw, Trash2 } from "lucide-react"
 import { FilterPills, InlineSelect, PageTitleBar, ToolbarRow } from "src/components/ListToolbar"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import { formatDateVN } from "src/services/MenuService/adapter"
 import { sortWeeksCurrentFirst, statusTone, visibleAcademicWeeks, weekMenuGroups, weekSchoolDates } from "src/services/MenuService/academicWeekView"
+import { isDraftMenuDeletable } from "../menuEditable"
 import RevisionHistoryDialog from "./RevisionHistoryDialog"
 import styles from "./MenuYearWeeksTable.module.scss"
 
@@ -14,6 +15,7 @@ export default function MenuYearWeeksTable({
   academicYear = "",
   onYearChange,
   onSelectWeek,
+  onDeleteDraft,
   loading = false,
   error = "",
   onRetry,
@@ -184,13 +186,33 @@ export default function MenuYearWeeksTable({
                         </td>
                         <td className={styles.revisionCol}>{revisionCell(week, group, label)}</td>
                         <td className={styles.num}>{group ? <span className={styles.dishPill}>{group.dishCount.toLocaleString("vi-VN")}</span> : <span className={styles.muted}>—</span>}</td>
-                        {index === 0 && (
-                          <td rowSpan={rows.length} className={styles.actionCell}>
-                            <button type="button" className={styles.iconButton} title="Xem thực đơn" aria-label={`Xem thực đơn ${label}`}>
-                              <Eye size={18} aria-hidden="true" />
-                            </button>
-                          </td>
-                        )}
+                        <td className={styles.actionCell}>
+                          <div className={styles.actionButtons}>
+                            {onDeleteDraft && isDraftMenuDeletable(group) && (
+                              <button
+                                type="button"
+                                className={`${styles.iconButton} ${styles.deleteIconButton}`}
+                                title={`Xóa bản nháp ${label}${group.scope ? ` · ${group.scope}` : ""}`}
+                                aria-label={`Xóa bản nháp ${label}${group.scope ? `, ${group.scope}` : ""}`}
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  onDeleteDraft({
+                                    id: group.id,
+                                    title: `Thực đơn dinh dưỡng ${label.toLowerCase()}`,
+                                    targetScope: group.scope || "",
+                                  })
+                                }}
+                              >
+                                <Trash2 size={16} aria-hidden="true" />
+                              </button>
+                            )}
+                            {index === 0 && (
+                              <button type="button" className={styles.iconButton} title="Xem thực đơn" aria-label={`Xem thực đơn ${label}`}>
+                                <Eye size={18} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

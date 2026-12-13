@@ -32,7 +32,12 @@ export function groupMenuCardsByWeek(menus) {
         : group.menus.some((menu) => menu.status === "DRAFT")
           ? "DRAFT"
           : "APPROVED")
-    return { ...group, status, feedback: revision?.feedback || "" }
+    return {
+      ...group,
+      status,
+      submittedAt: group.menus.some((menu) => Boolean(menu.submittedAt)),
+      feedback: revision?.feedback || "",
+    }
   })
 }
 

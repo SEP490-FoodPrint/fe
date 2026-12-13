@@ -94,6 +94,7 @@ export function weekMenuSummary(menus = [], schoolDates = []) {
             : menus.length ? "INCOMPLETE" : "EMPTY"
   return {
     status,
+    submittedAt: menus.some((menu) => Boolean(menu.submittedAt)),
     label: ({ APPROVED: "Đã duyệt", PENDING_APPROVAL: "Chờ duyệt", DRAFT: "Bản nháp", REVISION_REQUESTED: "Cần chỉnh sửa", INCOMPLETE: "Chưa đủ thực đơn", EMPTY: "Chưa tạo" })[status],
     dishCount: menus.reduce((total, menu) => total + (Array.isArray(menu.dishes) ? menu.dishes.length : 0), 0),
     menuCount: menuIds.size,

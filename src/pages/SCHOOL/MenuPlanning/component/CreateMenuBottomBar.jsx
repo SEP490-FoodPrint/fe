@@ -5,6 +5,7 @@ export default function CreateMenuBottomBar({
   onCancel,
   onSaveDraft,
   onSubmitApproval,
+  onDeleteDraft,
   isSubmitting = false,
   isSending = false,
   isSubmitted = false,
@@ -19,7 +20,7 @@ export default function CreateMenuBottomBar({
   return (
     <div className={styles.bottomBarContainer}>
       <div className={styles.barInner}>
-        {/* Bên trái: Nút hủy */}
+        {/* Bên trái: Nút hủy & xóa bản nháp */}
         <div className={styles.leftGroup}>
           <button
             type="button"
@@ -28,6 +29,18 @@ export default function CreateMenuBottomBar({
           >
             Hủy bỏ
           </button>
+          {!readOnly && onDeleteDraft ? (
+            <button
+              type="button"
+              className={styles.deleteDraftBtn}
+              onClick={onDeleteDraft}
+              disabled={isSubmitting || isLoading}
+              title="Xóa bản nháp thực đơn tuần này"
+            >
+              <span className={`material-symbols-outlined ${styles.btnIcon}`}>delete_outline</span>
+              <span>Xóa bản nháp</span>
+            </button>
+          ) : null}
         </div>
 
         {/* Bên phải: Nút hành động */}

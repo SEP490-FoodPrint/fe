@@ -18,7 +18,9 @@ import {
   CalendarCheck,
   CalendarOff,
   MessageSquareText,
+  Trash2,
 } from "lucide-react"
+import { isDraftMenuDeletable } from "../menuEditable"
 import { dayTintStyle } from "src/utils/dayTint"
 import styles from "./MenuListWeeklyVerticalView.module.scss"
 import useMenuRevisionReview from "src/services/MenuService/useMenuRevisionReview"
@@ -43,6 +45,7 @@ export default function MenuListWeeklyVerticalView({
   weekStatus: propWeekStatus,
   onSubmitWeeklyMenu,
   onResubmitWeeklyMenu,
+  onDeleteWeeklyMenu,
 }) {
   // Mobile day switcher: 'ALL' hoặc dayOfWeek (1..5)
   const todayDay = schoolDays.find((d) => d.isToday)
@@ -79,6 +82,15 @@ export default function MenuListWeeklyVerticalView({
   // Quyền chỉnh sửa: Chỉ tuần DRAFT hoặc REVISION_REQUESTED mới được sửa/thêm
   const canEditWeeklyMenu =
     weekStatus === "DRAFT" || weekStatus === "REVISION_REQUESTED"
+  const canDeleteDraft = useMemo(
+    () =>
+      isDraftMenuDeletable({
+        status: weekStatus,
+        submittedAt: allMenus.some((menu) => Boolean(menu.submittedAt)),
+        reviewCount: reviewLog.items.length,
+      }),
+    [weekStatus, allMenus, reviewLog.items.length],
+  )
 
   const getWeekStatusLabel = (status) => {
     switch (status) {
@@ -304,6 +316,19 @@ export default function MenuListWeeklyVerticalView({
               <MessageSquareText size={14} aria-hidden="true" />
               <span>Nhận xét của BGH</span>
               {reviewLog.items.length > 0 && <span className={styles.reviewLogCount}>{reviewLog.items.length}</span>}
+            </button>
+          )}
+
+          {/* Nút Xóa bản nháp khi DRAFT chưa từng gửi duyệt */}
+          {canDeleteDraft && onDeleteWeeklyMenu && (
+            <button
+              type="button"
+              className={styles.deleteWeekBtn}
+              onClick={onDeleteWeeklyMenu}
+              title="Xóa bản nháp thực đơn tuần này"
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              <span>Xóa bản nháp</span>
             </button>
           )}
 

@@ -102,6 +102,27 @@
   }
 }
 
+.btnDanger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background-color: #ffffff;
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background-color: #fef2f2;
+    border-color: #dc2626;
+    color: #b91c1c;
+  }
+}
+
 .btnPrimary {
   display: inline-flex;
   align-items: center;

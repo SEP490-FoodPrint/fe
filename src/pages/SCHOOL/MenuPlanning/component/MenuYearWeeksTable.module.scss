@@ -170,12 +170,12 @@
 .card { border-radius: 12px; border-color: #e2e8f0; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
 .table { table-layout: fixed; min-width: 860px; }
 .colWeek { width: 15%; }
-.colTime { width: 19%; }
+.colTime { width: 18%; }
 .colScope { width: 17%; }
 .colStatus { width: 15%; }
-.colRevision { width: 19%; }
+.colRevision { width: 18%; }
 .colCount { width: 8%; }
-.colAction { width: 7%; }
+.colAction { width: 9%; }
 
 .table th, .table td { padding: 14px 16px; }
 /* Kẻ ngang chỉ ở tiêu đề cột; ranh giới tuần/khối dùng bóng và viền ở dòng sau để không chồng nhau với ô gộp dòng (rowSpan). */
@@ -235,12 +235,32 @@
 .table .num { text-align: center; }
 .table thead th.num { text-align: center; }
 
-.iconButton {
-  width: 36px; height: 36px; border: 1px solid #e2e8f0; border-radius: 50%;
-  background: #ffffff; color: #475569; transition: all 0.15s ease;
+.actionButtons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
 }
-.table tbody tr:hover .iconButton,
+
+.iconButton {
+  width: 34px; height: 34px; border: 1px solid #e2e8f0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #ffffff; color: #475569; cursor: pointer; transition: all 0.15s ease;
+}
+.table tbody tr:hover .iconButton:not(.deleteIconButton),
 .iconButton:hover { border-color: var(--color-primary, #0a8066); background: #f0fdf9; color: var(--color-primary, #0a8066); }
+
+.deleteIconButton {
+  color: #dc2626;
+  border-color: #fecaca;
+  background: #fff5f5;
+}
+.table tbody tr:hover .deleteIconButton,
+.deleteIconButton:hover {
+  border-color: #dc2626;
+  background: #fee2e2;
+  color: #b91c1c;
+}
 
 @media (max-width: 1100px) {
   .tableWrap { overflow-x: auto; }
