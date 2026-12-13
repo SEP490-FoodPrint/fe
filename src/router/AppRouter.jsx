@@ -43,6 +43,7 @@ const AuthorityComplaints = lazy(() => import("src/pages/COMMON/AuthorityComplai
 const FoodSafetyIncidents = lazy(() => import("src/pages/COMMON/FoodSafetyIncidents"))
 const SupplierEnforcement = lazy(() => import("src/pages/COMMON/SupplierEnforcement"))
 const ContractTerminations = lazy(() => import("src/pages/COMMON/ContractTerminations"))
+const ContractSourceRequests = lazy(() => import("src/pages/COMMON/ContractSourceRequests"))
 
 // SUPPLIER pages
 const IngredientCatalog = lazy(() => import("src/pages/SUPPLIER/IngredientCatalog"))
@@ -299,6 +300,7 @@ const routes = [
               { path: ROUTER.SUPPLIER_SCHOOL_DETAIL, element: <LazyWrapper><SupplierSchools /></LazyWrapper> },
               { path: ROUTER.SUPPLIER_CONTRACT_TERMINATIONS, element: <LazyWrapper><ContractTerminations /></LazyWrapper> },
               { path: ROUTER.SUPPLIER_CONTRACT_TERMINATION_DETAIL, element: <LazyWrapper><ContractTerminations /></LazyWrapper> },
+              { path: ROUTER.SUPPLIER_CONTRACT_SOURCE_REQUESTS, element: <LazyWrapper><ContractSourceRequests /></LazyWrapper> },
             ],
           },
           { path: ROUTER.SUPPLIER_ORDERS, element: <LazyWrapper><SupplyOrders /></LazyWrapper> },
@@ -460,6 +462,7 @@ const routes = [
             element: <RoleRoute allowedRoles={[ROLES.SCHOOL_MANAGEMENT_BOARD]} />,
             children: [
               { path: ROUTER.SCHOOL_SUPPLIERS, element: <LazyWrapper><SupplierRelationships /></LazyWrapper> },
+              { path: ROUTER.SCHOOL_CONTRACT_SOURCE_REQUESTS, element: <LazyWrapper><ContractSourceRequests /></LazyWrapper> },
               { path: ROUTER.SCHOOL_CLASS_ASSIGNMENT, element: <LazyWrapper><ClassAssignment /></LazyWrapper> },
               { path: ROUTER.SCHOOL_GRADES, element: <LazyWrapper><SchoolGrades /></LazyWrapper> },
               { path: ROUTER.SCHOOL_COOKING_MODE, element: <LazyWrapper><CookingMode /></LazyWrapper> },

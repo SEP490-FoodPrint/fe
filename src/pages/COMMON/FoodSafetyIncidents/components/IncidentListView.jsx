@@ -21,6 +21,7 @@ import {
   INCIDENT_STATUS_OPTIONS,
 } from "src/services/FoodSafetyIncidentService"
 import IncidentStatusBadge from "./IncidentStatusBadge"
+import SchoolAlertsPanel from "./SchoolAlertsPanel"
 import TruncatedText from "src/components/TruncatedText"
 import { ShieldAlert } from "lucide-react"
 import {
@@ -77,7 +78,7 @@ function IncidentListView({
   const pageSubtitle = isAuthority
     ? ""
     : isBgh
-      ? "Xác minh báo cáo ngộ độc từ phụ huynh và giáo viên, gắn suất ăn liên quan và chuyển hồ sơ tới đơn vị ATTP cấp xã."
+      ? "Xác minh báo cáo ngộ độc từ phụ huynh và giáo viên, theo dõi cây truy xuất, cảnh báo ATTP và chuyển hồ sơ tới đơn vị ATTP cấp xã."
       : "Gửi báo cáo ngộ độc khi phát hiện dấu hiệu nghi ngờ mất an toàn thực phẩm và theo dõi tiến độ xử lý."
 
   const renderSkeleton = () => (
@@ -575,10 +576,22 @@ function IncidentListView({
               { id: "reports", label: "Chờ tiếp nhận" },
             ]}
           />
+        ) : isBgh ? (
+          <FilterPills
+            ariaLabel="Phân mục báo cáo và cảnh báo ATTP"
+            value={activeTab}
+            onChange={onTabChange}
+            items={[
+              { id: "incidents", label: "Hồ sơ báo cáo ngộ độc" },
+              { id: "alerts", label: "Cảnh báo từ ATTP" },
+            ]}
+          />
         ) : null}
 
         {isAuthority && activeTab === "reports" ? (
           <div className={styles.surface}>{renderReportsTab()}</div>
+        ) : isBgh && activeTab === "alerts" ? (
+          <SchoolAlertsPanel />
         ) : (
           renderIncidentsTab()
         )}
@@ -592,7 +605,7 @@ IncidentListView.propTypes = {
   isAuthority: PropTypes.bool,
   isBgh: PropTypes.bool,
   canReport: PropTypes.bool,
-  activeTab: PropTypes.oneOf(["incidents", "reports"]).isRequired,
+  activeTab: PropTypes.oneOf(["incidents", "reports", "alerts"]).isRequired,
   onTabChange: PropTypes.func.isRequired,
   incidents: PropTypes.array.isRequired,
   incidentsPagination: PropTypes.shape({

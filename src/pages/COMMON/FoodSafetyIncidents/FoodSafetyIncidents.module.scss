@@ -1284,3 +1284,593 @@
     color: var(--color-primary, #0a8066);
   }
 }
+
+
+/* ===== Sự cố ATTP v2: Impact Summary Cards (D8) ===== */
+.impactGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.impactCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  border: 1px solid #dce5e0;
+  background: #ffffff;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.impactCardDanger {
+  border-color: #f4c3c3;
+  background: #fffafa;
+}
+
+.impactCardInfo {
+  border-color: #c8def8;
+  background: #f8fbff;
+}
+
+.impactIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.impactIconDanger {
+  background: #fdecec;
+  color: #dc2626;
+}
+
+.impactIconInfo {
+  background: #e6f0fd;
+  color: #1d4ed8;
+}
+
+.impactBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.impactLabel {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: 0.01em;
+}
+
+.impactValue {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 32px;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.impactUnit {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #475569;
+  margin-left: 6px;
+}
+
+.impactCaption {
+  font-size: 12px;
+  line-height: 17px;
+  color: #64748b;
+}
+
+.nextActorTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ===== Multi-class picker & Meal Options (GĐ1) ===== */
+.classPickerGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #cfdcd5;
+  border-radius: 8px;
+  background: #fafcfb;
+  max-height: 164px;
+  overflow-y: auto;
+}
+
+.classChipBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid #cfdcd5;
+  background: #ffffff;
+  color: #1d2b26;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 140ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: #0a8066;
+    background: #f3faf7;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0a8066;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.classChipSelected {
+  border-color: #0a8066;
+  background: #e8f5f1;
+  color: #065f46;
+  font-weight: 600;
+}
+
+.mealOptionList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 248px;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid #cfdcd5;
+  border-radius: 8px;
+  background: #fafcfb;
+}
+
+.mealOptionCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+
+  &:hover {
+    border-color: #0a8066;
+    background: #f8fcfa;
+  }
+}
+
+.mealOptionSelected {
+  border-color: #0a8066;
+  background: #edf8f3;
+}
+
+.mealOptionInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mealOptionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.mealOptionDishes {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: #475569;
+}
+
+/* ===== 7-Level Interactive Trace Tree (GĐ2) ===== */
+.traceToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.traceToolbarGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.traceLegend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #475569;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendSwatchFlagged {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #fef2f2;
+  border: 1.5px solid #dc2626;
+}
+
+.legendSwatchLinked {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #eff6ff;
+  border: 1.5px solid #2563eb;
+}
+
+.legendSwatchSuspended {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #7f1d1d;
+}
+
+.traceTreeContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.traceNodeWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.traceChildren {
+  margin-left: 20px;
+  padding-left: 16px;
+  border-left: 2px solid #dbe4e0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.traceChildrenFlagged {
+  border-left-color: #ef4444;
+}
+
+.traceNodeCard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid #dce5e0;
+  background: #ffffff;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+
+  &:hover {
+    border-color: #94a3b8;
+  }
+}
+
+.traceNodeFlagged {
+  border-color: #dc2626;
+  background: #fef2f2;
+  box-shadow: inset 3px 0 0 #dc2626;
+
+  &:hover {
+    border-color: #b91c1c;
+    background: #fee2e2;
+  }
+}
+
+.traceNodeSynced {
+  border-color: #2563eb !important;
+  background: #eff6ff !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.28) !important;
+}
+
+.traceNodeFlagged.traceNodeSynced {
+  background: #fff1f2 !important;
+  border-color: #2563eb !important;
+  box-shadow: inset 3px 0 0 #dc2626, 0 0 0 2px rgba(37, 99, 235, 0.35) !important;
+}
+
+.traceNodeLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.traceToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #dce5e0;
+  border-radius: 6px;
+  background: #f8faf9;
+  color: #334155;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  &:hover {
+    border-color: #0a8066;
+    color: #0a8066;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0a8066;
+    outline-offset: 2px;
+  }
+}
+
+.traceLeafSpacer {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.traceTypeTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.traceTypeTagFlagged {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.traceNodeLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.traceNodeRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.portionPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.suspendedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #7f1d1d;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.culpritPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sharedCountPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  color: #1d4ed8;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.culpritCheckboxLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #fca5a5;
+  background: #ffffff;
+  color: #991b1b;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    accent-color: #dc2626;
+    cursor: pointer;
+  }
+}
+
+/* ===== 3-Tier Enforcement Picker (GĐ3) ===== */
+.tierCardGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.tierCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 8px;
+  border: 1px solid #dce5e0;
+  background: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  font-family: var(--font-sans);
+  transition: border-color 140ms ease, background-color 140ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: #0a8066;
+    background: #f8fcfa;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.tierCardActive {
+  border-color: #0a8066;
+  background: #edf8f3;
+  box-shadow: 0 0 0 1px #0a8066;
+}
+
+.tierCardDangerActive {
+  border-color: #dc2626;
+  background: #fef2f2;
+  box-shadow: 0 0 0 1px #dc2626;
+}
+
+.tierTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #334155;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.tierTagImmediate {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.tierCardTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.tierCardDesc {
+  font-size: 12px;
+  line-height: 17px;
+  color: #475569;
+  margin-top: 2px;
+}
+
+/* ===== Related Schools & Alerts ===== */
+.alertCheckbox {
+  width: 17px;
+  height: 17px;
+  accent-color: #0a8066;
+  cursor: pointer;
+}
+
+.contextSummaryText {
+  font-size: 13px;
+  line-height: 19px;
+  color: #334155;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 767px) {
+  .impactGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .traceChildren {
+    margin-left: 10px;
+    padding-left: 10px;
+  }
+}

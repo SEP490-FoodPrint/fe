@@ -91,6 +91,7 @@ function OrderFulfillmentWorkflow({
     try {
       const res = await SupplierDeliveryService.listSourceFacilityOptions({
         limit: 100,
+        schoolId: order?.schoolId || undefined,
       })
       setFacilityOptions(Array.isArray(res.items) ? res.items : [])
     } catch (err) {
@@ -103,7 +104,7 @@ function OrderFulfillmentWorkflow({
     } finally {
       setLoadingFacilities(false)
     }
-  }, [])
+  }, [order?.schoolId])
 
   useEffect(() => {
     if (!order?.id) return

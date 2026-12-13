@@ -37,6 +37,11 @@ import SupplierDeliveryService, {
 import DeliveryStageStepper from "./DeliveryStageStepper"
 import WorkflowStageBadge from "./WorkflowStageBadge"
 import IngredientCascadeSelect from "./IngredientCascadeSelect"
+import {
+  evaluateSourceFacilityOption,
+  extractApprovedSourceIdSet,
+  isItemMissingApprovedSources,
+} from "src/utils/sourceFacilityFilter"
 import styles from "./DeliveryCreateView.module.scss"
 
 const MANUAL_ORDER_STEPS = [
@@ -261,6 +266,54 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
   )
   // Giờ giao xong do BGH cấu hình: NCC không sửa. Trường chưa cấu hình thì tự nhập như trước.
   const dueAt = selectedSchoolSummary?.dispatchDueAt || null
+
+  // Khi chọn trường, tải lại danh sách cơ sở nguồn cung & nguyên liệu kèm trạng thái duyệt theo hợp đồng trường đó
+  useEffect(() => {
+    if (!schoolId) return undefined
+    const controller = new AbortController()
+    Promise.all([
+      SupplierDeliveryService.listIngredientOptions({
+        page: 1,
+        limit: 100,
+        schoolId,
+        signal: controller.signal,
+      }).catch(() => null),
+      SupplierDeliveryService.listSourceFacilityOptions({
+        page: 1,
+        limit: 100,
+        schoolId,
+        signal: controller.signal,
+      }).catch(() => null),
+    ]).then(([ingRes, facRes]) => {
+      if (controller.signal.aborted) return
+      if (ingRes?.items) setIngredientOptions(ingRes.items)
+      if (facRes?.items) setSourceFacilityOptions(facRes.items)
+    })
+    return () => controller.abort()
+  }, [schoolId])
+
+  const getApprovedSetForIngredient = ingId => {
+    if (!ingId) return null
+    const ing = ingredientMap.get(ingId)
+    const fromIng = extractApprovedSourceIdSet(ing)
+    if (fromIng) return fromIng
+    const byIng = selectedSchoolSummary?.approvedSourcesByIngredient
+    if (byIng && Array.isArray(byIng[ingId])) {
+      return new Set(byIng[ingId].filter(Boolean))
+    }
+    return null
+  }
+
+  const hasMissingApprovedSources = Boolean(
+    selectedSchoolSummary?.missingApprovedSources ||
+      items.some(row => {
+        if (!row.ingredientId) return false
+        const ing = ingredientMap.get(row.ingredientId)
+        if (isItemMissingApprovedSources(ing)) return true
+        const set = getApprovedSetForIngredient(row.ingredientId)
+        return set !== null && set.size === 0
+      }),
+  )
 
   const facilityMap = useMemo(
     () => new Map(sourceFacilityOptions.map(fac => [fac.id, fac])),
@@ -603,6 +656,22 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                     )}
                   </div>
 
+                  {hasMissingApprovedSources && (
+                    <div className={styles.warningNotice} role="alert">
+                      <span>
+                        <strong>Hợp đồng có nguyên liệu chưa đăng ký nguồn cung — chưa thể cung ứng.</strong>{" "}
+                        Vui lòng gửi đề xuất bổ sung nguồn cung tại{" "}
+                        <Link
+                          to={ROUTER.SUPPLIER_CONTRACT_SOURCE_REQUESTS}
+                          className={styles.inlineLink}
+                        >
+                          Bổ sung nguồn cung HĐ
+                        </Link>{" "}
+                        để BGH trường phê duyệt.
+                      </span>
+                    </div>
+                  )}
+
                   {sourceFacilityOptions.length === 0 && (
                     <div className={styles.warningNotice} role="alert">
                       <span>
@@ -641,11 +710,19 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                           <option value="">
                             -- Chọn để gán hàng loạt cơ sở nguồn cung --
                           </option>
-                          {sourceFacilityOptions.map(fac => (
-                            <option key={fac.id} value={fac.id}>
-                              {formatSourceFacilityLabel(fac)}
-                            </option>
-                          ))}
+                          {sourceFacilityOptions.map(fac => {
+                            const status = evaluateSourceFacilityOption(fac)
+                            return (
+                              <option
+                                key={fac.id}
+                                value={fac.id}
+                                disabled={status.disabled}
+                                title={status.reason || undefined}
+                              >
+                                {status.label}
+                              </option>
+                            )
+                          })}
                         </select>
                         <KeyboardArrowDown
                           className={styles.selectChevron}
@@ -736,16 +813,33 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                                       Boolean(otherUsedFacilities?.has(facNorm)) &&
                                       facNorm !==
                                         normalizeOptionId(row.sourceFacilityId)
+                                    const approvedSet = getApprovedSetForIngredient(
+                                      row.ingredientId,
+                                    )
+                                    const evalResult = evaluateSourceFacilityOption(
+                                      fac,
+                                      approvedSet,
+                                    )
+                                    const isDisabled =
+                                      evalResult.disabled || alreadyUsedForIngredient
+                                    const optionTitle =
+                                      evalResult.reason ||
+                                      (alreadyUsedForIngredient
+                                        ? "Cơ sở này đã được chọn cho nguyên liệu này ở dòng khác"
+                                        : "")
 
                                     return (
                                       <option
                                         key={fac.id}
                                         value={fac.id}
-                                        disabled={alreadyUsedForIngredient}
+                                        disabled={isDisabled}
+                                        title={optionTitle || undefined}
                                       >
-                                        {alreadyUsedForIngredient
-                                          ? `${formatSourceFacilityLabel(fac)} — Đã chọn`
-                                          : formatSourceFacilityLabel(fac)}
+                                        {evalResult.disabled
+                                          ? evalResult.label
+                                          : alreadyUsedForIngredient
+                                            ? `${evalResult.label} — Đã chọn`
+                                            : evalResult.label}
                                       </option>
                                     )
                                   })}

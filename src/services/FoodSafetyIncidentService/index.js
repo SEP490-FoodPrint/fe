@@ -3,6 +3,7 @@ import { buildEvidenceBody, evidenceRequestConfig } from "src/components/Evidenc
 
 const INCIDENTS_BASE = "/food-safety-incidents"
 const REPORTS_BASE = "/food-safety-reports"
+const SCHOOL_ALERTS_BASE = "/incident-school-alerts"
 
 // payload.files (tùy chọn): có file thì gửi multipart, không thì JSON như cũ.
 function postEvidence(url, { files, ...fields } = {}) {
@@ -20,35 +21,57 @@ export const INCIDENT_STATUS = {
   CANCELLED_BY_SCHOOL: "CANCELLED_BY_SCHOOL",
 }
 
+// D7: Nhãn trạng thái chuẩn hóa nêu rõ bên thực hiện & bước kế tiếp.
 export const INCIDENT_STATUS_META = {
   [INCIDENT_STATUS.PENDING_SCHOOL_REVIEW]: {
-    label: "Chờ xác minh",
+    label: "Chờ nhà trường xác minh",
+    shortLabel: "Chờ trường xác minh",
+    nextActor: "BGH",
     tone: "warning",
   },
   [INCIDENT_STATUS.SUBMITTED_TO_AUTHORITY]: {
-    label: "Đã chuyển ATTP",
+    label: "Nhà trường đã chuyển, chờ ATTP tiếp nhận",
+    shortLabel: "Chờ ATTP tiếp nhận",
+    nextActor: "Cán bộ ATTP",
     tone: "info",
   },
   [INCIDENT_STATUS.AUTHORITY_ACKNOWLEDGED]: {
-    label: "Đã tiếp nhận",
+    label: "ATTP đã tiếp nhận",
+    shortLabel: "ATTP đã tiếp nhận",
+    nextActor: "Cán bộ ATTP",
     tone: "info",
   },
   [INCIDENT_STATUS.UNDER_INSPECTION]: {
-    label: "Đang kiểm tra",
+    label: "ATTP đang kiểm tra",
+    shortLabel: "ATTP đang kiểm tra",
+    nextActor: "Cán bộ ATTP",
     tone: "warning",
   },
   [INCIDENT_STATUS.INSPECTION_COMPLETED]: {
-    label: "Đã kiểm tra",
+    label: "ATTP đã có kết quả kiểm tra",
+    shortLabel: "Đã có kết quả",
+    nextActor: "Cán bộ ATTP",
     tone: "success",
   },
   [INCIDENT_STATUS.CLOSED]: {
-    label: "Đã đóng",
+    label: "ATTP đã đóng phiếu",
+    shortLabel: "Đã đóng phiếu",
+    nextActor: "",
     tone: "muted",
   },
   [INCIDENT_STATUS.CANCELLED_BY_SCHOOL]: {
-    label: "Đã hủy",
+    label: "Nhà trường đã hủy",
+    shortLabel: "Nhà trường đã hủy",
+    nextActor: "",
     tone: "danger",
   },
+}
+
+export const ACTOR_ORG_TYPE_LABELS = {
+  SCHOOL: "Nhà trường",
+  AUTHORITY: "Cơ quan ATTP",
+  SYSTEM: "Quản trị hệ thống",
+  SUPPLIER: "Nhà cung cấp",
 }
 
 export const INCIDENT_STATUS_OPTIONS = [
@@ -215,11 +238,95 @@ export const INSPECTION_STATUS_META = {
   COMPLETED: { label: "Có kết quả", tone: "success" },
 }
 
+export const CULPRIT_NODE_TYPE = {
+  INGREDIENT_LOT: "INGREDIENT_LOT",
+  SUPPLIER: "SUPPLIER",
+  SOURCE_FACILITY: "SOURCE_FACILITY",
+}
+
+export const CULPRIT_NODE_TYPE_META = {
+  [CULPRIT_NODE_TYPE.INGREDIENT_LOT]: {
+    label: "Lô nguyên liệu",
+    shortLabel: "Lô NL",
+    tone: "danger",
+  },
+  [CULPRIT_NODE_TYPE.SUPPLIER]: {
+    label: "Nhà cung cấp",
+    shortLabel: "NCC",
+    tone: "danger",
+  },
+  [CULPRIT_NODE_TYPE.SOURCE_FACILITY]: {
+    label: "Nguồn cung",
+    shortLabel: "Nguồn cung",
+    tone: "danger",
+  },
+}
+
+export const TRACE_NODE_TYPE_META = {
+  CLASS: { label: "Lớp học", level: 0 },
+  MEAL: { label: "Bữa ăn", level: 1 },
+  DISH: { label: "Món ăn", level: 2 },
+  COOKING_BATCH: { label: "Mẻ nấu", level: 3 },
+  INGREDIENT_LOT: { label: "Lô nguyên liệu", level: 4 },
+  SUPPLIER: { label: "Nhà cung cấp", level: 5 },
+  SOURCE_FACILITY: { label: "Nguồn cung", level: 6 },
+}
+
+export const RELATED_SCHOOL_MATCH_LEVEL = {
+  SAME_LOT: "SAME_LOT",
+  SAME_SOURCE_SAME_DAY: "SAME_SOURCE_SAME_DAY",
+  SAME_SUPPLIER_SAME_DAY: "SAME_SUPPLIER_SAME_DAY",
+}
+
+export const RELATED_SCHOOL_MATCH_META = {
+  [RELATED_SCHOOL_MATCH_LEVEL.SAME_LOT]: {
+    label: "Cùng lô nguyên liệu",
+    shortLabel: "Cùng lô",
+    tone: "danger",
+    priority: 1,
+  },
+  [RELATED_SCHOOL_MATCH_LEVEL.SAME_SOURCE_SAME_DAY]: {
+    label: "Cùng nguồn cung trong ngày",
+    shortLabel: "Cùng nguồn trong ngày",
+    tone: "warning",
+    priority: 2,
+  },
+  [RELATED_SCHOOL_MATCH_LEVEL.SAME_SUPPLIER_SAME_DAY]: {
+    label: "Cùng nhà cung cấp trong ngày",
+    shortLabel: "Cùng NCC trong ngày",
+    tone: "info",
+    priority: 3,
+  },
+}
+
 export function getIncidentStatusMeta(status) {
   return (
     INCIDENT_STATUS_META[status] || {
       label: status || "Không xác định",
+      shortLabel: status || "Không xác định",
+      nextActor: "",
       tone: "muted",
+    }
+  )
+}
+
+export function getRelatedSchoolMatchMeta(level) {
+  return (
+    RELATED_SCHOOL_MATCH_META[level] || {
+      label: level || "Liên đới",
+      shortLabel: level || "Liên đới",
+      tone: "muted",
+      priority: 99,
+    }
+  )
+}
+
+export function getCulpritTypeMeta(nodeType) {
+  return (
+    CULPRIT_NODE_TYPE_META[nodeType] || {
+      label: nodeType || "Đối tượng",
+      shortLabel: nodeType || "Đối tượng",
+      tone: "danger",
     }
   )
 }
@@ -416,6 +523,38 @@ export async function getIncidentDetail(id, signal) {
   return response?.data ?? response
 }
 
+/**
+ * GĐ1 (FR-102): Truy vấn các bữa đã phân bổ (DISTRIBUTED/FINALIZED) cho các lớp
+ * trong cửa sổ 24 giờ trước `occurredAt`.
+ */
+export async function getMealOptions({ classIds = [], occurredAt = "" } = {}, signal) {
+  const normalizedIds = (Array.isArray(classIds) ? classIds : [classIds])
+    .map(id => String(id || "").trim())
+    .filter(Boolean)
+  if (normalizedIds.length === 0 || !occurredAt) {
+    return { items: [], windowStart: null, windowEnd: null }
+  }
+  const response = await http.get(`${INCIDENTS_BASE}/meal-options`, {
+    params: {
+      classIds: normalizedIds.join(","),
+      occurredAt,
+    },
+    signal,
+    notifyOnError: false,
+  })
+  const payload = response?.data ?? response ?? {}
+  const items = Array.isArray(payload.items)
+    ? payload.items
+    : Array.isArray(payload)
+      ? payload
+      : []
+  return {
+    items,
+    windowStart: payload.windowStart || null,
+    windowEnd: payload.windowEnd || null,
+  }
+}
+
 export async function reportIncident(payload) {
   const response = await postEvidence(INCIDENTS_BASE, payload)
   return response?.data ?? response
@@ -426,10 +565,16 @@ export async function reportDirectIncident(payload) {
   return response?.data ?? response
 }
 
-export async function forwardIncident(id, payload) {
-  const response = await postEvidence(
+/** GĐ1 (D6 / FR-104): Chuyển tiếp pure JSON — bỏ tải file đính kèm. */
+export async function forwardIncident(id, { preliminaryAssessment, preliminaryNote } = {}) {
+  const body = { preliminaryAssessment }
+  if (preliminaryNote && String(preliminaryNote).trim()) {
+    body.preliminaryNote = String(preliminaryNote).trim()
+  }
+  const response = await http.post(
     `${INCIDENTS_BASE}/${encodeURIComponent(id)}/forward`,
-    payload,
+    body,
+    { notifyOnError: false },
   )
   return response?.data ?? response
 }
@@ -443,21 +588,72 @@ export async function cancelIncident(id, payload) {
   return response?.data ?? response
 }
 
-export async function addAllocations(id, mealAllocationIds) {
-  const response = await http.post(
-    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/allocations`,
-    { mealAllocationIds },
-    { notifyOnError: false },
-  )
-  return response?.data ?? response
-}
-
 export async function getTraceSnapshot(id, version, signal) {
   const response = await http.get(
     `${INCIDENTS_BASE}/${encodeURIComponent(id)}/trace-snapshots/${encodeURIComponent(version)}`,
     { signal, notifyOnError: false },
   )
   return response?.data ?? response
+}
+
+/** GĐ2 (FR-201): Cây truy xuất 7 tầng từ snapshot mới nhất. */
+export async function getTraceTree(id, signal) {
+  const response = await http.get(
+    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/trace-tree`,
+    { signal, notifyOnError: false },
+  )
+  return response?.data ?? response
+}
+
+/** GĐ2 (FR-205): Cán bộ ATTP cập nhật danh sách thủ phạm trước khi đóng phiếu. */
+export async function updateCulprits(id, culprits = []) {
+  const response = await http.put(
+    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/culprits`,
+    { culprits },
+    { notifyOnError: false },
+  )
+  return response?.data ?? response
+}
+
+/** GĐ2 (FR-208): Danh sách trường liên đới 3 mức (chỉ ATTP). */
+export async function getRelatedSchools(id, signal) {
+  const response = await http.get(
+    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/related-schools`,
+    { signal, notifyOnError: false },
+  )
+  const payload = response?.data ?? response ?? {}
+  return {
+    items: Array.isArray(payload.items)
+      ? payload.items
+      : Array.isArray(payload)
+        ? payload
+        : [],
+    summary: payload.summary || null,
+  }
+}
+
+/** GĐ2 (FR-209): ATTP gửi cảnh báo trường liên đới (tạo FP-SA-NNNNN + email ẩn danh). */
+export async function sendSchoolAlerts(id, { schoolIds = [], message = "" } = {}) {
+  const response = await http.post(
+    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/school-alerts`,
+    {
+      schoolIds,
+      message: String(message ?? "").trim(),
+    },
+    { notifyOnError: false },
+  )
+  return response?.data ?? response
+}
+
+/** GĐ2: Danh sách cảnh báo ATTP gửi tới nhà trường (`GET /incident-school-alerts`). */
+export async function listSchoolAlerts({ page = 1, limit = 20 } = {}, signal) {
+  const query = clampPagination(page, limit)
+  const response = await http.get(SCHOOL_ALERTS_BASE, {
+    params: query,
+    signal,
+    notifyOnError: false,
+  })
+  return normalizeListResponse(response, query.page, query.limit)
 }
 
 export async function getInspectionSuppliers(id, signal) {
@@ -579,8 +775,8 @@ export async function listSchoolClasses(
   const attempts = homeroomOnly
     ? [fetchFromMealOptions]
     : preferMealOptions
-    ? [fetchFromMealOptions, fetchFromClasses]
-    : [fetchFromClasses, fetchFromMealOptions]
+      ? [fetchFromMealOptions, fetchFromClasses]
+      : [fetchFromClasses, fetchFromMealOptions]
 
   for (const fn of attempts) {
     try {
@@ -600,76 +796,20 @@ export function isUuid(value) {
   return UUID_REGEX.test(String(value ?? "").trim())
 }
 
-export async function listDistributedAllocations(signal) {
-  try {
-    const response = await http.get("/meal-allocations", {
-      signal,
-      notifyOnError: false,
-    })
-    const payload = response?.data ?? response ?? {}
-    const candidates = []
-    const seen = new Set()
-
-    const pushCandidate = item => {
-      if (!item || typeof item !== "object") return
-      const mealAllocationId =
-        item.mealAllocationId ||
-        item.allocationId ||
-        (item.classId && item.id ? item.id : null)
-      if (!mealAllocationId || !isUuid(mealAllocationId)) return
-      if (seen.has(mealAllocationId)) return
-
-      const status = item.allocationStatus || item.status || ""
-      if (status && status !== "DISTRIBUTED") return
-
-      seen.add(mealAllocationId)
-      candidates.push({
-        mealAllocationId,
-        classId: item.classId || null,
-        className: item.className || item.name || "Lớp học",
-        mealDate: item.mealDate || payload.date || null,
-        mealType: item.mealType || null,
-        mealName: item.mealName || null,
-        status: status || "DISTRIBUTED",
-      })
-    }
-
-    if (Array.isArray(payload)) {
-      payload.forEach(pushCandidate)
-    } else {
-      if (Array.isArray(payload.allocations)) {
-        payload.allocations.forEach(pushCandidate)
-      }
-      if (Array.isArray(payload.items)) {
-        payload.items.forEach(pushCandidate)
-      }
-      if (Array.isArray(payload.demands)) {
-        payload.demands.forEach(pushCandidate)
-      }
-      if (Array.isArray(payload.grades)) {
-        payload.grades.forEach(grade => {
-          if (Array.isArray(grade?.demands)) {
-            grade.demands.forEach(pushCandidate)
-          }
-        })
-      }
-    }
-    return candidates
-  } catch (error) {
-    if (error?.name === "CanceledError" || signal?.aborted) throw error
-    return []
-  }
-}
-
 const FoodSafetyIncidentService = {
   listIncidents,
   getIncidentDetail,
+  getMealOptions,
   reportIncident,
   reportDirectIncident,
   forwardIncident,
   cancelIncident,
-  addAllocations,
   getTraceSnapshot,
+  getTraceTree,
+  updateCulprits,
+  getRelatedSchools,
+  sendSchoolAlerts,
+  listSchoolAlerts,
   getInspectionSuppliers,
   createInspection,
   updateInspectionTeam,
@@ -678,7 +818,6 @@ const FoodSafetyIncidentService = {
   listReports,
   receiveReport,
   listSchoolClasses,
-  listDistributedAllocations,
 }
 
 export default FoodSafetyIncidentService

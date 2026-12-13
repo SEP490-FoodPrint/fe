@@ -67,6 +67,7 @@ const ROUTER = {
   SUPPLIER_COMPLAINT_DETAIL: "/supplier/complaints/:id",
   SUPPLIER_CONTRACT_TERMINATIONS: "/supplier/contract-terminations",
   SUPPLIER_CONTRACT_TERMINATION_DETAIL: "/supplier/contract-terminations/:id",
+  SUPPLIER_CONTRACT_SOURCE_REQUESTS: "/supplier/contract-source-requests",
 
   // Phân hệ SCHOOL (Dành cho 7 roles thuộc Trường)
   SCHOOL: "/school",
@@ -126,6 +127,7 @@ const ROUTER = {
   SCHOOL_SUPPLIERS: "/school/suppliers",
   SCHOOL_CONTRACT_TERMINATIONS: "/school/contract-terminations", // BGH, Dinh dưỡng, Ban quản lý nguyên liệu (chỉ xem)
   SCHOOL_CONTRACT_TERMINATION_DETAIL: "/school/contract-terminations/:id",
+  SCHOOL_CONTRACT_SOURCE_REQUESTS: "/school/contract-source-requests", // BGH duyệt yêu cầu bổ sung nguồn cung hợp đồng
   SCHOOL_CLASS_ASSIGNMENT: "/school/class-assignment",   // BGH phân công GVCN
   SCHOOL_GRADES: "/school/grades",
   SCHOOL_BATCH1_ORDER_MODE: "/school/batch1-order-mode",   // BGH cấu hình cách nhập hàng Đợt 1

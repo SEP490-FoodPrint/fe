@@ -310,12 +310,17 @@ function EnforcementDetailView({
               <span className={styles.codeChip}>
                 Hồ sơ {formatCode(action.incident?.code)}
               </span>
-              <StatusPill label={typeMeta.shortLabel} tone={typeMeta.tone} />
+              <StatusPill
+                label={`${typeMeta.tierLabel ? `${typeMeta.tierLabel} · ` : ""}${typeMeta.shortLabel}`}
+                tone={typeMeta.tone}
+              />
               <StatusPill label={decMeta.label} tone={decMeta.tone} />
               <StatusPill label={execMeta.label} tone={execMeta.tone} />
             </div>
             <h1 className={styles.pageTitle}>
-              {action.supplier?.name || "Yêu cầu chế tài nhà cung cấp"}
+              {action.sourceFacilityName || action.sourceFacility?.name
+                ? `${action.sourceFacilityName || action.sourceFacility?.name} (${action.supplier?.name || "Nguồn cung"})`
+                : action.supplier?.name || "Yêu cầu chế tài nhà cung cấp"}
             </h1>
           </div>
         </div>
@@ -457,9 +462,23 @@ function EnforcementDetailView({
                 {action.supplier?.name || "—"}
               </dd>
             </div>
+            {action.sourceFacilityName || action.sourceFacility ? (
+              <div className={styles.metaRow}>
+                <dt className={styles.metaLabel}>Cơ sở nguồn cung</dt>
+                <dd className={styles.metaValue}>
+                  {action.sourceFacilityName || action.sourceFacility?.name || "—"}
+                  {action.sourceFacilityCode || action.sourceFacility?.facilityCode
+                    ? ` (${action.sourceFacilityCode || action.sourceFacility?.facilityCode})`
+                    : ""}
+                </dd>
+              </div>
+            ) : null}
             <div className={styles.metaRow}>
               <dt className={styles.metaLabel}>Loại chế tài</dt>
-              <dd className={styles.metaValue}>{typeMeta.label}</dd>
+              <dd className={styles.metaValue}>
+                {typeMeta.tierLabel ? `${typeMeta.tierLabel} — ` : ""}
+                {typeMeta.label}
+              </dd>
             </div>
             <div className={styles.metaRow}>
               <dt className={styles.metaLabel}>Người đề nghị</dt>

@@ -172,6 +172,12 @@ export const MenuItemSupplier = () => [
     roles: [ROLES.INGREDIENT_SUPPLIER_ADMIN],
   },
   {
+    key: ROUTER.SUPPLIER_CONTRACT_SOURCE_REQUESTS,
+    label: "Bổ sung nguồn cung HĐ",
+    icon: <StorefrontOutlinedIcon />,
+    roles: [ROLES.INGREDIENT_SUPPLIER_ADMIN],
+  },
+  {
     key: ROUTER.SUPPLIER_ORDERS,
     label: "Đơn hàng Cung ứng",
     icon: <ReceiptLongOutlinedIcon />,
@@ -330,6 +336,12 @@ export const MenuItemSchool = () => [
     key: ROUTER.SCHOOL_CONTRACT_TERMINATIONS,
     label: "Chấm dứt hợp đồng",
     icon: <GavelOutlinedIcon />,
+    roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+  },
+  {
+    key: ROUTER.SCHOOL_CONTRACT_SOURCE_REQUESTS,
+    label: "Duyệt nguồn cung HĐ",
+    icon: <StorefrontOutlinedIcon />,
     roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
   },
   {

@@ -800,6 +800,8 @@ const SupplierDeliveryService = {
             name: s.name || "Trường học",
             // Giờ giao xong hôm nay của đơn thủ công theo cấu hình BGH (NCC không sửa).
             dispatchDueAt: s.dispatchDueAt ?? null,
+            missingApprovedSources: Boolean(s.missingApprovedSources),
+            approvedSourcesByIngredient: s.approvedSourcesByIngredient || null,
           }))
         : [],
       pagination: {
@@ -810,9 +812,11 @@ const SupplierDeliveryService = {
     }
   },
 
-  async listIngredientOptions({ page = 1, limit = 100, signal } = {}) {
+  async listIngredientOptions({ page = 1, limit = 100, schoolId, signal } = {}) {
+    const params = { page, limit }
+    if (schoolId) params.schoolId = schoolId
     const response = await http.get(`${BASE_URL}/options/ingredients`, {
-      params: { page, limit },
+      params,
       signal,
       notifyOnError: false,
     })
@@ -825,6 +829,12 @@ const SupplierDeliveryService = {
             defaultUnit: ing.defaultUnit || "",
             categoryId: ing.categoryId ?? null,
             categoryName: ing.categoryName ?? null,
+            approvedSourceFacilityIds: Array.isArray(ing.approvedSourceFacilityIds)
+              ? ing.approvedSourceFacilityIds
+              : Array.isArray(ing.approvedSources)
+                ? ing.approvedSources.map(src => src.sourceFacilityId || src.id).filter(Boolean)
+                : null,
+            missingApprovedSources: Boolean(ing.missingApprovedSources),
           }))
         : [],
       pagination: {
@@ -835,9 +845,12 @@ const SupplierDeliveryService = {
     }
   },
 
-  async listSourceFacilityOptions({ page = 1, limit = 100, signal } = {}) {
+  async listSourceFacilityOptions({ page = 1, limit = 100, schoolId, ingredientId, signal } = {}) {
+    const params = { page, limit }
+    if (schoolId) params.schoolId = schoolId
+    if (ingredientId) params.ingredientId = ingredientId
     const response = await http.get(`${BASE_URL}/options/source-facilities`, {
-      params: { page, limit },
+      params,
       signal,
       notifyOnError: false,
     })
@@ -848,8 +861,19 @@ const SupplierDeliveryService = {
             id: fac.id,
             facilityCode: fac.facilityCode || "",
             name: fac.name || "Cơ sở nguồn cung",
+            suspended: Boolean(fac.suspended || fac.isSuspended),
+            approved:
+              typeof fac.approved === "boolean"
+                ? fac.approved
+                : typeof fac.isApproved === "boolean"
+                  ? fac.isApproved
+                  : null,
+            approvedIngredientIds: Array.isArray(fac.approvedIngredientIds)
+              ? fac.approvedIngredientIds
+              : null,
           }))
         : [],
+      missingApprovedSources: Boolean(payload.missingApprovedSources),
       pagination: {
         page: payload.pagination?.page ?? page,
         limit: payload.pagination?.limit ?? limit,

@@ -45,12 +45,18 @@ export const toHandlingMap = (items = []) =>
 export const missingHandling = (ingredientIds, handling) =>
   ingredientIds.filter((id) => !handling[id])
 
-/** Payload `items` cho POST/PUT /supplier-contracts. */
-export const contractItems = (ingredientIds, handling) =>
-  ingredientIds.map((ingredientId) => ({
-    ingredientId,
-    ...fromHandlingKind(handling[ingredientId]),
-  }))
+/** Payload `items` cho POST/PUT /supplier-contracts (hỗ trợ tùy chọn sourceFacilityIds[]). */
+export const contractItems = (ingredientIds, handling, sourcesByIngredient = null) =>
+  ingredientIds.map((ingredientId) => {
+    const base = {
+      ingredientId,
+      ...fromHandlingKind(handling[ingredientId]),
+    }
+    if (sourcesByIngredient && Array.isArray(sourcesByIngredient[ingredientId])) {
+      base.sourceFacilityIds = [...new Set(sourcesByIngredient[ingredientId].filter(Boolean))]
+    }
+    return base
+  })
 
 /**
  * Danh sách thay đổi giữa loại hiện tại và bản nháp đang sửa (chỉ dòng đổi thật).
