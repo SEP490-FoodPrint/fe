@@ -166,8 +166,20 @@ function MealFeedback() {
 
   if (isDetailView) {
     const mealSummary = detailTicket?.meal
-      ? `${detailTicket.meal.className || ""} · ${mealLabel(detailTicket.meal.mealType, schoolMeals, detailTicket.meal.mealName)} · ${formatMealDate(detailTicket.meal.mealDate)}`
-      : "—"
+      ? [
+          detailTicket.meal.className,
+          mealLabel(
+            detailTicket.meal.mealType,
+            schoolMeals,
+            detailTicket.meal.mealName,
+          ),
+          detailTicket.meal.mealDate
+            ? formatMealDate(detailTicket.meal.mealDate)
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || "Không gắn bữa ăn cụ thể"
+      : "Không gắn bữa ăn cụ thể"
 
     const metaItems = detailTicket
       ? [
@@ -425,16 +437,27 @@ function MealFeedback() {
                             {row.title || complaintTypes[row.complaintType]}
                           </Link>
                           <span className={styles.subLine}>
-                            {row.meal?.className || "—"} ·{" "}
-                            {formatMealDate(row.meal?.mealDate)} ·{" "}
-                            {mealLabel(
-                              row.meal?.mealType,
-                              schoolMeals,
-                              row.meal?.mealName,
-                            ) || "—"}{" "}
-                            ·{" "}
-                            {complaintTypes[row.complaintType] ||
-                              row.complaintType}
+                            {[
+                              row.meal
+                                ? [
+                                    row.meal.className,
+                                    row.meal.mealDate
+                                      ? formatMealDate(row.meal.mealDate)
+                                      : null,
+                                    mealLabel(
+                                      row.meal.mealType,
+                                      schoolMeals,
+                                      row.meal.mealName,
+                                    ),
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")
+                                : "Không gắn bữa ăn cụ thể",
+                              complaintTypes[row.complaintType] ||
+                                row.complaintType,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </span>
                         </td>
                         <td>{row.submitter?.fullName || "—"}</td>
@@ -496,13 +519,21 @@ function MealFeedback() {
                       {row.title || complaintTypes[row.complaintType]}
                     </div>
                     <div className={styles.mobileMeta}>
-                      {row.meal?.className} ·{" "}
-                      {formatMealDate(row.meal?.mealDate)} ·{" "}
-                      {mealLabel(
-                        row.meal?.mealType,
-                        schoolMeals,
-                        row.meal?.mealName,
-                      )}
+                      {row.meal
+                        ? [
+                            row.meal.className,
+                            row.meal.mealDate
+                              ? formatMealDate(row.meal.mealDate)
+                              : null,
+                            mealLabel(
+                              row.meal.mealType,
+                              schoolMeals,
+                              row.meal.mealName,
+                            ),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : "Không gắn bữa ăn cụ thể"}
                     </div>
                     <div className={styles.mobileMeta}>
                       Người gửi: {row.submitter?.fullName || "—"} ·{" "}
