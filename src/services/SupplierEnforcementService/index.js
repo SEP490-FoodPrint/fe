@@ -5,37 +5,102 @@ const ACTIONS_BASE = "/supplier-enforcement-actions"
 const INCIDENTS_BASE = "/food-safety-incidents"
 
 export const ENFORCEMENT_ACTION_TYPE = {
+  SUSPEND_SOURCE: "SUSPEND_SOURCE",
+  RESTORE_SOURCE: "RESTORE_SOURCE",
   PAUSE_INTAKE: "PAUSE_INTAKE",
   LOCK_ACCOUNT: "LOCK_ACCOUNT",
   RESTORE: "RESTORE",
 }
 
+// GĐ3 (D14): 3 nấc chế tài rõ ràng
 export const ENFORCEMENT_ACTION_TYPE_META = {
-  [ENFORCEMENT_ACTION_TYPE.PAUSE_INTAKE]: {
-    label: "Tạm dừng tiếp nhận đơn",
-    shortLabel: "Tạm dừng tiếp nhận",
-    tone: "warning",
+  [ENFORCEMENT_ACTION_TYPE.SUSPEND_SOURCE]: {
+    tier: 1,
+    tierLabel: "Nấc 1",
+    label: "Đình chỉ nguồn cung — Hiệu lực ngay",
+    shortLabel: "Đình chỉ nguồn cung",
+    tone: "danger",
+    immediate: true,
+    targetType: "SOURCE_FACILITY",
     description:
-      "NCC tạm ngừng nhận đơn trong thời gian kiểm tra.",
+      "Cán bộ ATTP quyết định có hiệu lực ngay toàn hệ thống: chặn nhận đơn tuần, lập phiếu giao, nhập lô và nấu mẻ từ nguồn cung này.",
+  },
+  [ENFORCEMENT_ACTION_TYPE.RESTORE_SOURCE]: {
+    tier: 1,
+    tierLabel: "Nấc 1",
+    label: "Gỡ đình chỉ nguồn cung — Hiệu lực ngay",
+    shortLabel: "Gỡ đình chỉ nguồn cung",
+    tone: "success",
+    immediate: true,
+    targetType: "SOURCE_FACILITY",
+    description:
+      "Cán bộ thuộc đơn vị ATTP đã ra quyết định gỡ đình chỉ nguồn cung, hiệu lực ngay.",
+  },
+  [ENFORCEMENT_ACTION_TYPE.PAUSE_INTAKE]: {
+    tier: 2,
+    tierLabel: "Nấc 2",
+    label: "Tạm dừng nhận đơn NCC — Chờ System Admin duyệt",
+    shortLabel: "Tạm dừng nhận đơn NCC",
+    tone: "warning",
+    immediate: false,
+    targetType: "SUPPLIER",
+    description:
+      "Đề nghị System Admin phê duyệt tạm dừng nhận đơn đối với nhà cung cấp đã bị đánh dấu đỏ.",
   },
   [ENFORCEMENT_ACTION_TYPE.LOCK_ACCOUNT]: {
-    label: "Khóa toàn bộ tài khoản NCC",
+    tier: 3,
+    tierLabel: "Nấc 3",
+    label: "Khóa tài khoản NCC — Chờ System Admin duyệt",
     shortLabel: "Khóa tài khoản NCC",
     tone: "danger",
+    immediate: false,
+    targetType: "SUPPLIER",
     description:
-      "Ngừng nhận đơn và khóa mọi tài khoản của NCC.",
+      "Đề nghị System Admin phê duyệt ngừng nhận đơn và khóa toàn bộ tài khoản của nhà cung cấp.",
   },
   [ENFORCEMENT_ACTION_TYPE.RESTORE]: {
-    label: "Gỡ chế tài / Khôi phục",
+    tier: 2,
+    tierLabel: "Nấc 2–3",
+    label: "Gỡ chế tài NCC — Chờ System Admin duyệt",
     shortLabel: "Khôi phục NCC",
     tone: "success",
+    immediate: false,
+    targetType: "SUPPLIER",
     description:
-      "Gỡ hạn chế của hồ sơ này (hạn chế từ hồ sơ khác vẫn giữ).",
+      "Gỡ hạn chế NCC thuộc hồ sơ này (hạn chế từ hồ sơ khác vẫn được giữ nguyên).",
+  },
+  SOURCE_SUSPENDED: {
+    tier: 1,
+    tierLabel: "Nấc 1",
+    label: "Đình chỉ nguồn cung",
+    shortLabel: "Nguồn bị đình chỉ",
+    tone: "danger",
+    immediate: true,
+    targetType: "SOURCE_FACILITY",
+    description: "Nguồn cung đang bị ATTP đình chỉ trên toàn hệ thống.",
+  },
+  ACCOUNT_LOCKED: {
+    tier: 3,
+    tierLabel: "Nấc 3",
+    label: "Khóa tài khoản NCC",
+    shortLabel: "Đã khóa tài khoản",
+    tone: "danger",
+    immediate: false,
+    targetType: "SUPPLIER",
+    description: "Tài khoản nhà cung cấp đang bị khóa.",
   },
 }
 
 export const ENFORCEMENT_ACTION_TYPE_OPTIONS = [
   { value: "", label: "Tất cả loại chế tài" },
+  {
+    value: ENFORCEMENT_ACTION_TYPE.SUSPEND_SOURCE,
+    label: ENFORCEMENT_ACTION_TYPE_META.SUSPEND_SOURCE.label,
+  },
+  {
+    value: ENFORCEMENT_ACTION_TYPE.RESTORE_SOURCE,
+    label: ENFORCEMENT_ACTION_TYPE_META.RESTORE_SOURCE.label,
+  },
   {
     value: ENFORCEMENT_ACTION_TYPE.PAUSE_INTAKE,
     label: ENFORCEMENT_ACTION_TYPE_META.PAUSE_INTAKE.label,
@@ -148,9 +213,13 @@ export const INTAKE_STATE_META = {
 export function getActionTypeMeta(actionType) {
   return (
     ENFORCEMENT_ACTION_TYPE_META[actionType] || {
+      tier: null,
+      tierLabel: "",
       label: actionType || "Không xác định",
       shortLabel: actionType || "Không xác định",
       tone: "muted",
+      immediate: false,
+      targetType: "SUPPLIER",
       description: "",
     }
   )

@@ -232,11 +232,11 @@ function EnforcementListView({
                 <thead>
                   <tr>
                     <th scope="col">Báo cáo ngộ độc</th>
-                    <th scope="col">Nhà cung cấp</th>
-                    <th scope="col">Loại chế tài</th>
+                    <th scope="col">Đối tượng chế tài</th>
+                    <th scope="col">Nấc &amp; loại chế tài</th>
                     <th scope="col">Quyết định</th>
                     <th scope="col">Thực thi</th>
-                    <th scope="col">Người đề nghị</th>
+                    <th scope="col">Người thực hiện / đề nghị</th>
                     <th scope="col">Ngày gửi</th>
                     <th scope="col" className={styles.actionCell}>
                       Thao tác
@@ -255,6 +255,9 @@ function EnforcementListView({
                     const execMeta = getExecutionStatusMeta(
                       item.executionStatus,
                     )
+                    const sourceName =
+                      item.sourceFacilityName || item.sourceFacility?.name || ""
+                    const isSourceTarget = Boolean(sourceName)
 
                     return (
                       <tr
@@ -282,11 +285,22 @@ function EnforcementListView({
                           </div>
                         </td>
                         <td style={{ fontWeight: 600 }}>
-                          {item.supplier?.name || "—"}
+                          {isSourceTarget ? (
+                            <div>
+                              <div>{sourceName}</div>
+                              {item.supplier?.name ? (
+                                <div className={styles.incidentSubline}>
+                                  NCC: {item.supplier.name}
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : (
+                            item.supplier?.name || "—"
+                          )}
                         </td>
                         <td>
                           <StatusPill
-                            label={typeMeta.shortLabel}
+                            label={`${typeMeta.tierLabel ? `${typeMeta.tierLabel} · ` : ""}${typeMeta.shortLabel}`}
                             tone={typeMeta.tone}
                           />
                         </td>

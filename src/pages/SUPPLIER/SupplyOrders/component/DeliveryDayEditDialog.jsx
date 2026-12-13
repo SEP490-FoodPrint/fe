@@ -11,12 +11,16 @@ import {
   DialogTitle,
   MenuItem,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material"
 import ROUTER from "src/router/ROUTER"
 import notice from "src/components/Notice"
 import styles from "./DeliveryDayEditDialog.module.scss"
-import { formatSourceFacilityLabel } from "src/services/SupplierDeliveryService"
+import {
+  evaluateSourceFacilityOption,
+  extractApprovedSourceIdSet,
+} from "src/utils/sourceFacilityFilter"
 import SupplyWeekService, {
   dayLabel,
   errorMessage,
@@ -100,24 +104,41 @@ export default function DeliveryDayEditDialog({ open, week, day, facilities, onC
         <Typography variant="subtitle2" className={styles.sectionTitle}>
           Cơ sở cung ứng
         </Typography>
-        {(delivery.sources || []).map(row => (
-          <TextField
-            key={row.ingredientEntryId}
-            select
-            size="small"
-            fullWidth
-            label={nameOf(row.ingredientEntryId)}
-            value={sources[row.ingredientEntryId] || ""}
-            onChange={e => setSources(prev => ({ ...prev, [row.ingredientEntryId]: e.target.value }))}
-            className={styles.sourceField}
-          >
-            {facilities.map(facility => (
-              <MenuItem key={facility.id} value={facility.id}>
-                {formatSourceFacilityLabel(facility)}
-              </MenuItem>
-            ))}
-          </TextField>
-        ))}
+        {(delivery.sources || []).map(row => {
+          const weekItem = (week.items || []).find(
+            it => it.ingredientEntryId === row.ingredientEntryId,
+          )
+          const approvedSet = extractApprovedSourceIdSet(weekItem)
+          return (
+            <TextField
+              key={row.ingredientEntryId}
+              select
+              size="small"
+              fullWidth
+              label={nameOf(row.ingredientEntryId)}
+              value={sources[row.ingredientEntryId] || ""}
+              onChange={e => setSources(prev => ({ ...prev, [row.ingredientEntryId]: e.target.value }))}
+              className={styles.sourceField}
+            >
+              {facilities.map(facility => {
+                const status = evaluateSourceFacilityOption(facility, approvedSet)
+                return (
+                  <MenuItem
+                    key={facility.id}
+                    value={facility.id}
+                    disabled={status.disabled}
+                  >
+                    <Tooltip title={status.reason || ""} placement="left" arrow>
+                      <span style={{ width: "100%", display: "inline-block" }}>
+                        {status.label}
+                      </span>
+                    </Tooltip>
+                  </MenuItem>
+                )
+              })}
+            </TextField>
+          )
+        })}
 
         <Typography variant="subtitle2" className={styles.sectionTitleSpaced}>
           Thông tin vận chuyển

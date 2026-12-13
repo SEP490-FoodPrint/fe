@@ -7,11 +7,15 @@ import { Add, DeleteOutlined, KeyboardArrowDown } from "@mui/icons-material"
 import ROUTER from "src/router/ROUTER"
 import {
   formatQuantityVi,
-  formatSourceFacilityLabel,
   getAllocationTotalStatus,
   normalizeOptionId,
   thousandthsToQuantity,
 } from "src/services/SupplierDeliveryService"
+import {
+  evaluateSourceFacilityOption,
+  extractApprovedSourceIdSet,
+  isItemMissingApprovedSources,
+} from "src/utils/sourceFacilityFilter"
 import styles from "./RequestSourcesAssigner.module.scss"
 
 const TOTAL_STATUS_META = {
@@ -117,11 +121,19 @@ function RequestSourcesAssigner({
                   className={`${styles.selectControl} ${styles.isPlaceholder}`}
                 >
                   <option value="">Chọn cơ sở nguồn cung</option>
-                  {sourceFacilityOptions.map(fac => (
-                    <option key={fac.id} value={fac.id}>
-                      {formatSourceFacilityLabel(fac)}
-                    </option>
-                  ))}
+                  {sourceFacilityOptions.map(fac => {
+                    const status = evaluateSourceFacilityOption(fac)
+                    return (
+                      <option
+                        key={fac.id}
+                        value={fac.id}
+                        disabled={status.disabled}
+                        title={status.reason || undefined}
+                      >
+                        {status.label}
+                      </option>
+                    )
+                  })}
                 </select>
                 <KeyboardArrowDown className={styles.selectChevron} aria-hidden="true" />
               </div>
@@ -142,6 +154,8 @@ function RequestSourcesAssigner({
             const allocations = allocationsByItemId?.[item.id] || []
             const itemError = sourceErrors?.[item.id] || ""
             const isDryStock = item.handlingType === "DRY_STOCK"
+            const approvedSet = extractApprovedSourceIdSet(item)
+            const missingApproved = isItemMissingApprovedSources(item)
             const unit = item.unit || ""
             const summary = getAllocationTotalStatus(item.requestedQuantity, allocations)
             const statusMeta = TOTAL_STATUS_META[summary.status]
@@ -158,6 +172,16 @@ function RequestSourcesAssigner({
                     <span className={styles.itemIndex}>{idx + 1}</span>
                     <span className={styles.itemName}>{item.ingredientName}</span>
                     {isDryStock && <span className={styles.dryTag}>Đồ lưu kho</span>}
+                    {missingApproved && (
+                      <Tooltip title="Hợp đồng chưa đăng ký nguồn cung được nhà trường duyệt cho nguyên liệu này">
+                        <span
+                          className={styles.dryTag}
+                          style={{ background: "#fffbeb", color: "#b45309", borderColor: "#f59e0b" }}
+                        >
+                          Chưa đăng ký nguồn cung
+                        </span>
+                      </Tooltip>
+                    )}
                   </div>
                   <div
                     className={`${styles.itemTotal} ${styles[statusMeta.className]}`}
@@ -216,15 +240,26 @@ function RequestSourcesAssigner({
                             } ${row.sourceFacilityId ? "" : styles.isPlaceholder}`}
                           >
                             <option value="">Chọn cơ sở nguồn cung</option>
-                            {sourceFacilityOptions.map(fac => (
-                              <option
-                                key={fac.id}
-                                value={fac.id}
-                                disabled={usedByOthers.has(normalizeOptionId(fac.id))}
-                              >
-                                {formatSourceFacilityLabel(fac)}
-                              </option>
-                            ))}
+                            {sourceFacilityOptions.map(fac => {
+                              const evalResult = evaluateSourceFacilityOption(fac, approvedSet)
+                              const usedElsewhere = usedByOthers.has(normalizeOptionId(fac.id))
+                              const isDisabled = evalResult.disabled || usedElsewhere
+                              const title = evalResult.reason || (usedElsewhere ? "Cơ sở này đã được chọn ở dòng khác" : "")
+                              return (
+                                <option
+                                  key={fac.id}
+                                  value={fac.id}
+                                  disabled={isDisabled}
+                                  title={title || undefined}
+                                >
+                                  {evalResult.disabled
+                                    ? evalResult.label
+                                    : usedElsewhere
+                                      ? `${evalResult.label} — Đã chọn`
+                                      : evalResult.label}
+                                </option>
+                              )
+                            })}
                           </select>
                           <KeyboardArrowDown
                             className={styles.selectChevron}

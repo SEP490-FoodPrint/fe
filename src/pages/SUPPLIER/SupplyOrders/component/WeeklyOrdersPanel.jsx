@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react"
 import PropTypes from "prop-types"
+<<<<<<< HEAD
 import { useNavigate } from "react-router-dom"
+=======
+import { Link } from "react-router-dom"
+>>>>>>> e2ac99a (feat: update food safety incident v2)
 import {
   Alert,
   Box,
@@ -17,11 +21,18 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material"
 import ROUTER from "src/router/ROUTER"
 import notice from "src/components/Notice"
-import SupplierDeliveryService, { formatSourceFacilityLabel } from "src/services/SupplierDeliveryService"
+import ROUTER from "src/router/ROUTER"
+import SupplierDeliveryService from "src/services/SupplierDeliveryService"
+import {
+  evaluateSourceFacilityOption,
+  extractApprovedSourceIdSet,
+  isItemMissingApprovedSources,
+} from "src/utils/sourceFacilityFilter"
 import SupplyWeekService, {
   WEEK_STATUS_TONE,
   dayLabel,
@@ -70,6 +81,9 @@ function WeekCard({ week, facilities, onUpdated }) {
   const pendingDays = week.days.filter(day => day.status === "SENT")
   const pendingEntries = new Set(pendingDays.flatMap(day => day.items.map(item => item.ingredientEntryId)))
   const needsAccept = pendingDays.length > 0
+  const hasMissingApprovedSources =
+    Boolean(week.missingApprovedSources) ||
+    (week.items || []).some(item => isItemMissingApprovedSources(item))
   const dates = week.days.map(day => day.date)
   const quantityOf = (date, entryId) =>
     week.days.find(day => day.date === date)?.items.find(item => item.ingredientEntryId === entryId)?.quantity
@@ -125,6 +139,25 @@ function WeekCard({ week, facilities, onUpdated }) {
       </Box>
 
       <Collapse in={open}>
+        {hasMissingApprovedSources && (
+          <Alert
+            severity="warning"
+            sx={{ mt: 1.5 }}
+            action={
+              <Button
+                component={Link}
+                to={ROUTER.SUPPLIER_CONTRACT_SOURCE_REQUESTS}
+                size="small"
+                color="inherit"
+              >
+                Đề xuất nguồn cung
+              </Button>
+            }
+          >
+            <strong>Hợp đồng có nguyên liệu chưa đăng ký nguồn cung — chưa thể cung ứng.</strong>{" "}
+            Các nguyên liệu chưa có nguồn cung được nhà trường duyệt sẽ bị chặn khi tiếp nhận yêu cầu tuần.
+          </Alert>
+        )}
         {week.note && (
           <Alert severity="info" sx={{ mt: 1.5 }}>
             Ghi chú của trường: {week.note}
@@ -209,9 +242,22 @@ function WeekCard({ week, facilities, onUpdated }) {
             <TableBody>
               {week.items.map(item => {
                 const editable = needsAccept && pendingEntries.has(item.ingredientEntryId)
+                const approvedSet = extractApprovedSourceIdSet(item)
+                const itemMissing = isItemMissingApprovedSources(item)
                 return (
                   <TableRow key={item.ingredientEntryId}>
-                    <TableCell>{item.name}</TableCell>
+                    <TableCell>
+                      <div>{item.name}</div>
+                      {itemMissing && (
+                        <Chip
+                          size="small"
+                          color="warning"
+                          variant="outlined"
+                          label="Chưa đăng ký nguồn cung"
+                          sx={{ mt: 0.5 }}
+                        />
+                      )}
+                    </TableCell>
                     <TableCell>{item.unit}</TableCell>
                     {dates.map(date => {
                       const quantity = quantityOf(date, item.ingredientEntryId)
@@ -230,14 +276,31 @@ function WeekCard({ week, facilities, onUpdated }) {
                           select
                           size="small"
                           fullWidth
+                          error={itemMissing}
+                          helperText={
+                            itemMissing
+                              ? "Hợp đồng chưa duyệt nguồn cung cho nguyên liệu này"
+                              : ""
+                          }
                           value={sources[item.ingredientEntryId] || ""}
                           onChange={e => setSources(prev => ({ ...prev, [item.ingredientEntryId]: e.target.value }))}
                         >
-                          {facilities.map(facility => (
-                            <MenuItem key={facility.id} value={facility.id}>
-                              {formatSourceFacilityLabel(facility)}
-                            </MenuItem>
-                          ))}
+                          {facilities.map(facility => {
+                            const status = evaluateSourceFacilityOption(facility, approvedSet)
+                            return (
+                              <MenuItem
+                                key={facility.id}
+                                value={facility.id}
+                                disabled={status.disabled}
+                              >
+                                <Tooltip title={status.reason || ""} placement="left" arrow>
+                                  <span style={{ width: "100%", display: "inline-block" }}>
+                                    {status.label}
+                                  </span>
+                                </Tooltip>
+                              </MenuItem>
+                            )
+                          })}
                         </TextField>
                       ) : (
                         item.sourceFacilityName || "—"

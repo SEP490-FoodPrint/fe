@@ -316,9 +316,71 @@ function adaptDocumentMetadata(raw = {}) {
   }
 }
 
+function adaptApprovedSource(src = {}) {
+  return {
+    id: src?.id || src?.sourceFacilityId || "",
+    sourceFacilityId: src?.sourceFacilityId || src?.id || "",
+    name: src?.name || src?.sourceFacilityName || "Cơ sở nguồn cung",
+    facilityCode: src?.facilityCode ?? null,
+    origin: src?.origin ?? null,
+    approvedAt: src?.approvedAt ?? null,
+    suspended: Boolean(src?.suspended || src?.isSuspended),
+    status: src?.status || "ACTIVE",
+  }
+}
+
 function adaptContract(raw = {}) {
   const rawIngredients = Array.isArray(raw?.ingredients) ? raw.ingredients : []
+  const rawItems = Array.isArray(raw?.items) ? raw.items : []
   const rawDocuments = Array.isArray(raw?.documents) ? raw.documents : []
+
+  const ingredients =
+    rawIngredients.length > 0
+      ? rawIngredients.map(item => ({
+          id: item?.id || item?.ingredientId || "",
+          name: item?.name || item?.ingredientName || "Nguyên liệu",
+          approvedSources: Array.isArray(item?.approvedSources)
+            ? item.approvedSources.map(adaptApprovedSource)
+            : [],
+          missingApprovedSources: Boolean(item?.missingApprovedSources),
+        }))
+      : rawItems.map(item => ({
+          id: item?.ingredientId || item?.id || "",
+          name: item?.ingredientName || item?.name || "Nguyên liệu",
+          approvedSources: Array.isArray(item?.approvedSources)
+            ? item.approvedSources.map(adaptApprovedSource)
+            : [],
+          missingApprovedSources: Boolean(item?.missingApprovedSources),
+        }))
+
+  const items =
+    rawItems.length > 0
+      ? rawItems.map(item => ({
+          ingredientId: item?.ingredientId || item?.id || "",
+          name: item?.ingredientName || item?.name || "Nguyên liệu",
+          handlingType: item?.handlingType ?? null,
+          dryStockKind: item?.dryStockKind ?? null,
+          approvedSources: Array.isArray(item?.approvedSources)
+            ? item.approvedSources.map(adaptApprovedSource)
+            : [],
+          missingApprovedSources: Boolean(item?.missingApprovedSources),
+        }))
+      : ingredients.map(item => ({
+          ingredientId: item.id,
+          name: item.name,
+          approvedSources: item.approvedSources,
+          missingApprovedSources: item.missingApprovedSources,
+        }))
+
+  const computedMissing =
+    typeof raw?.missingApprovedSources === "boolean"
+      ? raw.missingApprovedSources
+      : items.some(
+          item =>
+            item.missingApprovedSources ||
+            !Array.isArray(item.approvedSources) ||
+            item.approvedSources.length === 0,
+        )
 
   return {
     id: raw?.id || "",
@@ -328,10 +390,9 @@ function adaptContract(raw = {}) {
     startsOn: raw?.startsOn ?? null,
     endsOn: raw?.endsOn ?? null,
     scopeNote: raw?.scopeNote ?? null,
-    ingredients: rawIngredients.map(item => ({
-      id: item?.id || "",
-      name: item?.name || "Nguyên liệu",
-    })),
+    ingredients,
+    items,
+    missingApprovedSources: computedMissing,
     activatedAt: raw?.activatedAt ?? null,
     closedAt: raw?.closedAt ?? null,
     closeReason: raw?.closeReason ?? null,

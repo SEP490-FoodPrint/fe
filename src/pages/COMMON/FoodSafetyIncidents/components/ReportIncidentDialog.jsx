@@ -1,23 +1,44 @@
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import PropTypes from "prop-types"
 import {
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
 } from "@mui/material"
-import { InfoOutlined, WarningAmberOutlined } from "@mui/icons-material"
+import {
+  CheckOutlined,
+  InfoOutlined,
+  RestaurantOutlined,
+  WarningAmberOutlined,
+} from "@mui/icons-material"
 import { EvidenceFilePicker } from "src/components/EvidenceFiles"
 import FoodSafetyIncidentService, {
   extractApiError,
-  getFilesError,
+  formatDateVi,
   getDefaultDatetimeLocalValue,
+  getFilesError,
   PRELIMINARY_ASSESSMENT,
   PRELIMINARY_ASSESSMENT_OPTIONS,
   toIsoWithTimezone,
 } from "src/services/FoodSafetyIncidentService"
+import { mealLabel } from "src/utils/schoolMeals"
 import styles from "../FoodSafetyIncidents.module.scss"
+
+function getMealOptionId(opt) {
+  return opt?.mealAllocationId || opt?.id || ""
+}
+
+function formatMealOptionDishes(opt) {
+  const dishes = Array.isArray(opt?.dishes) ? opt.dishes : []
+  if (dishes.length === 0) return ""
+  return dishes
+    .map(d => (typeof d === "string" ? d : d?.dishName || d?.name || ""))
+    .filter(Boolean)
+    .join(", ")
+}
 
 function ReportIncidentDialog({
   open,
@@ -34,7 +55,8 @@ function ReportIncidentDialog({
   const [reportedSymptomaticCount, setReportedSymptomaticCount] = useState("1")
   const [symptomDescription, setSymptomDescription] = useState("")
   const [occurredAt, setOccurredAt] = useState("")
-  const [classId, setClassId] = useState("")
+  const [classIds, setClassIds] = useState([])
+  const [mealSelections, setMealSelections] = useState([])
   const [preliminaryAssessment, setPreliminaryAssessment] = useState(
     PRELIMINARY_ASSESSMENT.SCHOOL_MEAL_SUSPECTED,
   )
@@ -42,6 +64,11 @@ function ReportIncidentDialog({
 
   const [classes, setClasses] = useState([])
   const [loadingClasses, setLoadingClasses] = useState(false)
+
+  const [mealOptions, setMealOptions] = useState([])
+  const [loadingMeals, setLoadingMeals] = useState(false)
+  const [mealsError, setMealsError] = useState("")
+
   const [fieldErrors, setFieldErrors] = useState({})
   const [files, setFiles] = useState([])
   const [submitError, setSubmitError] = useState("")
@@ -55,7 +82,10 @@ function ReportIncidentDialog({
     setReportedSymptomaticCount("1")
     setSymptomDescription("")
     setOccurredAt(getDefaultDatetimeLocalValue())
-    setClassId("")
+    setClassIds([])
+    setMealSelections([])
+    setMealOptions([])
+    setMealsError("")
     setPreliminaryAssessment(PRELIMINARY_ASSESSMENT.SCHOOL_MEAL_SUSPECTED)
     setPreliminaryNote("")
     setFiles([])
@@ -73,11 +103,13 @@ function ReportIncidentDialog({
         if (controller.signal.aborted) return
         setClasses(list)
         if (isHomeroomTeacher) {
-          const ownClass =
-            list.find(c => c.homeroomTeacherId === currentUserId) ||
-            (list.length === 1 ? list[0] : null)
-          if (ownClass) {
-            setClassId(ownClass.id)
+          const ownClasses = list.filter(
+            c => c.homeroomTeacherId === currentUserId,
+          )
+          if (ownClasses.length > 0) {
+            setClassIds(ownClasses.map(c => c.id))
+          } else if (list.length === 1) {
+            setClassIds([list[0].id])
           }
         }
       })
@@ -95,6 +127,55 @@ function ReportIncidentDialog({
     return () => controller.abort()
   }, [open, isDirect, isHomeroomTeacher, currentUserId])
 
+  const occurredAtIso = useMemo(
+    () => (occurredAt ? toIsoWithTimezone(occurredAt) : ""),
+    [occurredAt],
+  )
+
+  // GĐ1 (FR-102): Tự động tải danh sách bữa đã phân bổ trong 24h trước occurredAt
+  useEffect(() => {
+    if (!open) return undefined
+    if (classIds.length === 0 || !occurredAtIso) {
+      setMealOptions([])
+      setMealSelections([])
+      setMealsError("")
+      setLoadingMeals(false)
+      return undefined
+    }
+
+    const controller = new AbortController()
+    setLoadingMeals(true)
+    setMealsError("")
+
+    FoodSafetyIncidentService.getMealOptions(
+      { classIds, occurredAt: occurredAtIso },
+      controller.signal,
+    )
+      .then(result => {
+        if (controller.signal.aborted) return
+        const items = Array.isArray(result.items) ? result.items : []
+        setMealOptions(items)
+        const validIds = new Set(items.map(getMealOptionId).filter(Boolean))
+        setMealSelections(prev => prev.filter(id => validIds.has(id)))
+      })
+      .catch(error => {
+        if (error?.name === "CanceledError" || controller.signal.aborted) return
+        setMealOptions([])
+        setMealSelections([])
+        setMealsError(
+          extractApiError(
+            error,
+            "Không thể tải danh sách bữa ăn trong 24 giờ trước thời điểm phát sinh.",
+          ).message,
+        )
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingMeals(false)
+      })
+
+    return () => controller.abort()
+  }, [open, classIds, occurredAtIso])
+
   const clearFieldError = key => {
     setFieldErrors(prev => {
       if (!prev[key]) return prev
@@ -103,6 +184,29 @@ function ReportIncidentDialog({
       return next
     })
     if (submitError) setSubmitError("")
+  }
+
+  const toggleClass = id => {
+    setClassIds(prev =>
+      prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id],
+    )
+    clearFieldError("classIds")
+    clearFieldError("mealSelections")
+  }
+
+  const toggleMealSelection = allocationId => {
+    setMealSelections(prev =>
+      prev.includes(allocationId)
+        ? prev.filter(item => item !== allocationId)
+        : [...prev, allocationId],
+    )
+    clearFieldError("mealSelections")
+  }
+
+  const selectAllMeals = () => {
+    const allIds = mealOptions.map(getMealOptionId).filter(Boolean)
+    setMealSelections(allIds)
+    clearFieldError("mealSelections")
   }
 
   const validate = () => {
@@ -132,13 +236,22 @@ function ReportIncidentDialog({
         "Số học sinh có triệu chứng phải là số nguyên từ 1 đến 100.000."
     }
 
+    if (!occurredAt || !occurredAtIso) {
+      errors.occurredAt = "Vui lòng chọn thời điểm phát sinh sự cố."
+    }
+
+    if (classIds.length === 0) {
+      errors.classIds = "Vui lòng chọn ít nhất 1 lớp học liên quan."
+    }
+
+    if (mealSelections.length === 0) {
+      errors.mealSelections =
+        "Vui lòng chọn ít nhất 1 bữa ăn nghi ngờ trong vòng 24 giờ trước thời điểm phát sinh."
+    }
+
     if (symptomDescription.trim().length > 2000) {
       errors.symptomDescription =
         "Mô tả triệu chứng không được vượt quá 2000 ký tự."
-    }
-
-    if (isHomeroomTeacher && !classId) {
-      errors.classId = "Giáo viên chủ nhiệm bắt buộc chọn lớp mình phụ trách."
     }
 
     if (isDirect) {
@@ -169,19 +282,13 @@ function ReportIncidentDialog({
       title: title.trim(),
       description: description.trim(),
       reportedSymptomaticCount: Number(reportedSymptomaticCount),
+      occurredAt: occurredAtIso,
+      classIds,
+      mealSelections,
     }
 
     if (symptomDescription.trim()) {
       payload.symptomDescription = symptomDescription.trim()
-    }
-
-    if (occurredAt) {
-      const iso = toIsoWithTimezone(occurredAt)
-      if (iso) payload.occurredAt = iso
-    }
-
-    if (classId) {
-      payload.classId = classId
     }
 
     if (files.length > 0) payload.files = files
@@ -210,7 +317,12 @@ function ReportIncidentDialog({
           : "Không thể gửi báo cáo ngộ độc lúc này.",
       )
       if (parsed.status === 400 && Object.keys(parsed.fields).length > 0) {
-        setFieldErrors(parsed.fields)
+        const grouped = {}
+        Object.entries(parsed.fields).forEach(([key, msg]) => {
+          const root = key.split(".")[0]
+          grouped[root] = grouped[root] ? `${grouped[root]} ${msg}` : msg
+        })
+        setFieldErrors(grouped)
       }
       const filesError = getFilesError(parsed)
       if (filesError) setFieldErrors(prev => ({ ...prev, files: filesError }))
@@ -224,7 +336,7 @@ function ReportIncidentDialog({
     <Dialog
       open={open}
       onClose={submitting ? undefined : onClose}
-      maxWidth="sm"
+      maxWidth="md"
       fullWidth
     >
       <form onSubmit={handleSubmit} noValidate>
@@ -240,8 +352,8 @@ function ReportIncidentDialog({
                 <InfoOutlined fontSize="small" sx={{ mt: "1px", flexShrink: 0 }} />
                 <span>
                   Hồ sơ tạo trực tiếp bởi Ban Giám Hiệu sẽ được chuyển ngay tới
-                  đơn vị ATTP cấp xã phụ trách địa bàn trường và tự động chụp
-                  snapshot truy xuất.
+                  đơn vị ATTP cấp xã phụ trách địa bàn trường và tự động dựng
+                  cây truy xuất từ các bữa nghi ngờ đã chọn.
                 </span>
               </div>
             ) : null}
@@ -268,7 +380,7 @@ function ReportIncidentDialog({
                 className={`${styles.textInput} ${
                   fieldErrors.title ? styles.inputError : ""
                 }`}
-                placeholder="Ví dụ: Học sinh lớp 3A có biểu hiện đau bụng sau bữa trưa"
+                placeholder="Ví dụ: Học sinh lớp 3A, 3B có biểu hiện đau bụng sau bữa trưa"
                 value={title}
                 onChange={e => {
                   setTitle(e.target.value)
@@ -316,6 +428,7 @@ function ReportIncidentDialog({
               <div className={styles.fieldGroup}>
                 <label htmlFor="incident-occurred-at" className={styles.fieldLabel}>
                   Thời điểm phát sinh
+                  <span className={styles.requiredMark}>*</span>
                 </label>
                 <input
                   id="incident-occurred-at"
@@ -334,49 +447,228 @@ function ReportIncidentDialog({
                   <span className={styles.fieldError}>
                     {fieldErrors.occurredAt}
                   </span>
-                ) : null}
+                ) : (
+                  <span className={styles.fieldHint}>
+                    Hệ thống tự liệt kê các bữa đã phát trong 24 giờ trước thời điểm này.
+                  </span>
+                )}
               </div>
             </div>
 
+            {/* Chọn nhiều lớp (D2) */}
             <div className={styles.fieldGroup}>
-              <label htmlFor="incident-class" className={styles.fieldLabel}>
-                Lớp học liên quan
-                {isHomeroomTeacher ? (
-                  <span className={styles.requiredMark}>*</span>
-                ) : null}
-              </label>
-              <select
-                id="incident-class"
-                className={`${styles.selectInput} ${
-                  fieldErrors.classId ? styles.inputError : ""
-                }`}
-                style={{ width: "100%" }}
-                value={classId}
-                onChange={e => {
-                  setClassId(e.target.value)
-                  clearFieldError("classId")
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
                 }}
-                disabled={submitting || loadingClasses}
               >
-                <option value="">
-                  {loadingClasses
-                    ? "Đang tải danh sách lớp..."
-                    : isHomeroomTeacher
-                      ? "Chọn lớp chủ nhiệm"
-                      : "Không chọn cụ thể / Toàn trường"}
-                </option>
-                {classes.map(cls => (
-                  <option key={cls.id} value={cls.id}>
-                    {cls.name}
-                    {cls.academicYear ? ` (${cls.academicYear})` : ""}
-                  </option>
-                ))}
-              </select>
-              {fieldErrors.classId ? (
-                <span className={styles.fieldError}>{fieldErrors.classId}</span>
+                <span className={styles.fieldLabel}>
+                  Các lớp học liên quan ({classIds.length} đã chọn)
+                  <span className={styles.requiredMark}>*</span>
+                </span>
+                {!isHomeroomTeacher && classes.length > 1 ? (
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <Button
+                      type="button"
+                      size="small"
+                      variant="text"
+                      disabled={submitting || loadingClasses}
+                      onClick={() => {
+                        setClassIds(classes.map(c => c.id))
+                        clearFieldError("classIds")
+                      }}
+                    >
+                      Chọn tất cả
+                    </Button>
+                    {classIds.length > 0 ? (
+                      <Button
+                        type="button"
+                        size="small"
+                        variant="text"
+                        color="inherit"
+                        disabled={submitting}
+                        onClick={() => setClassIds([])}
+                      >
+                        Bỏ chọn
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+
+              {loadingClasses ? (
+                <div className={styles.mutedText} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <CircularProgress size={16} />
+                  <span>Đang tải danh sách lớp...</span>
+                </div>
+              ) : classes.length === 0 ? (
+                <div className={`${styles.banner} ${styles.bannerWarning}`}>
+                  <WarningAmberOutlined fontSize="small" />
+                  <span>
+                    {isHomeroomTeacher
+                      ? "Không tìm thấy lớp bạn đang chủ nhiệm."
+                      : "Trường chưa có lớp học đang hoạt động."}
+                  </span>
+                </div>
+              ) : (
+                <div
+                  className={`${styles.classPickerGrid} ${
+                    fieldErrors.classIds ? styles.inputError : ""
+                  }`}
+                  role="group"
+                  aria-label="Chọn các lớp học liên quan"
+                >
+                  {classes.map(cls => {
+                    const selected = classIds.includes(cls.id)
+                    return (
+                      <button
+                        key={cls.id}
+                        type="button"
+                        className={`${styles.classChipBtn} ${
+                          selected ? styles.classChipSelected : ""
+                        }`}
+                        aria-pressed={selected}
+                        disabled={submitting}
+                        onClick={() => toggleClass(cls.id)}
+                      >
+                        {selected ? (
+                          <CheckOutlined sx={{ fontSize: 15 }} aria-hidden="true" />
+                        ) : null}
+                        <span>
+                          {cls.name}
+                          {cls.academicYear ? ` (${cls.academicYear})` : ""}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              {fieldErrors.classIds ? (
+                <span className={styles.fieldError}>{fieldErrors.classIds}</span>
               ) : isHomeroomTeacher ? (
                 <span className={styles.fieldHint}>
-                  Giáo viên chủ nhiệm chỉ báo cáo cho lớp mình phụ trách.
+                  Giáo viên chủ nhiệm chỉ chọn được các lớp mình đang chủ nhiệm.
+                </span>
+              ) : null}
+            </div>
+
+            {/* Bữa ăn nghi ngờ trong 24 giờ trước occurredAt (D3, D4) */}
+            <div className={styles.fieldGroup}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                }}
+              >
+                <span className={styles.fieldLabel}>
+                  Bữa ăn nghi ngờ trong 24 giờ qua ({mealSelections.length} đã chọn)
+                  <span className={styles.requiredMark}>*</span>
+                </span>
+                {mealOptions.length > 1 ? (
+                  <Button
+                    type="button"
+                    size="small"
+                    variant="text"
+                    disabled={submitting || loadingMeals}
+                    onClick={selectAllMeals}
+                  >
+                    Chọn tất cả bữa ({mealOptions.length})
+                  </Button>
+                ) : null}
+              </div>
+
+              <div className={`${styles.banner} ${styles.bannerWarning}`}>
+                <InfoOutlined fontSize="small" sx={{ mt: "1px", flexShrink: 0 }} />
+                <span>
+                  <strong>Lưu ý:</strong> Bữa nghi ngờ chỉ chọn một lần lúc tạo và không thể thay đổi sau đó.
+                </span>
+              </div>
+
+              {classIds.length === 0 || !occurredAtIso ? (
+                <div className={styles.mutedText}>
+                  Chọn ít nhất 1 lớp và thời điểm phát sinh để hệ thống tải các bữa ăn đã phân bổ trong 24 giờ trước đó.
+                </div>
+              ) : loadingMeals ? (
+                <div className={styles.mutedText} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <CircularProgress size={16} />
+                  <span>Đang tải các bữa ăn đã phân bổ trong 24 giờ qua...</span>
+                </div>
+              ) : mealsError ? (
+                <div className={`${styles.banner} ${styles.bannerDanger}`} role="alert">
+                  <WarningAmberOutlined fontSize="small" />
+                  <span>{mealsError}</span>
+                </div>
+              ) : mealOptions.length === 0 ? (
+                <div className={`${styles.banner} ${styles.bannerInfo}`}>
+                  <RestaurantOutlined fontSize="small" />
+                  <span>
+                    Không có bữa ăn đã phân bổ (DISTRIBUTED/FINALIZED) nào cho các lớp đã chọn trong vòng 24 giờ trước thời điểm phát sinh. Hãy kiểm tra lại thời điểm phát sinh hoặc lớp liên quan.
+                  </span>
+                </div>
+              ) : (
+                <div
+                  className={`${styles.mealOptionList} ${
+                    fieldErrors.mealSelections ? styles.inputError : ""
+                  }`}
+                >
+                  {mealOptions.map(opt => {
+                    const optionId = getMealOptionId(opt)
+                    const checked = mealSelections.includes(optionId)
+                    const dishSummary = formatMealOptionDishes(opt)
+                    const portions =
+                      opt.portionCount ?? opt.totalPortions ?? opt.allocatedPortions ?? null
+
+                    return (
+                      <label
+                        key={optionId}
+                        className={`${styles.mealOptionCard} ${
+                          checked ? styles.mealOptionSelected : ""
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className={styles.alertCheckbox}
+                          checked={checked}
+                          onChange={() => toggleMealSelection(optionId)}
+                          disabled={submitting}
+                          style={{ marginTop: 2 }}
+                        />
+                        <div className={styles.mealOptionInfo}>
+                          <div className={styles.mealOptionHeader}>
+                            <span>
+                              {opt.className || "Lớp học"} ·{" "}
+                              {opt.mealType
+                                ? mealLabel(opt.mealType, [], opt.mealName)
+                                : opt.mealName || "Bữa ăn"}
+                              {opt.mealDate ? ` (${formatDateVi(opt.mealDate)})` : ""}
+                            </span>
+                            {portions != null ? (
+                              <span className={styles.portionPill}>
+                                {Number(portions).toLocaleString("vi-VN")} suất
+                              </span>
+                            ) : null}
+                          </div>
+                          {dishSummary ? (
+                            <div className={styles.mealOptionDishes}>
+                              Món ăn: {dishSummary}
+                            </div>
+                          ) : null}
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+
+              {fieldErrors.mealSelections ? (
+                <span className={styles.fieldError}>
+                  {fieldErrors.mealSelections}
                 </span>
               ) : null}
             </div>
@@ -395,7 +687,7 @@ function ReportIncidentDialog({
                 className={`${styles.textareaInput} ${
                   fieldErrors.description ? styles.inputError : ""
                 }`}
-                placeholder="Ghi rõ diễn biến, thời gian phát hiện, bữa ăn nghi ngờ liên quan và các biện pháp sơ cứu đã thực hiện (tối thiểu 10 ký tự)."
+                placeholder="Ghi rõ diễn biến, thời gian phát hiện, các biểu hiện bất thường và biện pháp sơ cứu đã thực hiện (tối thiểu 10 ký tự)."
                 value={description}
                 onChange={e => {
                   setDescription(e.target.value)
@@ -514,7 +806,7 @@ function ReportIncidentDialog({
                 clearFieldError("files")
               }}
               disabled={submitting}
-              label="Ảnh/tài liệu chứng cứ (không bắt buộc)"
+              label="Ảnh/tài liệu chứng cứ gốc của phiếu (không bắt buộc)"
               error={fieldErrors.files || ""}
             />
           </div>
