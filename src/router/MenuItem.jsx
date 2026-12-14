@@ -368,7 +368,7 @@ export const MenuItemSchool = () => [
     key: ROUTER.SCHOOL_DISH_CATALOG,
     label: "Danh sách món ăn",
     icon: <MenuBookOutlinedIcon />,
-    roles: [ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.SCHOOL_ADMINISTRATION],
+    roles: [ROLES.SCHOOL_NUTRITION_OFFICER],
   },
   {
     key: ROUTER.SCHOOL_MENU_PLANNING,
