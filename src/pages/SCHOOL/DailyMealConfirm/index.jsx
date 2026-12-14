@@ -26,7 +26,7 @@ const dayName = date =>
 
 /**
  * GVCN báo số suất ăn cho bếp. Trường không có bữa sáng báo trong ngày; trường có bữa giữa Đợt 1 và Đợt 2
- * (bữa sáng) điểm danh mọi bữa của ngày D: mở khi ngày học trước D phân bổ xong, đóng 30 phút trước
+ * (bữa sáng) điểm danh mọi bữa của ngày D: mở khi ngày học trước D phân bổ xong, đóng đúng
  * mốc "Tạo yêu cầu nhập hàng đợt 1" của chính ngày D theo BGH (specs/next-day-attendance).
  * Quá hạn thì hệ thống tự lấy đủ sĩ số bán trú.
  */
