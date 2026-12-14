@@ -9,7 +9,7 @@ export const BATCH1_ORDER_MODES = [
     value: "DAILY_MANUAL",
     label: "Đặt theo ngày",
     description:
-      "Mỗi ngày học có một đơn Đợt 1 riêng, tạo trước mốc \"Tạo yêu cầu nhập hàng đợt 1\" của chính ngày đó. Trường có bữa sáng: điểm danh đóng đúng mốc này; tạo đơn trước mốc thì lớp chưa điểm danh bữa sáng được chốt đủ sĩ số bán trú.",
+      "Mỗi ngày học có một đơn Đợt 1 riêng, nên tạo trước mốc \"Tạo yêu cầu nhập hàng đợt 1\" của chính ngày đó; muộn nhất tới giờ \"Nhận đơn hàng đợt 1\". Trường có bữa sáng: điểm danh đóng đúng mốc tạo yêu cầu; tạo đơn trước mốc thì lớp chưa điểm danh bữa sáng được chốt đủ sĩ số bán trú.",
   },
 ]
 
