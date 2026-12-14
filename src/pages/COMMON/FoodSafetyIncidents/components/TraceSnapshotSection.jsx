@@ -3,8 +3,6 @@ import PropTypes from "prop-types"
 import { Button } from "@mui/material"
 import {
   ContentCopyOutlined,
-  ExpandLess,
-  ExpandMore,
   GppBadOutlined,
   ReplayOutlined,
   VerifiedUserOutlined,
@@ -14,11 +12,9 @@ import notice from "src/components/Notice"
 import FoodSafetyIncidentService, {
   extractApiError,
   formatDateTimeVi,
-  formatDateVi,
   getCompletenessMeta,
   MISSING_REASON_LABELS,
 } from "src/services/FoodSafetyIncidentService"
-import { mealLabel } from "src/utils/schoolMeals"
 import IncidentStatusBadge from "./IncidentStatusBadge"
 import styles from "../FoodSafetyIncidents.module.scss"
 
@@ -59,7 +55,6 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
   const [snapshotCache, setSnapshotCache] = useState({})
   const [loadingVersion, setLoadingVersion] = useState(null)
   const [snapshotError, setSnapshotError] = useState("")
-  const [expandedAllocations, setExpandedAllocations] = useState({})
 
   useEffect(() => {
     const latest = sortedSnapshots[0]?.version ?? null
@@ -89,15 +84,6 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
       .then(data => {
         if (controller.signal.aborted) return
         setSnapshotCache(prev => ({ ...prev, [version]: data }))
-        const allocs = data?.payload?.allocations || []
-        if (allocs.length > 0) {
-          const initialExpanded = {}
-          allocs.forEach((a, idx) => {
-            const key = a.mealAllocationId || a.id || String(idx)
-            initialExpanded[key] = idx === 0
-          })
-          setExpandedAllocations(initialExpanded)
-        }
       })
       .catch(error => {
         if (error?.name === "CanceledError" || controller.signal.aborted) return
@@ -142,110 +128,15 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
     }
   }
 
-  const buildTreeData = payload => {
-    if (!payload || typeof payload !== "object") return null
-
-    const allocations = Array.isArray(payload.allocations)
-      ? payload.allocations
-      : []
-    const cookingBatches = Array.isArray(payload.cookingBatches)
-      ? payload.cookingBatches
-      : []
-    const allocationBatches = Array.isArray(payload.allocationBatches)
-      ? payload.allocationBatches
-      : []
-    const lotUsages = Array.isArray(payload.lotUsages) ? payload.lotUsages : []
-    const ingredientLots = Array.isArray(payload.ingredientLots)
-      ? payload.ingredientLots
-      : []
-    const suppliers = Array.isArray(payload.suppliers) ? payload.suppliers : []
-    const sourceFacilities = Array.isArray(payload.sourceFacilities)
-      ? payload.sourceFacilities
-      : []
-    const retainedSamples = Array.isArray(payload.retainedSamples)
-      ? payload.retainedSamples
-      : []
-
-    const batchById = new Map()
-    cookingBatches.forEach(b => {
-      const id = b.id || b.cookingBatchId
-      if (id) batchById.set(id, b)
-    })
-
-    const lotById = new Map()
-    ingredientLots.forEach(l => {
-      const id = l.id || l.ingredientLotId
-      if (id) lotById.set(id, l)
-    })
-
-    const supplierById = new Map()
-    suppliers.forEach(s => {
-      const id = s.id || s.supplierId
-      if (id) supplierById.set(id, s)
-    })
-
-    const facilityById = new Map()
-    sourceFacilities.forEach(f => {
-      const id = f.id || f.sourceFacilityId
-      if (id) facilityById.set(id, f)
-    })
-
-    const batchesByAlloc = new Map()
-    allocationBatches.forEach(ab => {
-      const allocId = ab.mealAllocationId || ab.allocationId
-      const batchId = ab.cookingBatchId || ab.batchId
-      if (!allocId || !batchId) return
-      if (!batchesByAlloc.has(allocId)) batchesByAlloc.set(allocId, [])
-      batchesByAlloc.get(allocId).push({
-        link: ab,
-        batch: batchById.get(batchId) || { id: batchId },
-      })
-    })
-
-    const usagesByBatch = new Map()
-    lotUsages.forEach(u => {
-      const batchId = u.cookingBatchId || u.batchId
-      if (!batchId) return
-      if (!usagesByBatch.has(batchId)) usagesByBatch.set(batchId, [])
-      usagesByBatch.get(batchId).push(u)
-    })
-
-    const samplesByBatch = new Map()
-    retainedSamples.forEach(s => {
-      const batchId = s.cookingBatchId || s.batchId
-      if (!batchId) return
-      if (!samplesByBatch.has(batchId)) samplesByBatch.set(batchId, [])
-      samplesByBatch.get(batchId).push(s)
-    })
-
-    return {
-      allocations,
-      cookingBatches,
-      lotUsages,
-      ingredientLots,
-      suppliers,
-      sourceFacilities,
-      retainedSamples,
-      batchesByAlloc,
-      usagesByBatch,
-      samplesByBatch,
-      lotById,
-      supplierById,
-      facilityById,
-      potentialExposedPortionCount: payload.potentialExposedPortionCount,
-    }
-  }
-
-  const treeData = useMemo(
-    () => buildTreeData(activeDetail?.payload),
-    [activeDetail],
-  )
+  // v2.1 (E16): danh sách lô/NCC đầy đủ không hiện ở đây nữa; phần "Truy xuất thực phẩm"
+  // hiện theo kết quả kiểm tra, cây truy xuất vẫn hiện toàn bộ. Khối này chỉ giữ thông tin đối chiếu.
+  const exposedPortionCount = activeDetail?.payload?.potentialExposedPortionCount
 
   if (sortedSnapshots.length === 0) {
     return (
       <section className={styles.surface}>
         <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Truy xuất nguồn gốc</h2>
+          <h2 className={styles.sectionTitle}>Bản lưu dữ liệu truy xuất</h2>
           {traceCompleteness ? (
             <IncidentStatusBadge
               label={completenessMeta.label}
@@ -254,7 +145,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
           ) : null}
         </div>
         <div className={styles.sectionBody}>
-          <span className={styles.mutedText}>Chưa có dữ liệu truy xuất.</span>
+          <span className={styles.mutedText}>Chưa có bản lưu dữ liệu truy xuất.</span>
         </div>
       </section>
     )
@@ -267,7 +158,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
   return (
     <section className={styles.surface}>
       <div className={styles.sectionHeader}>
-        <h2 className={styles.sectionTitle}>Truy xuất nguồn gốc</h2>
+        <h2 className={styles.sectionTitle}>Bản lưu dữ liệu truy xuất</h2>
         <div className={styles.versionPills}>
           {sortedSnapshots.map(snap => (
             <button
@@ -307,10 +198,9 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
                 </span>
               )
             ) : null}
-            {typeof treeData?.potentialExposedPortionCount === "number" ? (
+            {typeof exposedPortionCount === "number" ? (
               <span className={styles.codeChip}>
-                Suất có nguy cơ:{" "}
-                {treeData.potentialExposedPortionCount.toLocaleString("vi-VN")}
+                Suất có nguy cơ: {exposedPortionCount.toLocaleString("vi-VN")}
               </span>
             ) : null}
           </div>
@@ -371,20 +261,15 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
         ) : null}
 
         {loadingVersion === selectedVersion && !activeDetail ? (
-          <div className={styles.skeletonStack} style={{ padding: 0 }}>
-            {[0, 1, 2].map(k => (
-              <div key={k} className={styles.skeletonRow}>
-                <div className={styles.skeletonBar} />
-                <div className={styles.skeletonBar} />
-                <div className={styles.skeletonBar} />
-                <div className={styles.skeletonBar} />
-                <div className={styles.skeletonBar} />
-                <div className={styles.skeletonBar} />
-              </div>
-            ))}
+          <div className={styles.skeletonStack} style={{ padding: 0 }} role="status" aria-label="Đang tải bản lưu">
+            <div className={styles.skeletonRow}>
+              <div className={styles.skeletonBar} />
+              <div className={styles.skeletonBar} />
+              <div className={styles.skeletonBar} />
+            </div>
           </div>
         ) : snapshotError ? (
-          <div className={styles.stateBox} style={{ padding: "24px 12px" }}>
+          <div className={styles.stateBox} style={{ padding: "24px 12px" }} role="alert">
             <p className={styles.stateDesc}>{snapshotError}</p>
             <Button
               type="button"
@@ -396,255 +281,7 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
               Tải lại
             </Button>
           </div>
-        ) : treeData ? (
-          <div className={styles.treeList}>
-            {treeData.allocations.length === 0 ? (
-              <div className={styles.mutedText}>Chưa có suất ăn.</div>
-            ) : (
-              treeData.allocations.map((alloc, allocIdx) => {
-                const allocId = alloc.mealAllocationId || alloc.id || String(allocIdx)
-                const isExpanded = Boolean(expandedAllocations[allocId])
-                const linkedBatches = treeData.batchesByAlloc.get(allocId) || []
-
-                return (
-                  <div key={allocId} className={styles.treeBranch}>
-                    <button
-                      type="button"
-                      className={styles.treeBranchHeader}
-                      onClick={() =>
-                        setExpandedAllocations(prev => ({
-                          ...prev,
-                          [allocId]: !prev[allocId],
-                        }))
-                      }
-                      aria-expanded={isExpanded}
-                    >
-                      <span>
-                        Suất ăn: {alloc.className || alloc.class?.name || "Lớp học"}
-                        {alloc.mealDate ? ` · ${formatDateVi(alloc.mealDate)}` : ""}
-                        {alloc.mealType
-                          ? ` · ${mealLabel(alloc.mealType, [], alloc.mealName)}`
-                          : ""}
-                        {alloc.portionCount != null
-                          ? ` · ${alloc.portionCount} suất`
-                          : ""}
-                      </span>
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 6,
-                          color: "#52635c",
-                          fontWeight: 500,
-                          fontSize: 12.5,
-                        }}
-                      >
-                        <span className={styles.tabularNum}>
-                          {linkedBatches.length} mẻ nấu
-                        </span>
-                        {isExpanded ? (
-                          <ExpandLess fontSize="small" />
-                        ) : (
-                          <ExpandMore fontSize="small" />
-                        )}
-                      </span>
-                    </button>
-
-                    {isExpanded ? (
-                      <div className={styles.treeBranchBody}>
-                        {linkedBatches.length === 0 ? (
-                          <span className={styles.mutedText}>
-                            Chưa có mẻ nấu.
-                          </span>
-                        ) : (
-                          <div className={styles.treeLevel}>
-                            {linkedBatches.map(({ link, batch }, bIdx) => {
-                              const batchId = batch.id || batch.cookingBatchId || String(bIdx)
-                              const usages =
-                                treeData.usagesByBatch.get(batchId) || []
-                              const samples =
-                                treeData.samplesByBatch.get(batchId) || []
-                              const dishes = Array.isArray(batch.dishes)
-                                ? batch.dishes
-                                : []
-
-                              return (
-                                <div key={`${allocId}-${batchId}`} className={styles.treeItemRow}>
-                                  <div className={styles.treeItemTitle}>
-                                    <span>
-                                      Mẻ nấu:{" "}
-                                      {batch.batchCode ||
-                                        batch.name ||
-                                        `Mẻ #${batch.batchNumber || bIdx + 1}`}
-                                      {batch.dishName ? ` — ${batch.dishName}` : ""}
-                                    </span>
-                                    <span className={styles.treeItemMeta}>
-                                      {link.allocatedPortions != null
-                                        ? `${link.allocatedPortions} suất phân bổ`
-                                        : batch.plannedPortions != null
-                                          ? `${batch.plannedPortions} suất dự kiến`
-                                          : ""}
-                                    </span>
-                                  </div>
-
-                                  {dishes.length > 0 ? (
-                                    <div className={styles.treeItemMeta}>
-                                      Món ăn:{" "}
-                                      {dishes
-                                        .map(d => d.dishName || d.name || d.id)
-                                        .join(", ")}
-                                    </div>
-                                  ) : null}
-
-                                  {/* Ingredient Lot Usages -> Supplier / Source Facility */}
-                                  <div className={styles.treeLevel} style={{ marginTop: 6 }}>
-                                    <div className={styles.blockHeading}>
-                                      Lô nguyên liệu sử dụng ({usages.length})
-                                    </div>
-                                    {usages.length === 0 ? (
-                                      <span className={styles.mutedText}>
-                                        Không có bản ghi sử dụng lô nguyên liệu.
-                                      </span>
-                                    ) : (
-                                      usages.map((usage, uIdx) => {
-                                        const lotId =
-                                          usage.ingredientLotId || usage.lotId
-                                        const lot =
-                                          treeData.lotById.get(lotId) || {}
-                                        const supplier =
-                                          treeData.supplierById.get(
-                                            lot.supplierId || usage.supplierId,
-                                          ) || null
-                                        const facility =
-                                          treeData.facilityById.get(
-                                            lot.sourceFacilityId ||
-                                              usage.sourceFacilityId,
-                                          ) || null
-
-                                        return (
-                                          <div
-                                            key={usage.id || `${batchId}-u-${uIdx}`}
-                                            className={styles.treeItemRow}
-                                          >
-                                            <div className={styles.treeItemTitle}>
-                                              <span>
-                                                Lô{" "}
-                                                <span className={styles.monoText}>
-                                                  {lot.lotCode ||
-                                                    usage.lotCode ||
-                                                    (lotId ? lotId.slice(0, 8) : "—")}
-                                                </span>
-                                                {lot.ingredientName ||
-                                                usage.ingredientName
-                                                  ? ` · ${lot.ingredientName || usage.ingredientName}`
-                                                  : ""}
-                                              </span>
-                                              {usage.quantityUsed != null ? (
-                                                <span className={styles.treeItemMeta}>
-                                                  Dùng: {usage.quantityUsed}{" "}
-                                                  {usage.unitName || lot.unitName || ""}
-                                                </span>
-                                              ) : null}
-                                            </div>
-                                            <div className={styles.treeItemMeta}>
-                                              Nhà cung cấp:{" "}
-                                              <strong>
-                                                {supplier?.name ||
-                                                  lot.supplierName ||
-                                                  "Chưa ghi nhận"}
-                                              </strong>
-                                              {facility?.name
-                                                ? ` · Cơ sở nguồn: ${facility.name}`
-                                                : ""}
-                                              {lot.expiryDate
-                                                ? ` · HSD: ${formatDateVi(lot.expiryDate)}`
-                                                : ""}
-                                            </div>
-                                          </div>
-                                        )
-                                      })
-                                    )}
-
-                                    {/* Retained Samples */}
-                                    <div
-                                      className={styles.blockHeading}
-                                      style={{ marginTop: 6 }}
-                                    >
-                                      Mẫu lưu thực phẩm ({samples.length})
-                                    </div>
-                                    {samples.length === 0 ? (
-                                      <span className={styles.mutedText}>
-                                        Chưa có mẫu lưu gắn với mẻ nấu này.
-                                      </span>
-                                    ) : (
-                                      samples.map((sample, sIdx) => (
-                                        <div
-                                          key={sample.id || `${batchId}-s-${sIdx}`}
-                                          className={styles.treeItemRow}
-                                        >
-                                          <div className={styles.treeItemTitle}>
-                                            <span>
-                                              {sample.sampleCode ||
-                                                sample.dishName ||
-                                                `Mẫu lưu #${sIdx + 1}`}
-                                            </span>
-                                            <span className={styles.treeItemMeta}>
-                                              {sample.status || ""}
-                                            </span>
-                                          </div>
-                                          <div className={styles.treeItemMeta}>
-                                            {sample.storageLocation || sample.cabinetName
-                                              ? `Tủ: ${sample.storageLocation || sample.cabinetName} · `
-                                              : ""}
-                                            Lưu lúc:{" "}
-                                            {formatDateTimeVi(
-                                              sample.collectedAt ||
-                                                sample.sealedAt ||
-                                                sample.createdAt,
-                                            )}
-                                          </div>
-                                        </div>
-                                      ))
-                                    )}
-                                  </div>
-                                </div>
-                              )
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    ) : null}
-                  </div>
-                )
-              })
-            )}
-
-            {/* Summary chips for suppliers & source facilities in snapshot */}
-            {treeData.suppliers.length > 0 || treeData.sourceFacilities.length > 0 ? (
-              <div className={styles.dividerBlock}>
-                <h3 className={styles.blockHeading}>
-                  NCC &amp; cơ sở nguồn
-                </h3>
-                <div className={styles.chipList}>
-                  {treeData.suppliers.map(s => (
-                    <span key={s.id || s.supplierId} className={styles.codeChip}>
-                      NCC: {s.name || s.id}
-                    </span>
-                  ))}
-                  {treeData.sourceFacilities.map(f => (
-                    <span
-                      key={f.id || f.sourceFacilityId}
-                      className={styles.codeChip}
-                    >
-                      Cơ sở nguồn: {f.name || f.id}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
         ) : null}
-
       </div>
     </section>
   )

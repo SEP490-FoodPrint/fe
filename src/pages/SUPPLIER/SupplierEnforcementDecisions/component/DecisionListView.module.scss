@@ -1,0 +1,113 @@
+@use "/src/components/ComplaintThread/ticketList";
+
+// Danh sách chỉ đọc: không có thao tác dòng, nên dòng không đổi con trỏ.
+.row {
+  border-bottom: 1px solid var(--neutral-200);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  td {
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+    color: var(--text-primary);
+    vertical-align: top;
+  }
+}
+
+.primaryText {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.subLabel {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.reasonCell {
+  max-width: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+}
+
+.skeletonRow {
+  grid-template-columns: 1.2fr 1.2fr 1.6fr 1fr 0.8fr;
+}
+
+// Trạng thái dạng chấm + chữ, không đóng khung.
+.statusText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.statusDanger {
+  color: var(--color-error);
+}
+
+.statusMuted {
+  color: var(--text-muted);
+}
+
+.mobileList {
+  margin: 0;
+  list-style: none;
+}
+
+.mobileCard:hover {
+  border-color: var(--border-default);
+}
+
+.mobileMetaList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.mobileMetaRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.mobileMetaValue {
+  color: var(--text-primary);
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.mobileReason {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.blockedText {
+  margin-top: 2px;
+  max-width: 280px;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  color: var(--text-muted);
+}

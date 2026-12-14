@@ -20,7 +20,7 @@ import SupplierEnforcementService, {
   ENFORCEMENT_ACTION_TYPE_META,
   extractApiError,
 } from "src/services/SupplierEnforcementService"
-import { extractCulpritCandidatesFromTree } from "./TraceTreeView"
+import { extractCulpritCandidatesFromTree } from "./traceTreeModel"
 import styles from "../FoodSafetyIncidents.module.scss"
 
 const RESTRICT_ELIGIBLE_STATUSES = new Set([
@@ -72,10 +72,10 @@ function normalizeCulpritItem(item, candidateMap) {
 
 /**
  * GĐ3 (D14–D17): Chế tài 3 nấc:
- * - Nấc 1: SUSPEND_SOURCE / RESTORE_SOURCE — Cán bộ ATTP quyết định hiệu lực ngay (đích: SOURCE_FACILITY culprit)
- * - Nấc 2: PAUSE_INTAKE — Chờ System Admin duyệt (đích: SUPPLIER culprit)
- * - Nấc 3: LOCK_ACCOUNT — Chờ System Admin duyệt (đích: SUPPLIER culprit)
- * - RESTORE: Gỡ chế tài NCC — Chờ System Admin duyệt (đích: SUPPLIER culprit)
+ * - Nấc 1: SUSPEND_SOURCE / RESTORE_SOURCE — Cán bộ ATTP quyết định hiệu lực ngay (đích: SOURCE_FACILITY vi phạm)
+ * - Nấc 2: PAUSE_INTAKE — Chờ System Admin duyệt (đích: SUPPLIER vi phạm)
+ * - Nấc 3: LOCK_ACCOUNT — Chờ System Admin duyệt (đích: SUPPLIER vi phạm)
+ * - RESTORE: Gỡ chế tài NCC — Chờ System Admin duyệt (đích: SUPPLIER vi phạm)
  */
 function RequestEnforcementDialog({
   open,
@@ -244,8 +244,8 @@ function RequestEnforcementDialog({
     const errors = {}
     if (!targetId) {
       errors.targetId = isSourceAction
-        ? "Chọn nguồn cung đã được đánh dấu đỏ."
-        : "Chọn nhà cung cấp đã được đánh dấu đỏ."
+        ? "Chọn nguồn cung vi phạm của hồ sơ."
+        : "Chọn nhà cung cấp vi phạm của hồ sơ."
     }
     if (
       actionType === ENFORCEMENT_ACTION_TYPE.LOCK_ACCOUNT &&
@@ -331,8 +331,9 @@ function RequestEnforcementDialog({
               <span>
                 <strong>Quy tắc D15:</strong> Chỉ ra quyết định chế tài lên{" "}
                 <strong>Nguồn cung</strong> (Nấc 1 — hiệu lực ngay) hoặc{" "}
-                <strong>Nhà cung cấp</strong> (Nấc 2 &amp; 3 — System Admin duyệt) đã được{" "}
-                <strong>đánh dấu đỏ (thủ phạm)</strong> trên cây truy xuất của hồ sơ này.
+                <strong>Nhà cung cấp</strong> (Nấc 2 &amp; 3 — System Admin duyệt) vi phạm của hồ sơ này,
+                do hệ thống suy ra từ các <strong>lô nguyên liệu được xác nhận “Có vấn đề”</strong> qua mẫu
+                lưu.
               </span>
             </div>
 
@@ -394,27 +395,27 @@ function RequestEnforcementDialog({
               </div>
             </div>
 
-            {/* Chọn đối tượng từ danh sách culprits đã đánh dấu đỏ */}
+            {/* Chọn đối tượng từ danh sách vi phạm suy ra từ lô có vấn đề */}
             <div className={styles.fieldGroup}>
               <label htmlFor="enforce-target" className={styles.fieldLabel}>
                 {isSourceAction
-                  ? "Nguồn cung bị đánh dấu đỏ"
-                  : "Nhà cung cấp bị đánh dấu đỏ"}
+                  ? "Nguồn cung vi phạm"
+                  : "Nhà cung cấp vi phạm"}
                 <span className={styles.requiredMark}>*</span>
               </label>
 
               {loadingTargets ? (
                 <div className={styles.mutedText} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <CircularProgress size={16} />
-                  <span>Đang kiểm tra danh sách thủ phạm đã đánh dấu đỏ...</span>
+                  <span>Đang tải danh sách đối tượng vi phạm...</span>
                 </div>
               ) : eligibleTargets.length === 0 ? (
                 <div className={`${styles.banner} ${styles.bannerWarning}`}>
                   <WarningAmberOutlined fontSize="small" sx={{ mt: "1px", flexShrink: 0 }} />
                   <span>
                     {isSourceAction
-                      ? "Chưa có Nguồn cung (SOURCE_FACILITY) nào được đánh dấu đỏ trên cây truy xuất của hồ sơ này. Hãy bấm \"Chỉnh sửa thủ phạm\" trên cây truy xuất để đánh dấu nguồn cung trước khi đình chỉ/gỡ đình chỉ."
-                      : "Chưa có Nhà cung cấp (SUPPLIER) nào được đánh dấu đỏ trên cây truy xuất của hồ sơ này. Hãy bấm \"Chỉnh sửa thủ phạm\" trên cây truy xuất để đánh dấu nhà cung cấp trước khi đề nghị chế tài Nấc 2 hoặc Nấc 3."}
+                      ? "Chưa có nguồn cung vi phạm. Nguồn cung chỉ được xác định khi có lô nguyên liệu được xác nhận “Có vấn đề” và lô đó ghi nhận nguồn cung."
+                      : "Chưa có nhà cung cấp vi phạm. Nhà cung cấp chỉ được xác định khi có lô nguyên liệu được xác nhận “Có vấn đề” trong phần xác nhận mẫu lưu."}
                   </span>
                 </div>
               ) : (
@@ -443,8 +444,8 @@ function RequestEnforcementDialog({
                 >
                   <option value="">
                     {isSourceAction
-                      ? "Chọn nguồn cung đã đánh dấu đỏ"
-                      : "Chọn nhà cung cấp đã đánh dấu đỏ"}
+                      ? "Chọn nguồn cung vi phạm"
+                      : "Chọn nhà cung cấp vi phạm"}
                   </option>
                   {eligibleTargets.map(item => (
                     <option key={item.targetId} value={item.targetId}>

@@ -53,6 +53,7 @@ const SupplierDeliveries = lazy(() => import("src/pages/SUPPLIER/SupplierDeliver
 const SupplierStaff = lazy(() => import("src/pages/SUPPLIER/SupplierStaff"))
 const SupplierSchools = lazy(() => import("src/pages/SUPPLIER/SupplierSchools"))
 const SupplierComplaints = lazy(() => import("src/pages/SUPPLIER/SupplierComplaints"))
+const SupplierEnforcementDecisions = lazy(() => import("src/pages/SUPPLIER/SupplierEnforcementDecisions"))
 
 // SCHOOL pages
 const SchoolOverview = lazy(() => import("src/pages/SCHOOL/SchoolOverview"))
@@ -311,6 +312,20 @@ const routes = [
           { path: ROUTER.SUPPLIER_RECORD_CORRECTIONS, element: <LazyWrapper><RecordCorrections scope="supplier" /></LazyWrapper> },
           { path: ROUTER.SUPPLIER_COMPLAINTS, element: <LazyWrapper><SupplierComplaints /></LazyWrapper> },
           { path: ROUTER.SUPPLIER_COMPLAINT_DETAIL, element: <LazyWrapper><SupplierComplaints /></LazyWrapper> },
+          // v2.1 (E23): quyết định chế tài của chính NCC, chỉ đọc — quản trị và nhân viên NCC
+          {
+            element: (
+              <RoleRoute
+                allowedRoles={[ROLES.INGREDIENT_SUPPLIER_ADMIN, ROLES.INGREDIENT_SUPPLIER_STAFF]}
+              />
+            ),
+            children: [
+              {
+                path: ROUTER.SUPPLIER_ENFORCEMENT_DECISIONS,
+                element: <LazyWrapper><SupplierEnforcementDecisions /></LazyWrapper>,
+              },
+            ],
+          },
         ],
       },
     ],

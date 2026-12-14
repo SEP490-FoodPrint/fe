@@ -1,0 +1,275 @@
+// v2.1: Xác nhận mẫu lưu theo bữa (form ghi kết quả và form sửa xác nhận).
+// Màu, chữ, khoảng cách lấy từ token trong globals.css.
+
+.mealList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.mealBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.mealHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.mealTitleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mealTitle {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-normal);
+  color: var(--text-primary);
+}
+
+.mealMeta {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+// Kết luận xem trước: icon + chữ (không chỉ dựa vào màu).
+.conclusion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-default);
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-normal);
+  white-space: nowrap;
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.conclusion_danger {
+  background: var(--color-error-bg);
+  border-color: var(--color-error-border);
+  color: var(--color-error);
+}
+
+.conclusion_success {
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success);
+}
+
+.conclusion_muted {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+
+.itemList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.itemCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+}
+
+.itemCardError {
+  border-color: var(--color-error-border);
+}
+
+.itemHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  flex-wrap: wrap;
+}
+
+.itemTitleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.itemTitle {
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-normal);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.itemMeta {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+// Hai lựa chọn dạng thẻ: vùng bấm >= 44px, trạng thái chọn có viền + nền + chấm radio.
+.choiceRow:global(.MuiFormGroup-root) {
+  gap: var(--space-2);
+}
+
+.choice:global(.MuiFormControlLabel-root) {
+  margin: 0;
+  min-height: 44px;
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  transition:
+    border-color var(--duration-fast) ease,
+    background-color var(--duration-fast) ease;
+
+  :global(.MuiFormControlLabel-label) {
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    color: var(--text-primary);
+  }
+
+  &:hover:not(:global(.Mui-disabled)) {
+    border-color: var(--border-strong);
+  }
+}
+
+.choiceSelectedOk:global(.MuiFormControlLabel-root) {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+}
+
+.choiceSelectedIssue:global(.MuiFormControlLabel-root) {
+  border-color: var(--color-error-border);
+  background: var(--color-error-bg);
+}
+
+.issuePanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-error-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.lotOption {
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.charCount {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.charCountOver {
+  color: var(--color-error);
+  font-weight: var(--font-semibold);
+}
+
+// Lỗi tại bếp: mục riêng dưới danh sách mẫu của bữa.
+.kitchenBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.kitchenBlockActive {
+  border-style: solid;
+  border-color: var(--color-error-border);
+  background: var(--color-error-bg);
+  padding-bottom: var(--space-3);
+}
+
+.kitchenToggle:global(.MuiFormControlLabel-root) {
+  margin: 0;
+  min-height: 44px;
+
+  :global(.MuiFormControlLabel-label) {
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--text-primary);
+  }
+}
+
+@media (max-width: 600px) {
+  .mealBlock {
+    padding: var(--space-3);
+  }
+
+  .choiceRow:global(.MuiFormGroup-root) {
+    flex-direction: column;
+  }
+
+  .choice:global(.MuiFormControlLabel-root) {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choice:global(.MuiFormControlLabel-root) {
+    transition: none;
+  }
+}
+
+.sectionHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-1);
+}
+
+.stateRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.stateBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}

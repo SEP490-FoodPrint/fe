@@ -18,6 +18,7 @@
     "test:dish-versions": "node --test tests/dish-versions.test.mjs",
     "test:waste-rate-sample-steps": "node --test tests/waste-rate-and-sample-steps.test.mjs",
     "test:contract-termination": "node --test tests/contract-termination.test.mjs",
+    "test:incident-v2-1": "node --test tests/incident-sample-assessment.test.mjs tests/incident-v2-1-services.test.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },

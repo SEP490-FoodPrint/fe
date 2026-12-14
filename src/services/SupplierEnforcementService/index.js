@@ -312,6 +312,45 @@ export async function listActions(params = {}, signal) {
   }
 }
 
+export const MY_DECISION_STATUS = {
+  ACTIVE: "ACTIVE",
+  LIFTED: "LIFTED",
+}
+
+/**
+ * v2.1 (E21–E23): NCC xem quyết định chế tài áp lên chính mình hoặc nguồn cung của mình (chỉ đọc).
+ * `GET /supplier-enforcement-actions/mine?status=ACTIVE|LIFTED&page=&limit=` — quyền `supplier_enforcement.view_own`.
+ */
+export async function listMyActions(params = {}, signal) {
+  const { page = 1, limit = 20, status } = params
+  const query = clampPagination(page, limit)
+  if (status === MY_DECISION_STATUS.ACTIVE || status === MY_DECISION_STATUS.LIFTED) {
+    query.status = status
+  }
+
+  const response = await http.get(`${ACTIONS_BASE}/mine`, {
+    params: query,
+    signal,
+    notifyOnError: false,
+  })
+  const payload = response?.data ?? response ?? {}
+  const items = Array.isArray(payload.items)
+    ? payload.items
+    : Array.isArray(payload)
+      ? payload
+      : []
+  const rawPagination = payload.pagination || {}
+
+  return {
+    items,
+    pagination: {
+      page: Number(rawPagination.page) || query.page,
+      limit: Number(rawPagination.limit) || query.limit,
+      hasNext: Boolean(rawPagination.hasNext),
+    },
+  }
+}
+
 export async function getActionDetail(actionId, signal) {
   const response = await http.get(
     `${ACTIONS_BASE}/${encodeURIComponent(actionId)}`,
@@ -357,6 +396,7 @@ export async function retryAction(actionId) {
 const SupplierEnforcementService = {
   requestEnforcement,
   listActions,
+  listMyActions,
   getActionDetail,
   approveAction,
   rejectAction,

@@ -216,6 +216,14 @@ export const MenuItemSupplier = () => [
       ROLES.INGREDIENT_SUPPLIER,
     ],
   },
+  // v2.1 (E23): quyết định chế tài áp lên NCC hoặc nguồn cung của NCC (chỉ đọc)
+  {
+    key: ROUTER.SUPPLIER_ENFORCEMENT_DECISIONS,
+    label: "Quyết định chế tài",
+    icon: <PolicyOutlinedIcon />,
+    roles: [ROLES.INGREDIENT_SUPPLIER_ADMIN, ROLES.INGREDIENT_SUPPLIER_STAFF],
+    permission: "supplier_enforcement.view_own",
+  },
 ];
 
 /**
