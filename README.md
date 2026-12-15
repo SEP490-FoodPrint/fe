@@ -23,6 +23,16 @@ Cấu hình `.env` từ `.env.example`: `VITE_API_ROOT=http://localhost:5000/api
 
 Đăng nhập/đăng ký đã dựng theo Figma, dùng cookie HttpOnly, CSRF và refresh phiên. Các tab đăng ký nằm ở `/register?type=SCHOOL` và `/register?type=SUPPLIER`. Xem [luồng xác thực và các API còn thiếu](docs/auth-screens.md).
 
+### Deploy lên Vercel
+
+`vercel.json` chuyển mọi đường dẫn về `index.html` (để F5 ở `/school/...` không bị 404) và proxy `/api/*` sang backend. FE gọi API cùng domain (`/api`), nhờ vậy cookie đăng nhập (`SameSite=Lax`, path `/api`) là cookie first-party. Gọi thẳng domain backend thì trình duyệt sẽ không gửi cookie.
+
+1. Sửa `BACKEND_HOST_CHANGE_ME` trong `vercel.json` thành host backend (vd. `foodprint-api.azurewebsites.net`). Vercel không đọc biến môi trường trong `rewrites`, nên phải ghi thẳng vào file.
+2. Trên Vercel: **Add New → Project → Import** repo `SEP490-FoodPrint/fe`. Vercel tự nhận Vite, giữ nguyên cấu hình. **Không** đặt `VITE_API_ROOT` (mặc định đã là `/api`).
+3. Ở backend, đặt `CLIENT_URL=https://<domain-vercel>` (đúng origin, không có `/` cuối) và `NODE_ENV=production`. Backend chặn mọi request ghi (POST/PUT/DELETE) có `Origin` khác `CLIENT_URL`, nên chỉ domain này đăng nhập và thao tác được; các bản Preview có domain riêng nên không đăng nhập được.
+
+Hoặc dùng CLI: `npx vercel` (preview), `npx vercel --prod` (production).
+
 ---
 
 ## 2. Kiến Trúc Phân Quyền 2 Tầng (2-Tier RBAC)

@@ -17,7 +17,8 @@ const instance = axios.create({
 // Browser authentication uses HttpOnly cookies managed by the backend.
 instance.interceptors.request.use(
   config => {
-    const BASE_URL = import.meta.env.VITE_API_ROOT || ""
+    // Production defaults to same-origin /api (Vercel proxies it) so SameSite=Lax auth cookies stay first-party.
+    const BASE_URL = import.meta.env.VITE_API_ROOT || "/api"
     config.baseURL = BASE_URL
 
     if (!["get", "head", "options"].includes(config.method?.toLowerCase())) config.headers.set("X-CSRF-Protection", "1")
