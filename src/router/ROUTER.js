@@ -65,6 +65,7 @@ const ROUTER = {
   SUPPLIER_SCHOOL_DETAIL: "/supplier/schools/:id",
   SUPPLIER_COMPLAINTS: "/supplier/complaints",
   SUPPLIER_COMPLAINT_DETAIL: "/supplier/complaints/:id",
+  SUPPLIER_ENFORCEMENT_DECISIONS: "/supplier/enforcement-decisions",
   SUPPLIER_CONTRACT_TERMINATIONS: "/supplier/contract-terminations",
   SUPPLIER_CONTRACT_TERMINATION_DETAIL: "/supplier/contract-terminations/:id",
   SUPPLIER_CONTRACT_SOURCE_REQUESTS: "/supplier/contract-source-requests",

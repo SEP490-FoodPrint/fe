@@ -262,14 +262,16 @@ export const CULPRIT_NODE_TYPE_META = {
   },
 }
 
+// v2.1 (E10): tầng Mẫu lưu nằm giữa Mẻ nấu và Lô nguyên liệu.
 export const TRACE_NODE_TYPE_META = {
   CLASS: { label: "Lớp học", level: 0 },
   MEAL: { label: "Bữa ăn", level: 1 },
   DISH: { label: "Món ăn", level: 2 },
   COOKING_BATCH: { label: "Mẻ nấu", level: 3 },
-  INGREDIENT_LOT: { label: "Lô nguyên liệu", level: 4 },
-  SUPPLIER: { label: "Nhà cung cấp", level: 5 },
-  SOURCE_FACILITY: { label: "Nguồn cung", level: 6 },
+  RETAINED_SAMPLE: { label: "Mẫu lưu", level: 4 },
+  INGREDIENT_LOT: { label: "Lô nguyên liệu", level: 5 },
+  SUPPLIER: { label: "Nhà cung cấp", level: 6 },
+  SOURCE_FACILITY: { label: "Nguồn cung", level: 7 },
 }
 
 export const RELATED_SCHOOL_MATCH_LEVEL = {
@@ -596,7 +598,7 @@ export async function getTraceSnapshot(id, version, signal) {
   return response?.data ?? response
 }
 
-/** GĐ2 (FR-201): Cây truy xuất 7 tầng từ snapshot mới nhất. */
+/** Cây truy xuất từ snapshot mới nhất (v2.1 có thêm tầng mẫu lưu, tô đỏ theo đường đi). */
 export async function getTraceTree(id, signal) {
   const response = await http.get(
     `${INCIDENTS_BASE}/${encodeURIComponent(id)}/trace-tree`,
@@ -605,17 +607,47 @@ export async function getTraceTree(id, signal) {
   return response?.data ?? response
 }
 
-/** GĐ2 (FR-205): Cán bộ ATTP cập nhật danh sách thủ phạm trước khi đóng phiếu. */
-export async function updateCulprits(id, culprits = []) {
+/**
+ * v2.1 (E1–E6): Cán bộ ATTP lấy danh sách món trong mẻ nấu theo từng bữa để xác nhận mẫu lưu,
+ * kèm xác nhận đã ghi (nếu có) và cờ `editable`.
+ */
+export async function getSampleAssessmentOptions(id, signal) {
+  const response = await http.get(
+    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/sample-assessment-options`,
+    { signal, notifyOnError: false },
+  )
+  return response?.data ?? response
+}
+
+/**
+ * v2.1 (E13): Sửa toàn bộ xác nhận mẫu lưu khi phiếu đã có kết quả (chưa đóng).
+ * Trả về cùng dạng với `getSampleAssessmentOptions`.
+ */
+export async function updateSampleAssessments(
+  id,
+  { sampleAssessments = [], mealAssessments = [] } = {},
+) {
   const response = await http.put(
-    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/culprits`,
-    { culprits },
+    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/sample-assessments`,
+    { sampleAssessments, mealAssessments },
     { notifyOnError: false },
   )
   return response?.data ?? response
 }
 
-/** GĐ2 (FR-208): Danh sách trường liên đới 3 mức (chỉ ATTP). */
+/** v2.1 (E16–E19): Phần truy xuất thực phẩm ở trang chi tiết (cùng quyền xem với cây). */
+export async function getFoodTrace(id, signal) {
+  const response = await http.get(
+    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/food-trace`,
+    { signal, notifyOnError: false },
+  )
+  return response?.data ?? response
+}
+
+/**
+ * GĐ2 (FR-208): Danh sách trường liên đới 3 mức (chỉ ATTP).
+ * v2.1 (E15): mỗi trường có `linkedToIssue`; backend đã xếp các trường liên quan lô có vấn đề lên đầu.
+ */
 export async function getRelatedSchools(id, signal) {
   const response = await http.get(
     `${INCIDENTS_BASE}/${encodeURIComponent(id)}/related-schools`,
@@ -687,10 +719,23 @@ export async function updateInspectionTeam(id, inspectionId, payload) {
   return response?.data ?? response
 }
 
-export async function recordInspectionResult(id, inspectionId, payload) {
+/**
+ * Ghi kết quả đoàn kiểm tra (multipart): `resultSummary`, `files` (1–5) và hai chuỗi JSON
+ * `sampleAssessments`, `mealAssessments` (v2.1). Không còn `atFaultSupplierIds`/`culprits`.
+ */
+export async function recordInspectionResult(
+  id,
+  inspectionId,
+  { resultSummary, files, sampleAssessments = [], mealAssessments = [] } = {},
+) {
   const response = await postEvidence(
     `${INCIDENTS_BASE}/${encodeURIComponent(id)}/inspections/${encodeURIComponent(inspectionId)}/result`,
-    payload,
+    {
+      resultSummary,
+      sampleAssessments: JSON.stringify(sampleAssessments),
+      mealAssessments: JSON.stringify(mealAssessments),
+      files,
+    },
   )
   return response?.data ?? response
 }
@@ -806,7 +851,9 @@ const FoodSafetyIncidentService = {
   cancelIncident,
   getTraceSnapshot,
   getTraceTree,
-  updateCulprits,
+  getSampleAssessmentOptions,
+  updateSampleAssessments,
+  getFoodTrace,
   getRelatedSchools,
   sendSchoolAlerts,
   listSchoolAlerts,

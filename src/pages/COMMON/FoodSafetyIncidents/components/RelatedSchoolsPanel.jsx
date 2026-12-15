@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@mui/material"
 import {
+  AlertTriangle,
   BellRing,
   Building2,
   Info,
@@ -71,6 +72,7 @@ function RelatedSchoolsPanel({
   incidentStatus,
   preselectedSchoolIds = [],
   autoOpenAlertTick = 0,
+  externalReloadTick = 0,
 }) {
   const [schools, setSchools] = useState([])
   const [loading, setLoading] = useState(false)
@@ -111,7 +113,7 @@ function RelatedSchoolsPanel({
       })
 
     return () => controller.abort()
-  }, [incidentId, reloadTick])
+  }, [incidentId, reloadTick, externalReloadTick])
 
   // Khi vừa đình chỉ nguồn cung có affectedSchoolsWithStock → tự chọn và mở modal gửi cảnh báo
   useEffect(() => {
@@ -323,6 +325,13 @@ function RelatedSchoolsPanel({
                             {[item.schoolCode, item.address].filter(Boolean).join(" · ")}
                           </div>
                         ) : null}
+                        {/* v2.1 (E15): trường liên quan tới lô được xác nhận có vấn đề (backend xếp lên đầu) */}
+                        {item.linkedToIssue === true ? (
+                          <span className={styles.linkedIssueTag}>
+                            <AlertTriangle size={12} aria-hidden="true" />
+                            <span>Liên quan lô có vấn đề</span>
+                          </span>
+                        ) : null}
                       </td>
                       <td>
                         <IncidentStatusBadge
@@ -457,6 +466,7 @@ RelatedSchoolsPanel.propTypes = {
   incidentStatus: PropTypes.string,
   preselectedSchoolIds: PropTypes.arrayOf(PropTypes.string),
   autoOpenAlertTick: PropTypes.number,
+  externalReloadTick: PropTypes.number,
 }
 
 export default RelatedSchoolsPanel

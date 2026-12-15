@@ -3,7 +3,6 @@ import PropTypes from "prop-types"
 import { ROLE_LABELS } from "src/constants/roles"
 import {
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -12,17 +11,14 @@ import {
 } from "@mui/material"
 import {
   AddOutlined,
-  CheckOutlined,
   DeleteOutlineOutlined,
   EditOutlined,
   InfoOutlined,
   WarningAmberOutlined,
 } from "@mui/icons-material"
 import FoodSafetyIncidentService, {
-  CULPRIT_NODE_TYPE,
   extractApiError,
   formatDateTimeVi,
-  getCulpritTypeMeta,
   getFilesError,
   getInspectionStatusMeta,
   getSupplierFindingMeta,
@@ -30,7 +26,8 @@ import FoodSafetyIncidentService, {
   SUPPLIER_FINDING,
 } from "src/services/FoodSafetyIncidentService"
 import IncidentStatusBadge from "./IncidentStatusBadge"
-import { extractCulpritCandidatesFromTree } from "./TraceTreeView"
+import { SampleAssessmentFormSection } from "./SampleAssessmentFields"
+import useSampleAssessmentForm, { focusElementById } from "./useSampleAssessmentForm"
 import {
   EvidenceAttachmentList,
   EvidenceFilePicker,
@@ -324,8 +321,9 @@ PlanInspectionDialog.propTypes = {
 }
 
 /**
- * Ghi kết quả đoàn kiểm tra (một lần, không sửa): file kết quả bắt buộc (1–5),
- * tóm tắt kết luận, NCC vi phạm và đánh dấu thủ phạm (Lô NL, NCC, Nguồn cung) trên cây truy xuất (D10).
+ * Ghi kết quả đoàn kiểm tra (một lần): file kết quả bắt buộc (1–5), tóm tắt kết luận và
+ * v2.1 (E1–E8) xác nhận mẫu lưu theo bữa. Nhà cung cấp/nguồn cung vi phạm do hệ thống suy ra
+ * từ các lô bị chọn, không còn chọn tay.
  */
 export function RecordInspectionResultDialog({
   open,
@@ -336,134 +334,58 @@ export function RecordInspectionResultDialog({
   onConflict,
 }) {
   const [resultSummary, setResultSummary] = useState("")
-  const [atFaultIds, setAtFaultIds] = useState([])
-  const [selectedCulpritKeys, setSelectedCulpritKeys] = useState([])
-  const [culpritCandidates, setCulpritCandidates] = useState([])
-  const [loadingCandidates, setLoadingCandidates] = useState(false)
   const [files, setFiles] = useState([])
-  const [suppliers, setSuppliers] = useState([])
-  const [loadingSuppliers, setLoadingSuppliers] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitError, setSubmitError] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  const form = useSampleAssessmentForm({ incidentId, open })
 
   useEffect(() => {
-    if (!open || !incidentId) return undefined
+    if (!open) return
     setResultSummary("")
-    setAtFaultIds([])
-    setSelectedCulpritKeys([])
     setFiles([])
     setFieldErrors({})
     setSubmitError("")
-
-    const controller = new AbortController()
-    setLoadingSuppliers(true)
-    setLoadingCandidates(true)
-
-    FoodSafetyIncidentService.getInspectionSuppliers(
-      incidentId,
-      controller.signal,
-    )
-      .then(res => {
-        if (!controller.signal.aborted) setSuppliers(res.items || [])
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setSuppliers([])
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingSuppliers(false)
-      })
-
-    FoodSafetyIncidentService.getTraceTree(incidentId, controller.signal)
-      .then(data => {
-        if (controller.signal.aborted) return
-        const roots = Array.isArray(data?.nodes)
-          ? data.nodes
-          : Array.isArray(data?.roots)
-            ? data.roots
-            : Array.isArray(data?.tree)
-              ? data.tree
-              : Array.isArray(data)
-                ? data
-                : []
-        const candidates = extractCulpritCandidatesFromTree(roots)
-        setCulpritCandidates(candidates)
-        const preMarked = Array.isArray(data?.culprits)
-          ? data.culprits
-              .map(c => {
-                const t = c.nodeType || c.type
-                const tid =
-                  c.targetId ||
-                  c.ingredientLotId ||
-                  c.supplierId ||
-                  c.sourceFacilityId
-                return t && tid ? `${t}:${tid}` : ""
-              })
-              .filter(Boolean)
-          : []
-        setSelectedCulpritKeys(preMarked)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setCulpritCandidates([])
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingCandidates(false)
-      })
-
-    return () => controller.abort()
   }, [open, incidentId, inspection?.id])
 
-  const toggleSupplier = supplierId => {
-    setAtFaultIds(prev =>
-      prev.includes(supplierId)
-        ? prev.filter(id => id !== supplierId)
-        : [...prev, supplierId],
-    )
-    setFieldErrors(prev => ({ ...prev, atFaultSupplierIds: "" }))
-  }
-
-  const toggleCulpritCandidate = candidate => {
-    const key = `${candidate.nodeType}:${candidate.targetId}`
-    setSelectedCulpritKeys(prev =>
-      prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key],
-    )
-    if (candidate.nodeType === CULPRIT_NODE_TYPE.SUPPLIER) {
-      setAtFaultIds(prev =>
-        prev.includes(candidate.targetId) ? prev : [...prev, candidate.targetId],
-      )
-    }
-    setFieldErrors(prev => ({ ...prev, culprits: "" }))
-  }
-
-  const validate = () => {
+  const validateBase = () => {
     const errors = {}
     if (files.length === 0) errors.files = "Cần ít nhất 1 file kết quả."
     const length = resultSummary.trim().length
-    if (length < 10) errors.resultSummary = "Tối thiểu 10 ký tự."
-    else if (length > 4000) errors.resultSummary = "Tối đa 4000 ký tự."
+    if (length < 10) errors.resultSummary = "Tóm tắt kết luận cần ít nhất 10 ký tự."
+    else if (length > 4000) errors.resultSummary = "Tóm tắt kết luận tối đa 4000 ký tự."
     return errors
+  }
+
+  const focusFirst = (baseErrors, assessmentErrors) => {
+    if (baseErrors.files) {
+      focusElementById("record-result-files")
+      return
+    }
+    if (baseErrors.resultSummary) {
+      focusElementById("result-summary")
+      return
+    }
+    form.focusFirstError(assessmentErrors)
   }
 
   const handleSubmit = async event => {
     event.preventDefault()
-    if (submitting || !inspection?.id) return
-    const errors = validate()
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors)
+    if (submitting || !inspection?.id || !form.options) return
+    const baseErrors = validateBase()
+    const assessmentErrors = form.validate()
+    const errorCount =
+      Object.keys(baseErrors).length + Object.keys(assessmentErrors).length
+    if (errorCount > 0) {
+      setFieldErrors(baseErrors)
+      form.setErrors(assessmentErrors)
+      form.setGeneralErrors([])
+      setSubmitError(`Chưa thể lưu: còn ${errorCount} mục cần bổ sung hoặc sửa.`)
+      focusFirst(baseErrors, assessmentErrors)
       return
     }
 
-    const culprits = selectedCulpritKeys
-      .map(key => {
-        const idx = key.indexOf(":")
-        if (idx === -1) return null
-        return {
-          nodeType: key.slice(0, idx),
-          targetId: key.slice(idx + 1),
-        }
-      })
-      .filter(Boolean)
-
+    const { sampleAssessments, mealAssessments, sampleKeys, mealKeys } = form.serialize()
     setSubmitting(true)
     setSubmitError("")
     setFieldErrors({})
@@ -473,25 +395,25 @@ export function RecordInspectionResultDialog({
         inspection.id,
         {
           resultSummary: resultSummary.trim(),
-          atFaultSupplierIds: atFaultIds,
-          culprits,
           files,
+          sampleAssessments,
+          mealAssessments,
         },
       )
       onSuccess(response)
     } catch (error) {
-      const parsed = extractApiError(
-        error,
-        "Không thể ghi kết quả lúc này.",
-      )
+      const parsed = extractApiError(error, "Không thể ghi kết quả lúc này.")
       if (parsed.status === 400 && Object.keys(parsed.fields).length > 0) {
-        // Gộp lỗi lồng nhau (vd. atFaultSupplierIds.0, culprits.0, files.1) về trường gốc.
+        // Lỗi của tóm tắt/file gộp về trường gốc; lỗi xác nhận mẫu gắn về từng món, từng bữa.
         const grouped = {}
         for (const [key, message] of Object.entries(parsed.fields)) {
-          const root = key.split(".")[0]
+          const root = key.split(/[.[]/)[0]
+          if (root === "sampleAssessments" || root === "mealAssessments") continue
           grouped[root] = grouped[root] ? `${grouped[root]} ${message}` : message
         }
         setFieldErrors(grouped)
+        const mapped = form.applyServerErrors(parsed.fields, { sampleKeys, mealKeys })
+        focusFirst(grouped, mapped.errors)
       }
       if (parsed.status === 413) {
         setFieldErrors(prev => ({ ...prev, files: getFilesError(parsed) }))
@@ -505,40 +427,22 @@ export function RecordInspectionResultDialog({
     }
   }
 
-  const candidateGroups = [
-    {
-      type: CULPRIT_NODE_TYPE.INGREDIENT_LOT,
-      title: "Lô nguyên liệu",
-      items: culpritCandidates.filter(
-        c => c.nodeType === CULPRIT_NODE_TYPE.INGREDIENT_LOT,
-      ),
-    },
-    {
-      type: CULPRIT_NODE_TYPE.SUPPLIER,
-      title: "Nhà cung cấp",
-      items: culpritCandidates.filter(
-        c => c.nodeType === CULPRIT_NODE_TYPE.SUPPLIER,
-      ),
-    },
-    {
-      type: CULPRIT_NODE_TYPE.SOURCE_FACILITY,
-      title: "Nguồn cung",
-      items: culpritCandidates.filter(
-        c => c.nodeType === CULPRIT_NODE_TYPE.SOURCE_FACILITY,
-      ),
-    },
-  ]
-
   return (
     <Dialog
       open={open}
-      onClose={submitting ? undefined : onClose}
+      onClose={(_, reason) => {
+        // Form dài: không đóng khi bấm nhầm ra ngoài để tránh mất dữ liệu đang nhập.
+        if (submitting || reason === "backdropClick") return
+        onClose()
+      }}
       maxWidth="md"
       fullWidth
+      scroll="paper"
+      aria-labelledby="record-result-title"
     >
-      <form onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ fontWeight: 700, fontSize: 18 }}>
-          Ghi kết quả kiểm tra &amp; Đánh dấu thủ phạm
+      <form onSubmit={handleSubmit} noValidate className={styles.dialogForm}>
+        <DialogTitle id="record-result-title" sx={{ fontWeight: 700, fontSize: 18 }}>
+          Ghi kết quả kiểm tra
         </DialogTitle>
         <DialogContent dividers>
           <div className={styles.formStack}>
@@ -552,17 +456,19 @@ export function RecordInspectionResultDialog({
               </div>
             ) : null}
 
-            <EvidenceFilePicker
-              value={files}
-              onChange={next => {
-                setFiles(next)
-                setFieldErrors(prev => ({ ...prev, files: "" }))
-              }}
-              disabled={submitting}
-              label="File kết quả"
-              required
-              error={fieldErrors.files || ""}
-            />
+            <div id="record-result-files" tabIndex={-1} className={styles.focusTarget}>
+              <EvidenceFilePicker
+                value={files}
+                onChange={next => {
+                  setFiles(next)
+                  setFieldErrors(prev => ({ ...prev, files: "" }))
+                }}
+                disabled={submitting}
+                label="File kết quả"
+                required
+                error={fieldErrors.files || ""}
+              />
+            </div>
 
             <div className={styles.fieldGroup}>
               <label htmlFor="result-summary" className={styles.fieldLabel}>
@@ -575,8 +481,10 @@ export function RecordInspectionResultDialog({
                 className={`${styles.textareaInput} ${
                   fieldErrors.resultSummary ? styles.inputError : ""
                 }`}
-                placeholder="VD: Thịt lợn của NCC A quá hạn sử dụng."
+                placeholder="VD: Mẫu thịt kho bữa trưa 12/12 nhiễm khuẩn; bếp bảo quản thức ăn quá giờ."
                 value={resultSummary}
+                aria-invalid={fieldErrors.resultSummary ? true : undefined}
+                aria-describedby={fieldErrors.resultSummary ? "result-summary-error" : undefined}
                 onChange={e => {
                   setResultSummary(e.target.value)
                   setFieldErrors(prev => ({ ...prev, resultSummary: "" }))
@@ -584,99 +492,17 @@ export function RecordInspectionResultDialog({
                 disabled={submitting}
               />
               {fieldErrors.resultSummary ? (
-                <span className={styles.fieldError}>
+                <span id="result-summary-error" className={styles.fieldError}>
                   {fieldErrors.resultSummary}
                 </span>
               ) : null}
             </div>
 
-            {/* Đánh dấu 3 loại thủ phạm trên cây truy xuất (D10) */}
-            <div className={styles.fieldGroup}>
-              <span className={styles.fieldLabel}>
-                Đánh dấu thủ phạm gây ngộ độc trên cây truy xuất ({selectedCulpritKeys.length} đã chọn)
-              </span>
-              <span className={styles.fieldHint}>
-                Chọn Lô nguyên liệu, Nhà cung cấp hoặc Nguồn cung vi phạm. Nhánh cha trên cây truy xuất sẽ tự động tô đỏ; hệ thống sẽ gửi email kết quả tới BGH và người báo cáo. Có thể chỉnh sửa lại trước khi đóng phiếu.
-              </span>
-              {loadingCandidates ? (
-                <span className={styles.mutedText}>Đang tải các nút từ cây truy xuất...</span>
-              ) : culpritCandidates.length === 0 ? (
-                <span className={styles.mutedText}>
-                  Cây truy xuất hiện chưa có dữ liệu Lô nguyên liệu / NCC / Nguồn cung.
-                </span>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>
-                  {candidateGroups.map(group =>
-                    group.items.length > 0 ? (
-                      <div key={group.type}>
-                        <div className={styles.mutedText} style={{ fontWeight: 600, marginBottom: 6 }}>
-                          {group.title} ({group.items.length})
-                        </div>
-                        <div className={styles.chipRow}>
-                          {group.items.map(candidate => {
-                            const key = `${candidate.nodeType}:${candidate.targetId}`
-                            const selected = selectedCulpritKeys.includes(key)
-                            const meta = getCulpritTypeMeta(candidate.nodeType)
-                            return (
-                              <Chip
-                                key={key}
-                                label={`${meta.shortLabel}: ${candidate.label}`}
-                                clickable
-                                color={selected ? "error" : "default"}
-                                variant={selected ? "filled" : "outlined"}
-                                icon={selected ? <CheckOutlined /> : undefined}
-                                onClick={() => toggleCulpritCandidate(candidate)}
-                                disabled={submitting}
-                                aria-pressed={selected}
-                              />
-                            )
-                          })}
-                        </div>
-                      </div>
-                    ) : null,
-                  )}
-                </div>
-              )}
-              {fieldErrors.culprits ? (
-                <span className={styles.fieldError}>{fieldErrors.culprits}</span>
-              ) : null}
-            </div>
-
-            <div className={styles.fieldGroup}>
-              <span className={styles.fieldLabel}>NCC vi phạm (căn cứ khóa tài khoản NCC)</span>
-              {loadingSuppliers ? (
-                <span className={styles.mutedText}>Đang tải...</span>
-              ) : suppliers.length === 0 ? (
-                <span className={styles.mutedText}>Không có NCC liên quan.</span>
-              ) : (
-                <div className={styles.chipRow}>
-                  {suppliers.map(supplier => {
-                    const selected = atFaultIds.includes(supplier.id)
-                    return (
-                      <Chip
-                        key={supplier.id}
-                        label={supplier.name}
-                        clickable
-                        color={selected ? "error" : "default"}
-                        variant={selected ? "filled" : "outlined"}
-                        icon={selected ? <CheckOutlined /> : undefined}
-                        onClick={() => toggleSupplier(supplier.id)}
-                        disabled={submitting}
-                        aria-pressed={selected}
-                      />
-                    )
-                  })}
-                </div>
-              )}
-              {fieldErrors.atFaultSupplierIds ? (
-                <span className={styles.fieldError}>
-                  {fieldErrors.atFaultSupplierIds}
-                </span>
-              ) : null}
-            </div>
+            <SampleAssessmentFormSection form={form} disabled={submitting} />
 
             <span className={styles.fieldHint}>
-              Biên bản kết quả lưu một lần; danh sách thủ phạm vẫn có thể chỉnh sửa trực tiếp trên cây truy xuất trước khi đóng phiếu.
+              Biên bản và tóm tắt lưu một lần. Xác nhận mẫu lưu vẫn sửa được cho tới khi đóng hồ sơ;
+              hệ thống gửi email kết quả tới BGH, người báo và nhà cung cấp có lô bị chọn.
             </span>
           </div>
         </DialogContent>
@@ -694,7 +520,7 @@ export function RecordInspectionResultDialog({
             type="submit"
             variant="contained"
             color="primary"
-            disabled={submitting}
+            disabled={submitting || form.loading || !form.options}
           >
             {submitting ? "Đang lưu..." : "Lưu kết quả"}
           </Button>

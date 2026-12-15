@@ -30,7 +30,7 @@ import {
 } from "lucide-react"
 import notice from "src/components/Notice"
 import ROUTER from "src/router/ROUTER"
-import {
+import FoodSafetyIncidentService, {
   ACTOR_ORG_TYPE_LABELS,
   CANCELLATION_REASON_LABELS,
   extractApiError,
@@ -57,6 +57,8 @@ import {
   ForwardIncidentDialog,
 } from "./BghActionDialogs"
 import TraceTreeView from "./TraceTreeView"
+import FoodTraceSection from "./FoodTraceSection"
+import EditSampleAssessmentsDialog from "./EditSampleAssessmentsDialog"
 import RelatedSchoolsPanel from "./RelatedSchoolsPanel"
 import TraceSnapshotSection from "./TraceSnapshotSection"
 import InspectionsSection, {
@@ -114,6 +116,9 @@ function IncidentDetailView({
   const [loadingEnforcements, setLoadingEnforcements] = useState(false)
   const [enforcementTick, setEnforcementTick] = useState(0)
   const [traceReloadTick, setTraceReloadTick] = useState(0)
+  // v2.1 (E13): ATTP sửa xác nhận mẫu lưu khi phiếu đã có kết quả và backend cho phép (`editable`).
+  const [assessmentsEditable, setAssessmentsEditable] = useState(false)
+  const [editAssessmentsOpen, setEditAssessmentsOpen] = useState(false)
 
   // GĐ3 (Q4): Gợi ý cảnh báo các trường đang giữ lô tồn sau khi đình chỉ nguồn cung
   const [affectedStockPrompt, setAffectedStockPrompt] = useState(null)
@@ -122,6 +127,27 @@ function IncidentDetailView({
   const relatedSchoolsRef = useRef(null)
 
   const incidentId = incident?.id || ""
+  const incidentStatus = incident?.status || ""
+
+  useEffect(() => {
+    if (
+      !isAuthority ||
+      !incidentId ||
+      incidentStatus !== INCIDENT_STATUS.INSPECTION_COMPLETED
+    ) {
+      setAssessmentsEditable(false)
+      return undefined
+    }
+    const controller = new AbortController()
+    FoodSafetyIncidentService.getSampleAssessmentOptions(incidentId, controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) setAssessmentsEditable(Boolean(data?.editable))
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAssessmentsEditable(false)
+      })
+    return () => controller.abort()
+  }, [isAuthority, incidentId, incidentStatus, traceReloadTick])
 
   useEffect(() => {
     if (!isAuthority || !incidentId) {
@@ -657,15 +683,15 @@ function IncidentDetailView({
         </div>
       </section>
 
-      {/* GĐ2 (FR-201, D9–D11): Cây truy xuất 7 tầng tương tác (hiển thị cho mọi vai trò có quyền xem phiếu) */}
-      <TraceTreeView
+            {/* v2.1 (E16–E19): Truy xuất thực phẩm theo kết quả kiểm tra, giống nhau cho mọi vai trò */}
+      <FoodTraceSection
         incidentId={incident.id}
-        incidentStatus={incident.status}
-        isAuthority={isAuthority}
-        culprits={incident.culprits}
         reloadTick={traceReloadTick}
-        onCulpritsSaved={() => onReload()}
+        canEditAssessments={assessmentsEditable}
+        onEditAssessments={() => setEditAssessmentsOpen(true)}
       />
+
+      <TraceTreeView incidentId={incident.id} reloadTick={traceReloadTick} />
 
       {/* GĐ2 (FR-208, FR-209, D12–D13): Trường liên đới & Gửi cảnh báo (chỉ ATTP) */}
       {isAuthority ? (
@@ -675,6 +701,7 @@ function IncidentDetailView({
             incidentStatus={incident.status}
             preselectedSchoolIds={preselectedAlertSchoolIds}
             autoOpenAlertTick={autoOpenAlertTick}
+            externalReloadTick={traceReloadTick}
           />
         </div>
       ) : null}
@@ -1014,7 +1041,19 @@ function IncidentDetailView({
         onConflict={handleConflict}
         onSuccess={() => {
           setRecordingInspection(null)
-          notice({ msg: "Đã lưu kết quả kiểm tra & đánh dấu thủ phạm", isSuccess: true })
+          notice({ msg: "Đã lưu kết quả kiểm tra", isSuccess: true })
+          setTraceReloadTick(prev => prev + 1)
+          onReload()
+        }}
+      />
+
+      <EditSampleAssessmentsDialog
+        open={editAssessmentsOpen}
+        incidentId={incident.id}
+        onClose={() => setEditAssessmentsOpen(false)}
+        onSuccess={() => {
+          setEditAssessmentsOpen(false)
+          notice({ msg: "Đã cập nhật xác nhận mẫu lưu", isSuccess: true })
           setTraceReloadTick(prev => prev + 1)
           onReload()
         }}

@@ -1,0 +1,9 @@
+@use "/src/components/ComplaintThread/ticketList";
+
+.countSummary {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
