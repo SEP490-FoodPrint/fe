@@ -1114,6 +1114,8 @@ export default function DishCatalogPage() {
                                     />
                                     <select
                                       className={styles.portionUnitSelect}
+                                      disabled
+                                      title="Đơn vị theo hệ thống, không chỉnh được"
                                       value={
                                         smallQuantity(null, ing.unit || "g")
                                           .unit
@@ -1282,6 +1284,8 @@ export default function DishCatalogPage() {
                                   />
                                   <select
                                     className={styles.portionUnitSelect}
+                                    disabled
+                                    title="Đơn vị theo hệ thống, không chỉnh được"
                                     value={
                                       smallQuantity(null, seas.unit || "g").unit
                                     }

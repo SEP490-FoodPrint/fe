@@ -10,6 +10,7 @@ import {
   formatQuantityVi,
   getMinArrivalTime,
   validateDeliveryLogisticsStep,
+  arrivalTimeError,
 } from "src/services/SupplierDeliveryService"
 import workflow from "./OrderFulfillmentWorkflow.module.scss"
 import styles from "./SampleTopUpStep.module.scss"
@@ -229,7 +230,7 @@ export function SampleDispatchStep({ delivery, busy, error, onDispatch }) {
               disabled={busy}
               onChange={(event) => {
                 setExpectedArrivalLocal(event.target.value)
-                setFieldErrors((prev) => ({ ...prev, expectedArrivalAt: undefined }))
+                setFieldErrors((prev) => ({ ...prev, expectedArrivalAt: arrivalTimeError(event.target.value) }))
               }}
             />
             {fieldErrors.expectedArrivalAt && (

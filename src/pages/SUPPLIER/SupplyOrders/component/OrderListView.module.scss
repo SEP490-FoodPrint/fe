@@ -8,7 +8,7 @@
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  min-width: 780px;
+  min-width: 900px;
   font-family: var(--font-sans);
 
   thead tr {
@@ -53,12 +53,12 @@
 }
 
 .colStt {
-  width: 56px;
+  width: 52px;
   text-align: center !important;
 }
 
 .colCode {
-  width: 184px;
+  width: 270px;
 }
 
 .colSchool {
@@ -66,17 +66,17 @@
 }
 
 .colDeliveryDate {
-  width: 152px;
+  width: 132px;
   white-space: nowrap;
 }
 
 .colSentAt {
-  width: 168px;
+  width: 150px;
   white-space: nowrap;
 }
 
 .colStatus {
-  width: 160px;
+  width: 150px;
 }
 
 .cellStt {
@@ -88,9 +88,10 @@
   display: inline-block;
   max-width: 100%;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 20px;
+  font-variant-numeric: tabular-nums;
   color: var(--color-primary, #0a8066);
   white-space: nowrap;
   overflow: hidden;

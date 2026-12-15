@@ -1,4 +1,5 @@
 import { formatSmallQuantity } from "src/utils/quantity"
+import { isMenuEditable } from "../menuEditable"
 import React, { useState } from "react"
 import styles from "./MenuDetailModal.module.scss"
 import SelectGradeTraceModal from "../MenuDetail/component/SelectGradeTraceModal"
@@ -12,7 +13,7 @@ export default function MenuDetailModal({
   const [isTraceModalOpen, setIsTraceModalOpen] = useState(false)
   if (!isOpen || !menu) return null
 
-  const canEdit = menu?.weeklyStatus !== "APPROVED" && ["DRAFT", "PENDING_APPROVAL", "REVISION_REQUIRED", "REVISION_REQUESTED"].includes(menu?.status)
+  const canEdit = (!menu?.weeklyStatus || isMenuEditable(menu.weeklyStatus)) && isMenuEditable(menu?.status)
 
   const getStatusBadge = (status) => {
     switch (status) {

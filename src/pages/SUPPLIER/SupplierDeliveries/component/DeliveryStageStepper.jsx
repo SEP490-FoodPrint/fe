@@ -54,11 +54,6 @@ function DeliveryStageStepper({
               </span>
               <span className={styles.stepText}>
                 <span className={styles.stepTitle}>{step.title}</span>
-                {step.statusText && (
-                  <span className={styles.stepStatus}>
-                    {isDone ? `${step.statusText} · Hoàn tất` : step.statusText}
-                  </span>
-                )}
               </span>
             </>
           )

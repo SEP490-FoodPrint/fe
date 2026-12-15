@@ -140,11 +140,14 @@ export default function MenuDetail() {
 
   // Lưu chỉnh sửa từ Popup trực tiếp lên Backend
   const handleSaveDay = async (updatedDay) => {
-    const submit = menu.status === "PENDING_APPROVAL" || rawWeeklyMenu?.status === "PENDING_APPROVAL"
+    if (menu.status === "PENDING_APPROVAL" || rawWeeklyMenu?.status === "PENDING_APPROVAL") {
+      showToast("Thực đơn đang chờ BGH duyệt, chưa sửa được.", "warning")
+      throw new Error("Thực đơn đang chờ BGH duyệt, chưa sửa được.")
+    }
     try {
-      await MenuService.saveMenuDay(menu.weeklyMenuId || id, updatedDay, { submit })
+      await MenuService.saveMenuDay(menu.weeklyMenuId || id, updatedDay)
       setIsEditModalOpen(false)
-      showToast(submit ? "Đã lưu và gửi BGH duyệt lại" : "Đã lưu chỉnh sửa thực đơn", "success")
+      showToast("Đã lưu chỉnh sửa thực đơn", "success")
       await fetchDetail()
     } catch (err) {
       showToast(err.message || "Không thể lưu cập nhật thực đơn.", "warning")
@@ -257,7 +260,7 @@ export default function MenuDetail() {
           revisionLoading={reviewLoading}
           revisionError={reviewError}
           onRetryRevision={retryReview}
-          submitText={menu.status === "PENDING_APPROVAL" || rawWeeklyMenu.status === "PENDING_APPROVAL" ? "Lưu và gửi BGH duyệt lại" : "Lưu thay đổi"}
+          submitText="Lưu thay đổi"
         />
       )}
 

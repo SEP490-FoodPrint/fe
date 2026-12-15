@@ -11,6 +11,7 @@ import SupplierDeliveryService, {
   formatSourceFacilityLabel,
   generateIdempotencyKey,
   getAllocationTotalStatus,
+  arrivalTimeError,
   getMinArrivalDateTime,
   getMinArrivalTime,
   normalizeDecimalQuantity,
@@ -475,7 +476,9 @@ function OrderFulfillmentWorkflow({
                 setExpectedArrivalLocal(e.target.value)
                 setFieldErrors(prev => ({
                   ...prev,
-                  expectedArrivalAt: undefined,
+                  expectedArrivalAt: arrivalTimeError(e.target.value, {
+                    allowFutureDate: isDryOrder,
+                  }),
                 }))
                 onDraftChange?.()
               }}

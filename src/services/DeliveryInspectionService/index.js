@@ -31,7 +31,8 @@ export async function decideDeliveryInspection(id, decision, reason, photo) {
     if (reason?.trim()) payload.append("reason", reason.trim())
     payload.append("photo", photo)
   }
-  return unwrap(await http.post(`/deliveries/${id}/inspection`, payload, { notifyOnError: false }))
+  // Gửi kèm ảnh trên mạng di động có thể quá 30s mặc định; chờ tối đa 2 phút.
+  return unwrap(await http.post(`/deliveries/${id}/inspection`, payload, { notifyOnError: false, timeout: 120000 }))
 }
 
 const neutral = { bg: "#f1f5f9", color: "#64748b", border: "#cbd5e1", dot: "#94a3b8" }
@@ -40,6 +41,7 @@ const warning = { bg: "#fef3c7", color: "#b45309", border: "#fde68a", dot: "#d97
 const danger = { bg: "#fee2e2", color: "#b91c1c", border: "#fecaca", dot: "#dc2626" }
 export const DELIVERY_STATUS_CONFIG = {
   CREATED: { ...neutral, label: "Đã tạo" },
+  PREPARING: { ...neutral, label: "Đang chuẩn bị hàng" },
   IN_TRANSIT: { bg: "#e0f2fe", color: "#0369a1", border: "#bae6fd", dot: "#0284c7", label: "Đang vận chuyển", pulse: true },
   ARRIVED: { ...warning, label: "Đã đến trường" },
   PENDING_APPROVAL: { ...warning, label: "Chờ bộ phận bắt buộc kiểm tra" },

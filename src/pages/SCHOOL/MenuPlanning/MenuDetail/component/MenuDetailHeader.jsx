@@ -2,6 +2,7 @@ import React, { useMemo } from "react"
 import { useNavigate } from "react-router-dom"
 import styles from "./MenuDetailHeader.module.scss"
 import ROUTER from "src/router/ROUTER"
+import { isMenuEditable, MENU_PENDING_LOCK_MESSAGE } from "../../menuEditable"
 import { getMenuISOWeek } from "src/services/MenuService/adapter"
 
 /**
@@ -49,7 +50,8 @@ export default function MenuDetailHeader({
   const navigate = useNavigate()
   const isApproved = String(menu?.status || "").toUpperCase() === "APPROVED" ||
                      String(menu?.weeklyStatus || "").toUpperCase() === "APPROVED"
-  const canEdit = !isApproved && ["DRAFT", "PENDING_APPROVAL", "REVISION_REQUIRED", "REVISION_REQUESTED"].includes(menu?.status)
+  const isPending = menu?.status === "PENDING_APPROVAL" || menu?.weeklyStatus === "PENDING_APPROVAL"
+  const canEdit = !isApproved && !isPending && isMenuEditable(menu?.status)
   const canSubmit = menu?.status === "DRAFT" || menu?.status === "REVISION_REQUESTED" || menu?.status === "REVISION_REQUIRED"
 
   const displayTitle = useMemo(() => formatWeeklyMenuTitle(menu), [menu])
@@ -112,7 +114,19 @@ export default function MenuDetailHeader({
             </button>
           )}
 
-          {canSubmit && (
+          {isPending && !isApproved && (
+            <button
+              type="button"
+              className={styles.btnPrimary}
+              disabled
+              title={MENU_PENDING_LOCK_MESSAGE}
+            >
+              <span className="material-symbols-outlined text-[18px]">schedule</span>
+              <span>Chờ BGH duyệt</span>
+            </button>
+          )}
+
+          {canSubmit && !isPending && (
             <button
               type="button"
               className={styles.btnPrimary}

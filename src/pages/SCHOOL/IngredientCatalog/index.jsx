@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { Box, Typography } from "@mui/material"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
+import InlineError from "src/components/InlineError"
 import IngredientOrderService from "src/services/IngredientOrderService"
 import { matchesHandlingFilter } from "src/lib/ingredientHandling"
 
@@ -19,6 +20,7 @@ export default function IngredientCatalog() {
   const [catalog, setCatalog] = useState([])
   const [suppliers, setSuppliers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
 
   // Filter state
   const [filters, setFilters] = useState({
@@ -33,6 +35,7 @@ export default function IngredientCatalog() {
   // Fetch dữ liệu từ service
   const fetchData = useCallback(async () => {
     setLoading(true)
+    setLoadError("")
     try {
       const [catalogRes, suppliersRes] = await Promise.all([
         IngredientOrderService.getMasterIngredientCatalog(),
@@ -41,7 +44,8 @@ export default function IngredientCatalog() {
       if (Array.isArray(catalogRes?.items)) setCatalog(catalogRes.items)
       if (Array.isArray(suppliersRes?.items)) setSuppliers(suppliersRes.items)
     } catch (err) {
-      console.warn("Lỗi tải danh mục nguyên liệu:", err)
+      // Không để danh mục rỗng âm thầm: báo lỗi và cho thử lại.
+      setLoadError(err?.message || "Không tải được danh mục nguyên liệu. Vui lòng thử lại.")
     } finally {
       setLoading(false)
     }
@@ -120,6 +124,8 @@ export default function IngredientCatalog() {
         onFilterChange={handleFilterChange}
         suppliers={suppliers}
       />
+
+      {!loading && <InlineError messages={loadError} onRetry={fetchData} />}
 
       {/* 4. Bảng danh mục hoặc Trạng thái tải dữ liệu */}
       {loading ? (

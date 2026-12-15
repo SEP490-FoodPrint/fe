@@ -205,6 +205,17 @@ export function buildBlockchainSteps(traceData, activeDish) {
   ]);
   const distributed = pick("meal-distributions", null);
 
+  const deliveryList = [...deliveries.values()];
+  const done = {
+    delivered: deliveryList.length > 0 || declared.length > 0,
+    inspected:
+      deliveryList.some((d) => d.status === "RECEIVED" || d.receivedAt) ||
+      inspected.length > 0,
+    cooked: batches.some((b) => b?.completedAt) || cooked.length > 0,
+    sampled: samples.length > 0 || sampled.length > 0,
+    distributed: Boolean(deliver.distributed || deliver.firstDistributedAt),
+  };
+
   const inspectionPhotos = [];
   deliveries.forEach((del) => {
     (del.approvals || []).forEach((approval, index) => {
@@ -257,6 +268,8 @@ export function buildBlockchainSteps(traceData, activeDish) {
   return [
     {
       id: "step-1",
+      done: done.delivered,
+      emptyTimeText: "Chưa có thời gian giao hàng",
       shortLabel: "NCC xuất hàng",
       title: "Nhà cung cấp xuất hàng",
       subtitle: supplierNames.join(", ") || "Chưa có đơn giao hàng",
@@ -273,6 +286,8 @@ export function buildBlockchainSteps(traceData, activeDish) {
     },
     {
       id: "step-2",
+      done: done.inspected,
+      emptyTimeText: "Chưa kiểm nhận",
       shortLabel: "Kiểm nhận",
       title: "Trường kiểm nhận nguyên liệu",
       subtitle: supplierNames.join(", ") || "Chưa có dữ liệu kiểm nhận",
@@ -288,6 +303,8 @@ export function buildBlockchainSteps(traceData, activeDish) {
     },
     {
       id: "step-3",
+      done: done.cooked,
+      emptyTimeText: "Chưa chế biến xong",
       shortLabel: "Chế biến",
       title: "Bếp hoàn thành chế biến",
       subtitle: dishName,
@@ -301,6 +318,8 @@ export function buildBlockchainSteps(traceData, activeDish) {
     },
     {
       id: "step-4",
+      done: done.sampled,
+      emptyTimeText: "Chưa lưu mẫu",
       shortLabel: "Lưu mẫu",
       title: "Lưu mẫu thức ăn",
       subtitle: dishName,
@@ -317,6 +336,8 @@ export function buildBlockchainSteps(traceData, activeDish) {
     },
     {
       id: "step-5",
+      done: done.distributed,
+      emptyTimeText: "Chưa phân bổ",
       shortLabel: "Phân bổ",
       title: "Phân bổ suất đến các lớp",
       subtitle: `${MEAL_TYPE_LABELS[meal.mealType] || ""} · ${gradeName}`,

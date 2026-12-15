@@ -591,6 +591,24 @@
   border: 1px solid #fecaca;
 }
 
+/* Quyết định của bộ phận mình ở góc tiêu đề: cao bằng các nút bên cạnh. */
+.decidedPill {
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+  cursor: default;
+}
+
+.decidedTime {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.decidedLock {
+  opacity: 0.6;
+}
+
 .resultPending {
   color: #64748b;
   background-color: #f1f5f9;

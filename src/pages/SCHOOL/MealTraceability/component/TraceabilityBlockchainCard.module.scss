@@ -146,6 +146,24 @@
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
+/* Chặng chưa có dữ liệu: xám. */
+.stepPending .stepIconCircle {
+  background: #c5cec9;
+  box-shadow: none;
+}
+
+.stepPending .stepTitle {
+  color: #8a968f;
+}
+
+.stepPending:hover .stepIconCircle {
+  box-shadow: 0 4px 10px rgba(100, 116, 108, 0.25);
+}
+
+.stepPending:hover .stepTitle {
+  color: #6b7772;
+}
+
 .stepTitle {
   font-size: 13px;
   font-weight: var(--font-semibold, 600);
@@ -219,6 +237,21 @@
   width: 2px;
   background: var(--green-200, #9bd6c5);
   z-index: 1;
+}
+
+/* Chặng chưa có dữ liệu: biểu tượng, chữ thời gian và đường nối màu xám. */
+.timelineRowPending .nodeIconCircle {
+  background: #c5cec9;
+  box-shadow: none;
+}
+
+.timelineRowPending .timelineTime {
+  color: #9aa59f;
+  font-style: italic;
+}
+
+.nodeLinePending {
+  background: #dfe5e2;
 }
 
 .timelineCard {

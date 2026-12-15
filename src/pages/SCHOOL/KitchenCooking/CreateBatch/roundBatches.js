@@ -9,6 +9,7 @@ export const ROUND_WAITING_STATUSES = new Set(["PENDING_APPROVAL", "ROUND1_APPRO
 
 const servesDish = (batch, dish) =>
   batch.mealType === dish.mealType &&
+  (!batch.menuDayId || !dish.menuDayId || batch.menuDayId === dish.menuDayId) &&
   (batch.batchDishIds || [batch.dishId]).some((id) => id && (id === dish.dishId || id === dish.id));
 
 function waitReason(waiting) {
@@ -21,6 +22,31 @@ function waitReason(waiting) {
  * Tách lô thành lô bếp thao tác được (Đang nấu / Đã nấu xong / Đã lưu mẫu) và món còn chờ.
  * Bỏ lô đã hủy.
  */
+const WAIT_ORDER = ["Chưa có lô, chờ nhập Đợt 1", "Chờ kho duyệt lô", "Chờ chốt sau Đợt 2"];
+
+/**
+ * Bếp nấu theo món, không chia theo khối: món trùng (cùng món, cùng bữa) ở nhiều thực đơn khối
+ * gộp thành một thẻ, cộng suất và lớp chưa chốt; lý do chờ lấy lý do chặn sớm nhất.
+ */
+export function mergePendingByDish(pending = []) {
+  const groups = new Map();
+  for (const dish of pending) {
+    const key = `${dish.mealType}:${dish.dishId || dish.id}`;
+    const prev = groups.get(key);
+    if (!prev) {
+      groups.set(key, { ...dish, id: `${dish.mealType}-${dish.dishId || dish.id}`, menuDayIds: [dish.menuDayId].filter(Boolean) });
+      continue;
+    }
+    prev.portionStandard = Number(prev.portionStandard || 0) + Number(dish.portionStandard || 0);
+    prev.unfinalizedClasses = [...(prev.unfinalizedClasses || []), ...(dish.unfinalizedClasses || [])];
+    prev.waitingBatchCount = Number(prev.waitingBatchCount || 0) + Number(dish.waitingBatchCount || 0);
+    if (dish.menuDayId) prev.menuDayIds.push(dish.menuDayId);
+    const rank = (reason) => { const i = WAIT_ORDER.indexOf(reason); return i < 0 ? WAIT_ORDER.length : i; };
+    if (rank(dish.waitReason) < rank(prev.waitReason)) prev.waitReason = dish.waitReason;
+  }
+  return [...groups.values()];
+}
+
 export function splitRoundBatches(formattedBatches, todayDishes) {
   const live = formattedBatches.filter((batch) => batch.status !== "CANCELLED");
   const batches = live.filter((batch) => !ROUND_WAITING_STATUSES.has(batch.status));
