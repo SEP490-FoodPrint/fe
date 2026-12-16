@@ -703,9 +703,8 @@
 
 .holidayCardBody {
   grid-row: 2 / -1;
-  min-height: 100px;
-  container-type: size;
-  overflow: hidden;
+  min-height: 220px;
+  overflow: visible;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -764,22 +763,10 @@
   font-weight: 500;
 }
 
-@container (max-height: 180px) {
-  .holidayIconWrap,
-  .holidaySubText {
-    display: none;
-  }
-
-  .holidayReasonBox {
-    max-height: 100%;
-    overflow: auto;
-  }
-}
-
 // Một cột không cần chia sẻ chiều cao; để nội dung ngày nghỉ tự giãn đầy đủ.
 @container menu-week (width < 412px) {
   .holidayCardBody {
-    container-type: normal;
+    min-height: 180px;
     overflow: visible;
   }
 }

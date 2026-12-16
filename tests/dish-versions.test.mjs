@@ -8,6 +8,7 @@ import {
   saveResultMessage,
   versionRows,
 } from "../src/pages/SCHOOL/DishCatalog/component/dishVersionRules.js";
+import { dishMissingGrades } from "../src/pages/SCHOOL/DishCatalog/component/dishStandardRules.js";
 
 test("isNewVersionEdit chỉ trả true khi editMode là NEW_VERSION", () => {
   assert.equal(isNewVersionEdit({ editMode: "NEW_VERSION" }), true);
@@ -99,4 +100,30 @@ test("versionRows định dạng ngày giờ VN dd/mm/yyyy HH:mm và giữ thứ
       isCurrent: false,
     },
   ]);
+});
+
+test("dishMissingGrades xác định đúng các khối thiếu khẩu phần", () => {
+  const grades = [
+    { id: "g1", name: "Khối 1" },
+    { id: "g2", name: "Khối 2" },
+  ];
+  assert.deepEqual(
+    dishMissingGrades(
+      { gradeRecipes: [{ gradeId: "g1", portionQuantity: 100 }] },
+      grades,
+    ),
+    [{ id: "g2", name: "Khối 2" }],
+  );
+  assert.deepEqual(
+    dishMissingGrades(
+      {
+        gradeRecipes: [
+          { gradeId: "g1", portionQuantity: 100 },
+          { gradeId: "g2", lines: [{ ingredientId: "i1" }] },
+        ],
+      },
+      grades,
+    ),
+    [],
+  );
 });

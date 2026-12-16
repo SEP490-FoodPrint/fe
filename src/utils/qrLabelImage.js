@@ -26,6 +26,9 @@ export function labelInfoRows(label, fallbackDeliveryNo = "") {
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const image = new Image()
+    if (!String(src || "").startsWith("data:")) {
+      image.crossOrigin = "anonymous"
+    }
     image.onload = () => resolve(image)
     image.onerror = () => reject(new Error("Không đọc được ảnh mã QR."))
     image.src = src
@@ -48,9 +51,12 @@ function wrapText(context, text, maxWidth) {
   return lines.length ? lines : [""]
 }
 
+import { resolveLabelQrImageSrc } from "src/utils/publicTraceUrl"
+
 export async function renderLabelBlob(label, fallbackDeliveryNo = "") {
-  if (!label?.qrImageDataUrl) throw new Error("Nhãn chưa có ảnh mã QR.")
-  const qr = await loadImage(label.qrImageDataUrl)
+  const qrSrc = resolveLabelQrImageSrc(label)
+  if (!qrSrc) throw new Error("Nhãn chưa có ảnh mã QR.")
+  const qr = await loadImage(qrSrc)
   const rows = labelInfoRows(label, fallbackDeliveryNo)
   const measure = document.createElement("canvas").getContext("2d")
   const textWidth = WIDTH - PADDING * 2

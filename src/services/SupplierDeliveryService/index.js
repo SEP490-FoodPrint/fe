@@ -1,6 +1,7 @@
 import http from "src/services/01_axios"
 import { normalizePhone } from "src/services/SupplyWeekService"
 import { lotDateError } from "src/utils/lotDates"
+import { resolvePublicTraceUrl } from "src/utils/publicTraceUrl"
 
 const BASE_URL = "/deliveries/management"
 
@@ -660,7 +661,8 @@ function adaptDeliveryItem(item = {}) {
     ingredientEntryId: item.ingredientEntryId ?? null,
     supplyRequestItemId: item.supplyRequestItemId ?? null,
     sourceFacility: adaptSourceFacility(item.sourceFacility),
-    traceUrl: item.traceUrl ?? null,
+    rawTraceUrl: item.traceUrl ?? null,
+    traceUrl: item.traceUrl ? resolvePublicTraceUrl(item.traceUrl) : null,
     sampleTopUpQuantity: item.sampleTopUpQuantity ?? null,
     actualQuantity:
       item.actualQuantity !== undefined && item.actualQuantity !== null
@@ -722,7 +724,8 @@ function adaptDeliveryLabel(label = {}) {
         }
       : null,
     lotCodes: Array.isArray(label.lotCodes) ? label.lotCodes.filter(Boolean) : [],
-    traceUrl: label.traceUrl || "",
+    rawTraceUrl: label.traceUrl || "",
+    traceUrl: resolvePublicTraceUrl(label.traceUrl || ""),
     qrImageDataUrl: label.qrImageDataUrl || "",
   }
 }

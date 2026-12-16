@@ -255,6 +255,29 @@
   font-size: 13.5px;
 }
 
+.missingPortionMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.dishGradeWarn {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
 .dishDesc {
   font-size: 11.5px;
   color: #6b7c74;

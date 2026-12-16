@@ -71,3 +71,19 @@ export function standardQuantityIssue(lines, standardQuantity, standardUnit, uni
     : "tổng nguyên liệu và gia vị cùng đơn vị"
   return `Mốc chuẩn phải ${comparison} ${total} ${unit} (${reason}).`
 }
+
+/** Danh sách khối của trường chưa có khẩu phần hợp lệ cho món ăn. */
+export function dishMissingGrades(dish, grades = []) {
+  if (!Array.isArray(grades) || !grades.length) return []
+  const coveredGradeIds = new Set(
+    (dish?.gradeRecipes || [])
+      .filter((profile) => {
+        if (!profile?.gradeId) return false
+        const hasQty = Number(profile.portionQuantity) > 0
+        const hasLines = Array.isArray(profile.lines) && profile.lines.length > 0
+        return hasQty || hasLines
+      })
+      .map((profile) => profile.gradeId),
+  )
+  return grades.filter((grade) => !coveredGradeIds.has(grade.id))
+}
