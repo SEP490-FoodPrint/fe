@@ -363,9 +363,9 @@ export default function CreateDeliveryView({
     return { mode: m, batch1ForDate: b1, batch2ForDate: b2 };
   }, [deliveries, orderDate]);
 
-  // Tự động đồng bộ sĩ số từ GVCN khi chuyển sang mode Đợt 2 hoặc đổi ngày
+  // Tự động đồng bộ sĩ số từ GVCN khi chuyển sang mode Đợt 2 hoặc đã đủ 2 đợt (để hiển thị banner đúng sĩ số)
   useEffect(() => {
-    if (mode === "BATCH_2") {
+    if (mode === "BATCH_2" || mode === "COMPLETED") {
       fetchAttendance(orderDate);
     } else {
       setAttendanceSummary(null);
@@ -1476,7 +1476,7 @@ export default function CreateDeliveryView({
                     Thực đơn áp dụng
                   </span>
                   <span className={styles.menuReadonlyValue}>
-                    {matchingMenusForDate.map((menu) => menu.name).join(" · ")}
+                    {[...new Set(matchingMenusForDate.map((menu) => String(menu?.name || "").trim()).filter(Boolean))].join(" · ")}
                   </span>
                 </Box>
               ) : (
@@ -1501,7 +1501,7 @@ export default function CreateDeliveryView({
                   Thực đơn áp dụng
                 </span>
                 <span className={styles.menuReadonlyValue}>
-                  {activeMenus.map((menu) => menu.name).join(" · ")}
+                  {[...new Set(activeMenus.map((menu) => String(menu?.name || "").trim()).filter(Boolean))].join(" · ")}
                 </span>
               </Box>
             ) : (
@@ -1574,10 +1574,27 @@ export default function CreateDeliveryView({
                 Hàng!
               </Typography>
               <Typography variant="body2" className={styles.completedDesc}>
-                Đơn hàng đã được chia 2 đợt đầy đủ: Đợt 1 (
-                {batch1ForDate?.plannedPortions} suất ≈ một nửa sĩ số đăng
-                ký) và Đợt 2 ({batch2ForDate?.plannedPortions} suất theo sĩ số
-                GVCN chốt).
+                {(() => {
+                  const b1Portions =
+                    Number(batch1ForDate?.plannedPortions) > 0
+                      ? Number(batch1ForDate.plannedPortions)
+                      : demandTotals?.batch1 || totalBatch1Portions;
+                  const b2Portions =
+                    Number(batch2ForDate?.plannedPortions) > 0
+                      ? Number(batch2ForDate.plannedPortions)
+                      : Number(batch2ForDate?.actualAttendance) > 0
+                        ? Number(batch2ForDate.actualAttendance)
+                        : Number(attendanceSummary?.totalPortions) > 0
+                          ? Number(attendanceSummary.totalPortions)
+                          : demandTotals?.actual || demandTotals?.planned || totalMaxPortions;
+                  return (
+                    <>
+                      Đơn hàng đã được chia 2 đợt đầy đủ: Đợt 1 ({b1Portions}{" "}
+                      suất ≈ một nửa sĩ số đăng ký) và Đợt 2 ({b2Portions} suất
+                      theo sĩ số GVCN chốt).
+                    </>
+                  );
+                })()}
               </Typography>
             </Box>
           </Box>

@@ -15,6 +15,7 @@ import SupplierDeliveryService, {
 } from "src/services/SupplierDeliveryService"
 import notice from "src/components/Notice"
 import { labelFileName, renderLabelBlob, saveBlob } from "src/utils/qrLabelImage"
+import { resolveLabelQrImageSrc } from "src/utils/publicTraceUrl"
 import styles from "./DeliveryQrLabelsModal.module.scss"
 
 function DeliveryQrLabelsModal({
@@ -212,9 +213,9 @@ function DeliveryQrLabelsModal({
 
                     <div className={styles.stickerContent}>
                       <div className={styles.qrFrame}>
-                        {label.qrImageDataUrl ? (
+                        {resolveLabelQrImageSrc(label) ? (
                           <img
-                            src={label.qrImageDataUrl}
+                            src={resolveLabelQrImageSrc(label)}
                             alt={`Mã QR truy xuất ${label.ingredientName}`}
                             className={styles.qrImage}
                           />
@@ -285,7 +286,7 @@ function DeliveryQrLabelsModal({
                           </>
                         )}
 
-                        {label.qrImageDataUrl && (
+                        {resolveLabelQrImageSrc(label) && (
                           <button
                             type="button"
                             className={styles.miniActionBtn}

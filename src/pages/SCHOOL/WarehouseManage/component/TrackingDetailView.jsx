@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react"
 import PropTypes from "prop-types"
 import notice from "src/components/Notice"
+import { resolveLabelQrImageSrc, resolvePublicTraceUrl } from "src/utils/publicTraceUrl"
 import {
   Box,
   Typography,
@@ -302,11 +303,8 @@ export default function TrackingDetailView({ item, inventoryItems = [], onBack }
         it.qrCode ||
         `TOKEN-${item?.deliveryNo || "DRY"}-${String(idKey).replace(/[^a-zA-Z0-9]/g, "").slice(0, 8)}`
 
-      const origin = typeof window !== "undefined" ? window.location.origin : ""
-      const traceUrl =
-        it.qrUrl ||
-        it.traceUrl ||
-        `${origin}/api/public/delivery-items/${token}`
+      const rawTraceUrl = it.qrUrl || it.traceUrl || ""
+      const traceUrl = resolvePublicTraceUrl(rawTraceUrl, token)
 
       return {
         deliveryItemId: idKey,
@@ -319,6 +317,7 @@ export default function TrackingDetailView({ item, inventoryItems = [], onBack }
           name: it.sourceFacility?.name || it.sourceFacilityName || "Kho tổng nguyên liệu khô chuẩn VietGAP",
           facilityCode: it.sourceFacility?.facilityCode || it.sourceFacilityCode || "",
         },
+        rawTraceUrl,
         traceUrl,
         qrToken: token,
         qrImageDataUrl: it.qrImageDataUrl || null,
@@ -665,12 +664,7 @@ export default function TrackingDetailView({ item, inventoryItems = [], onBack }
                       }}
                     >
                       <img
-                        src={
-                          label.qrImageDataUrl ||
-                          `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(
-                            label.traceUrl || label.qrToken || label.ingredientName,
-                          )}`
-                        }
+                        src={resolveLabelQrImageSrc(label)}
                         alt={`Mã QR ${label.ingredientName}`}
                         style={{
                           width: "100%",

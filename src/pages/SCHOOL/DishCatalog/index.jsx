@@ -21,6 +21,7 @@ import {
   Utensils,
   Info,
   Search,
+  AlertTriangle,
 } from "lucide-react"
 import {
   loadDishCatalog,
@@ -47,6 +48,7 @@ import GradeRecipeFields, {
   validRecipeLines,
 } from "./component/GradeRecipeFields"
 import {
+  dishMissingGrades,
   standardQuantityIssue,
   toSmallestUnit,
   uniformRecipeUnit,
@@ -337,8 +339,11 @@ export default function DishCatalogPage() {
   const stats = useMemo(() => {
     const catCount = new Set(catalog.map(d => d.category).filter(Boolean)).size
     const supplierCount = linkedSuppliers.length
-    return { total: catalog.length, catCount, supplierCount }
-  }, [catalog, linkedSuppliers])
+    const missingPortionCount = grades.length
+      ? catalog.filter(dish => dishMissingGrades(dish, grades).length > 0).length
+      : 0
+    return { total: catalog.length, catCount, supplierCount, missingPortionCount }
+  }, [catalog, linkedSuppliers, grades])
 
   /* ─── Handlers ───────────────────────────────── */
   const openAdd = useCallback(() => {
@@ -703,6 +708,12 @@ export default function DishCatalogPage() {
         <span>
           <strong>{stats.supplierCount}</strong> nhà cung cấp liên kết
         </span>
+        {stats.missingPortionCount > 0 && (
+          <span className={styles.missingPortionMeta}>
+            <AlertTriangle size={14} aria-hidden="true" />
+            <strong>{stats.missingPortionCount}</strong> món chưa có khẩu phần cho đủ các khối
+          </span>
+        )}
       </div>
       <div className={lt.metaLine}>
         Nhân viên dinh dưỡng quản lý danh mục món ăn chuẩn, định lượng theo suất và nguyên liệu từ Nhà cung cấp
@@ -806,6 +817,7 @@ export default function DishCatalogPage() {
                 )
                 const mainIng =
                   dish.mainIngredient || dish.ingredientNames?.[0] || dish.name
+                const missingDishGrades = dishMissingGrades(dish, grades)
                 return (
                   <tr key={dish.id}>
                     <td
@@ -819,6 +831,15 @@ export default function DishCatalogPage() {
                     </td>
                     <td>
                       <div className={styles.dishName}>{dish.name}</div>
+                      {missingDishGrades.length > 0 && (
+                        <div className={styles.dishGradeWarn} role="status">
+                          <AlertTriangle size={12} aria-hidden="true" />
+                          <span>
+                            Chưa có khẩu phần cho đủ các khối (thiếu:{" "}
+                            {missingDishGrades.map(grade => grade.name).join(", ")})
+                          </span>
+                        </div>
+                      )}
                     </td>
                     <td>
                       <span className={`${styles.catBadge} ${catClass}`}>
