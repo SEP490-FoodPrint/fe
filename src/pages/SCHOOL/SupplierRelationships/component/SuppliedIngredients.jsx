@@ -160,11 +160,13 @@ function SuppliedIngredients({ items, canManage, onSave }) {
                             [item.ingredientId]: event.target.value,
                           }))
                         }
-                        SelectProps={{
-                          displayEmpty: true,
-                          renderValue: (value) => (value ? handlingText(value) : "Chọn loại"),
+                        slotProps={{
+                          select: {
+                            displayEmpty: true,
+                            renderValue: (value) => (value ? handlingText(value) : "Chọn loại"),
+                          },
+                          htmlInput: { "aria-label": `Loại của ${item.name}` },
                         }}
-                        inputProps={{ "aria-label": `Loại của ${item.name}` }}
                       >
                         {HANDLING_KIND_OPTIONS.map((option) => (
                           <MenuItem key={option.value} value={option.value}>

@@ -90,7 +90,12 @@ export default function ReverseTrace() {
 
   const pick = useCallback(
     (item, { replace = false } = {}) => {
-      setParams({ type: type === "hash" ? "delivery" : type, q: input.trim(), node: item.nodeType, id: item.id }, { replace })
+      const next = { node: item.nodeType, id: item.id }
+      if (isCodeSearch(type) && input.trim()) {
+        next.type = type
+        next.q = input.trim()
+      }
+      setParams(next, { replace })
       top.current?.scrollIntoView({ behavior: "smooth", block: "start" })
     },
     [type, input, setParams],
@@ -308,7 +313,7 @@ export default function ReverseTrace() {
           </section>
           {message && <Alert severity="error">{message}</Alert>}
           <ReverseTraceImpact result={result} onVerify={verify} verifying={verifying} />
-          <ReverseTraceTree result={result} />
+          <ReverseTraceTree result={result} onPick={pick} />
           <ReverseTraceProofs proofs={result.proofs} checked={checked} checking={verifying && !checked} />
         </div>
       )}

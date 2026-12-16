@@ -72,7 +72,8 @@ export default function DeleteStorageConfirmModal({ unit, isOpen, onClose, onSuc
               <div>
                 <strong>Không thể xóa tủ lưu mẫu này!</strong>
                 <p style={{ margin: "4px 0 0 0", fontSize: 13 }}>
-                  Tủ <strong>{unit.name}</strong> hiện đang có{" "}
+                  {/^(tủ)(?:\s|$)/i.test(String(unit.name || "").trim()) ? "" : "Tủ "}
+                  <strong>{unit.name}</strong> hiện đang có{" "}
                   <strong>{unit.currentUsage} mẫu thức ăn</strong> lưu trữ bên trong.
                   Vui lòng chuyển các mẫu sang tủ khác hoặc hoàn tất tiêu hủy mẫu theo quy định Bộ Y
                   Tế trước khi xóa.
@@ -81,7 +82,8 @@ export default function DeleteStorageConfirmModal({ unit, isOpen, onClose, onSuc
             </div>
           ) : (
             <p style={{ fontSize: 14, color: "#334155", lineHeight: 1.6, margin: 0 }}>
-              Bạn có chắc chắn muốn xóa tủ lưu mẫu <strong>{unit.name}</strong> khỏi hệ thống không? Dữ liệu cấu hình của tủ sẽ bị
+              Bạn có chắc chắn muốn xóa {/^(tủ)(?:\s|$)/i.test(String(unit.name || "").trim()) ? "" : "tủ lưu mẫu "}
+              <strong>{unit.name}</strong> khỏi hệ thống không? Dữ liệu cấu hình của tủ sẽ bị
               xóa vĩnh viễn.
             </p>
           )}

@@ -178,7 +178,13 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
             <dd>{dayText(data.effectiveOn)}</dd>
           </div>
           <div>
-            <dt>Bên kia đã nhận thông báo</dt>
+            <dt>
+              {data.initiatedBy === side
+                ? "Bên kia đã nhận thông báo"
+                : side === "SCHOOL"
+                  ? "Nhà trường xác nhận"
+                  : "Nhà cung cấp xác nhận"}
+            </dt>
             <dd>
               {data.urgent
                 ? "Chấm dứt khẩn, không cần xác nhận"

@@ -99,10 +99,20 @@ export default function TraceabilityVerificationSummary({ summary, onRetry }) {
         </div>
       </div>
 
-      {summary.canRetry && onRetry && (
+      {onRetry && !summary.checking && (
         <button type="button" className={styles.verifyBtn} onClick={onRetry}>
-          <RefreshCcw size={15} aria-hidden="true" />
-          <span>Thử lại</span>
+          {summary.canRetry || summary.checked ? (
+            <RefreshCcw size={15} aria-hidden="true" />
+          ) : (
+            <ShieldCheck size={15} aria-hidden="true" />
+          )}
+          <span>
+            {summary.canRetry
+              ? "Thử lại"
+              : summary.checked
+                ? "Kiểm tra lại"
+                : "Kiểm tra"}
+          </span>
         </button>
       )}
     </section>

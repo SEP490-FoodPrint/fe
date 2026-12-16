@@ -12,12 +12,13 @@ const VIEWERS = [
   ROLES.SCHOOL_MANAGEMENT_BOARD,
   ROLES.SCHOOL_NUTRITION_OFFICER,
   ROLES.INGREDIENT_MANAGEMENT,
+  ROLES.INGREDIENT_SUPPLIER_ADMIN,
 ]
 const SHOWN_ITEMS = 5
 
 /**
- * Cảnh báo chấm dứt hợp đồng cho BGH, nhân viên dinh dưỡng và Ban quản lý nguyên liệu: lúc đang chờ và sau khi
- * hợp đồng kết thúc.
+ * Cảnh báo chấm dứt hợp đồng cho BGH, nhân viên dinh dưỡng, Ban quản lý nguyên liệu và quản trị NCC:
+ * lúc đang chờ và sau khi hợp đồng kết thúc.
  * Nút X tắt cảnh báo cho riêng người bấm.
  */
 function TerminationNotices() {
@@ -98,10 +99,10 @@ function TerminationNotices() {
               <Button
                 size="small"
                 component={Link}
-                to={ROUTER.SCHOOL_CONTRACT_TERMINATION_DETAIL.replace(
-                  ":id",
-                  item.id,
-                )}
+                to={(role === ROLES.INGREDIENT_SUPPLIER_ADMIN
+                  ? ROUTER.SUPPLIER_CONTRACT_TERMINATION_DETAIL
+                  : ROUTER.SCHOOL_CONTRACT_TERMINATION_DETAIL
+                ).replace(":id", item.id)}
               >
                 Xem chi tiết
               </Button>

@@ -149,7 +149,7 @@ function ClassFormDialog({ open, mode, item, academicYear, writableYears, grades
             error={Boolean(errors.name)}
             helperText={errors.name || "Trường tự đặt tên; không trùng trong cùng niên khóa."}
             disabled={submitting || gradeOnly}
-            inputProps={{ maxLength: NAME_MAX_LENGTH }}
+            slotProps={{ htmlInput: { maxLength: NAME_MAX_LENGTH } }}
           />
           {isEdit ? (
             <Typography className={styles.yearNote}>
@@ -193,7 +193,7 @@ function ClassFormDialog({ open, mode, item, academicYear, writableYears, grades
                 : "Mức tối đa GVCN được khai báo mỗi bữa.")
             }
             disabled={submitting || gradeOnly || portionLocked}
-            inputProps={{ min: 0, step: 1, inputMode: "numeric" }}
+            slotProps={{ htmlInput: { min: 0, step: 1, inputMode: "numeric" } }}
           />
           {canEditGrade && (
             <TextField select label="Khối học" value={gradeId} disabled={submitting || portionLocked}

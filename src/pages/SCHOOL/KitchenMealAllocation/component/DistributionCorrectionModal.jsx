@@ -315,7 +315,7 @@ export default function DistributionCorrectionModal({
             value={reason}
             onChange={e => setReason(e.target.value)}
             helperText={`${reason.trim().length}/255 ký tự`}
-            inputProps={{ maxLength: 255 }}
+            slotProps={{ htmlInput: { maxLength: 255 } }}
           />
         </DialogContent>
         <DialogActions>

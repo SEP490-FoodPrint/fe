@@ -113,8 +113,8 @@ function SchoolFilterBar({
               }
               className={styles.muiSelect}
               MenuProps={{
-                PaperProps: {
-                  className: styles.dropdownPaper,
+                slotProps: {
+                  paper: { className: styles.dropdownPaper },
                 },
               }}
             >
@@ -156,8 +156,8 @@ function SchoolFilterBar({
                 !selectedCity ? styles.disabledSelect : ""
               }`}
               MenuProps={{
-                PaperProps: {
-                  className: styles.dropdownPaper,
+                slotProps: {
+                  paper: { className: styles.dropdownPaper },
                 },
               }}
             >

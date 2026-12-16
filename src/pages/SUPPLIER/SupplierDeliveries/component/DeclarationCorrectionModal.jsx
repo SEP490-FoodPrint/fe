@@ -237,21 +237,21 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
               label="Biển số xe"
               value={draft.vehiclePlate}
               onChange={e => setDraft(prev => ({ ...prev, vehiclePlate: e.target.value }))}
-              inputProps={{ maxLength: 40 }}
+              slotProps={{ htmlInput: { maxLength: 40 } }}
             />
             <TextField
               size="small"
               label="Tên tài xế"
               value={draft.driverName}
               onChange={e => setDraft(prev => ({ ...prev, driverName: e.target.value }))}
-              inputProps={{ maxLength: 100 }}
+              slotProps={{ htmlInput: { maxLength: 100 } }}
             />
             <TextField
               size="small"
               label="SĐT tài xế"
               value={draft.driverPhone}
               onChange={e => setDraft(prev => ({ ...prev, driverPhone: e.target.value }))}
-              inputProps={{ maxLength: 20 }}
+              slotProps={{ htmlInput: { maxLength: 20 } }}
             />
           </Box>
 
@@ -310,7 +310,7 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
                       value={lot.lotCode}
                       onChange={e => updateLot(itemIdx, lotIdx, { lotCode: e.target.value })}
                       sx={{ bgcolor: "#fff" }}
-                      inputProps={{ maxLength: 80 }}
+                      slotProps={{ htmlInput: { maxLength: 80 } }}
                     />
                     <TextField
                       size="small"
@@ -323,7 +323,7 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
                       size="small"
                       type="date"
                       label="Ngày sản xuất"
-                      InputLabelProps={{ shrink: true }}
+                      slotProps={{ inputLabel: { shrink: true } }}
                       value={lot.manufactureDate}
                       onChange={e => updateLot(itemIdx, lotIdx, { manufactureDate: e.target.value })}
                       sx={{ bgcolor: "#fff" }}
@@ -332,7 +332,7 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
                       size="small"
                       type="date"
                       label="Hạn sử dụng"
-                      InputLabelProps={{ shrink: true }}
+                      slotProps={{ inputLabel: { shrink: true } }}
                       value={lot.expiryDate}
                       onChange={e => updateLot(itemIdx, lotIdx, { expiryDate: e.target.value })}
                       sx={{ bgcolor: "#fff" }}
@@ -353,7 +353,7 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
             value={draft.reason}
             onChange={e => setDraft(prev => ({ ...prev, reason: e.target.value }))}
             helperText={`${draft.reason.trim().length}/255 ký tự`}
-            inputProps={{ maxLength: 255 }}
+            slotProps={{ htmlInput: { maxLength: 255 } }}
           />
         </DialogContent>
         <DialogActions>

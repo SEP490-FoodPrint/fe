@@ -31,7 +31,7 @@ function DecisionDialog({ type, correction, submitting, onClose, onConfirm }) {
   }
 
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} fullWidth maxWidth="sm" PaperProps={{ className: styles.paper }}>
+    <Dialog open={open} onClose={submitting ? undefined : onClose} fullWidth maxWidth="sm" slotProps={{ paper: { className: styles.paper } }}>
       <DialogTitle className={styles.title}>
         <span className={isReject ? styles.rejectIcon : styles.approveIcon}>
           {isReject ? <XCircle size={20} /> : <CheckCircle2 size={20} />}

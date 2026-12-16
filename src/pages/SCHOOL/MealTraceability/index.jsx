@@ -197,7 +197,15 @@ export default function MealTraceability() {
             <button
               type="button"
               className={styles.btnBack}
-              onClick={() => navigate(-1)}
+              onClick={() => {
+                if (schoolCode) {
+                  navigate(`/school/${schoolCode}/daily-menu`)
+                } else if (window.history.length > 1) {
+                  navigate(-1)
+                } else {
+                  navigate("/school/traceability")
+                }
+              }}
             >
               <ArrowLeft size={16} /> Quay lại thực đơn
             </button>
@@ -221,7 +229,13 @@ export default function MealTraceability() {
           <button
             type="button"
             className={styles.btnBack}
-            onClick={() => navigate(-1)}
+            onClick={() => {
+              if (schoolCode && window.history.length <= 1) {
+                navigate(`/school/${schoolCode}/daily-menu`)
+              } else {
+                navigate(-1)
+              }
+            }}
           >
             <ArrowLeft size={16} /> Quay lại chi tiết thực đơn
           </button>

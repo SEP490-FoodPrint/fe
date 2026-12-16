@@ -6,12 +6,19 @@ import fieldStyles from "./StorageUnitField.module.scss"
 
 const UNAVAILABLE_LABEL = { MAINTENANCE: "đang bảo trì", INACTIVE: "ngưng dùng" }
 
+const formatStorageUnitLabel = (name) => {
+  const trimmed = String(name || "").trim()
+  if (!trimmed) return "Tủ lưu mẫu"
+  return /^tủ(?:\s|$)/i.test(trimmed) ? trimmed : `Tủ ${trimmed}`
+}
+
 // Lý do tủ không nhận thêm mẫu (khớp kiểm tra ở BE: trạng thái và sức chứa); "" nếu dùng được.
 export const storageUnitBlockReason = (unit, allowCurrentUnitId = "") => {
   if (!unit) return "Chưa chọn tủ lưu mẫu."
-  if (unit.status !== "ACTIVE") return `Tủ ${unit.name} ${UNAVAILABLE_LABEL[unit.status] || "không hoạt động"}.`
+  const label = formatStorageUnitLabel(unit.name)
+  if (unit.status !== "ACTIVE") return `${label} ${UNAVAILABLE_LABEL[unit.status] || "không hoạt động"}.`
   if (unit.id !== allowCurrentUnitId && Number(unit.currentUsage) >= Number(unit.capacity)) {
-    return `Tủ ${unit.name} đã đầy (${unit.currentUsage}/${unit.capacity} mẫu).`
+    return `${label} đã đầy (${unit.currentUsage}/${unit.capacity} mẫu).`
   }
   return ""
 }

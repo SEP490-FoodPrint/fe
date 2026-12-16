@@ -8,7 +8,8 @@ import styles from "./ChangeTable.module.scss"
 function ChangeTable({ changes }) {
   const withDish = changes.some(change => change.dishName)
   return (
-    <table className={styles.table}>
+    <div className={styles.tableWrap}>
+      <table className={styles.table}>
       <thead>
         <tr>
           <th>Đối tượng</th>
@@ -21,8 +22,8 @@ function ChangeTable({ changes }) {
         {changes.map((change, idx) => {
           const target = change.target || {}
           const key = `${target.deliveryItemId || ""}:${target.lotId || ""}:${target.dishId || ""}:${target.mealAllocationId || ""}:${target.storageUnitId || ""}:${target.roleId || ""}:${change.field}:${idx}`
-          const fromText = change.fromDisplay ?? formatValue(change.from, change.unit)
-          const toText = change.toDisplay ?? formatValue(change.to, change.unit)
+          const fromText = change.fromDisplay ?? formatValue(change.from, change.unit, change.field)
+          const toText = change.toDisplay ?? formatValue(change.to, change.unit, change.field)
           return (
             <tr key={key}>
               <td>{change.label}</td>
@@ -37,7 +38,8 @@ function ChangeTable({ changes }) {
           )
         })}
       </tbody>
-    </table>
+      </table>
+    </div>
   )
 }
 

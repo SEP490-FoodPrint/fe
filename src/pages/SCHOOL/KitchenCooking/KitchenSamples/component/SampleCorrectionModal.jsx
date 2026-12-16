@@ -195,7 +195,7 @@ export default function SampleCorrectionModal({
               required
               type="datetime-local"
               label="Thời điểm lấy mẫu"
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
               value={sampledLocal}
               onChange={e => setSampledLocal(e.target.value)}
             />
@@ -228,7 +228,7 @@ export default function SampleCorrectionModal({
             value={reason}
             onChange={e => setReason(e.target.value)}
             helperText={`${reason.trim().length}/255 ký tự`}
-            inputProps={{ maxLength: 255 }}
+            slotProps={{ htmlInput: { maxLength: 255 } }}
           />
         </DialogContent>
         <DialogActions>

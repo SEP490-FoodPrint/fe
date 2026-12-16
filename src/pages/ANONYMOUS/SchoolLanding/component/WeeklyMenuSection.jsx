@@ -158,8 +158,8 @@ function WeeklyMenuSection({
                   </InputAdornment>
                 }
                 MenuProps={{
-                  PaperProps: {
-                    className: styles.weekDropdownPaper,
+                  slotProps: {
+                    paper: { className: styles.weekDropdownPaper },
                   },
                 }}
               >
@@ -224,8 +224,8 @@ function WeeklyMenuSection({
                     </InputAdornment>
                   }
                   MenuProps={{
-                    PaperProps: {
-                      className: styles.weekDropdownPaper,
+                    slotProps: {
+                      paper: { className: styles.weekDropdownPaper },
                     },
                   }}
                 >

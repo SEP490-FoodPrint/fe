@@ -480,7 +480,7 @@ function MealReportForm({
                   value={notes}
                   disabled={sending}
                   onChange={event => setNotes(event.target.value)}
-                  inputProps={{ maxLength: 1000 }}
+                  slotProps={{ htmlInput: { maxLength: 1000 } }}
                 />
               ) : (
                 <Button

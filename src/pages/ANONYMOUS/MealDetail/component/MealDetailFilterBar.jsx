@@ -69,7 +69,7 @@ function MealDetailFilterBar({
                   );
                 }}
                 MenuProps={{
-                  PaperProps: { className: styles.dropdownPaper },
+                  slotProps: { paper: { className: styles.dropdownPaper } },
                 }}
               >
                 {availableWeeks.length === 0 ? (
@@ -121,11 +121,16 @@ function MealDetailFilterBar({
                       <span className={styles.primaryValue}>
                         {found.dayOfWeek}, {found.dayOfMonth}
                       </span>
+                      {found.isPaused && (
+                        <span className={`${styles.dayBadge} ${styles.dayBadgeOff}`}>
+                          Nghỉ
+                        </span>
+                      )}
                     </span>
                   );
                 }}
                 MenuProps={{
-                  PaperProps: { className: styles.dropdownPaper },
+                  slotProps: { paper: { className: styles.dropdownPaper } },
                 }}
               >
                 {daysInWeek.length === 0 ? (
@@ -144,10 +149,14 @@ function MealDetailFilterBar({
                       </span>
                       <span
                         className={`${styles.dayBadge} ${
-                          day.hasMenu ? styles.dayBadgeAvailable : styles.dayBadgeOff
+                          day.isPaused
+                            ? styles.dayBadgeOff
+                            : day.hasMenu
+                              ? styles.dayBadgeAvailable
+                              : styles.dayBadgeOff
                         }`}
                       >
-                        {day.hasMenu ? "Có thực đơn" : "Nghỉ bán trú"}
+                        {day.isPaused ? "Nghỉ" : day.hasMenu ? "Có thực đơn" : "Chưa có thực đơn"}
                       </span>
                     </MenuItem>
                   ))
@@ -186,7 +195,7 @@ function MealDetailFilterBar({
                   );
                 }}
                 MenuProps={{
-                  PaperProps: { className: styles.dropdownPaper },
+                  slotProps: { paper: { className: styles.dropdownPaper } },
                 }}
               >
                 {!hasBlocks ? (

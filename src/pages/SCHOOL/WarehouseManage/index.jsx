@@ -37,6 +37,8 @@ import TrackingDetailView from "./component/TrackingDetailView"
 import StockAlertPanel, {
   roundUpQuantity,
 } from "src/components/StockAlertPanel"
+import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
+import MealPauseBanner from "src/components/MealPause/MealPauseBanner"
 import { matchesDryStockKind } from "src/lib/ingredientHandling"
 import { InlineSelect, ToolbarRow } from "src/components/ListToolbar"
 import styles from "./index.module.scss"
@@ -494,6 +496,8 @@ export default function WarehouseManage() {
       {/* Sub-view 1: Giao diện chính gồm 2 Tab (Danh sách nguyên liệu khô & Đơn hàng) */}
       {subView === "list" && (
         <>
+          <TerminationNotices />
+          <MealPauseBanner />
           {/* Tiêu đề + nút yêu cầu nhập (dùng chung cho cả 2 tab) */}
           <WarehouseHeader onOpenCreate={() => handleOpenCreate(null)} />
 

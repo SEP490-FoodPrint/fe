@@ -99,8 +99,8 @@ export default function GradeRecipeFields({
     onChange(next);
   };
   const removeRow = (index) => onChange(rows.filter((_, i) => i !== index));
-  const removedSaved = savedProfiles.filter(
-    (saved) => !profiles.some((item) => item.gradeId === saved.gradeId),
+  const missingGrades = grades.filter(
+    (grade) => !profiles.some((item) => item.gradeId === grade.id),
   );
 
   return (
@@ -196,7 +196,7 @@ export default function GradeRecipeFields({
             Khẩu phần theo khối <span className={dishStyles.required}>*</span>
           </label>
           <span className={dishStyles.sectionHint}>
-            Mỗi dòng chọn một khối và nhập khẩu phần cho một suất.
+            Cần nhập đủ khẩu phần cho tất cả các khối của trường (mỗi khối một dòng).
             Định lượng của mọi nguyên liệu và gia vị được tính theo tỉ lệ khẩu phần so với mốc chuẩn.
           </span>
         </div>
@@ -291,10 +291,10 @@ export default function GradeRecipeFields({
           })}
         </div>
       )}
-      {removedSaved.length > 0 && (
-        <Alert severity="info">
-          Xóa dòng khối chỉ không cập nhật khối đó; khẩu phần đã lưu của{" "}
-          {removedSaved.map((profile) => gradeName(profile.gradeId)).join(", ")} vẫn được giữ nguyên.
+      {missingGrades.length > 0 && (
+        <Alert severity="warning">
+          Cần nhập đầy đủ khẩu phần cho tất cả các khối của trường (hiện còn thiếu:{" "}
+          {missingGrades.map((grade) => grade.name).join(", ")}).
         </Alert>
       )}
     </section>

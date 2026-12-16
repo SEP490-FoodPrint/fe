@@ -289,8 +289,8 @@ export default function DeliveryRoundModal({ open, round, onClose, onNotify }) {
       onClose={onClose}
       maxWidth="lg"
       fullWidth
-      PaperProps={{
-        className: styles.dialogPaper,
+      slotProps={{
+        paper: { className: styles.dialogPaper },
       }}
     >
       <DialogTitle className={styles.dialogHeader}>

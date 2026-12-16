@@ -18,7 +18,10 @@ function WeeklyDayCard({ day, schoolCode, activeGroupId }) {
   const dayOfWeek = day.dayOfWeek || NO_DATA_TEXT;
   const date = day.date || "";
   const isToday = Boolean(day.isToday);
-  const statusLabel = day.statusLabel || (isToday ? "Hôm nay" : "Sắp diễn ra");
+  const isPaused = Boolean(day.isPaused || day.isHoliday);
+  const statusLabel = isPaused
+    ? "Nghỉ"
+    : day.statusLabel || (isToday ? "Hôm nay" : "Sắp diễn ra");
 
   // Món theo bữa theo thứ tự BE trả (`day.meals`), fallback dữ liệu 2 bữa cũ nếu thiếu `meals`
   const mealSections = getWeeklyDayMeals(day);
@@ -124,29 +127,37 @@ function WeeklyDayCard({ day, schoolCode, activeGroupId }) {
       </div>
 
       <div className={styles.body}>
-        {mealSections.map((meal, mealIndex) => {
-          const isLunch = mealIndex % 2 === 0;
-          const Icon = isLunch ? Utensils : Coffee;
-          return (
-            <div key={meal.mealType} className={nv.mealBlock}>
-              <div className={isLunch ? nv.lunchBanner : nv.afternoonBanner}>
-                <div className={nv.bannerLeft}>
-                  <Icon size={13} className={isLunch ? nv.lunchIcon : nv.afternoonIcon} />
-                  <span className={isLunch ? nv.lunchTitle : nv.afternoonTitle}>
-                    {meal.label}
-                  </span>
+        {isPaused ? (
+          <div className={nv.emptySingleMealBox}>
+            <span className={nv.emptyMealText}>
+              Nghỉ bán trú{day.pauseReason ? `: ${day.pauseReason}` : ""}
+            </span>
+          </div>
+        ) : (
+          mealSections.map((meal, mealIndex) => {
+            const isLunch = mealIndex % 2 === 0;
+            const Icon = isLunch ? Utensils : Coffee;
+            return (
+              <div key={meal.mealType} className={nv.mealBlock}>
+                <div className={isLunch ? nv.lunchBanner : nv.afternoonBanner}>
+                  <div className={nv.bannerLeft}>
+                    <Icon size={13} className={isLunch ? nv.lunchIcon : nv.afternoonIcon} />
+                    <span className={isLunch ? nv.lunchTitle : nv.afternoonTitle}>
+                      {meal.label}
+                    </span>
+                  </div>
                 </div>
+                {meal.dishes.length > 0 ? (
+                  renderDishes(meal.dishes, isLunch)
+                ) : (
+                  <div className={isLunch ? nv.emptySingleMealBox : nv.emptySingleMealBoxSm}>
+                    <span className={nv.emptyMealText}>Chưa có món ăn</span>
+                  </div>
+                )}
               </div>
-              {meal.dishes.length > 0 ? (
-                renderDishes(meal.dishes, isLunch)
-              ) : (
-                <div className={isLunch ? nv.emptySingleMealBox : nv.emptySingleMealBoxSm}>
-                  <span className={nv.emptyMealText}>Chưa có món ăn</span>
-                </div>
-              )}
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </Link>
   );
@@ -158,6 +169,9 @@ WeeklyDayCard.propTypes = {
     date: PropTypes.string,
     dateIso: PropTypes.string,
     isToday: PropTypes.bool,
+    isPaused: PropTypes.bool,
+    isHoliday: PropTypes.bool,
+    pauseReason: PropTypes.string,
     status: PropTypes.string,
     statusLabel: PropTypes.string,
     lunchDishes: PropTypes.array,

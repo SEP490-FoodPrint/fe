@@ -115,7 +115,7 @@ export default function TraceabilityFoodSafety({ dish }) {
                     </span>
                   </div>
                   <h4 className={styles.sampleTitle}>
-                    Mẫu lưu {dish.dishName} · {batchCode}
+                    Mẫu lưu thức ăn
                   </h4>
                   <p className={styles.sampleMeta}>
                     Thời gian lấy: {formatStepTime(sample.sampledAt) || "—"}

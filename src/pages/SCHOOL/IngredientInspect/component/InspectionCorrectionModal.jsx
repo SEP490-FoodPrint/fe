@@ -147,7 +147,7 @@ export default function InspectionCorrectionModal({
             label={decision === "REJECT" ? "Ghi chú kiểm nhận (bắt buộc khi Không đạt)" : "Ghi chú kiểm nhận"}
             value={inspectionNote}
             onChange={e => setInspectionNote(e.target.value)}
-            inputProps={{ maxLength: 500 }}
+            slotProps={{ htmlInput: { maxLength: 500 } }}
             sx={{ mb: 2 }}
           />
 
@@ -178,7 +178,7 @@ export default function InspectionCorrectionModal({
             value={reason}
             onChange={e => setReason(e.target.value)}
             helperText={`${reason.trim().length}/255 ký tự`}
-            inputProps={{ maxLength: 255 }}
+            slotProps={{ htmlInput: { maxLength: 255 } }}
           />
         </DialogContent>
         <DialogActions>

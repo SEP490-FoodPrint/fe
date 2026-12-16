@@ -197,6 +197,7 @@ export default function TraceabilityBlockchainCard({ steps, onNotify, publicView
             ? step.supplierNames
             : [];
           const stepPhotos = Array.isArray(step.photos) ? step.photos : [];
+          const stepClasses = Array.isArray(step.classes) ? step.classes : [];
           // Chặng 1 (Nhà cung cấp xuất hàng) xem bằng chứng trong popup đợt nhập.
           const hideRecordRows = step.id === "step-1" && deliveryRounds.length > 0;
 
@@ -265,10 +266,22 @@ export default function TraceabilityBlockchainCard({ steps, onNotify, publicView
                   </div>
                 ) : (
                   <div className={styles.cardSubtitleRow}>
-                    <span className={styles.cardSubtitle}>{step.subtitle}</span>
+                    {step.subtitle && (
+                      <span className={styles.cardSubtitle}>{step.subtitle}</span>
+                    )}
                     {(step.badges || []).map((b) => (
                       <span key={b} className={styles.infoPill}>
                         {b}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {stepClasses.length > 0 && (
+                  <div className={styles.classBadgesList} aria-label="Chi tiết các lớp">
+                    {stepClasses.map((cls) => (
+                      <span key={cls.classId} className={styles.classBadgeItem}>
+                        {cls.label}
                       </span>
                     ))}
                   </div>

@@ -94,7 +94,7 @@ export default function TraceabilityProofDialog({
       maxWidth="sm"
       fullWidth
       fullScreen={fullScreen}
-      PaperProps={{ className: styles.dialogPaper }}
+      slotProps={{ paper: { className: styles.dialogPaper } }}
     >
       <DialogTitle className={styles.dialogHeader}>
         <div className={styles.headerText}>

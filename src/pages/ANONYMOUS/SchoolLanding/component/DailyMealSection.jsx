@@ -1,6 +1,7 @@
 import React from "react";
 import PropTypes from "prop-types";
 import {
+  CalendarOff,
   CheckCircle2,
   Clock,
   ShieldAlert,
@@ -8,11 +9,13 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { NO_DATA_TEXT } from "src/constants/ui";
+import { PAUSE_LABEL } from "src/lib/mealPause";
 import { getSnackItems, hasDailyMealDishes } from "src/utils/publicMeal";
 import styles from "./DailyMealSection.module.scss";
 
 function DailyMealSection({ dailyMeal, selectedGradeName }) {
-  const hasData = hasDailyMealDishes(dailyMeal);
+  const isPaused = Boolean(dailyMeal?.isPaused);
+  const hasData = !isPaused && hasDailyMealDishes(dailyMeal);
 
   const lunch = dailyMeal?.lunch;
   const snack = dailyMeal?.snack;
@@ -55,16 +58,17 @@ function DailyMealSection({ dailyMeal, selectedGradeName }) {
         {!hasData ? (
           <div className={styles.emptyContainer} role="status">
             <div className={styles.emptyIconBox}>
-              <UtensilsCrossed size={32} />
+              {isPaused ? <CalendarOff size={32} /> : <UtensilsCrossed size={32} />}
             </div>
             <h3 className={styles.emptyTitle}>
-              Chưa có thực đơn cho ngày hôm nay
-              {selectedGradeName ? ` (${selectedGradeName})` : ""}
+              {isPaused
+                ? PAUSE_LABEL
+                : `Chưa có thực đơn cho ngày hôm nay${selectedGradeName ? ` (${selectedGradeName})` : ""}`}
             </h3>
             <p className={styles.emptyDescription}>
-              Nhà trường chưa cập nhật thực đơn hoặc chưa có lịch phục vụ bán trú
-              vào ngày này{selectedGradeName ? ` cho ${selectedGradeName}` : ""}.
-              Phụ huynh vui lòng xem lịch thực đơn tuần chi tiết bên dưới.
+              {isPaused
+                ? `Nghỉ: ${dailyMeal?.pauseReason || "Nhà trường tạm dừng bán trú để đảm bảo an toàn thực phẩm."}`
+                : `Nhà trường chưa cập nhật thực đơn hoặc chưa có lịch phục vụ bán trú vào ngày này${selectedGradeName ? ` cho ${selectedGradeName}` : ""}. Phụ huynh vui lòng xem lịch thực đơn tuần chi tiết bên dưới.`}
             </p>
           </div>
         ) : (

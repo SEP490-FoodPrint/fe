@@ -91,8 +91,8 @@ function DishIngredientsModal({ open, onClose, dish, onTrace, traceLabel }) {
       onClose={onClose}
       maxWidth="md"
       fullWidth
-      PaperProps={{
-        className: styles.dialogPaper,
+      slotProps={{
+        paper: { className: styles.dialogPaper },
       }}
     >
       {/* Header Popup */}

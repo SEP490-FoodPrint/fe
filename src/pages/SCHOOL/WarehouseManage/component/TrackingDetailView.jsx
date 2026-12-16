@@ -514,14 +514,16 @@ export default function TrackingDetailView({ item, inventoryItems = [], onBack }
         onClose={handleCloseItemQrModal}
         maxWidth="md"
         fullWidth
-        PaperProps={{
-          sx: {
-            borderRadius: 3,
-            maxHeight: "90vh",
-            display: "flex",
-            flexDirection: "column",
-            overflow: "hidden",
-            boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+        slotProps={{
+          paper: {
+            sx: {
+              borderRadius: 3,
+              maxHeight: "90vh",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
+            },
           },
         }}
       >

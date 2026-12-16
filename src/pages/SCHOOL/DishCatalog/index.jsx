@@ -348,19 +348,23 @@ export default function DishCatalogPage() {
     setForm(EMPTY_FORM)
     setSelectedIngredients([])
     setSelectedSeasonings([])
-    setGradeProfiles([])
+    setGradeProfiles(
+      grades.map(grade => ({ gradeId: grade.id, portionQuantity: "" })),
+    )
     setModalOpen(true)
-  }, [])
+  }, [grades])
 
   const openEdit = useCallback(dish => {
     setEditingDish(dish)
-    // Hiển thị và cho sửa khẩu phần của mọi khối đã lưu.
-    setGradeProfiles(
-      (dish.gradeRecipes || []).map(profile => ({
-        gradeId: profile.gradeId,
-        portionQuantity: profile.portionQuantity ?? "",
-      })),
-    )
+    const saved = (dish.gradeRecipes || []).map(profile => ({
+      gradeId: profile.gradeId,
+      portionQuantity: profile.portionQuantity ?? "",
+    }))
+    const missingForEdit = grades
+      .filter(grade => !saved.some(item => item.gradeId === grade.id))
+      .map(grade => ({ gradeId: grade.id, portionQuantity: "" }))
+    // Hiển thị và cho sửa khẩu phần của mọi khối (kể cả khối mới thêm của trường).
+    setGradeProfiles([...saved, ...missingForEdit])
     setForm({
       name: dish.name || "",
       category: dish.category || "",
@@ -405,7 +409,7 @@ export default function DishCatalogPage() {
     setUnclassifiedLines([])
     setCatalogError("")
     setModalOpen(true)
-  }, [])
+  }, [grades])
 
   const closeModal = useCallback(() => {
     setUnclassifiedLines([])
@@ -533,12 +537,27 @@ export default function DishCatalogPage() {
       setCatalogError("Vui lòng chọn ít nhất một bữa ăn áp dụng cho món.")
       return
     }
+    if (!grades.length) {
+      setCatalogError(
+        "Chưa có khối để nhập khẩu phần. Ban Giám hiệu cần cấu hình khối trước.",
+      )
+      return
+    }
     if (!gradeProfiles.some(profile => profile.gradeId)) {
       setCatalogError("Vui lòng chọn ít nhất một khối áp dụng.")
       return
     }
     if (gradeProfiles.some(profile => !profile.gradeId)) {
       setCatalogError("Vui lòng chọn khối cho từng dòng khẩu phần hoặc xóa dòng trống.")
+      return
+    }
+    const missingGrades = grades.filter(
+      grade => !gradeProfiles.some(profile => profile.gradeId === grade.id),
+    )
+    if (missingGrades.length > 0) {
+      setCatalogError(
+        `Vui lòng nhập khẩu phần cho đầy đủ các khối của trường (thiếu: ${missingGrades.map(g => g.name).join(", ")}).`,
+      )
       return
     }
     if (!validRecipeLines(recipeLines)) {

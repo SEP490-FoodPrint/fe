@@ -201,8 +201,15 @@ function ReplacementTable({ data, canEdit, onSaved }) {
             )}
             {filteredAffected.map(row => {
               const value = selected[row.entryId] ?? savedChoice(row)
-              const allOptions = data.candidates.filter(item =>
-                sameHandling(row, item),
+              const compatibleIds = Array.isArray(row.compatibleCandidateIds)
+                ? new Set(row.compatibleCandidateIds)
+                : null
+              const allOptions = data.candidates.filter(
+                item =>
+                  sameHandling(row, item) &&
+                  (!compatibleIds ||
+                    compatibleIds.has(item.entryId) ||
+                    item.entryId === value),
               )
               const options = supplierFilter
                 ? allOptions.filter(

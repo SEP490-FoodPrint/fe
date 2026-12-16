@@ -155,7 +155,7 @@ export default function DeliveryDayEditDialog({ open, week, day, facilities, onC
             }}
             error={Boolean(errors.plate)}
             helperText={errors.plate || " "}
-            inputProps={{ maxLength: 40 }}
+            slotProps={{ htmlInput: { maxLength: 40 } }}
           />
           <TextField
             size="small"
@@ -168,7 +168,7 @@ export default function DeliveryDayEditDialog({ open, week, day, facilities, onC
             }}
             error={Boolean(errors.driverName)}
             helperText={errors.driverName || " "}
-            inputProps={{ maxLength: 100 }}
+            slotProps={{ htmlInput: { maxLength: 100 } }}
           />
           <TextField
             size="small"
@@ -182,7 +182,7 @@ export default function DeliveryDayEditDialog({ open, week, day, facilities, onC
             }}
             error={Boolean(errors.driverPhone)}
             helperText={errors.driverPhone || " "}
-            inputProps={{ maxLength: 20, inputMode: "tel" }}
+            slotProps={{ htmlInput: { maxLength: 20, inputMode: "tel" } }}
           />
         </Box>
       </DialogContent>

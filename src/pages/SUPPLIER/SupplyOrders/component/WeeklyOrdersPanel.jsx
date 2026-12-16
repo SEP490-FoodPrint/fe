@@ -325,7 +325,7 @@ function WeekCard({ week, facilities, onUpdated }) {
                 }}
                 error={Boolean(transportErrors.plate)}
                 helperText={transportErrors.plate || " "}
-                inputProps={{ maxLength: 40 }}
+                slotProps={{ htmlInput: { maxLength: 40 } }}
               />
               <TextField
                 size="small"
@@ -338,7 +338,7 @@ function WeekCard({ week, facilities, onUpdated }) {
                 }}
                 error={Boolean(transportErrors.driverName)}
                 helperText={transportErrors.driverName || " "}
-                inputProps={{ maxLength: 100 }}
+                slotProps={{ htmlInput: { maxLength: 100 } }}
               />
               <TextField
                 size="small"
@@ -352,7 +352,7 @@ function WeekCard({ week, facilities, onUpdated }) {
                 }}
                 error={Boolean(transportErrors.driverPhone)}
                 helperText={transportErrors.driverPhone || " "}
-                inputProps={{ maxLength: 20, inputMode: "tel" }}
+                slotProps={{ htmlInput: { maxLength: 20, inputMode: "tel" } }}
               />
             </Box>
             <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap" }}>

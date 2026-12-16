@@ -1,39 +1,101 @@
 import React, { useState } from "react"
 import PropTypes from "prop-types"
-import { Box, ChefHat, ChevronDown, FlaskConical, Package, Truck, Users } from "lucide-react"
+import { Link } from "react-router-dom"
+import { ArrowUpRight, Box, ChefHat, ChevronDown, ExternalLink, FlaskConical, Package, Truck, Users } from "lucide-react"
+import ROUTER from "src/router/ROUTER"
 import { formatDay, mealLabel } from "src/services/BlockchainProofService/traceAdapter"
 import styles from "./ReverseTraceTree.module.scss"
 
+function mealTraceHref(date, mealType) {
+  if (!date || !mealType) return null
+  const qs = new URLSearchParams({ date, mealType })
+  return `${ROUTER.SCHOOL_KITCHEN_TRACEABILITY}?${qs.toString()}`
+}
+
 /** One expandable node; closed by default below the first level so the page stays readable. */
-function Node({ icon: Icon, title, meta, children, defaultOpen = false, highlight = false }) {
+function Node({
+  icon: Icon,
+  title,
+  meta,
+  children,
+  defaultOpen = false,
+  highlight = false,
+  onQuickOpen = null,
+  quickLabel = "Mở nhanh",
+  href = null,
+  hrefLabel = "Truy xuất bữa",
+}) {
   const [open, setOpen] = useState(defaultOpen)
   const hasChildren = Boolean(children)
+  const clickableRow = hasChildren || Boolean(onQuickOpen)
+
+  const handleRowClick = () => {
+    if (hasChildren) setOpen(value => !value)
+    else if (onQuickOpen) onQuickOpen()
+  }
 
   return (
     <li className={styles.node}>
       <div className={`${styles.head} ${highlight ? styles.headOn : ""}`}>
-        <Icon size={16} aria-hidden="true" className={styles.icon} />
-        <div className={styles.headBody}>
-          <span className={styles.title}>{title}</span>
-          {meta?.length > 0 && (
-            <span className={styles.meta}>
-              {meta.filter(Boolean).map(item => (
-                <span key={item}>{item}</span>
-              ))}
-            </span>
-          )}
-        </div>
-        {hasChildren && (
+        {clickableRow ? (
           <button
             type="button"
-            className={styles.toggle}
-            onClick={() => setOpen(value => !value)}
-            aria-expanded={open}
+            className={styles.headMainBtn}
+            onClick={handleRowClick}
+            aria-expanded={hasChildren ? open : undefined}
           >
-            <ChevronDown size={16} aria-hidden="true" className={open ? styles.chevronOpen : ""} />
-            <span>{open ? "Thu gọn" : "Mở"}</span>
+            <Icon size={16} aria-hidden="true" className={styles.icon} />
+            <div className={styles.headBody}>
+              <span className={styles.title}>{title}</span>
+              {meta?.length > 0 && (
+                <span className={styles.meta}>
+                  {meta.filter(Boolean).map(item => (
+                    <span key={item}>{item}</span>
+                  ))}
+                </span>
+              )}
+            </div>
           </button>
+        ) : (
+          <div className={styles.headMain}>
+            <Icon size={16} aria-hidden="true" className={styles.icon} />
+            <div className={styles.headBody}>
+              <span className={styles.title}>{title}</span>
+              {meta?.length > 0 && (
+                <span className={styles.meta}>
+                  {meta.filter(Boolean).map(item => (
+                    <span key={item}>{item}</span>
+                  ))}
+                </span>
+              )}
+            </div>
+          </div>
         )}
+        <div className={styles.actions}>
+          {onQuickOpen && (
+            <button type="button" className={styles.quickBtn} onClick={onQuickOpen} title="Mở nhanh nút này để truy xuất">
+              <ArrowUpRight size={14} aria-hidden="true" />
+              <span>{quickLabel}</span>
+            </button>
+          )}
+          {href && (
+            <Link to={href} className={styles.quickLink} title="Mở trang truy xuất nguồn gốc bữa này">
+              <ExternalLink size={13} aria-hidden="true" />
+              <span>{hrefLabel}</span>
+            </Link>
+          )}
+          {hasChildren && (
+            <button
+              type="button"
+              className={styles.toggle}
+              onClick={() => setOpen(value => !value)}
+              aria-expanded={open}
+            >
+              <ChevronDown size={16} aria-hidden="true" className={open ? styles.chevronOpen : ""} />
+              <span>{open ? "Thu gọn" : "Mở"}</span>
+            </button>
+          )}
+        </div>
       </div>
       {hasChildren && open && <ul className={styles.children}>{children}</ul>}
     </li>
@@ -47,6 +109,10 @@ Node.propTypes = {
   children: PropTypes.node,
   defaultOpen: PropTypes.bool,
   highlight: PropTypes.bool,
+  onQuickOpen: PropTypes.func,
+  quickLabel: PropTypes.string,
+  href: PropTypes.string,
+  hrefLabel: PropTypes.string,
 }
 
 /**
@@ -54,9 +120,14 @@ Node.propTypes = {
  * the left, where it ended up on the right. `rootId` marks the record the board
  * started from so it does not get lost in its own branch.
  */
-export default function ReverseTraceTree({ result }) {
+export default function ReverseTraceTree({ result, onPick = null }) {
   const { suppliers, batches, seasoningMeals, root } = result
   const single = suppliers.length === 1 && suppliers[0].deliveries.length === 1
+  const quickAction = (nodeType, id) => {
+    if (!onPick || !id) return null
+    if (root.nodeType === nodeType && root.id === id) return null
+    return () => onPick({ nodeType, id })
+  }
 
   return (
     <div className={styles.columns}>
@@ -78,6 +149,7 @@ export default function ReverseTraceTree({ result }) {
                     meta={[delivery.receivedAt ? `Nhận ${delivery.receivedAtText}` : null, `${delivery.lots.length} lô`]}
                     defaultOpen={single}
                     highlight={root.nodeType === "delivery" && root.id === delivery.id}
+                    onQuickOpen={quickAction("delivery", delivery.id)}
                   >
                     {delivery.lots.map(lot => (
                       <Node
@@ -86,6 +158,7 @@ export default function ReverseTraceTree({ result }) {
                         title={`Lô ${lot.lotCode}`}
                         meta={[lot.ingredientName]}
                         highlight={root.nodeType === "lot" && root.id === lot.id}
+                        onQuickOpen={quickAction("lot", lot.id)}
                       />
                     ))}
                   </Node>
@@ -112,6 +185,8 @@ export default function ReverseTraceTree({ result }) {
                 meta={[formatDay(batch.serviceDate), mealLabel(batch), batch.dishes.join(", ") || null]}
                 defaultOpen
                 highlight={root.nodeType === "cooking-batch" && root.id === batch.id}
+                onQuickOpen={quickAction("cooking-batch", batch.id)}
+                href={mealTraceHref(batch.serviceDate, batch.mealType)}
               >
                 {batch.samples.map(sample => (
                   <Node
@@ -120,6 +195,7 @@ export default function ReverseTraceTree({ result }) {
                     title={`Mẫu lưu · ${sample.dishName}`}
                     meta={[sample.sampledAt ? `Lưu ${sample.sampledAtText}` : null, sample.disposedAtText ? `Đã tiêu huỷ ${sample.disposedAtText}` : null]}
                     highlight={root.nodeType === "sample" && root.id === sample.id}
+                    onQuickOpen={quickAction("sample", sample.id)}
                   />
                 ))}
                 {batch.classes.map(row => (
@@ -128,6 +204,8 @@ export default function ReverseTraceTree({ result }) {
                     icon={Users}
                     title={`Lớp ${row.className}`}
                     meta={[row.dishName, `${row.portions} suất`, row.distributedAt ? `Phát ${row.distributedAtText}` : "Chưa phát"]}
+                    highlight={Boolean(row.mealAllocationId) && root.nodeType === "allocation" && root.id === row.mealAllocationId}
+                    onQuickOpen={quickAction("allocation", row.mealAllocationId)}
                   />
                 ))}
                 {batch.samples.length === 0 && batch.classes.length === 0 && (
@@ -143,7 +221,13 @@ export default function ReverseTraceTree({ result }) {
                 defaultOpen
               >
                 {seasoningMeals.map(meal => (
-                  <Node key={`${meal.date}:${meal.mealType}`} icon={Users} title={`${formatDay(meal.date)} · ${mealLabel(meal)}`} meta={["Áp dụng cho toàn trường"]} />
+                  <Node
+                    key={`${meal.date}:${meal.mealType}`}
+                    icon={Users}
+                    title={`${formatDay(meal.date)} · ${mealLabel(meal)}`}
+                    meta={["Áp dụng cho toàn trường"]}
+                    href={mealTraceHref(meal.date, meal.mealType)}
+                  />
                 ))}
               </Node>
             )}
@@ -161,4 +245,5 @@ ReverseTraceTree.propTypes = {
     batches: PropTypes.array.isRequired,
     seasoningMeals: PropTypes.array.isRequired,
   }).isRequired,
+  onPick: PropTypes.func,
 }
