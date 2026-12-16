@@ -120,6 +120,7 @@ const sample = value => ({
 })
 
 const classRow = value => ({
+  mealAllocationId: text(value.mealAllocationId),
   classId: value.classId,
   className: text(value.className) || "Lớp",
   dishName: text(value.dishName) || "Món ăn",
@@ -289,12 +290,16 @@ export function verificationNote(result) {
     ? " Số bằng chứng vượt giới hạn mỗi lượt nên kết luận này chỉ tính phần đã kiểm; hãy tra cứu từ bản ghi hẹp hơn để kiểm hết."
     : ""
   const fromScope = chainScopeNote(scope)
-  if (fromScope)
+  if (fromScope) {
+    const scopeText = String(fromScope.text || "").trim().replace(/\.+$/, "")
     return {
       tone: fromScope.tone,
       headline: fromScope.label,
-      text: `${fromScope.text}. Đã kiểm ${verifiedCount} bằng chứng.${capNote}`,
+      text: scopeText
+        ? `${scopeText}. Đã kiểm ${verifiedCount} bằng chứng.${capNote}`
+        : `Đã kiểm ${verifiedCount} bằng chứng.${capNote}`,
     }
+  }
 
   // Backend chưa trả `scope`: đếm theo nhãn từng bằng chứng như trước.
   const mismatched = result.proofs.filter(item => item.verificationStatus === "MISMATCH")

@@ -10,9 +10,10 @@ import {
   CircularProgress,
   Typography,
 } from "@mui/material";
-import { UtensilsCrossed } from "lucide-react";
+import { CalendarOff, UtensilsCrossed } from "lucide-react";
 
 import SchoolService from "src/services/SchoolService";
+import { PAUSE_LABEL, pauseOn } from "src/lib/mealPause";
 import {
   getDailyMenuMeals,
   getPublicMealData,
@@ -277,9 +278,12 @@ function MealDetail() {
     const availableDaysMap = new Set();
     if (weeklyMenu?.days) {
       for (const d of weeklyMenu.days) {
-        if (d.dateIso) availableDaysMap.add(d.dateIso);
+        if (d.dateIso && !d.isPaused) availableDaysMap.add(d.dateIso);
       }
     }
+    const holidayMap = new Map(
+      (weeklyMenu?.holidays || []).map((h) => [h.date, h]),
+    );
 
     const result = [];
     for (let i = 0; i < 5; i++) {
@@ -288,19 +292,27 @@ function MealDetail() {
       const iso = cur.toISOString().slice(0, 10);
       const dd = String(cur.getUTCDate()).padStart(2, "0");
       const mm = String(cur.getUTCMonth() + 1).padStart(2, "0");
-      const hasMenu = availableDaysMap.has(iso);
+      const pause = pauseOn(weeklyMenu?.pauses, iso);
+      const holiday = holidayMap.get(iso) || null;
+      const dayRow = weeklyMenu?.days?.find((d) => d.dateIso === iso) || null;
+      const offReason =
+        pause?.reason || holiday?.reason || dayRow?.pauseReason || null;
+      const isPaused = Boolean(pause || holiday || dayRow?.isPaused);
+      const hasMenu = !isPaused && availableDaysMap.has(iso);
 
       result.push({
         date: iso,
         dayOfWeek: dayNames[i],
         dayOfMonth: `${dd}/${mm}`,
         hasMenu,
+        isPaused,
+        pauseReason: offReason,
         isWeekend: false,
       });
     }
 
     return result;
-  }, [weekStartDateObj, weeklyMenu?.days]);
+  }, [weekStartDateObj, weeklyMenu?.days, weeklyMenu?.pauses, weeklyMenu?.holidays]);
 
   // Chuẩn bị món theo từng bữa (ưu tiên `dailyMenu.meals` theo thứ tự BE trả).
   const mealSections = useMemo(
@@ -337,6 +349,26 @@ function MealDetail() {
     () => mealSections.some((meal) => meal.dishes.length > 0),
     [mealSections],
   );
+  const activeWeekDay = useMemo(
+    () => daysInWeek.find((d) => d.date === activeDateIso) || null,
+    [daysInWeek, activeDateIso],
+  );
+  const isPausedDay = useMemo(() => {
+    if (dailyMenu?.isPaused || activeWeekDay?.isPaused) return true;
+    return Boolean(
+      pauseOn(weeklyMenu?.pauses, activeDateIso) ||
+        (weeklyMenu?.holidays || []).some((h) => h.date === activeDateIso),
+    );
+  }, [dailyMenu?.isPaused, activeWeekDay?.isPaused, weeklyMenu?.pauses, weeklyMenu?.holidays, activeDateIso]);
+  const pauseReason = useMemo(() => {
+    if (dailyMenu?.pauseReason) return dailyMenu.pauseReason;
+    if (activeWeekDay?.pauseReason) return activeWeekDay.pauseReason;
+    return (
+      pauseOn(weeklyMenu?.pauses, activeDateIso)?.reason ||
+      (weeklyMenu?.holidays || []).find((h) => h.date === activeDateIso)?.reason ||
+      ""
+    );
+  }, [dailyMenu?.pauseReason, activeWeekDay?.pauseReason, weeklyMenu?.pauses, weeklyMenu?.holidays, activeDateIso]);
   const selectedWeekObj = useMemo(
     () =>
       availableWeeks.find((w) => w.weekStartDate === weekStartDateIso) || null,
@@ -386,19 +418,27 @@ function MealDetail() {
             {/* 2. Thực đơn bữa ăn học đường */}
             <section className="mealDishesSection">
               <div className="contentContainer">
-                {!hasMenuContent ? (
+                {isPausedDay || !hasMenuContent ? (
                   <div className="emptyStateCard">
                     <div className="emptyIconBox">
-                      <UtensilsCrossed size={32} />
+                      {isPausedDay ? (
+                        <CalendarOff size={32} />
+                      ) : (
+                        <UtensilsCrossed size={32} />
+                      )}
                     </div>
                     <Typography variant="h2" className="emptyTitle">
-                      {menuError ? "Không tải được thực đơn cho" : "Chưa có thực đơn cho"}{" "}
-                      {dayOfWeekName} ({formattedActiveDate})
-                      {selectedBlockName
-                        ? ` (${selectedBlockName})`
-                        : ""}
+                      {isPausedDay
+                        ? `${PAUSE_LABEL} — ${dayOfWeekName} (${formattedActiveDate})`
+                        : menuError
+                          ? `Không tải được thực đơn cho ${dayOfWeekName} (${formattedActiveDate})${selectedBlockName ? ` (${selectedBlockName})` : ""}`
+                          : `Chưa có thực đơn cho ${dayOfWeekName} (${formattedActiveDate})${selectedBlockName ? ` (${selectedBlockName})` : ""}`}
                     </Typography>
-                    {menuError ? (
+                    {isPausedDay ? (
+                      <p className="emptyDesc">
+                        Nghỉ: {pauseReason || "Nhà trường tạm dừng bán trú để đảm bảo an toàn thực phẩm."}
+                      </p>
+                    ) : menuError ? (
                       <p className="emptyDesc">
                         Đã xảy ra lỗi khi tải thực đơn. Vui lòng thử lại sau hoặc
                         chọn ngày, khối khác trong bộ lọc bên trên.

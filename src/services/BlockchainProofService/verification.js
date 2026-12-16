@@ -281,12 +281,14 @@ export function chainScopeNote(scope) {
   const state = CHAIN_RESULT_STATES[scope.chainResult]
   if (!state) return null
   const mismatched = (scope.dataIntegrity?.mismatch || 0) + (scope.dataIntegrity?.invalidProof || 0)
-  if (scope.chainResult === "INTEGRITY_VIOLATION")
+  if (scope.chainResult === "INTEGRITY_VIOLATION") {
+    const reason = String(scope.reason || "").trim().replace(/\.+$/, "")
     return {
       tone: "error",
       label: mismatched === 0 && scope.linkIntegrity?.broken > 0 ? "Phát hiện sai lệch liên kết giữa các chặng" : state.label,
-      text: `${scope.reason}. Hãy báo quản trị viên trước khi kết luận.`,
+      text: reason ? `${reason}. Hãy báo quản trị viên trước khi kết luận.` : "Hãy báo quản trị viên trước khi kết luận.",
     }
+  }
   return { tone: state.tone, label: state.label, text: scope.reason }
 }
 

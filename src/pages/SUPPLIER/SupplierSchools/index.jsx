@@ -4,6 +4,8 @@ import { Button } from "@mui/material"
 import { ErrorOutlineOutlined, ReplayOutlined } from "@mui/icons-material"
 import notice from "src/components/Notice"
 import RequestTerminationDialog from "src/components/ContractTermination/RequestTerminationDialog"
+import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
+import MealPauseBanner from "src/components/MealPause/MealPauseBanner"
 import ROUTER from "src/router/ROUTER"
 import ContractTerminationService from "src/services/ContractTerminationService"
 import SupplierSchoolService, {
@@ -342,6 +344,8 @@ function SupplierSchools() {
 
   return (
     <div className={styles.schoolsPage}>
+      <MealPauseBanner />
+      <TerminationNotices />
       <div className={styles.pageHeader}>
         <div className={styles.headingGroup}>
           <h1 className={styles.pageTitle}>Trường đã liên kết</h1>

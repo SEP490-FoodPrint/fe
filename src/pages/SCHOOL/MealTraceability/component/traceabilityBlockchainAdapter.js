@@ -190,6 +190,7 @@ export function latestVersions(records) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(record);
   });
+
   return [...groups.values()].map((versions) => {
     const sorted = [...versions].sort(
       (a, b) => (a.version || 0) - (b.version || 0),
@@ -450,6 +451,24 @@ export function buildBlockchainSteps(
     };
   };
 
+  const deliverClasses = (Array.isArray(deliver.classes) ? deliver.classes : [])
+    .filter((c) => c?.className)
+    .map((c) => {
+      const time = formatStepTime(c.distributedAt);
+      const statusText = time
+        ? `Đã phát ${time}`
+        : c.status === "DISTRIBUTED" || c.status === "FINALIZED"
+          ? "Đã phát"
+          : "Đã phân bổ";
+      return {
+        classId: c.classId || c.className,
+        className: c.className,
+        status: c.status || "ALLOCATED",
+        distributedAt: c.distributedAt || null,
+        label: `Lớp ${c.className.replace(/^Lớp\s+/i, "")} · ${statusText}`,
+      };
+    });
+
   return [
     withStepState({
       id: "step-1",
@@ -518,7 +537,8 @@ export function buildBlockchainSteps(
       emptyTimeText: "Chưa lưu mẫu",
       shortLabel: "Lưu mẫu",
       title: "Lưu mẫu thức ăn",
-      subtitle: dishName,
+      // Không lặp lại tên món ăn đã hiện ở đầu trang và chặng Chế biến.
+      subtitle: "",
       badges: [
         samples.length > 0 ? `${samples.length} mẫu` : "Chưa lưu mẫu",
       ],
@@ -548,7 +568,9 @@ export function buildBlockchainSteps(
           : deliver.firstDistributedAt
             ? "Đang phân bổ"
             : "Chưa phân bổ",
-      ],
+        deliverClasses.length > 0 ? `${deliverClasses.length} lớp` : null,
+      ].filter(Boolean),
+      classes: deliverClasses,
       timeStr: formatDistributionTimeRange(
         deliver.firstDistributedAt,
         deliver.lastDistributedAt,
@@ -711,7 +733,8 @@ export function buildVerificationSummary(
   };
 
   if (chain?.chainResult) {
-    if (chain.chainResult === "INTEGRITY_VIOLATION")
+    if (chain.chainResult === "INTEGRITY_VIOLATION") {
+      const reason = String(chain.reason || "").trim().replace(/\.+$/, "");
       return summaryOf(
         "error",
         // Một liên kết đứt mà dữ liệu từng chặng vẫn khớp là một câu chuyện khác
@@ -719,8 +742,11 @@ export function buildVerificationSummary(
         chain.linkIntegrity?.broken > 0 && counts.mismatched === 0
           ? "Phát hiện sai lệch liên kết giữa các chặng"
           : "Phát hiện sai lệch dữ liệu",
-        `${chain.reason}. Xem chi tiết ở từng chặng bên dưới.`,
+        reason
+          ? `${reason}. Xem chi tiết ở từng chặng bên dưới.`
+          : "Xem chi tiết ở từng chặng bên dưới.",
       );
+    }
     if (chain.chainResult === "UNVERIFIABLE")
       return summaryOf("warning", "Chưa thể kiểm chứng", chain.reason, true, true);
     if (chain.chainResult === "PARTIALLY_VERIFIED")

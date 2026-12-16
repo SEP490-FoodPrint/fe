@@ -787,3 +787,20 @@ test("bản ghi chỉ có một phiên bản không có lịch sử, và biên b
   assert.equal(rows.length, 2)
   assert.ok(rows.every((r) => r.history.length === 0 && r.corrections === 0))
 })
+
+test("chặng 5 liệt kê danh sách lớp và trạng thái phát không kèm số suất", () => {
+  const data = traceData()
+  data.dishes[0].process.deliver = {
+    distributed: true,
+    firstDistributedAt: "2026-12-05T04:10:00.000Z",
+    classes: [
+      { classId: "c-2a", className: "2A", status: "DISTRIBUTED", distributedAt: "2026-12-05T04:10:00.000Z" },
+      { classId: "c-2b", className: "Lớp 2B", status: "ALLOCATED", distributedAt: null },
+    ],
+  }
+  const step5 = stepsOf(data, { checked: true }).find((s) => s.id === "step-5")
+  assert.ok(step5.badges.includes("2 lớp"))
+  assert.equal(step5.classes.length, 2)
+  assert.match(step5.classes[0].label, /^Lớp 2A · Đã phát/)
+  assert.equal(step5.classes[1].label, "Lớp 2B · Đã phân bổ")
+})

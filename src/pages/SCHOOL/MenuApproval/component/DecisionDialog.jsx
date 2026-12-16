@@ -50,7 +50,7 @@ function DecisionDialog({ type, menu, open, submitting, onClose, onApprove, onRe
       onClose={submitting ? undefined : onClose}
       fullWidth
       maxWidth={isReject ? "sm" : "xs"}
-      PaperProps={{ className: styles.dialogPaper }}
+      slotProps={{ paper: { className: styles.dialogPaper } }}
     >
       <DialogTitle className={styles.title}>
         <span className={isReject ? styles.rejectIcon : styles.approveIcon}>

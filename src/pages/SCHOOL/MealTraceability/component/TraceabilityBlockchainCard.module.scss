@@ -6,6 +6,8 @@
   box-shadow: var(--shadow-sm, 0 1px 2px rgb(29 43 38 / 6%));
   margin-top: 24px;
   font-family: var(--font-sans, "Be Vietnam Pro", sans-serif);
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* 1. Header Banner Kiểm Tra Toàn Vẹn */
@@ -13,6 +15,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
   background: #f0f7ff;
   border: 1px solid #bae0ff;
@@ -101,7 +104,10 @@
   justify-content: space-between;
   position: relative;
   margin-bottom: 36px;
-  padding: 0 20px;
+  padding: 0 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
   scroll-margin-top: 90px;
 }
 
@@ -256,6 +262,7 @@
 
 .timelineCard {
   flex: 1;
+  min-width: 0;
   background: #ffffff;
   border: 1px solid var(--neutral-300, #dce5e0);
   border-radius: var(--radius-lg, 12px);
@@ -280,6 +287,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 6px;
 }
@@ -348,6 +356,25 @@
   border: 1px solid var(--neutral-300, #dce5e0);
   border-radius: var(--radius-sm, 4px);
   padding: 1px 7px;
+}
+
+.classBadgesList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.classBadgeItem {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: var(--font-medium, 500);
+  color: var(--text-primary, #1d2b26);
+  background: var(--neutral-50, #f8faf9);
+  border: 1px solid var(--border-default, #dce5e0);
+  border-radius: var(--radius-md, 8px);
+  padding: 3px 10px;
 }
 
 /* 2 đợt nhập hàng trong chặng NCC xuất hàng */
@@ -543,6 +570,7 @@
 }
 
 .detailVal {
+  min-width: 0;
   color: var(--neutral-900, #1d2b26);
   font-weight: var(--font-medium, 500);
   word-break: break-all;

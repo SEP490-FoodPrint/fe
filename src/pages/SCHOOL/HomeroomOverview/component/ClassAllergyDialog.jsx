@@ -171,7 +171,7 @@ export default function ClassAllergyDialog({ open, onClose, onSaved, allergies, 
                   label="Số học sinh"
                   value={group.count}
                   error={Boolean(message) && Boolean(group.items.length)}
-                  inputProps={{ min: 1, step: 1, inputMode: "numeric" }}
+                  slotProps={{ htmlInput: { min: 1, step: 1, inputMode: "numeric" } }}
                   onChange={event => update(group.key, { count: event.target.value })}
                 />
                 <Tooltip title="Xoá nhóm">

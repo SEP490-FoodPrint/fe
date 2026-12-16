@@ -988,19 +988,21 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                               placeholder="Tìm nhanh mặt hàng hoặc nhóm nguyên liệu…"
                               value={ingredientSearch}
                               onChange={(e) => setIngredientSearch(e.target.value)}
-                              InputProps={{
-                                startAdornment: (
-                                  <InputAdornment position="start">
-                                    <Search size={16} />
-                                  </InputAdornment>
-                                ),
-                                endAdornment: ingredientSearch && (
-                                  <InputAdornment position="end">
-                                    <IconButton size="small" onClick={() => setIngredientSearch("")}>
-                                      <X size={14} />
-                                    </IconButton>
-                                  </InputAdornment>
-                                ),
+                              slotProps={{
+                                input: {
+                                  startAdornment: (
+                                    <InputAdornment position="start">
+                                      <Search size={16} />
+                                    </InputAdornment>
+                                  ),
+                                  endAdornment: ingredientSearch && (
+                                    <InputAdornment position="end">
+                                      <IconButton size="small" onClick={() => setIngredientSearch("")}>
+                                        <X size={14} />
+                                      </IconButton>
+                                    </InputAdornment>
+                                  ),
+                                },
                               }}
                               className="supplier-scope-search"
                             />
@@ -1113,13 +1115,15 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                                 onChange={(event) =>
                                                   setHandling(item.id, event.target.value)
                                                 }
-                                                SelectProps={{
-                                                  displayEmpty: true,
-                                                  renderValue: (value) =>
-                                                    value ? handlingText(value) : "Chọn loại",
-                                                }}
-                                                inputProps={{
-                                                  "aria-label": `Loại của ${item.name}`,
+                                                slotProps={{
+                                                  select: {
+                                                    displayEmpty: true,
+                                                    renderValue: (value) =>
+                                                      value ? handlingText(value) : "Chọn loại",
+                                                  },
+                                                  htmlInput: {
+                                                    "aria-label": `Loại của ${item.name}`,
+                                                  },
                                                 }}
                                                 className="supplier-ingredient-handling"
                                               >

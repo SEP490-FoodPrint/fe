@@ -24,11 +24,26 @@ export function formatDateTime(value) {
   })
 }
 
-/** Ngày dạng YYYY-MM-DD hiện thành dd/mm/yyyy; số lượng kèm đơn vị. */
-export function formatValue(value, unit) {
+const NON_NUMERIC_FIELDS = new Set([
+  "driverPhone",
+  "driverName",
+  "vehiclePlate",
+  "lotCode",
+  "sourceFacilityId",
+  "storageUnitId",
+  "storageLocation",
+  "reason",
+])
+
+/** Ngày dạng YYYY-MM-DD hiện thành dd/mm/yyyy; số lượng kèm đơn vị (không format SĐT thành số thập phân). */
+export function formatValue(value, unit, field) {
   if (value === null || value === undefined || value === "") return "Trống"
-  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  const raw = String(value)
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw)
   if (day) return `${day[3]}/${day[2]}/${day[1]}`
+  if (NON_NUMERIC_FIELDS.has(field) || /^-?0\d+$/.test(raw.trim())) {
+    return unit ? `${raw} ${unit}` : raw
+  }
   const number = Number(value)
   const text = Number.isFinite(number) ? number.toLocaleString("vi-VN", { maximumFractionDigits: 3 }) : value
   return unit ? `${text} ${unit}` : text
@@ -38,7 +53,7 @@ export function formatValue(value, unit) {
 export function summarizeChange(change) {
   const lot = change.label ? change.label.split("·").pop().trim() : ""
   const target = [lot, change.dishName].filter(Boolean).join(" – ")
-  const fromText = change.fromDisplay ?? formatValue(change.from, change.unit)
-  const toText = change.toDisplay ?? formatValue(change.to, change.unit)
+  const fromText = change.fromDisplay ?? formatValue(change.from, change.unit, change.field)
+  const toText = change.toDisplay ?? formatValue(change.to, change.unit, change.field)
   return `${target ? `${target} · ` : ""}${change.fieldLabel}: ${fromText} → ${toText}`
 }
