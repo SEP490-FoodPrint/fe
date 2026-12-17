@@ -1,7 +1,20 @@
 import React, { useEffect, useRef, useState } from "react"
 import PropTypes from "prop-types"
 import { Alert, Button, Skeleton } from "@mui/material"
-import { ArrowRight, ChevronDown, ChevronUp, Lock } from "lucide-react"
+import {
+  Check,
+  ChevronDown,
+  FilePlus2,
+  KeyRound,
+  Lock,
+  Pencil,
+  Send,
+  Settings2,
+  ToggleLeft,
+  Trash2,
+  Undo2,
+  X,
+} from "lucide-react"
 import AuditLogService from "src/services/AuditLogService"
 import styles from "./AuditLogRow.module.scss"
 
@@ -16,17 +29,27 @@ export function formatDateTime(value) {
   })
 }
 
-const ACTION_TONES = {
-  APPROVE: "ok",
-  REJECT: "bad",
-  DELETE: "bad",
-  PERMISSION_CHANGE: "warn",
-  STATUS_CHANGE: "warn",
-  CONFIGURATION_CHANGE: "warn",
+export function formatTime(value) {
+  if (!value) return ""
+  return new Date(value).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+}
+
+// Mỗi hành động một biểu tượng và một màu, để lướt danh sách là biết loại thao tác.
+const ACTIONS = {
+  CREATE: { icon: FilePlus2, tone: "ok" },
+  UPDATE: { icon: Pencil, tone: "info" },
+  DELETE: { icon: Trash2, tone: "bad" },
+  STATUS_CHANGE: { icon: ToggleLeft, tone: "warn" },
+  SUBMIT: { icon: Send, tone: "info" },
+  APPROVE: { icon: Check, tone: "ok" },
+  REJECT: { icon: X, tone: "bad" },
+  WITHDRAW: { icon: Undo2, tone: "neutral" },
+  CONFIGURATION_CHANGE: { icon: Settings2, tone: "warn" },
+  PERMISSION_CHANGE: { icon: KeyRound, tone: "warn" },
 }
 
 /** Giá trị trống nghĩa là chưa có (tạo mới) hoặc đã bỏ (xoá). */
-const shown = value => (value === null || value === undefined || value === "" ? "(trống)" : value)
+const shown = value => (value === null || value === undefined || value === "" ? "—" : value)
 
 function ChangeList({ changes }) {
   if (!changes.length) return <p className={styles.muted}>Thao tác này không đổi trường dữ liệu nào.</p>
@@ -35,26 +58,26 @@ function ChangeList({ changes }) {
       <thead>
         <tr>
           <th>Nội dung</th>
-          <th>Thay đổi</th>
+          <th>Trước</th>
+          <th>Sau</th>
         </tr>
       </thead>
       <tbody>
         {changes.map(change => (
           <tr key={change.field}>
-            <td>{change.label}</td>
-            <td>
-              {change.masked ? (
+            <td className={styles.field}>{change.label}</td>
+            {change.masked ? (
+              <td colSpan={2}>
                 <span className={styles.masked}>
                   <Lock size={13} aria-hidden /> Đã thay đổi, không lưu nội dung vì là dữ liệu nhạy cảm
                 </span>
-              ) : (
-                <>
-                  <span className={styles.from}>{shown(change.before)}</span>
-                  <ArrowRight size={14} className={styles.arrow} aria-label="thành" />
-                  <span className={styles.to}>{shown(change.after)}</span>
-                </>
-              )}
-            </td>
+              </td>
+            ) : (
+              <>
+                <td className={styles.before}>{shown(change.before)}</td>
+                <td className={styles.after}>{shown(change.after)}</td>
+              </>
+            )}
           </tr>
         ))}
       </tbody>
@@ -101,9 +124,10 @@ function AuditLogRow({ entry }) {
     if (next && !detail.data && !detail.loading) load()
   }
 
-  const tone = ACTION_TONES[entry.action] || "neutral"
+  const { icon: Icon, tone } = ACTIONS[entry.action] || { icon: Pencil, tone: "neutral" }
+  const toneClass = styles[`tone_${tone}`]
   return (
-    <article className={`${styles.box} ${open ? styles.boxOpen : ""}`}>
+    <article className={`${styles.row} ${open ? styles.rowOpen : ""}`}>
       <div
         className={styles.head}
         role="button"
@@ -117,23 +141,30 @@ function AuditLogRow({ entry }) {
           }
         }}
       >
-        <div className={styles.when}>{formatDateTime(entry.occurredAt)}</div>
-        <div className={styles.who}>
-          <div className={styles.name}>{entry.actor?.fullName || "Hệ thống"}</div>
-          {entry.actorRoleLabel && <div className={styles.meta}>{entry.actorRoleLabel}</div>}
-        </div>
-        <div className={styles.what}>
-          <div className={styles.tags}>
-            <span className={`${styles.action} ${styles[`tone_${tone}`]}`}>{entry.actionLabel}</span>
-            <span className={styles.entity}>{entry.entityTypeLabel}</span>
-          </div>
+        <span className={`${styles.icon} ${toneClass}`} aria-hidden>
+          <Icon size={16} />
+        </span>
+
+        <div className={styles.main}>
           <div className={styles.summary}>{entry.summary}</div>
-          {entry.entityCode && <div className={styles.meta}>Mã: {entry.entityCode}</div>}
+          <div className={styles.meta}>
+            <span className={`${styles.action} ${toneClass}`}>{entry.actionLabel}</span>
+            <span className={styles.dot}>{entry.entityTypeLabel}</span>
+            {entry.entityCode && <span className={styles.dot}>{entry.entityCode}</span>}
+            <span className={styles.dot}>
+              <span className={styles.actor}>{entry.actor?.fullName || "Hệ thống"}</span>
+              {entry.actorRoleLabel && entry.actorRoleLabel !== entry.actor?.fullName && ` (${entry.actorRoleLabel})`}
+            </span>
+          </div>
         </div>
-        <div className={styles.count}>
-          {entry.changeCount > 0 && `${entry.changeCount} thay đổi`}
-          {open ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />}
+
+        <div className={styles.side}>
+          <time className={styles.time} dateTime={entry.occurredAt} title={formatDateTime(entry.occurredAt)}>
+            {formatTime(entry.occurredAt)}
+          </time>
+          {entry.changeCount > 0 && <span className={styles.count}>{entry.changeCount} thay đổi</span>}
         </div>
+        <ChevronDown size={18} className={`${styles.chevron} ${open ? styles.chevronOpen : ""}`} aria-hidden />
       </div>
 
       {open && (
@@ -155,18 +186,21 @@ function AuditLogRow({ entry }) {
             <>
               <ChangeList changes={detail.data.changes} />
               {detail.data.reason && (
-                <p className={styles.reason}>
+                <div className={styles.reason}>
                   <span className={styles.label}>Lý do</span>
                   {detail.data.reason}
-                </p>
+                </div>
               )}
               {detail.data.related.length > 0 && (
                 <div className={styles.related}>
-                  <span className={styles.label}>Cùng hồ sơ</span>
+                  <span className={styles.label}>Các bước khác của cùng hồ sơ</span>
                   <ul>
                     {detail.data.related.map(item => (
                       <li key={item.id}>
-                        {formatDateTime(item.occurredAt)} · {item.actor?.fullName || "Hệ thống"} · {item.summary}
+                        <span className={styles.relatedTime}>{formatDateTime(item.occurredAt)}</span>
+                        <span>
+                          {item.summary} · <span className={styles.actor}>{item.actor?.fullName || "Hệ thống"}</span>
+                        </span>
                       </li>
                     ))}
                   </ul>

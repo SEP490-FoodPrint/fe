@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Alert, Button, InputAdornment, Skeleton, TextField } from "@mui/material"
 import { ChevronLeft, ChevronRight, Search } from "lucide-react"
+import DateField from "src/components/DateField"
 import { InlineSelect, PageTitleBar, ToolbarRow, listToolbarStyles } from "src/components/ListToolbar"
 import AuditLogService from "src/services/AuditLogService"
 import AuditLogRow from "./component/AuditLogRow"
@@ -13,6 +14,34 @@ const SEARCH_DELAY_MS = 350
 const errorText = error => {
   if (error.status === 403) return "Tài khoản không có quyền xem nhật ký thao tác."
   return error.message || "Không tải được nhật ký."
+}
+
+const WEEKDAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"]
+const pad = value => String(value).padStart(2, "0")
+const dayKey = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+
+/** Tiêu đề nhóm theo ngày giờ máy người xem: "Hôm nay", "Hôm qua" hoặc thứ và ngày. */
+function dayLabel(key) {
+  const today = new Date()
+  const yesterday = new Date(today)
+  yesterday.setDate(today.getDate() - 1)
+  const [year, month, day] = key.split("-")
+  const date = `${day}/${month}/${year}`
+  if (key === dayKey(today)) return `Hôm nay · ${date}`
+  if (key === dayKey(yesterday)) return `Hôm qua · ${date}`
+  return `${WEEKDAYS[new Date(Number(year), Number(month) - 1, Number(day)).getDay()]} · ${date}`
+}
+
+/** Danh sách đã xếp mới nhất trước, nên gom liền kề là đủ. */
+function groupByDay(items) {
+  const groups = []
+  for (const item of items) {
+    const key = dayKey(new Date(item.occurredAt))
+    const last = groups[groups.length - 1]
+    if (last?.key === key) last.items.push(item)
+    else groups.push({ key, items: [item] })
+  }
+  return groups
 }
 
 const withAll = options => [{ value: ALL, label: "Tất cả" }, ...options]
@@ -99,6 +128,7 @@ export default function AuditLogs() {
     setPage(1)
   }
 
+  const groups = useMemo(() => groupByDay(state.items), [state.items])
   const filtering = action !== ALL || entityType !== ALL || actor !== ALL || Boolean(query || from || to)
   const clear = () => {
     setAction(ALL)
@@ -160,28 +190,14 @@ export default function AuditLogs() {
       />
 
       <div className="audit-logs__dates">
-        <TextField
-          size="small"
-          type="date"
-          label="Từ ngày"
-          value={from}
-          onChange={event => changeFrom(event.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }}
-        />
-        <TextField
-          size="small"
-          type="date"
-          label="Đến ngày"
-          value={to}
-          onChange={event => changeTo(event.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }}
-        />
+        <DateField label="Từ ngày" value={from} maxDate={to || undefined} onChange={changeFrom} />
+        <DateField label="Đến ngày" value={to} minDate={from || undefined} onChange={changeTo} />
         {filtering && (
           <Button size="small" onClick={clear}>
             Bỏ lọc
           </Button>
         )}
-        {!state.loading && !state.error && <span className="audit-logs__total">{state.total} dòng</span>}
+        {!state.loading && !state.error && <span className="audit-logs__total">{state.total} thao tác</span>}
       </div>
 
       {state.error && (
@@ -198,9 +214,25 @@ export default function AuditLogs() {
       )}
 
       <div className="audit-logs__list">
-        {state.loading && !state.items.length
-          ? [0, 1, 2, 3].map(key => <Skeleton key={key} variant="rounded" height={64} />)
-          : state.items.map(item => <AuditLogRow key={item.id} entry={item} />)}
+        {state.loading && !state.items.length ? (
+          <div className="audit-logs__day">
+            {[0, 1, 2, 3].map(key => (
+              <Skeleton key={key} variant="rounded" height={56} />
+            ))}
+          </div>
+        ) : (
+          groups.map(group => (
+            <section key={group.key} className="audit-logs__day" aria-label={dayLabel(group.key)}>
+              <h3 className="audit-logs__day-title">
+                {dayLabel(group.key)}
+                <span>{group.items.length} thao tác</span>
+              </h3>
+              {group.items.map(item => (
+                <AuditLogRow key={item.id} entry={item} />
+              ))}
+            </section>
+          ))
+        )}
         {!state.loading && !state.error && !state.items.length && (
           <p className="audit-logs__empty">
             {filtering ? "Không có dòng nào khớp bộ lọc." : "Chưa có thao tác nào được ghi nhận."}
