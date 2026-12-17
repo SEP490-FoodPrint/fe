@@ -12,7 +12,7 @@ import notice from "src/components/Notice";
 import ROUTER from "src/router/ROUTER";
 import MenuService from "src/services/MenuService";
 import KitchenService from "src/services/KitchenService";
-import { adaptBatchDetail } from "src/services/KitchenService/adapter";
+import { adaptBatchDetail, batchMenuDayIds } from "src/services/KitchenService/adapter";
 import CreateBatchSeparateHeader from "./component/CreateBatchSeparateHeader";
 import CreateBatchKanban from "../CreateBatch/component/CreateBatchKanban";
 import CreateBatchDetailModal from "../CreateBatch/component/CreateBatchDetailModal";
@@ -213,7 +213,7 @@ function CreateBatchSeparatePage() {
         const mealType = String(b.mealType || "").toLowerCase() === "afternoon" ? "afternoon" : "lunch";
         const mealName = mealType === "afternoon" ? "Bữa xế" : "Bữa trưa";
         const matchedDish = allTodayDishes.find(
-          (d) => dishIds.includes(d.dishId) && d.mealType === mealType && d.menuDayId === b.menuDayId
+          (d) => dishIds.includes(d.dishId) && d.mealType === mealType && batchMenuDayIds(b).includes(d.menuDayId)
         );
         const lots = [
           ...(b.cookingBatchLots || []),
@@ -224,6 +224,7 @@ function CreateBatchSeparatePage() {
         return {
           id: b.id,
           menuDayId: b.menuDayId,
+          menuDayIds: batchMenuDayIds(b),
           batchNumber: b.batchNumber ?? null,
           batchCode: b.batchCode || "",
           dishId: dishIds[0] || null,

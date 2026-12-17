@@ -1,3 +1,5 @@
+import { batchServesMenu } from "src/services/KitchenService/adapter";
+
 /**
  * TASK-10 v8 (V29, V32): lô do hệ thống tự lập theo đợt giao, bếp không lập lô thủ công.
  * Kanban chỉ đưa lô chính thức (CONFIRMED trở đi) vào "Đang nấu"; món chưa có lô chính thức
@@ -9,7 +11,8 @@ export const ROUND_WAITING_STATUSES = new Set(["PENDING_APPROVAL", "ROUND1_APPRO
 
 const servesDish = (batch, dish) =>
   batch.mealType === dish.mealType &&
-  (!batch.menuDayId || !dish.menuDayId || batch.menuDayId === dish.menuDayId) &&
+  // Mẻ nấu chung phục vụ nhiều thực đơn khối: so với mọi thực đơn của mẻ, không chỉ thực đơn chính.
+  (!dish.menuDayId || batchServesMenu(batch, dish.menuDayId)) &&
   (batch.batchDishIds || [batch.dishId]).some((id) => id && (id === dish.dishId || id === dish.id));
 
 function waitReason(waiting) {
