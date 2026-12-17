@@ -399,11 +399,7 @@
   flex-shrink: 0;
 }
 // Ô chọn Lưu kho / Dùng ngay của nguyên liệu đã chọn, xuống dòng dưới tên
-.supplier-ingredient-checkbox:has(.supplier-ingredient-handling) {
-  flex-wrap: wrap;
-}
 .supplier-ingredient-handling {
-  flex-basis: 100%;
   background: var(--bg-surface);
   .MuiSelect-select {
     padding-top: var(--space-1);
@@ -599,5 +595,108 @@
 @media (max-width: 600px) {
   .supplier-relationships-page {
     gap: var(--space-4);
+  }
+}
+
+// Mục 2 hợp đồng: mỗi nguyên liệu một dòng gồm Loại và Nguồn cung (BUG-8 B8-3)
+.supplier-contract-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-default);
+}
+.supplier-contract-lines__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  strong {
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+  }
+}
+.supplier-contract-lines__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.supplier-contract-line {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.2fr) minmax(11rem, 1fr) minmax(0, 2.4fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  & + & {
+    border-top: 1px solid var(--border-default);
+  }
+  &.is-missing {
+    background: var(--color-warning-bg);
+  }
+}
+.supplier-contract-line__name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  strong {
+    font-size: var(--text-sm);
+    font-weight: var(--font-semibold);
+    color: var(--text-primary);
+  }
+}
+.supplier-contract-line__handling {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.supplier-contract-line__kind {
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+.supplier-contract-line__changed {
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--text-warning);
+}
+.supplier-contract-line__sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.supplier-contract-line__warning {
+  font-size: var(--text-xs);
+  color: var(--text-warning);
+}
+.supplier-contract-lines__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.supplier-handling-changes {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--text-primary);
+}
+@include responsive("md") {
+  .supplier-contract-line {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
   }
 }

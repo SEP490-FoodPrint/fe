@@ -8,6 +8,15 @@ const SupplierRelationshipService = {
   listPartners: (params, signal) =>
     http.get(supplierUrls.partners, { params, signal }),
   getDetail: (supplierId) => http.get(supplierUrls.detail(supplierId)),
+  // URL ký tạm thời (60 giây) của tệp giấy chứng nhận ATTP NCC
+  getCertificationDocument: (supplierId, certificationId, documentId) =>
+    http.get(
+      supplierUrls.certificationDocument(
+        encodeURIComponent(supplierId),
+        encodeURIComponent(certificationId),
+        encodeURIComponent(documentId),
+      ),
+    ),
   getLocations: (parentId, signal) =>
     http.get(supplierUrls.locations, {
       params: parentId ? { parentId } : {},

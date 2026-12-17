@@ -258,62 +258,7 @@ export const MenuItemSchool = () => [
     icon: <HistoryOutlinedIcon />,
     roles: [ROLES.SCHOOL_ADMINISTRATION],
   },
-  // BGH: sau tổng quan là cấu hình → khối & lớp học → nhà cung cấp → phê duyệt thực đơn → ý kiến & phản ánh
-  {
-    key: "SCHOOL_CONFIGURATION",
-    label: "Cấu hình",
-    icon: <TuneOutlinedIcon />,
-    children: [
-      {
-        key: ROUTER.SCHOOL_COOKING_MODE,
-        label: "Chế độ nấu",
-        icon: <SoupKitchenOutlinedIcon />,
-        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-      },
-      {
-        key: ROUTER.SCHOOL_BATCH1_ORDER_MODE,
-        label: "Cách nhập hàng đồ tươi",
-        icon: <LocalShippingOutlinedIcon />,
-        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-      },
-      {
-        key: ROUTER.SCHOOL_MEALS,
-        label: "Khung giờ vận hành",
-        icon: <RestaurantMenuOutlinedIcon />,
-        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-      },
-      {
-        key: ROUTER.SCHOOL_MEAL_TIMES,
-        label: "Lịch nhắc việc",
-        icon: <ScheduleOutlinedIcon />,
-        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-      },
-      {
-        key: ROUTER.SCHOOL_SAMPLE_POLICY,
-        label: "Lưu mẫu thực phẩm",
-        icon: <ScienceOutlinedIcon />,
-        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-      },
-      {
-        key: ROUTER.SCHOOL_ACADEMIC_YEARS,
-        label: "Thiết lập niên khóa",
-        icon: <CalendarMonthOutlinedIcon />,
-        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-      },
-      {
-        key: ROUTER.SCHOOL_DELIVERY_INSPECTION_ROLES,
-        label: "Phân quyền duyệt nguyên liệu",
-        icon: <FactCheckOutlinedIcon />,
-        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
-      },
-      {
-        key: ROUTER.SCHOOL_BLOCKCHAIN_POLICY,
-        label: "Ghi blockchain",
-        icon: <LinkOutlinedIcon />,
-        roles: [ROLES.SCHOOL_ADMINISTRATION, ROLES.SCHOOL_MANAGEMENT_BOARD],
-      },
-    ],
-  },
+  // BGH: sau tổng quan là khối & lớp học → nhà cung cấp → phê duyệt thực đơn → ý kiến & phản ánh; nhóm Cấu hình đặt cuối sidebar
   {
     key: "SCHOOL_GRADES_AND_CLASSES",
     label: "Khối & Lớp học",
@@ -563,6 +508,62 @@ export const MenuItemSchool = () => [
       ROLES.PARENTS_COMMITTEE,
       ROLES.HOMEROOM_TEACHER,
       ROLES.SCHOOL_MANAGEMENT_BOARD,
+    ],
+  },
+  // Nhóm Cấu hình luôn ở cuối sidebar
+  {
+    key: "SCHOOL_CONFIGURATION",
+    label: "Cấu hình",
+    icon: <TuneOutlinedIcon />,
+    children: [
+      {
+        key: ROUTER.SCHOOL_COOKING_MODE,
+        label: "Chế độ nấu",
+        icon: <SoupKitchenOutlinedIcon />,
+        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+      },
+      {
+        key: ROUTER.SCHOOL_BATCH1_ORDER_MODE,
+        label: "Cách nhập hàng đồ tươi",
+        icon: <LocalShippingOutlinedIcon />,
+        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+      },
+      {
+        key: ROUTER.SCHOOL_MEALS,
+        label: "Khung giờ vận hành",
+        icon: <RestaurantMenuOutlinedIcon />,
+        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+      },
+      {
+        key: ROUTER.SCHOOL_MEAL_TIMES,
+        label: "Lịch nhắc việc",
+        icon: <ScheduleOutlinedIcon />,
+        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+      },
+      {
+        key: ROUTER.SCHOOL_SAMPLE_POLICY,
+        label: "Lưu mẫu thực phẩm",
+        icon: <ScienceOutlinedIcon />,
+        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+      },
+      {
+        key: ROUTER.SCHOOL_ACADEMIC_YEARS,
+        label: "Thiết lập niên khóa",
+        icon: <CalendarMonthOutlinedIcon />,
+        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+      },
+      {
+        key: ROUTER.SCHOOL_DELIVERY_INSPECTION_ROLES,
+        label: "Phân quyền duyệt nguyên liệu",
+        icon: <FactCheckOutlinedIcon />,
+        roles: [ROLES.SCHOOL_MANAGEMENT_BOARD],
+      },
+      {
+        key: ROUTER.SCHOOL_BLOCKCHAIN_POLICY,
+        label: "Ghi blockchain",
+        icon: <LinkOutlinedIcon />,
+        roles: [ROLES.SCHOOL_ADMINISTRATION, ROLES.SCHOOL_MANAGEMENT_BOARD],
+      },
     ],
   },
 ];

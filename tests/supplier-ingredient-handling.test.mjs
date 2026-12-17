@@ -147,7 +147,7 @@ test("service saves the whole table in one PUT request", async () => {
   })
 })
 
-test("supplied ingredient table shows labels and hides edit without permission", () => {
+test("BUG-8: supplied ingredient table is read-only; handling type is edited in the contract", () => {
   const render = (canManage) =>
     renderToString(
       React.createElement(SuppliedIngredients, {
@@ -156,11 +156,11 @@ test("supplied ingredient table shows labels and hides edit without permission",
         onSave: async () => {},
       }),
     )
-  const viewer = render(false)
-  assert.match(viewer, /Nguyên liệu cung cấp cho trường/)
-  assert.match(viewer, /Lưu kho – Đồ khô/)
-  assert.match(viewer, /Chưa chọn/)
-  assert.match(viewer, /HĐ-01/)
-  assert.doesNotMatch(viewer, /Chỉnh sửa/)
-  assert.match(render(true), /Chỉnh sửa/)
+  for (const html of [render(false), render(true)]) {
+    assert.match(html, /Nguyên liệu cung cấp cho trường/)
+    assert.match(html, /HĐ-01/)
+    assert.match(html, /Đổi loại nguyên liệu hoặc nguồn cung tại tab Hợp đồng/)
+    assert.doesNotMatch(html, /Lưu kho – Đồ khô/)
+    assert.doesNotMatch(html, /Chỉnh sửa/)
+  }
 })

@@ -1,5 +1,10 @@
 import { mealLabel, orderMealCodes } from "../../../utils/schoolMeals.js";
 
+export const formatDMY = (iso) => {
+  const [y, m, d] = String(iso || "").slice(0, 10).split("-");
+  return d ? `${d}/${m}/${y}` : iso || "—";
+};
+
 /**
  * Extract ordered meal sections from `dailyMenu` (preferring `dailyMenu.meals`).
  */
