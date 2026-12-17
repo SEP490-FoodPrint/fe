@@ -5,18 +5,16 @@ import notice from "src/components/Notice"
 import { DATE_TIME_FORMAT_DD } from "src/lib/dateFormatters"
 import SchoolService from "src/services/SchoolService"
 import SamplePolicyForm from "./component/SamplePolicyForm"
-import { SAMPLE_FIELDS, normalizeAmount } from "./component/samplePolicyConfig"
+import { toForm, toPayload } from "./component/samplePolicyConfig"
 import { FlaskConical } from "lucide-react"
 import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import "./style.scss"
 
 const errorMessage = (failure, fallback) => failure?.response?.data?.message || fallback
 
-const toForm = policy => Object.fromEntries(SAMPLE_FIELDS.map(({ name }) => [name, policy[name] ?? ""]))
-
 function SamplePolicy() {
   const [saved, setSaved] = useState(null)
-  const [form, setForm] = useState({})
+  const [form, setForm] = useState({ countUnits: {} })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -42,9 +40,7 @@ function SamplePolicy() {
   const save = async () => {
     setSaving(true)
     try {
-      const response = await SchoolService.updateSamplePolicy(
-        Object.fromEntries(SAMPLE_FIELDS.map(({ name }) => [name, normalizeAmount(form[name])])),
-      )
+      const response = await SchoolService.updateSamplePolicy(toPayload(form, saved))
       setSaved(response.data)
       setForm(toForm(response.data))
       notice({ msg: "Đã lưu cấu hình lưu mẫu" })
@@ -73,6 +69,8 @@ function SamplePolicy() {
             saved={saved}
             saving={saving}
             onChange={(name, value) => setForm(current => ({ ...current, [name]: value }))}
+            onCountUnitChange={(unitId, value) =>
+              setForm(current => ({ ...current, countUnits: { ...current.countUnits, [unitId]: value } }))}
             onReset={() => setForm(toForm(saved))}
             onSubmit={save}
           />
