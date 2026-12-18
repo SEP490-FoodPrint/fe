@@ -40,7 +40,6 @@ function buildInitialDraft(delivery) {
         lotCode: lot.lotCode || "",
         origLotCode: lot.lotCode || "",
         receivedQuantity: lot.receivedQuantity != null ? String(lot.receivedQuantity) : "",
-        origReceivedQuantity: lot.receivedQuantity != null ? String(lot.receivedQuantity) : "",
         manufactureDate: toDayInput(lot.manufactureDate),
         origManufactureDate: toDayInput(lot.manufactureDate),
         expiryDate: toDayInput(lot.expiryDate),
@@ -137,11 +136,6 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
     for (const item of draft.items) {
       const lotChanges = []
       for (const lot of item.lots) {
-        const qtyRaw = String(lot.receivedQuantity || "").trim().replace(",", ".")
-        if (!/^\d{1,11}(\.\d{1,3})?$/.test(qtyRaw) || Number(qtyRaw) <= 0) {
-          setError(`Số lượng lô ${lot.lotCode || ""} của ${item.ingredientName} không hợp lệ.`)
-          return
-        }
         if (lot.manufactureDate && lot.expiryDate && lot.manufactureDate > lot.expiryDate) {
           setError(`Hạn sử dụng phải sau ngày sản xuất (${item.ingredientName}).`)
           return
@@ -154,10 +148,6 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
             return
           }
           entry.lotCode = lot.lotCode.trim()
-          touched = true
-        }
-        if (Number(qtyRaw) !== Number(lot.origReceivedQuantity)) {
-          entry.receivedQuantity = qtyRaw
           touched = true
         }
         if (lot.manufactureDate !== lot.origManufactureDate) {
@@ -218,7 +208,8 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
           <Alert severity={isSupplierAdmin ? "info" : "warning"} sx={{ mb: 2 }}>
             {isSupplierAdmin
               ? "Tài khoản Quản trị NCC khi điều chỉnh sẽ áp dụng ngay và tạo bằng chứng blockchain phiên bản mới (v2 nối về v1)."
-              : "Yêu cầu điều chỉnh sẽ được gửi tới Quản trị NCC phê duyệt trước khi cập nhật dữ liệu và niêm phong phiên bản mới."}
+              : "Yêu cầu điều chỉnh sẽ được gửi tới Quản trị NCC phê duyệt trước khi cập nhật dữ liệu và niêm phong phiên bản mới."}{" "}
+            Số lượng không sửa ở đây: giao sai số lượng thì trường từ chối nguyên liệu khi kiểm nhận.
           </Alert>
 
           {error && (
@@ -316,8 +307,7 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
                       size="small"
                       label={`Số lượng (${lot.unit})`}
                       value={lot.receivedQuantity}
-                      onChange={e => updateLot(itemIdx, lotIdx, { receivedQuantity: e.target.value })}
-                      sx={{ bgcolor: "#fff" }}
+                      disabled
                     />
                     <TextField
                       size="small"

@@ -32,6 +32,16 @@ import SupplierDeliveryService, {
 } from "src/services/SupplierDeliveryService"
 import DeliveryQrLabelsModal from "./DeliveryQrLabelsModal"
 import DeclarationCorrectionModal from "./DeclarationCorrectionModal"
+
+// Sửa khai báo được tới khi nguyên liệu vào mẻ nấu; BE chặn nếu lô đã nấu/đã dùng.
+const DECLARATION_CORRECTABLE_STATUSES = new Set([
+  DELIVERY_STATUS.IN_TRANSIT,
+  DELIVERY_STATUS.ARRIVED,
+  DELIVERY_STATUS.PENDING_APPROVAL,
+  DELIVERY_STATUS.APPROVED,
+  DELIVERY_STATUS.RECEIVED,
+  DELIVERY_STATUS.REJECTED,
+])
 import DeliveryStatusBadge from "./DeliveryStatusBadge"
 import DeliveryStageStepper from "./DeliveryStageStepper"
 import { isWithinCorrectionWindow } from "src/utils/correctionWindow"
@@ -124,8 +134,7 @@ function DeliveryDetailView({
     !loading &&
     !error &&
     Boolean(delivery) &&
-    delivery?.status === DELIVERY_STATUS.IN_TRANSIT &&
-    !delivery?.arrivedAt &&
+    DECLARATION_CORRECTABLE_STATUSES.has(delivery?.status) &&
     isWithinCorrectionWindow(delivery?.declarationSeal?.sealedAt || delivery?.updatedAt)
 
   useEffect(() => {
