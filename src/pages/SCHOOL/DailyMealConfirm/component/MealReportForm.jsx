@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useId, useMemo, useState } from "react"
 import {
   Alert,
   Button,
@@ -31,13 +31,12 @@ const errorMessage = (failure, fallback) =>
   failure?.response?.data?.message || fallback
 
 /**
- * Một thẻ báo suất ăn cho một ngày: điền sẵn sĩ số đăng ký, chỉnh số em vắng bằng −/+, tích bữa cần báo
- * rồi bấm "Gửi bếp". Dùng cho bữa hôm nay và ngày học kế tiếp (specs/next-day-attendance).
+ * Một thẻ báo suất ăn cho các bữa cùng ngày và cùng cửa sổ điểm danh.
+ * GVCN chỉnh số suất, chọn bữa cần báo rồi bấm "Gửi bếp".
  *
  * props: date (YYYY-MM-DD), dayText ("hôm nay" | "Thứ Năm 05/11/2026"), title, mealList [{ type, label }],
- * labelOf, joinMeals, deadline (ISO | null: hạn điểm danh ngày học kế tiếp), closed, onClass(klass), onSent().
- * Có hạn và chưa đóng (trường có bữa sáng): bữa đã gửi bếp vẫn "Gửi lại" được tới hạn
- * (specs/next-day-attendance).
+ * labelOf, joinMeals, deadline (ISO | null: hạn của nhóm), closed (nhóm đã đóng), onClass(klass), onSent().
+ * Các bữa đã gửi bếp trong nhóm có hạn vẫn gửi lại được khi nhóm còn mở.
  */
 function MealReportForm({
   date,
@@ -51,6 +50,7 @@ function MealReportForm({
   onClass,
   onSent,
 }) {
+  const mealSelectId = useId()
   const [contexts, setContexts] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -64,7 +64,7 @@ function MealReportForm({
   const [sending, setSending] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [sendErrors, setSendErrors] = useState([])
-  // Trường có bữa sáng: trước hạn được gửi lại bữa đã gửi bếp.
+  // Trước hạn của nhóm, các bữa đã gửi bếp vẫn gửi lại được.
   const resendable = Boolean(deadline) && !closed
   const [editing, setEditing] = useState(false)
 
@@ -168,7 +168,7 @@ function MealReportForm({
   const openMeals = applicableMeals.filter(
     meal => submissions[meal.type]?.status !== "FINALIZED",
   )
-  // Đang gửi lại: mọi bữa của ngày đều chọn được.
+  // Đang gửi lại: có thể chọn mọi bữa có thực đơn hoặc bản ghi trong nhóm.
   const formMeals = editing ? applicableMeals : openMeals
   const chosen = formMeals.map(meal => meal.type).filter(type => selected[type])
   const allMealsChosen =
@@ -399,11 +399,11 @@ function MealReportForm({
                 <div
                   className="meal-report__section"
                   role="group"
-                  aria-labelledby={`meal-select-${date}`}
+                  aria-labelledby={mealSelectId}
                 >
                   <div className="meal-report__section-head">
                     <span
-                      id={`meal-select-${date}`}
+                      id={mealSelectId}
                       className="meal-report__label"
                     >
                       {editing ? "1. Chọn bữa muốn gửi lại" : "1. Chọn bữa cần báo"}
@@ -644,7 +644,7 @@ function MealReportForm({
             </p>
             <p>
               {resendable
-                ? `Trước ${deadlineText} vẫn gửi lại được; sau đó sẽ khóa.`
+                ? `Có thể gửi lại các bữa này trước ${deadlineText}. Sau giờ đó, nhóm sẽ đóng điểm danh.`
                 : "Sau khi gửi sẽ không tự sửa được, cần thay đổi thì báo Ban giám hiệu."}
             </p>
           </DialogContentText>

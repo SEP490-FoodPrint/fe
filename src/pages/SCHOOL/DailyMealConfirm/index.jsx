@@ -3,7 +3,7 @@ import FoodPrintLoading from "src/components/FoodPrintLoading"
 import { PageTitleBar } from "src/components/ListToolbar"
 import { Alert, Button } from "@mui/material"
 import dayjs from "dayjs"
-import { ClipboardCheck, ShieldAlert } from "lucide-react"
+import { ClipboardCheck, Clock, ShieldAlert } from "lucide-react"
 import { Link } from "react-router-dom"
 import ROUTER from "src/router/ROUTER"
 import MealPortionService from "src/services/MealPortionService"
@@ -27,13 +27,14 @@ const dayName = date =>
   `${WEEKDAYS[dayjs(date).day()]} ${dayjs(date).format("DD/MM/YYYY")}`
 
 /**
- * GVCN báo số suất ăn cho bếp. Trường không có bữa sáng báo trong ngày; trường có bữa giữa Đợt 1 và Đợt 2
- * (bữa sáng) điểm danh mọi bữa của ngày D: mở sau giờ hoàn thành phân bổ của bữa cuối có thực đơn ở
- * ngày học trước D, đóng đúng mốc "Tạo yêu cầu nhập hàng đợt 1" của chính ngày D theo BGH (specs/next-day-attendance).
- * Quá hạn thì hệ thống tự lấy đủ sĩ số bán trú.
+ * GVCN báo số suất ăn cho bếp theo nhóm bữa cùng cửa sổ điểm danh.
+ * Mỗi nhóm có ngày ăn, giờ mở và hạn riêng. Quá hạn, hệ thống tự lấy đủ sĩ số bán trú.
+ * Các bữa báo trong ngày và không có hạn hiển thị ở thẻ Hôm nay.
  */
 function DailyMealConfirm() {
-  const today = useMemo(() => dayjs().format("YYYY-MM-DD"), [])
+  const [schedule, setSchedule] = useState(null)
+  const localToday = useMemo(() => dayjs().format("YYYY-MM-DD"), [])
+  const today = schedule?.today ?? localToday
   const isWeekend = [0, 6].includes(dayjs(today).day())
   const {
     meals,
@@ -56,7 +57,6 @@ function DailyMealConfirm() {
     [labelOf],
   )
 
-  const [schedule, setSchedule] = useState(null)
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
   const [klass, setKlass] = useState(null)
@@ -79,7 +79,7 @@ function DailyMealConfirm() {
         loadHistory(),
       ])
       if (cancelled) return
-      setSchedule(scheduleResponse?.data?.meals || [])
+      setSchedule(scheduleResponse?.data ?? null)
       setLoading(false)
     })()
     return () => {
@@ -89,31 +89,44 @@ function DailyMealConfirm() {
 
   const plan = useMemo(() => {
     const byCode = Object.fromEntries(
-      (schedule || []).map(row => [row.mealType, row]),
+      (schedule?.meals ?? []).map(row => [row.mealType, row]),
     )
     const all = activeMeals.map(meal => ({
       type: meal.code,
       label: mealLabel(meal.code, meals),
       schedule: byCode[meal.code],
     }))
-    const todayMeals = all.filter(meal => !meal.schedule?.nextDay)
+    const todayMeals = all.filter(meal => meal.schedule?.nextDay === false)
     const early = all.filter(meal => meal.schedule?.nextDay)
+    const groups = new Map()
+    for (const meal of early) {
+      const { configured, date, deadline, opened } = meal.schedule
+      if (!configured || !date) continue
+
+      const key = JSON.stringify([date, deadline, opened])
+      if (!groups.has(key)) {
+        groups.set(key, { key, schedule: meal.schedule, mealList: [] })
+      }
+      groups.get(key).mealList.push(meal)
+    }
     return {
       todayMeals,
-      // Ngày học kế tiếp: cùng một ngày ăn, một hạn và một lúc mở (theo mốc chung của trường).
-      nextDay: early.filter(meal => meal.schedule.configured && meal.schedule.date),
-      unconfigured: early.filter(meal => !meal.schedule.configured),
+      attendanceGroups: [...groups.values()].sort((a, b) =>
+        a.schedule.date.localeCompare(b.schedule.date) ||
+        (a.schedule.deadline ?? "").localeCompare(b.schedule.deadline ?? ""),
+      ),
+      unconfigured: early.filter(meal => meal.schedule.configured === false),
       noSchoolDay: early.filter(
         meal => meal.schedule.configured && !meal.schedule.date,
       ),
     }
   }, [schedule, activeMeals, meals])
-  const nextInfo = plan.nextDay[0]?.schedule
   const hasTodayCard = isWeekend || plan.todayMeals.length > 0
-  const hasNextCard = Boolean(nextInfo)
-  const dayCardCount = (hasTodayCard ? 1 : 0) + (hasNextCard ? 1 : 0)
+  const dayCardCount = (hasTodayCard ? 1 : 0) + plan.attendanceGroups.length
 
   const ready = !loading && !mealsLoading
+  const loadError =
+    mealsError || (!schedule && "Chưa tải được lịch điểm danh. Vui lòng thử lại.")
 
   return (
     <div className="meal-report">
@@ -148,7 +161,7 @@ function DailyMealConfirm() {
         </div>
       )}
 
-      {ready && mealsError && (
+      {ready && loadError && (
         <Alert
           severity="warning"
           action={
@@ -157,17 +170,16 @@ function DailyMealConfirm() {
             </Button>
           }
         >
-          {mealsError}
+          {loadError}
         </Alert>
       )}
 
-      {ready && !mealsError && (
+      {ready && !loadError && (
         <>
           {plan.unconfigured.length > 0 && (
             <Alert severity="warning">
-              {plan.unconfigured.map(meal => meal.label).join(", ")} điểm danh từ
-              hôm trước nhưng Ban Giám hiệu chưa cấu hình mốc "Tạo yêu cầu nhập
-              hàng đợt 1", nên chưa điểm danh được.
+              Chưa thể điểm danh {joinMeals(plan.unconfigured.map(meal => meal.type))}{" "}
+              vì Ban Giám hiệu chưa cấu hình mốc "Tạo yêu cầu nhập hàng đợt 1".
             </Alert>
           )}
           {plan.noSchoolDay.length > 0 && (
@@ -178,7 +190,7 @@ function DailyMealConfirm() {
           )}
 
           <div
-            className={`meal-report__days ${dayCardCount <= 1 ? "meal-report__days--single" : ""}`}
+            className={`meal-report__days${dayCardCount === 1 ? " meal-report__days--single" : ""}`}
           >
             {isWeekend ? (
               <section className="meal-report__day" aria-label="Hôm nay">
@@ -204,42 +216,50 @@ function DailyMealConfirm() {
               )
             )}
 
-            {nextInfo && nextInfo.opened === false && (
-              <section
-                className="meal-report__day"
-                aria-label="Ngày học kế tiếp"
-              >
-                <div className="meal-report__day-head">
-                  <h2>Điểm danh · {dayName(nextInfo.date)}</h2>
-                </div>
-                <div className="meal-report__card meal-report__rest">
-                  Điểm danh các bữa {dayName(nextInfo.date)} mở sau{" "}
-                  {nextInfo.opensAt
-                    ? `${dayjs(nextInfo.opensAt).format("HH:mm [ngày] DD/MM/YYYY")} (giờ hoàn thành phân bổ ${nextInfo.lastMealName || "bữa cuối"} của ngày học trước đó)`
-                    : "giờ hoàn thành phân bổ của bữa cuối có thực đơn ngày học trước đó"}
-                  {nextInfo.deadline
-                    ? `, hạn ${dayjs(nextInfo.deadline).format("HH:mm [ngày] DD/MM/YYYY")}`
-                    : ""}
-                  .
-                </div>
-              </section>
-            )}
+            {plan.attendanceGroups.map(({ key, schedule: window, mealList }) => {
+              const { date, deadline, opened, closed, opensAt, lastMealName } = window
+              const dayText = dayName(date)
+              const title = `Điểm danh ${joinMeals(mealList.map(meal => meal.type))} · ${dayText}`
 
-            {nextInfo && nextInfo.opened !== false && (
-              <MealReportForm
-                key={nextInfo.date}
-                date={nextInfo.date}
-                dayText={dayName(nextInfo.date)}
-                title={`Điểm danh · ${dayName(nextInfo.date)}`}
-                mealList={plan.nextDay}
-                labelOf={labelOf}
-                joinMeals={joinMeals}
-                deadline={nextInfo.deadline}
-                closed={nextInfo.closed}
-                onClass={setKlass}
-                onSent={loadHistory}
-              />
-            )}
+              if (opened === false) {
+                return (
+                  <section key={key} className="meal-report__day" aria-label={title}>
+                    <div className="meal-report__day-head">
+                      <h2>{title}</h2>
+                      {deadline && (
+                        <span className="meal-report__deadline">
+                          <Clock size={14} aria-hidden />
+                          Hạn điểm danh {dayjs(deadline).format("HH:mm [ngày] DD/MM/YYYY")}
+                        </span>
+                      )}
+                    </div>
+                    <div className="meal-report__card meal-report__rest">
+                      Chưa mở điểm danh. Mở sau{" "}
+                      {opensAt
+                        ? `${dayjs(opensAt).format("HH:mm [ngày] DD/MM/YYYY")} (giờ hoàn thành phân bổ ${lastMealName || "bữa cuối"} của ngày học trước đó)`
+                        : "giờ hoàn thành phân bổ của bữa cuối có thực đơn ngày học trước đó"}
+                      .
+                    </div>
+                  </section>
+                )
+              }
+
+              return (
+                <MealReportForm
+                  key={key}
+                  date={date}
+                  dayText={dayText}
+                  title={title}
+                  mealList={mealList}
+                  labelOf={labelOf}
+                  joinMeals={joinMeals}
+                  deadline={deadline}
+                  closed={closed}
+                  onClass={setKlass}
+                  onSent={loadHistory}
+                />
+              )
+            })}
           </div>
         </>
       )}
