@@ -1,4 +1,4 @@
-// Cảnh báo tiến độ chế biến theo khối và khung giờ ăn (giờ Việt Nam).
+// Cảnh báo tiến độ chế biến theo khung giờ ăn (giờ Việt Nam), gộp mọi khối thành một dòng mỗi bữa.
 // - Còn ≤ 90 phút đến giờ ăn mà khối chưa nấu xong: cảnh báo vàng.
 // - Còn ≤ 30 phút hoặc đã quá giờ ăn: cảnh báo đỏ.
 // - Đã nấu xong nhưng chưa lưu đủ mẫu: luôn nhắc (cam), không phụ thuộc giờ.
@@ -33,51 +33,57 @@ export const PROGRESS_STATUS_TEXT = {
 
 const dishList = (names) => (names.length ? ` (${names.slice(0, 3).join(", ")}${names.length > 3 ? ", …" : ""})` : "")
 
+/** Gom món của mọi khối theo trạng thái; món trùng giữa các khối chỉ tính một lần. */
+const uniqueDishes = (meals, statuses) => {
+  const seen = new Map()
+  for (const meal of meals)
+    for (const dish of meal.pendingDishes || [])
+      if (statuses.includes(dish.status)) seen.set(dish.dishId || dish.name, dish.name)
+  return [...seen.values()]
+}
+
 /**
- * Danh sách cảnh báo hiện trên màn tiến độ chế biến, nặng nhất trước.
+ * Cảnh báo hiện trên màn tiến độ chế biến: mỗi bữa một dòng (không tách theo khối), nặng nhất trước.
  * mealTimes: { lunch: "HH:MM", afternoon: "HH:MM" } theo cấu hình BGH.
  */
 export function kitchenProgressAlerts(progress, mealTimes, now = Date.now()) {
   const current = vietnamMinutes(now)
   const alerts = []
-  for (const menu of progress?.menus || []) {
-    const label = progressMenuLabel(menu)
-    for (const meal of menu.meals || []) {
-      if (meal.status === "DONE") continue
-      const mealName = MEAL_NAME[meal.mealType] || "bữa ăn"
-      const base = { menuId: menu.menuId, mealType: meal.mealType }
-      const unfinished = meal.notStarted + meal.cooking
-      if (unfinished > 0) {
-        const time = mealTimes?.[meal.mealType === "LUNCH" ? "lunch" : "afternoon"]
-        const mealAt = clockMinutes(time)
-        if (mealAt !== null) {
-          const left = mealAt - current
-          const what =
-            meal.status === "NOT_STARTED"
-              ? "chưa bắt đầu nấu"
-              : `còn ${unfinished}/${meal.dishCount} món chưa nấu xong`
-          const pendingNames = (meal.pendingDishes || [])
-            .filter((dish) => dish.status === "NOT_STARTED" || dish.status === "IN_PROGRESS")
-            .map((dish) => dish.name)
-          if (left < 0)
-            alerts.push({ ...base, level: "danger", text: `Quá giờ ăn ${mealName} (${time}): ${label} ${what}${dishList(pendingNames)}.` })
-          else if (left <= WARN_BEFORE_MINUTES)
-            alerts.push({
-              ...base,
-              level: left <= DANGER_BEFORE_MINUTES ? "danger" : "warning",
-              text: `Còn ${left} phút đến giờ ăn ${mealName} (${time}): ${label} ${what}${dishList(pendingNames)}.`,
-            })
-        }
+  for (const mealType of ["LUNCH", "AFTERNOON"]) {
+    const meals = (progress?.menus || [])
+      .flatMap((menu) => menu.meals || [])
+      .filter((meal) => meal.mealType === mealType && meal.status !== "DONE")
+    if (!meals.length) continue
+    const mealName = MEAL_NAME[mealType]
+    const parts = []
+    let level = null
+
+    const unfinishedNames = uniqueDishes(meals, ["NOT_STARTED", "IN_PROGRESS"])
+    const unfinished = unfinishedNames.length || meals.reduce((sum, meal) => sum + meal.notStarted + meal.cooking, 0)
+    const time = mealTimes?.[mealType === "LUNCH" ? "lunch" : "afternoon"]
+    const mealAt = clockMinutes(time)
+    let head = `${mealName.charAt(0).toUpperCase()}${mealName.slice(1)}`
+    if (unfinished > 0 && mealAt !== null) {
+      const left = mealAt - current
+      if (left < 0 || left <= WARN_BEFORE_MINUTES) {
+        level = left <= DANGER_BEFORE_MINUTES ? "danger" : "warning"
+        head = left < 0 ? `Quá giờ ăn ${mealName} (${time})` : `Còn ${left} phút đến giờ ăn ${mealName} (${time})`
+        parts.push(
+          meals.every((meal) => meal.status === "NOT_STARTED")
+            ? `chưa bắt đầu nấu${dishList(unfinishedNames)}`
+            : `${unfinished} món chưa nấu xong${dishList(unfinishedNames)}`,
+        )
       }
-      if (meal.cookedNoSample > 0)
-        alerts.push({
-          ...base,
-          level: "sample",
-          text: `${label} · ${mealName}: ${meal.cookedNoSample} món đã nấu xong nhưng chưa lưu đủ mẫu 24h${dishList(
-            (meal.pendingDishes || []).filter((dish) => dish.status === "COOKED_NO_SAMPLE").map((dish) => dish.name),
-          )}.`,
-        })
     }
+
+    const sampleNames = uniqueDishes(meals, ["COOKED_NO_SAMPLE"])
+    const noSample = sampleNames.length || meals.reduce((sum, meal) => sum + meal.cookedNoSample, 0)
+    if (noSample > 0) {
+      level = level || "sample"
+      parts.push(`${noSample} món đã nấu xong nhưng chưa lưu đủ mẫu 24h${dishList(sampleNames)}`)
+    }
+
+    if (parts.length) alerts.push({ menuId: "all", mealType, level, text: `${head}: ${parts.join("; ")}.` })
   }
   return alerts.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
 }
