@@ -107,6 +107,23 @@ function Accounts() {
     account: null,
   })
 
+  const statusCounts = useMemo(() => {
+    let active = 0
+    let locked = 0
+    let unverified = 0
+    for (const acc of accounts) {
+      if (acc.status === "ACTIVE") active += 1
+      else if (acc.status === "LOCKED" || acc.status === "INACTIVE") locked += 1
+      else if (acc.status === "UNVERIFIED") unverified += 1
+    }
+    return {
+      total: accounts.length,
+      active,
+      locked,
+      unverified,
+    }
+  }, [accounts])
+
   const filteredAccounts = useMemo(() => {
     const query = searchTerm.toLowerCase().trim()
     return accounts.filter((acc) => {
@@ -123,7 +140,9 @@ function Accounts() {
         return false
       }
 
-      if (statusFilter !== "ALL" && acc.status !== statusFilter) {
+      if (statusFilter === "LOCKED") {
+        if (acc.status !== "LOCKED" && acc.status !== "INACTIVE") return false
+      } else if (statusFilter !== "ALL" && acc.status !== statusFilter) {
         return false
       }
 
@@ -232,8 +251,8 @@ function Accounts() {
           statusFilter={statusFilter}
           onStatusChange={handleStatusChange}
           onResetFilters={handleResetFilters}
+          statusCounts={statusCounts}
           totalResults={filteredAccounts.length}
-          totalAccounts={accounts.length}
         />
 
         <AccountTable

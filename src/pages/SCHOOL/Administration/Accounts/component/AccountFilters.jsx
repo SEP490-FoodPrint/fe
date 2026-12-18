@@ -1,11 +1,16 @@
 import React from "react"
-import { Search, X, RotateCcw, ChevronDown } from "lucide-react"
-import { DEPARTMENT_CONFIGS, ACCOUNT_STATUSES } from "../accountsData"
+import PropTypes from "prop-types"
+import { Button, IconButton, InputAdornment, TextField } from "@mui/material"
+import { RotateCcw, Search, X } from "lucide-react"
+import {
+  FilterPills,
+  InlineSelect,
+  ToolbarRow,
+  listToolbarStyles,
+} from "src/components/ListToolbar"
+import { DEPARTMENT_CONFIGS } from "../accountsData"
 import styles from "./AccountFilters.module.scss"
 
-/**
- * AccountFilters - Thanh tìm kiếm và lọc danh sách tài khoản các ban
- */
 function AccountFilters({
   searchTerm,
   onSearchChange,
@@ -14,101 +19,115 @@ function AccountFilters({
   statusFilter,
   onStatusChange,
   onResetFilters,
+  statusCounts = { total: 0, active: 0, locked: 0, unverified: 0 },
   totalResults = 0,
-  totalAccounts = 0,
 }) {
   const hasActiveFilters =
     Boolean(searchTerm) || departmentFilter !== "ALL" || statusFilter !== "ALL"
 
-  const countLabel =
-    hasActiveFilters && totalResults !== totalAccounts
-      ? `${totalResults} / ${totalAccounts} tài khoản`
-      : `${totalResults} tài khoản`
+  const statusPills = [
+    { id: "ALL", label: "Tất cả", count: statusCounts.total },
+    { id: "ACTIVE", label: "Đang hoạt động", count: statusCounts.active },
+    { id: "LOCKED", label: "Tạm khóa", count: statusCounts.locked },
+    ...(statusCounts.unverified > 0
+      ? [{ id: "UNVERIFIED", label: "Chưa xác thực", count: statusCounts.unverified }]
+      : []),
+  ]
+
+  const deptOptions = [
+    { value: "ALL", label: "Tất cả" },
+    ...DEPARTMENT_CONFIGS.map((dept) => ({
+      value: dept.id,
+      label: dept.label,
+    })),
+  ]
 
   return (
     <div className={styles.filterContainer} role="search" aria-label="Tìm kiếm và lọc tài khoản">
-      <div className={styles.controlsGroup}>
-        <div className={styles.searchBox}>
-          <Search size={16} className={styles.searchIcon} aria-hidden="true" />
-          <input
-            type="text"
-            className={styles.searchInput}
+      <div className={styles.pillsRow}>
+        <FilterPills
+          items={statusPills}
+          value={statusFilter}
+          onChange={onStatusChange}
+          ariaLabel="Lọc theo trạng thái tài khoản"
+        />
+        <span className={styles.resultCount}>
+          {totalResults} tài khoản
+        </span>
+      </div>
+
+      <ToolbarRow
+        left={
+          <TextField
+            size="small"
             placeholder="Tìm theo họ tên, email, số điện thoại..."
             value={searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
-            aria-label="Tìm kiếm tài khoản"
+            className={listToolbarStyles.search}
+            slotProps={{
+              input: {
+                "aria-label": "Tìm kiếm tài khoản",
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search size={16} />
+                  </InputAdornment>
+                ),
+                endAdornment: searchTerm ? (
+                  <InputAdornment position="end">
+                    <IconButton
+                      size="small"
+                      aria-label="Xóa từ khóa tìm kiếm"
+                      onClick={() => onSearchChange("")}
+                    >
+                      <X size={14} />
+                    </IconButton>
+                  </InputAdornment>
+                ) : null,
+              },
+            }}
           />
-          {searchTerm && (
-            <button
-              type="button"
-              className={styles.clearBtn}
-              onClick={() => onSearchChange("")}
-              title="Xóa tìm kiếm"
-              aria-label="Xóa từ khóa tìm kiếm"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        <div className={styles.selectWrapper}>
-          <label htmlFor="dept-select" className={styles.visuallyHidden}>
-            Lọc theo ban
-          </label>
-          <select
-            id="dept-select"
-            value={departmentFilter}
-            onChange={(e) => onDepartmentChange(e.target.value)}
-            className={styles.selectControl}
-            aria-label="Lọc theo ban"
-          >
-            <option value="ALL">Tất cả các ban</option>
-            {DEPARTMENT_CONFIGS.map((dept) => (
-              <option key={dept.id} value={dept.id}>
-                {dept.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={15} className={styles.arrowIcon} aria-hidden="true" />
-        </div>
-
-        <div className={styles.selectWrapper}>
-          <label htmlFor="status-select" className={styles.visuallyHidden}>
-            Lọc theo trạng thái
-          </label>
-          <select
-            id="status-select"
-            value={statusFilter}
-            onChange={(e) => onStatusChange(e.target.value)}
-            className={styles.selectControl}
-            aria-label="Lọc theo trạng thái"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            {Object.values(ACCOUNT_STATUSES).map((st) => (
-              <option key={st.key} value={st.key}>
-                {st.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={15} className={styles.arrowIcon} aria-hidden="true" />
-        </div>
-
-        {hasActiveFilters && (
-          <button
-            type="button"
-            className={styles.resetBtn}
-            onClick={onResetFilters}
-            title="Xóa tất cả điều kiện lọc"
-          >
-            <RotateCcw size={14} aria-hidden="true" />
-            <span>Xóa bộ lọc</span>
-          </button>
-        )}
-      </div>
-
-      <span className={styles.resultCount}>{countLabel}</span>
+        }
+        right={
+          <>
+            <InlineSelect
+              name="Ban"
+              value={departmentFilter}
+              options={deptOptions}
+              onChange={onDepartmentChange}
+              minWidth={210}
+            />
+            {hasActiveFilters && (
+              <Button
+                size="small"
+                startIcon={<RotateCcw size={14} />}
+                onClick={onResetFilters}
+                className={styles.resetBtn}
+              >
+                Bỏ lọc
+              </Button>
+            )}
+          </>
+        }
+      />
     </div>
   )
+}
+
+AccountFilters.propTypes = {
+  searchTerm: PropTypes.string.isRequired,
+  onSearchChange: PropTypes.func.isRequired,
+  departmentFilter: PropTypes.string.isRequired,
+  onDepartmentChange: PropTypes.func.isRequired,
+  statusFilter: PropTypes.string.isRequired,
+  onStatusChange: PropTypes.func.isRequired,
+  onResetFilters: PropTypes.func.isRequired,
+  statusCounts: PropTypes.shape({
+    total: PropTypes.number,
+    active: PropTypes.number,
+    locked: PropTypes.number,
+    unverified: PropTypes.number,
+  }),
+  totalResults: PropTypes.number,
 }
 
 export default AccountFilters

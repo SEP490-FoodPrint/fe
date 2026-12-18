@@ -161,6 +161,38 @@ export const collectSupplierOptions = items => {
     .sort((a, b) => a.label.localeCompare(b.label, "vi"))
 }
 
+const foldVietnamese = text =>
+  String(text || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .trim()
+
+/** Tìm kiếm tiếng Việt: gõ có dấu thì khớp theo dấu, gõ không dấu thì khớp không dấu theo từng từ. */
+export const matchesVietnameseText = (text, query) => {
+  const qLower = String(query || "")
+    .trim()
+    .toLowerCase()
+  if (!qLower) return true
+  const qFold = foldVietnamese(qLower)
+  const rawLower = String(text || "").toLowerCase()
+  if (qLower !== qFold) {
+    return qLower
+      .split(/\s+/)
+      .filter(Boolean)
+      .every(token => rawLower.includes(token))
+  }
+  const folded = foldVietnamese(rawLower)
+  const words = folded.split(/[\s,()/+.-]+/).filter(Boolean)
+  return qFold
+    .split(/\s+/)
+    .filter(Boolean)
+    .every(
+      token => words.some(word => word.startsWith(token)) || folded.includes(token),
+    )
+}
+
 /** Kiểm tra dòng nguyên liệu có khớp bộ lọc danh mục và từ khóa tìm kiếm hay không. */
 export const matchesIngredientFilter = (
   item,
@@ -175,7 +207,5 @@ export const matchesIngredientFilter = (
     )
       return false
   }
-  const q = search.trim().toLowerCase()
-  if (q && !(item?.name || "").toLowerCase().includes(q)) return false
-  return true
+  return matchesVietnameseText(item?.name, search)
 }

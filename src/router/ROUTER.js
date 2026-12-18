@@ -74,6 +74,7 @@ const ROUTER = {
   SCHOOL: "/school",
   SCHOOL_OVERVIEW: "/school/overview",
   SCHOOL_HOMEROOM_OVERVIEW: "/school/homeroom-overview",
+  SCHOOL_HOMEROOM_ALLERGIES: "/school/homeroom-allergies",
   SCHOOL_ADMINISTRATION: "/school/administration",
   SCHOOL_ACCOUNT_CREATE: "/school/administration/accounts/create",
   SCHOOL_ACCOUNT_EDIT: "/school/administration/accounts/:id/edit",

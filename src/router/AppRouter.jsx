@@ -58,6 +58,7 @@ const SupplierEnforcementDecisions = lazy(() => import("src/pages/SUPPLIER/Suppl
 // SCHOOL pages
 const SchoolOverview = lazy(() => import("src/pages/SCHOOL/SchoolOverview"))
 const HomeroomOverview = lazy(() => import("src/pages/SCHOOL/HomeroomOverview"))
+const HomeroomAllergies = lazy(() => import("src/pages/SCHOOL/HomeroomAllergies"))
 const SchoolAdministration = lazy(() => import("src/pages/SCHOOL/Administration"))
 const SchoolAccountCreate = lazy(() => import("src/pages/SCHOOL/Administration/CreateAccount"))
 const SchoolAccountEdit = lazy(() => import("src/pages/SCHOOL/Administration/EditAccount"))
@@ -285,9 +286,9 @@ const routes = [
       {
         element: <MainLayout type="SUPPLIER" />,
         children: [
-          // Gốc phân hệ và màn Tổng quan NCC đã bỏ: chuyển về Danh mục nguyên liệu (mục đầu sidebar)
-          { path: ROUTER.SUPPLIER, element: <Navigate to={ROUTER.SUPPLIER_INGREDIENTS} replace /> },
-          { path: ROUTER.SUPPLIER_OVERVIEW, element: <Navigate to={ROUTER.SUPPLIER_INGREDIENTS} replace /> },
+          // Gốc phân hệ và màn Tổng quan NCC đã bỏ: chuyển về Đơn hàng cung ứng (mục đầu sidebar)
+          { path: ROUTER.SUPPLIER, element: <Navigate to={ROUTER.SUPPLIER_ORDERS} replace /> },
+          { path: ROUTER.SUPPLIER_OVERVIEW, element: <Navigate to={ROUTER.SUPPLIER_ORDERS} replace /> },
           { path: ROUTER.SUPPLIER_INGREDIENTS, element: <LazyWrapper><IngredientCatalog /></LazyWrapper> },
           { path: ROUTER.SUPPLIER_INGREDIENT_DETAIL, element: <LazyWrapper><IngredientCatalog /></LazyWrapper> },
           {
@@ -450,12 +451,13 @@ const routes = [
             ],
           },
 
-          // Báo suất ăn & dị ứng lớp: Giáo viên chủ nhiệm
+          // Giáo viên chủ nhiệm: tổng quan lớp, báo suất ăn, dị ứng lớp
           {
             element: <RoleRoute allowedRoles={[ROLES.HOMEROOM_TEACHER]} />,
             children: [
               { path: ROUTER.SCHOOL_HOMEROOM_OVERVIEW, element: <LazyWrapper><HomeroomOverview /></LazyWrapper> },
               { path: ROUTER.SCHOOL_DAILY_CONFIRM, element: <LazyWrapper><DailyMealConfirm /></LazyWrapper> },
+              { path: ROUTER.SCHOOL_HOMEROOM_ALLERGIES, element: <LazyWrapper><HomeroomAllergies /></LazyWrapper> },
             ],
           },
 

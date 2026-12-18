@@ -264,9 +264,6 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
                     const options = (item.compatibleCandidateIds || [])
                       .map(id => candidateById.get(id))
                       .filter(Boolean)
-                    const suggested = item.suggestedToEntryId
-                      ? candidateById.get(item.suggestedToEntryId)
-                      : null
                     const isAuto =
                       Boolean(item.autoToEntryId) &&
                       value === item.autoToEntryId
@@ -319,24 +316,6 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
                           {isAuto && (
                             <small className={styles.autoNote}>
                               Khớp tên với nguyên liệu cũ — sẵn sàng áp dụng.
-                            </small>
-                          )}
-                          {!value && suggested && (
-                            <small className={styles.suggestNote}>
-                              Gợi ý gần nhất: “{suggested.name}”.{" "}
-                              <button
-                                type="button"
-                                className={styles.linkButton}
-                                onClick={() =>
-                                  setChoice(
-                                    term.id,
-                                    item.entryId,
-                                    suggested.entryId,
-                                  )
-                                }
-                              >
-                                Chọn gợi ý này
-                              </button>
                             </small>
                           )}
                         </td>

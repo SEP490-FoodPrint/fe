@@ -848,6 +848,25 @@ const SupplierDeliveryService = {
     }
   },
 
+  async listAllContractIngredientOptions({ schoolId, signal } = {}) {
+    if (!schoolId) return []
+    const all = []
+    let page = 1
+    let hasNext = true
+    while (hasNext && page <= 20) {
+      const res = await this.listIngredientOptions({
+        page,
+        limit: 100,
+        schoolId,
+        signal,
+      })
+      if (Array.isArray(res.items)) all.push(...res.items)
+      hasNext = Boolean(res.pagination?.hasNext)
+      page += 1
+    }
+    return all
+  },
+
   async listSourceFacilityOptions({ page = 1, limit = 100, schoolId, ingredientId, signal } = {}) {
     const params = { page, limit }
     if (schoolId) params.schoolId = schoolId

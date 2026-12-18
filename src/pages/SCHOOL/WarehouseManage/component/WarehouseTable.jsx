@@ -34,11 +34,10 @@ export default function WarehouseTable({ items = [], onViewDetail }) {
       <Table className={styles.table}>
         <TableHead className={styles.tableHead}>
           <TableRow>
-            <TableCell style={{ width: "24%" }}>Nguyên liệu &amp; Loại</TableCell>
-            <TableCell style={{ width: "22%" }}>Tồn kho / Ngưỡng an toàn</TableCell>
-            <TableCell style={{ width: "16%" }}>Hạn gần nhất</TableCell>
-            <TableCell style={{ width: "12%" }}>Đơn giá</TableCell>
-            <TableCell style={{ width: "16%" }}>Nhà cung cấp</TableCell>
+            <TableCell style={{ width: "28%" }}>Nguyên liệu &amp; Loại</TableCell>
+            <TableCell style={{ width: "25%" }}>Tồn kho / Ngưỡng an toàn</TableCell>
+            <TableCell style={{ width: "18%" }}>Hạn gần nhất</TableCell>
+            <TableCell style={{ width: "19%" }}>Nhà cung cấp</TableCell>
             <TableCell align="center" style={{ width: "10%" }}>Thao tác</TableCell>
           </TableRow>
         </TableHead>
@@ -50,7 +49,7 @@ export default function WarehouseTable({ items = [], onViewDetail }) {
             const stockPct = Math.round((current / safety) * 100)
             const isCritical = stockPct < 30
             const isWarning = stockPct >= 30 && stockPct < 50
-            // Hạn dùng sớm nhất của các lô còn trong kho; lô chưa nhập kho chỉ ghi chú.
+            // Hạn dùng sớm nhất của các lô còn tồn đang khả dụng hoặc sắp hết hạn; lô chưa nhập kho chỉ ghi chú.
             const { expiry, pendingExpiry } = nearestLotExpiry(it.lots || [])
             const daysLeft = daysUntilExpiry(expiry)
             const tone = expiryTone(daysLeft)
@@ -112,15 +111,12 @@ export default function WarehouseTable({ items = [], onViewDetail }) {
                   </Box>
                 </TableCell>
 
-                {/* 3. Hạn dùng gần nhất của lô còn hàng */}
+                {/* 3. Hạn dùng gần nhất của lô khả dụng / sắp hết hạn */}
                 <TableCell>
                   <Box className={styles.expiryCell}>
                     <Typography variant="body2" className={styles.expiryDate}>
                       {expiry ? formatLotDate(expiry) : "—"}
                     </Typography>
-                    {tone === "expired" && (
-                      <Chip label="Hết hạn" size="small" className={styles.criticalChip} />
-                    )}
                     {tone === "near" && (
                       <Chip label={`Còn ${daysLeft} ngày`} size="small" className={styles.warningChip} />
                     )}
@@ -132,13 +128,7 @@ export default function WarehouseTable({ items = [], onViewDetail }) {
                   </Box>
                 </TableCell>
 
-                {/* 4. Giá & NCC */}
-                <TableCell>
-                  <Typography variant="body2" className={styles.priceText}>
-                    {it.unitPrice.toLocaleString("vi-VN")} đ/{it.unit}
-                  </Typography>
-
-                </TableCell>
+                {/* 4. Nhà cung cấp */}
                 <TableCell>
                   <Typography variant="caption" className={styles.supplierText}>
                     {it.supplierName}

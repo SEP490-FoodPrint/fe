@@ -31,7 +31,7 @@ export const getDefaultRedirectByOrg = orgType => {
       return ROUTER.AUTHORITY_SCHOOLS
     case "SUPPLIER":
       // Mục đầu tiên của sidebar NCC (quản trị và nhân viên)
-      return ROUTER.SUPPLIER_INGREDIENTS
+      return ROUTER.SUPPLIER_ORDERS
     case "SCHOOL":
     default:
       return "/school/overview"

@@ -3,11 +3,15 @@ import { Alert, Button, Skeleton } from "@mui/material"
 import { Navigate, Link } from "react-router-dom"
 import { StoreContext } from "src/contexts"
 import SchoolOverviewService from "src/services/SchoolOverviewService"
+import AuditLogService from "src/services/AuditLogService"
+import SchoolBlockchainPolicyService from "src/services/SchoolBlockchainPolicyService"
 import { ROLES } from "src/constants/roles"
 import ROUTER from "src/router/ROUTER"
 import { displayName } from "src/lib/displayName"
+import { UserPlus, Users } from "lucide-react"
 import AnalyticsGrid from "./component/AnalyticsGrid"
 import OverviewHeader from "./component/OverviewHeader"
+import SystemOverviewView from "./component/SystemOverviewView"
 import "./style.scss"
 import TerminationNotices from "src/components/ContractTermination/TerminationNotices"
 import MealPauseBanner from "src/components/MealPause/MealPauseBanner"
@@ -37,7 +41,10 @@ function SchoolOverview() {
   const { userStore } = useContext(StoreContext)
   const username = userStore?.user?.username
   const role = userStore?.user?.role
+  const isSchoolAdmin = role === ROLES.SCHOOL_ADMINISTRATION
   const [data, setData] = useState(null)
+  const [blockchainPolicy, setBlockchainPolicy] = useState(null)
+  const [auditLogs, setAuditLogs] = useState(null)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(true)
   const [attempt, setAttempt] = useState(0)
@@ -55,9 +62,25 @@ function SchoolOverview() {
     setLoading(true)
     setError("")
     setData(null)
-    SchoolOverviewService.getOverview()
-      .then(response => {
-        if (active) setData(response.data)
+    setBlockchainPolicy(null)
+    setAuditLogs(null)
+
+    const overviewReq = SchoolOverviewService.getOverview()
+    const extrasReq = isSchoolAdmin
+      ? Promise.allSettled([
+          SchoolBlockchainPolicyService.getMine(),
+          AuditLogService.list({ page: 1, limit: 6 }),
+        ])
+      : Promise.resolve([])
+
+    Promise.all([overviewReq, extrasReq])
+      .then(([response, extras]) => {
+        if (!active) return
+        setData(response.data)
+        if (isSchoolAdmin && extras.length === 2) {
+          if (extras[0].status === "fulfilled") setBlockchainPolicy(extras[0].value)
+          if (extras[1].status === "fulfilled") setAuditLogs(extras[1].value)
+        }
       })
       .catch(failure => {
         if (active)
@@ -73,7 +96,7 @@ function SchoolOverview() {
     return () => {
       active = false
     }
-  }, [username, attempt, role])
+  }, [username, attempt, role, isSchoolAdmin])
 
   if (role === ROLES.SCHOOL_KITCHEN_STAFF)
     return <Navigate to={ROUTER.SCHOOL_KITCHEN_COOKING} replace />
@@ -84,7 +107,36 @@ function SchoolOverview() {
 
   return (
     <div className="schoolOverviewPage">
-      <OverviewHeader />
+      <OverviewHeader
+        title={
+          isSchoolAdmin
+            ? "Tổng quan hệ thống nhà trường"
+            : "Tổng quan vận hành bán trú"
+        }
+        actions={
+          isSchoolAdmin ? (
+            <>
+              <Button
+                component={Link}
+                to={ROUTER.SCHOOL_ADMINISTRATION}
+                variant="outlined"
+                startIcon={<Users size={16} aria-hidden="true" />}
+              >
+                Quản lý tài khoản
+              </Button>
+              <Button
+                component={Link}
+                to={ROUTER.SCHOOL_ACCOUNT_CREATE}
+                variant="contained"
+                disableElevation
+                startIcon={<UserPlus size={16} aria-hidden="true" />}
+              >
+                Tạo tài khoản
+              </Button>
+            </>
+          ) : null
+        }
+      />
       <TerminationNotices />
       <MealPauseBanner />
       {loading && <Skeleton variant="rounded" height={300} />}
@@ -103,7 +155,15 @@ function SchoolOverview() {
           {error}
         </Alert>
       )}
-      {data && (
+      {data && isSchoolAdmin && (
+        <SystemOverviewView
+          school={data.school}
+          system={data.system}
+          blockchainPolicy={blockchainPolicy}
+          auditLogs={auditLogs}
+        />
+      )}
+      {data && !isSchoolAdmin && (
         <>
           {data.corrections?.byStatus.PENDING > 0 && (
             <Link

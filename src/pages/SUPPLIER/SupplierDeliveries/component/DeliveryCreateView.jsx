@@ -103,6 +103,7 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
   const [ingredientOptions, setIngredientOptions] = useState([])
   const [sourceFacilityOptions, setSourceFacilityOptions] = useState([])
   const [loadingOptions, setLoadingOptions] = useState(true)
+  const [loadingIngredients, setLoadingIngredients] = useState(false)
   const [optionsError, setOptionsError] = useState("")
 
   // Proactive manual delivery starts directly at Step 1 (school + ingredients -> preparing)
@@ -148,11 +149,6 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
         limit: 100,
         signal: controller.signal,
       }),
-      SupplierDeliveryService.listIngredientOptions({
-        page: 1,
-        limit: 100,
-        signal: controller.signal,
-      }),
       SupplierDeliveryService.listSourceFacilityOptions({
         page: 1,
         limit: 100,
@@ -160,14 +156,12 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
       }),
       prefillPromise,
     ])
-      .then(([schoolsRes, ingredientsRes, facilitiesRes, prefilledDelivery]) => {
+      .then(async ([schoolsRes, facilitiesRes, prefilledDelivery]) => {
         if (controller.signal.aborted) return
         const schools = schoolsRes.items || []
-        const ingredients = ingredientsRes.items || []
         const facilities = facilitiesRes.items || []
 
         setSchoolOptions(schools)
-        setIngredientOptions(ingredients)
         setSourceFacilityOptions(facilities)
 
         const defaultFacilityId =
@@ -177,9 +171,19 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
           const schoolValid = schools.some(
             s => s.id === prefilledDelivery.schoolId,
           )
-          setSchoolId(schoolValid ? prefilledDelivery.schoolId : "")
+          const targetSchoolId = schoolValid ? prefilledDelivery.schoolId : ""
+          setSchoolId(targetSchoolId)
 
-          const validIngMap = new Map(ingredients.map(i => [i.id, i]))
+          const contractIngredients = targetSchoolId
+            ? await SupplierDeliveryService.listAllContractIngredientOptions({
+                schoolId: targetSchoolId,
+                signal: controller.signal,
+              }).catch(() => [])
+            : []
+          if (controller.signal.aborted) return
+          setIngredientOptions(contractIngredients)
+
+          const validIngMap = new Map(contractIngredients.map(i => [i.id, i]))
           const activeFacIds = new Set(facilities.map(f => f.id))
           const mappedRows = (prefilledDelivery.items || [])
             .filter(it => validIngMap.has(it.ingredientId))
@@ -206,14 +210,17 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
           setPrefillNotice({
             deliveryNo: prefilledDelivery.deliveryNo || prefilledDelivery.id,
           })
-        } else if (defaultFacilityId) {
-          setItems(prev =>
-            prev.map(row =>
-              row.sourceFacilityId
-                ? row
-                : { ...row, sourceFacilityId: defaultFacilityId },
-            ),
-          )
+        } else {
+          setIngredientOptions([])
+          if (defaultFacilityId) {
+            setItems(prev =>
+              prev.map(row =>
+                row.sourceFacilityId
+                  ? row
+                  : { ...row, sourceFacilityId: defaultFacilityId },
+              ),
+            )
+          }
         }
       })
       .catch(error => {
@@ -267,14 +274,26 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
   // Giờ giao xong do BGH cấu hình: NCC không sửa. Trường chưa cấu hình thì tự nhập như trước.
   const dueAt = selectedSchoolSummary?.dispatchDueAt || null
 
-  // Khi chọn trường, tải lại danh sách cơ sở nguồn cung & nguyên liệu kèm trạng thái duyệt theo hợp đồng trường đó
+  // Khi chọn trường, chỉ tải các nguyên liệu nằm trong hợp đồng đang hiệu lực với trường đó
   useEffect(() => {
-    if (!schoolId) return undefined
+    if (!schoolId) {
+      setIngredientOptions([])
+      setLoadingIngredients(false)
+      setItems(prev =>
+        prev.some(row => row.ingredientId || row.unit)
+          ? prev.map(row =>
+              row.ingredientId || row.unit
+                ? { ...row, ingredientId: "", unit: "" }
+                : row,
+            )
+          : prev,
+      )
+      return undefined
+    }
     const controller = new AbortController()
+    setLoadingIngredients(true)
     Promise.all([
-      SupplierDeliveryService.listIngredientOptions({
-        page: 1,
-        limit: 100,
+      SupplierDeliveryService.listAllContractIngredientOptions({
         schoolId,
         signal: controller.signal,
       }).catch(() => null),
@@ -284,11 +303,27 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
         schoolId,
         signal: controller.signal,
       }).catch(() => null),
-    ]).then(([ingRes, facRes]) => {
-      if (controller.signal.aborted) return
-      if (ingRes?.items) setIngredientOptions(ingRes.items)
-      if (facRes?.items) setSourceFacilityOptions(facRes.items)
-    })
+    ])
+      .then(([contractIngredients, facRes]) => {
+        if (controller.signal.aborted) return
+        if (Array.isArray(contractIngredients)) {
+          setIngredientOptions(contractIngredients)
+          const allowedIds = new Set(contractIngredients.map(ing => ing.id))
+          setItems(prev =>
+            prev.some(row => row.ingredientId && !allowedIds.has(row.ingredientId))
+              ? prev.map(row =>
+                  row.ingredientId && !allowedIds.has(row.ingredientId)
+                    ? { ...row, ingredientId: "", unit: "" }
+                    : row,
+                )
+              : prev,
+          )
+        }
+        if (facRes?.items) setSourceFacilityOptions(facRes.items)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingIngredients(false)
+      })
     return () => controller.abort()
   }, [schoolId])
 
@@ -687,6 +722,14 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                     </div>
                   )}
 
+                  {schoolId && !loadingIngredients && ingredientOptions.length === 0 && (
+                    <div className={styles.warningNotice} role="alert">
+                      <span>
+                        Hợp đồng đang hiệu lực với trường này chưa có nguyên liệu nào.
+                      </span>
+                    </div>
+                  )}
+
                   {items.length > 1 && sourceFacilityOptions.length > 0 && (
                     <div className={styles.bulkBar}>
                       <label
@@ -765,10 +808,19 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                             <span className={styles.rowIndex}>{idx + 1}</span>
 
                             <div className={styles.rowCell}>
-                              {/* Nguyên liệu lọc 2 cấp ngay trong ô: nhóm nguyên liệu → nguyên liệu */}
+                              {/* Nguyên liệu lọc 2 cấp ngay trong ô: chỉ gồm nguyên liệu trong hợp đồng với trường đã chọn */}
                               <IngredientCascadeSelect
                                 value={row.ingredientId}
                                 options={ingredientOptions}
+                                disabled={!schoolId || loadingIngredients}
+                                placeholder={
+                                  !schoolId
+                                    ? "-- Chọn trường học trước --"
+                                    : loadingIngredients
+                                      ? "Đang tải nguyên liệu..."
+                                      : "-- Chọn nguyên liệu * --"
+                                }
+                                emptyMessage="Trường chưa có nguyên liệu trong hợp đồng"
                                 onChange={ingredientId => handleIngredientChange(row.rowKey, ingredientId)}
                                 getDisabledReason={ing =>
                                   sourceFacilityOptions.length > 0 &&

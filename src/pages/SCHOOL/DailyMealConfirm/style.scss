@@ -1,120 +1,224 @@
 .meal-report {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 16px;
   width: 100%;
-  padding-bottom: var(--space-8);
+  padding-bottom: 28px;
 
-  h1, h2, p { margin: 0; }
+  h2, p { margin: 0; }
 
-  &__header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-3);
-    flex-wrap: wrap;
+  &__header-meta {
+    color: #64748b;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
 
-    h1 { color: var(--text-primary); font-size: var(--text-2xl); line-height: 1.2; }
-    p {
-      display: flex;
-      align-items: center;
-      gap: var(--space-1);
-      margin-top: var(--space-1);
-      color: var(--text-secondary);
-      font-size: var(--text-sm);
-
-      svg { color: var(--color-primary); }
-      strong { color: var(--text-primary); }
+    strong {
+      color: #0f172a;
+      font-weight: 600;
     }
   }
 
-  &__loading { display: grid; place-items: center; min-height: 12rem; }
+  &__loading { display: grid; place-items: center; min-height: 10rem; }
 
-  /* Hôm nay và bữa sáng hôm sau: hai cột trên màn rộng, xếp chồng trên điện thoại */
   &__days {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
     align-items: start;
-    gap: var(--space-5);
+    gap: 16px;
   }
-  &__day { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+
+  &__day {
+    display: flex;
+    flex-direction: column;
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+    min-width: 0;
+
+    > :global(.MuiAlert-root) {
+      margin: 12px 16px 0;
+    }
+
+    > :global(.MuiAlert-root:last-child) {
+      margin-bottom: 16px;
+    }
+  }
+
   &__day-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2);
+    gap: 10px;
     flex-wrap: wrap;
+    padding: 12px 18px;
+    background-color: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
 
-    h2 { color: var(--text-primary); font-size: var(--text-lg); font-weight: var(--font-semibold); }
+    h2 {
+      color: #0f172a;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
   }
+
   &__deadline {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-1);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-lg);
-    background: var(--color-warning-bg);
-    color: var(--color-warning);
-    font-size: var(--text-xs);
-    font-weight: var(--font-medium);
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #b45309;
+    font-size: 0.75rem;
+    font-weight: 600;
   }
-  &__deadline--closed { background: var(--bg-muted, var(--border-default)); color: var(--text-secondary); }
+  &__deadline--closed { background: #f1f5f9; color: #475569; }
 
   &__card {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
-    padding: var(--space-5);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-xl);
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-sm);
+    gap: 14px;
+    padding: 16px 18px;
+    background: #ffffff;
   }
 
-  &__rest { color: var(--text-secondary); text-align: center; }
+  &__workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  &__days--single &__workspace {
+    @media (min-width: 900px) {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+      gap: 18px;
+    }
+  }
+
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  &__rest {
+    color: #64748b;
+    font-size: 0.875rem;
+    text-align: center;
+    padding: 20px 18px;
+  }
 
   &__label {
-    color: var(--text-primary);
-    font-size: var(--text-sm);
-    font-weight: var(--font-semibold);
+    color: #0f172a;
+    font-size: 0.84rem;
+    font-weight: 700;
   }
 
-  /* Bữa cần báo */
-  &__meals {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-    gap: var(--space-2);
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     margin: 0;
     padding: 0;
     border: none;
+    min-width: 0;
+  }
 
-    legend {
-      margin-bottom: var(--space-2);
-      padding: 0;
-      color: var(--text-primary);
-      font-size: var(--text-sm);
-      font-weight: var(--font-semibold);
+  &__section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__select-all {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #0a8066;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      text-decoration: underline;
+    }
+    &:disabled {
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+  }
+
+  /* Bữa cần báo: 1, 2 hoặc 3 cột đều trên hàng ngang */
+  &__meals {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+
+    &--cols-2 {
+      @media (min-width: 480px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    &--cols-3 {
+      @media (min-width: 560px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
     }
   }
 
   &__meal.MuiFormControlLabel-root {
     margin: 0;
-    padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-lg);
+    padding: 8px 10px 8px 4px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background-color: #ffffff;
+    min-width: 0;
     transition: border-color 0.15s ease, background-color 0.15s ease;
+
+    .MuiCheckbox-root {
+      padding: 6px;
+    }
+
+    .MuiFormControlLabel-label {
+      min-width: 0;
+      width: 100%;
+    }
 
     .MuiFormControlLabel-label > span {
       display: flex;
       flex-direction: column;
-      color: var(--text-primary);
-      font-weight: var(--font-semibold);
+      gap: 1px;
+      color: #0f172a;
+      font-weight: 600;
+      font-size: 0.875rem;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    small { color: var(--color-warning); font-size: var(--text-xs); font-weight: var(--font-medium); }
+
+    small {
+      color: #b45309;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    small.meal-report__meal-idle {
+      color: #64748b;
+      font-weight: 500;
+    }
   }
+
   &__meal--on.MuiFormControlLabel-root {
-    border-color: var(--color-primary);
-    background: var(--color-primary-soft);
+    border-color: #0a8066;
+    background: #eef8f5;
   }
 
   /* Số suất */
@@ -122,114 +226,288 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-4) 0;
-    border-top: 1px solid var(--border-default);
-    border-bottom: 1px solid var(--border-default);
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
   }
-  &__absent {
-    color: var(--text-muted);
-    font-size: var(--text-sm);
+
+  &__portions-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__quota {
+    color: #475569;
+    font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
 
-    b { color: var(--color-warning); }
+    strong {
+      color: #0f172a;
+      font-weight: 700;
+    }
+  }
+
+  &__absent {
+    color: #64748b;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+
+    b { color: #b45309; }
   }
 
   /* Dị ứng */
-  &__allergies { display: flex; flex-direction: column; gap: var(--space-2); }
-  &__allergy-hint { color: var(--text-muted); font-size: var(--text-xs); }
+  &__allergies {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__allergies-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__allergy-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #0a8066;
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__allergy-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 13.5rem;
+    overflow-y: auto;
+  }
+
   &__allergy {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-lg);
-    background: var(--color-warning-bg);
+    gap: 10px;
+    padding: 8px 12px;
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    background: #fffbeb;
 
     > span { display: flex; flex-direction: column; min-width: 0; }
-    strong { color: var(--text-primary); font-size: var(--text-sm); }
-    small { color: var(--text-secondary); font-size: var(--text-xs); }
+    strong { color: #0f172a; font-size: 0.84rem; }
+    small { color: #92400e; font-size: 0.73rem; }
   }
 
-  &__add-note.MuiButton-root { align-self: flex-start; }
+  /* Khối chốt & gửi */
+  &__commit {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+  }
+
+  &__summary-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid #bbf7d0;
+    border-radius: 10px;
+    background: #f0fdf4;
+    font-variant-numeric: tabular-nums;
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    span {
+      color: #0a8066;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+  }
+
+  &__summary-meals {
+    color: #475569;
+    font-size: 0.74rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__summary-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    color: #0f172a;
+    font-size: 1rem;
+    font-weight: 700;
+    flex-shrink: 0;
+
+    small {
+      color: #475569;
+      font-size: 0.72rem;
+      font-weight: 500;
+    }
+  }
+
+  &__add-note.MuiButton-root {
+    align-self: flex-start;
+    padding: 2px 6px;
+    text-transform: none;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #475569;
+  }
 
   &__actions {
-    position: sticky;
-    bottom: 0;
-    margin: 0 calc(var(--space-5) * -1) calc(var(--space-5) * -1);
-    padding: var(--space-3) var(--space-5) var(--space-5);
-    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
-    background: linear-gradient(to bottom, transparent, var(--bg-surface) var(--space-3));
+    display: flex;
+    align-items: center;
+    gap: 8px;
 
-    .MuiButton-root { min-height: 3.25rem; font-size: var(--text-base); font-weight: var(--font-semibold); }
+    .MuiButton-root {
+      min-height: 40px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-transform: none;
+      border-radius: 8px;
+      box-shadow: none;
+    }
   }
 
   /* Đã gửi */
   &__sent {
-    gap: var(--space-3);
-    border-color: var(--color-success-border);
-    background: var(--color-success-bg);
+    gap: 10px;
+    background: #ffffff;
 
-    ul { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-    li {
-      display: grid;
-      grid-template-columns: 6rem auto 1fr;
-      align-items: baseline;
-      gap: var(--space-3);
-      color: var(--text-secondary);
-      font-variant-numeric: tabular-nums;
+    & + .meal-report__card {
+      border-top: 1px solid #e2e8f0;
     }
-    b { color: var(--text-primary); font-size: var(--text-lg); }
-    small { color: var(--text-muted); font-size: var(--text-xs); }
   }
+
   &__sent-head {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    color: var(--color-success);
-    font-size: var(--text-base);
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
   }
-  &__hint { color: var(--text-secondary); font-size: var(--text-sm); }
+
+  &__sent-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #168456;
+    font-size: 0.92rem;
+  }
+
+  &__sent-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+
+    .MuiButton-root {
+      text-transform: none;
+      font-weight: 600;
+      border-radius: 8px;
+    }
+  }
+
+  &__sent-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    &[data-count="2"] {
+      @media (min-width: 520px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    &[data-count="3"] {
+      @media (min-width: 640px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+  }
+
+  &__sent-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    font-variant-numeric: tabular-nums;
+    min-width: 0;
+
+    b { color: #0f172a; font-size: 0.95rem; }
+    small { color: #64748b; font-size: 0.74rem; }
+  }
+
+  &__sent-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__sent-name {
+    color: #0f172a;
+    font-size: 0.84rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__sent-badge {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 0.7rem;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  &__hint { color: #64748b; font-size: 0.8rem; }
 
   &__confirm-number {
-    color: var(--text-primary);
-    font-size: var(--text-3xl);
-    font-weight: var(--font-bold);
+    color: #0f172a;
+    font-size: 1.75rem;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
 
   @media (max-width: 600px) {
-    gap: var(--space-4);
-
-    &__header h1 { font-size: var(--text-xl); }
-    &__card { padding: var(--space-4); }
-    &__actions {
-      margin: 0 calc(var(--space-4) * -1) calc(var(--space-4) * -1);
-      padding: var(--space-3) var(--space-4) var(--space-4);
-    }
-    &__sent li { grid-template-columns: 5rem auto; }
-    &__sent small { grid-column: 1 / -1; }
+    gap: 14px;
+    &__card,
+    &__day-head { padding: 12px 14px; }
   }
-}
-
-/* Thẻ nguyên liệu dị ứng có dấu × (bỏ khi em dị ứng nghỉ hôm nay) */
-.meal-report__allergy-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2, 8px);
-}
-
-.meal-report__allergy-empty {
-  font-size: 13px;
-  color: var(--text-muted, #64748b);
-}
-
-.meal-report__allergy-removed {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  font-size: 12px;
-  color: var(--text-muted, #64748b);
 }

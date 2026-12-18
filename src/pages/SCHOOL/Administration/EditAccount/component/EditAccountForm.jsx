@@ -3,7 +3,6 @@ import {
   User,
   Mail,
   Phone,
-  Briefcase,
   KeyRound,
   Eye,
   EyeOff,
@@ -26,9 +25,9 @@ function EditAccountForm({
 
   return (
     <form className={styles.formCard} onSubmit={onSubmit} noValidate>
-      {/* 1. Phòng ban & Mã nhân viên (Hàng ngang 2 cột) */}
+      {/* 1. Phòng ban & Trạng thái */}
       <div className={styles.sectionBlock}>
-        <h2 className={styles.sectionTitle}>1. Phòng ban & Mã nhân viên</h2>
+        <h2 className={styles.sectionTitle}>1. Phòng ban &amp; Trạng thái</h2>
         <div className={styles.fieldGrid}>
           {/* Phòng ban */}
           <div className={styles.formGroup}>
@@ -44,39 +43,34 @@ function EditAccountForm({
             >
               {DEPARTMENT_CONFIGS.map((dept) => (
                 <option key={dept.id} value={dept.id}>
-                  {dept.label} ({dept.codePrefix})
+                  {dept.label}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Mã nhân viên (Cố định, không cho sửa để bảo toàn dữ liệu) */}
+          {/* Trạng thái hoạt động */}
           <div className={styles.formGroup}>
-            <div className={styles.labelRow}>
-              <label className={styles.label} htmlFor="code">
-                Mã nhân viên
-              </label>
-              <span className={styles.lockBadge}>Mã cố định</span>
-            </div>
-            <div className={styles.inputWrapper}>
-              <Briefcase size={16} className={styles.inputIcon} />
-              <input
-                type="text"
-                id="code"
-                name="code"
-                className={`${styles.input} ${styles.readOnlyInput}`}
-                value={formData.code}
-                readOnly
-                title="Mã nhân viên không thể thay đổi sau khi tạo"
-              />
-            </div>
+            <label className={styles.label} htmlFor="status">
+              Trạng thái hoạt động
+            </label>
+            <select
+              id="status"
+              name="status"
+              className={`${styles.selectInput} ${styles.statusSelect} ${styles[`status_${formData.status}`]}`}
+              value={formData.status}
+              onChange={(e) => onChangeField("status", e.target.value)}
+            >
+              <option value="ACTIVE">{ACCOUNT_STATUSES.ACTIVE.label}</option>
+              <option value="LOCKED">{ACCOUNT_STATUSES.LOCKED.label}</option>
+            </select>
           </div>
         </div>
       </div>
 
       {/* 2. Thông tin nhân sự & Tài khoản */}
       <div className={styles.sectionBlock}>
-        <h2 className={styles.sectionTitle}>2. Thông tin nhân sự & Tài khoản</h2>
+        <h2 className={styles.sectionTitle}>2. Thông tin nhân sự &amp; Tài khoản</h2>
         <div className={styles.fieldGrid}>
           {/* Họ và tên */}
           <div className={styles.formGroup}>
@@ -101,23 +95,6 @@ function EditAccountForm({
                 {errors.fullName}
               </span>
             )}
-          </div>
-
-          {/* Trạng thái hoạt động */}
-          <div className={styles.formGroup}>
-            <label className={styles.label} htmlFor="status">
-              Trạng thái hoạt động
-            </label>
-            <select
-              id="status"
-              name="status"
-              className={`${styles.selectInput} ${styles.statusSelect} ${styles[`status_${formData.status}`]}`}
-              value={formData.status}
-              onChange={(e) => onChangeField("status", e.target.value)}
-            >
-              <option value="ACTIVE">{ACCOUNT_STATUSES.ACTIVE.label}</option>
-              <option value="LOCKED">{ACCOUNT_STATUSES.LOCKED.label}</option>
-            </select>
           </div>
 
           {/* Email */}
@@ -171,7 +148,7 @@ function EditAccountForm({
           </div>
 
           {/* Mật khẩu (Sửa trực tiếp như bình thường) */}
-          <div className={`${styles.formGroup} ${styles.fullWidth}`}>
+          <div className={styles.formGroup}>
             <label className={styles.label} htmlFor="password">
               Mật khẩu <span className={styles.required}>*</span>
             </label>

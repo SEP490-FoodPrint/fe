@@ -89,6 +89,59 @@ const contractDateErrors = ({ signedOn, startsOn, endsOn }, today) => ({
         ? "Hợp đồng đã hết hạn"
         : "",
 })
+// Đồng bộ kiểm tra điều kiện kích hoạt trên form nháp (kể cả khi chưa bấm Lưu nháp)
+const buildDraftIssues = ({
+  form,
+  basis,
+  today,
+  documents,
+  certifications,
+  missingHandlingCount,
+  allIngredients,
+}) => {
+  const issues = []
+  const on = form.startsOn && form.startsOn > today ? form.startsOn : today
+  if (!form.signedOn || form.signedOn > today)
+    issues.push("Chưa có ngày ký hợp lệ.")
+  if (!form.startsOn || !form.endsOn)
+    issues.push("Chưa đủ thời hạn hợp đồng.")
+  else if (form.startsOn > form.endsOn)
+    issues.push("Thời hạn hợp đồng không hợp lệ.")
+  else if (form.startsOn > on || form.endsOn < on)
+    issues.push("Hợp đồng chưa có hiệu lực hoặc đã hết hạn tại ngày áp dụng.")
+  if (!form.ingredientIds.length)
+    issues.push("Chưa chọn nguyên liệu được phép cung cấp.")
+  else if (missingHandlingCount > 0)
+    issues.push(`Chưa chọn loại xử lý cho ${missingHandlingCount} nguyên liệu.`)
+  if (!documents.some((file) => file.kind === "SIGNED_CONTRACT"))
+    issues.push("Chưa tải bản hợp đồng đã ký.")
+  if (basis === "exemption") {
+    if (!form.exemptionNote?.trim())
+      issues.push("Chọn chứng nhận ATTP của NCC hoặc ghi căn cứ miễn cấp.")
+    else if (!documents.some((file) => file.kind === "COMPLIANCE"))
+      issues.push("Chưa tải minh chứng miễn cấp/thẩm định cơ sở.")
+  } else {
+    const cert = certifications.find((item) => item.id === form.certificationId)
+    if (!cert)
+      issues.push("Chọn chứng nhận ATTP của NCC hoặc ghi căn cứ miễn cấp.")
+    else {
+      const issued = cert.issuedDate?.slice(0, 10)
+      const expiry = cert.expiryDate?.slice(0, 10)
+      if (
+        cert.status !== "ACTIVE" ||
+        (issued && issued > on) ||
+        (expiry && expiry < on)
+      )
+        issues.push("Chứng nhận không còn hiệu lực tại ngày áp dụng.")
+    }
+  }
+  const hasInactive = form.ingredientIds.some((id) => {
+    const ing = allIngredients.find((item) => item.id === id)
+    return ing && ing.status && ing.status !== "ACTIVE"
+  })
+  if (hasInactive) issues.push("Có nguyên liệu trong hợp đồng đã ngừng hoạt động.")
+  return issues
+}
 // Trạng thái hiển thị theo ngày: hợp đồng đã kích hoạt có thể chưa đến hoặc đã quá hạn
 const contractStatusText = (item, today) => {
   if (item.status === "DRAFT") return "Nháp"
@@ -147,7 +200,6 @@ const toSourcesMap = (items = []) =>
   )
 
 const toForm = (contract) => ({
-  number: contract?.number || "",
   signedOn: contract?.signedOn?.slice(0, 10) || "",
   startsOn: contract?.startsOn?.slice(0, 10) || "",
   endsOn: contract?.endsOn?.slice(0, 10) || "",
@@ -418,6 +470,19 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
   const [addingSourceForItem, setAddingSourceForItem] = useState(null) // { ingredientId, ingredientName }
   const [selectedAddSourceId, setSelectedAddSourceId] = useState("")
   const missingHandling = findMissingHandling(form.ingredientIds, form.handling)
+  const displayIssues = draft
+    ? !contract?.id || dirty
+      ? buildDraftIssues({
+          form,
+          basis,
+          today,
+          documents: contract?.documents || [],
+          certifications: data?.supplier?.supplierCertifications || [],
+          missingHandlingCount: missingHandling.length,
+          allIngredients,
+        })
+      : contract.issues || []
+    : contract?.issues || []
   const setHandling = (ingredientId, value) =>
     setForm((previous) => ({
       ...previous,
@@ -495,7 +560,7 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
     setField("ingredientIds", [])
   }
 
-  // Lưu nháp và trả về id hợp đồng đã lưu
+  // Lưu nháp và trả về hợp đồng đã lưu
   const persistDraft = async () => {
     if (datesInvalid) throw new Error("Vui lòng sửa lỗi ngày trước khi lưu.")
     if (missingHandling.length)
@@ -509,15 +574,15 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
       },
       contract?.id,
     )
-    return response.data.id
+    return response.data
   }
   // Tài liệu gắn vào hợp đồng đã lưu: tự lưu nháp trước nếu chưa lưu/có thay đổi
   const ensureSaved = async () =>
-    !contract?.id || dirty ? persistDraft() : contract.id
+    !contract?.id || dirty ? (await persistDraft()).id : contract.id
 
   const save = () =>
     run(async () => {
-      await refresh(await persistDraft())
+      await refresh((await persistDraft()).id)
       notice({ msg: "Đã lưu nháp hợp đồng", isSuccess: true })
     })
 
@@ -541,7 +606,12 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
 
   const activate = () =>
     run(async () => {
-      const response = await Service.activate(contract.id, contract.revision)
+      const target = !contract?.id || dirty ? await persistDraft() : contract
+      if (!contract?.id || dirty) {
+        setContract(target)
+        setForm(toForm(target))
+      }
+      const response = await Service.activate(target.id, target.revision)
       setConfirmActivate(false)
       await refresh(response.data.id)
       notice({
@@ -551,8 +621,7 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
             : "Đã kích hoạt hợp đồng",
         isSuccess: true,
       })
-      const opportunities = await loadReplacementOpportunities()
-      if (opportunities?.terminations?.length) setReplacementOpen(true)
+      await loadReplacementOpportunities()
     })
 
   const decide = () =>
@@ -1001,23 +1070,13 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                           <div className="supplier-section-block__header">
                             <FileText size={18} className="supplier-section-icon" />
                             <div>
-                              <h3>1. Số hợp đồng và thời hạn</h3>
+                              <h3>1. Thời hạn hợp đồng</h3>
                               <p className="supplier-help">
-                                Nhập số hợp đồng và thời gian hợp đồng có hiệu lực. Ngày hiệu lực có thể ở tương lai, ví dụ khi ký gia hạn trước.
+                                Chọn ngày ký và thời gian hợp đồng có hiệu lực. Ngày hiệu lực có thể ở tương lai, ví dụ khi ký gia hạn trước; số hợp đồng do hệ thống tự cấp.
                               </p>
                             </div>
                           </div>
                           <div className="supplier-contract-fields">
-                            <TextField
-                              size="small"
-                              label="Số hợp đồng"
-                              value={canEdit ? form.number : displayName(form.number)}
-                              disabled={!canEdit}
-                              onChange={(event) =>
-                                setField("number", event.target.value)
-                              }
-                              placeholder="Ví dụ: HĐ-2026/01-TP"
-                            />
                             <DateFieldVN
                               size="small"
                               label="Ngày ký hợp đồng"
@@ -1700,19 +1759,19 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                         </section>
 
                         {/* Section 5: Điều kiện xác nhận & Kích hoạt */}
-                        {contract?.issues?.length > 0 && draft && (
+                        {displayIssues.length > 0 && draft && (
                           <Alert severity="warning" className="supplier-issues-alert">
                             <strong>Cần bổ sung trước khi kích hoạt:</strong>
                             <ul>
-                              {contract.issues.map((issue) => (
+                              {displayIssues.map((issue) => (
                                 <li key={issue}>{issue}</li>
                               ))}
                             </ul>
                           </Alert>
                         )}
-                        {contract?.issues?.length > 0 && !draft && (
+                        {displayIssues.length > 0 && !draft && (
                           <Alert severity="warning">
-                            {contract.issues.join(" ")}
+                            {displayIssues.join(" ")}
                           </Alert>
                         )}
 
@@ -1829,11 +1888,9 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                 </Button>
                 <Tooltip
                   title={
-                    !contract?.id || dirty
-                      ? "Lưu nháp trước khi kích hoạt"
-                      : contract.issues?.length
-                        ? "Hồ sơ còn thiếu, xem danh sách cần bổ sung"
-                        : ""
+                    datesInvalid || displayIssues.length
+                      ? "Hồ sơ còn thiếu hoặc ngày chưa hợp lệ, xem danh sách cần bổ sung"
+                      : ""
                   }
                 >
                   <span>
@@ -1842,9 +1899,8 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                       color="primary"
                       disabled={
                         busy ||
-                        dirty ||
-                        !contract?.id ||
-                        Boolean(contract.issues?.length)
+                        datesInvalid ||
+                        Boolean(displayIssues.length)
                       }
                       onClick={() => setConfirmActivate(true)}
                     >
@@ -1928,7 +1984,11 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
         maxWidth="sm"
         fullWidth
       >
-        <DialogTitle>Kích hoạt hợp đồng {displayName(contract?.number)}</DialogTitle>
+        <DialogTitle>
+          {contract?.number
+            ? `Kích hoạt hợp đồng ${displayName(contract.number)}`
+            : "Kích hoạt hợp đồng"}
+        </DialogTitle>
         <DialogContent>
           <p>Trước khi kích hoạt, xác nhận bạn đã kiểm tra:</p>
           <ul>

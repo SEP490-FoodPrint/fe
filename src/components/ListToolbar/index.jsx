@@ -95,6 +95,7 @@ export function InlineSelect({ name, value, options, onChange, minWidth, disable
       slotProps={{
         htmlInput: { "aria-label": name },
         select: {
+          displayEmpty: true,
           renderValue: selected => (
             <span className={styles.selectValue}>
               <span className={styles.selectName}>{name}:</span>
