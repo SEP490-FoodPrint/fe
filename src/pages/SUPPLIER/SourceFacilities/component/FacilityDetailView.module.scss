@@ -123,6 +123,7 @@
 .detailStatusMeta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -148,6 +149,17 @@
 .statusActive {
   background: var(--color-success-bg);
   color: var(--color-primary-hover);
+}
+
+.statusSuspended {
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+
+.suspensionHint {
+  margin: 0 0 var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
 }
 
 .statusInactive {
@@ -324,6 +336,7 @@
   .detailMobileStatusRow {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
   }
 

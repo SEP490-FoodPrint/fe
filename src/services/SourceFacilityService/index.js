@@ -1,5 +1,6 @@
 import http from "../01_axios"
 import {
+  apiActivateSourceFacility,
   apiCreateSourceFacility,
   apiDeactivateSourceFacility,
   apiGetSourceFacilities,
@@ -76,6 +77,7 @@ export function adaptSourceFacility(item = {}) {
     facilityCode: item.facilityCode ?? null,
     name: item.name || "",
     status: item.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
+    suspendedByAuthority: item.suspendedByAuthority === true,
     isVisible: typeof item.isVisible === "boolean" ? item.isVisible : true,
     address: item.address ?? null,
     contactName: item.contactName ?? null,
@@ -208,6 +210,13 @@ const SourceFacilityService = {
       {},
       { notifyOnError: false },
     )
+    return adaptSourceFacility(res?.data ?? res)
+  },
+
+  async activate(id) {
+    const res = await http.post(apiActivateSourceFacility(id), {}, {
+      notifyOnError: false,
+    })
     return adaptSourceFacility(res?.data ?? res)
   },
 }

@@ -11,6 +11,26 @@ import {
 } from "src/services/SourceFacilityService"
 import styles from "./FacilityListView.module.scss"
 
+function renderStatusBadges(facility) {
+  const isActive = facility.status === "ACTIVE"
+  return (
+    <div className={styles.statusBadges}>
+      <span
+        className={`${styles.statusBadge} ${
+          isActive ? styles.statusActive : styles.statusInactive
+        }`}
+      >
+        {getFacilityStatusLabel(facility.status)}
+      </span>
+      {facility.suspendedByAuthority && (
+        <span className={`${styles.statusBadge} ${styles.statusSuspended}`}>
+          Bị đình chỉ bởi ATTP
+        </span>
+      )}
+    </div>
+  )
+}
+
 function FacilityListView({
   facilities,
   pageTotalCount,
@@ -98,7 +118,6 @@ function FacilityListView({
           </thead>
           <tbody>
             {facilities.map((facility, idx) => {
-              const isActive = facility.status === "ACTIVE"
               const detailPath = `${ROUTER.SUPPLIER_SOURCE_FACILITIES}/${facility.id}`
               const rowNumber = (currentPage - 1) * pageLimit + idx + 1
 
@@ -128,13 +147,7 @@ function FacilityListView({
                   </td>
 
                   <td className={styles.colStatus}>
-                    <span
-                      className={`${styles.statusBadge} ${
-                        isActive ? styles.statusActive : styles.statusInactive
-                      }`}
-                    >
-                      {getFacilityStatusLabel(facility.status)}
-                    </span>
+                    {renderStatusBadges(facility)}
                   </td>
 
                   <td className={`${styles.colDate} ${styles.cellMuted}`}>
@@ -153,7 +166,6 @@ function FacilityListView({
 
       <div className={styles.cardList} aria-label="Danh sách cơ sở nguồn cung">
         {facilities.map(facility => {
-          const isActive = facility.status === "ACTIVE"
           const detailPath = `${ROUTER.SUPPLIER_SOURCE_FACILITIES}/${facility.id}`
 
           return (
@@ -169,13 +181,7 @@ function FacilityListView({
                     Mã cơ sở: {facility.facilityCode || "Chưa cấp mã"}
                   </p>
                 </div>
-                <span
-                  className={`${styles.statusBadge} ${
-                    isActive ? styles.statusActive : styles.statusInactive
-                  }`}
-                >
-                  {getFacilityStatusLabel(facility.status)}
-                </span>
+                {renderStatusBadges(facility)}
               </div>
 
               <p className={styles.cardUpdatedText}>
