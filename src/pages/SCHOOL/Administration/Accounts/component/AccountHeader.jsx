@@ -1,33 +1,31 @@
 import React from "react"
+import PropTypes from "prop-types"
 import { Button } from "@mui/material"
-import { UserPlus } from "lucide-react"
-import styles from "./AccountHeader.module.scss"
+import { UserPlus, Users } from "lucide-react"
+import { PageTitleBar } from "src/components/ListToolbar"
 
-/**
- * AccountHeader - Tiêu đề và hành động chính của trang Quản lý tài khoản các ban
- */
 function AccountHeader({ onCreateAccount }) {
   return (
-    <header className={styles.headerContainer}>
-      <div className={styles.titleArea}>
-        <h1 className={styles.mainTitle}>Quản lý tài khoản các ban</h1>
-        <p className={styles.subDescription}>
-          Quản lý thông tin và trạng thái hoạt động tài khoản các ban trong trường.
-        </p>
-      </div>
-
-      <Button
-        type="button"
-        variant="contained"
-        color="primary"
-        startIcon={<UserPlus size={18} aria-hidden="true" />}
-        className={styles.addBtn}
-        onClick={onCreateAccount}
-      >
-        Thêm tài khoản
-      </Button>
-    </header>
+    <PageTitleBar
+      icon={<Users size={20} />}
+      title="Quản lý tài khoản"
+      actions={
+        <Button
+          type="button"
+          variant="contained"
+          disableElevation
+          startIcon={<UserPlus size={17} aria-hidden="true" />}
+          onClick={onCreateAccount}
+        >
+          Thêm tài khoản
+        </Button>
+      }
+    />
   )
+}
+
+AccountHeader.propTypes = {
+  onCreateAccount: PropTypes.func.isRequired,
 }
 
 export default AccountHeader

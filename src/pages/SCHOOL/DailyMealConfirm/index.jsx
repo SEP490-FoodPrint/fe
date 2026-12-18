@@ -1,9 +1,11 @@
-import MealOverdueBanner from "src/components/MealOverdueBanner";
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
+import { PageTitleBar } from "src/components/ListToolbar"
 import { Alert, Button } from "@mui/material"
 import dayjs from "dayjs"
-import { Users } from "lucide-react"
+import { ClipboardCheck, ShieldAlert } from "lucide-react"
+import { Link } from "react-router-dom"
+import ROUTER from "src/router/ROUTER"
 import MealPortionService from "src/services/MealPortionService"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
 import { mealLabel } from "src/utils/schoolMeals"
@@ -26,8 +28,8 @@ const dayName = date =>
 
 /**
  * GVCN báo số suất ăn cho bếp. Trường không có bữa sáng báo trong ngày; trường có bữa giữa Đợt 1 và Đợt 2
- * (bữa sáng) điểm danh mọi bữa của ngày D: mở khi ngày học trước D phân bổ xong, đóng đúng
- * mốc "Tạo yêu cầu nhập hàng đợt 1" của chính ngày D theo BGH (specs/next-day-attendance).
+ * (bữa sáng) điểm danh mọi bữa của ngày D: mở sau giờ hoàn thành phân bổ của bữa cuối có thực đơn ở
+ * ngày học trước D, đóng đúng mốc "Tạo yêu cầu nhập hàng đợt 1" của chính ngày D theo BGH (specs/next-day-attendance).
  * Quá hạn thì hệ thống tự lấy đủ sĩ số bán trú.
  */
 function DailyMealConfirm() {
@@ -42,13 +44,15 @@ function DailyMealConfirm() {
 
   const labelOf = useCallback(type => mealLabel(type, meals), [meals])
   const joinMeals = useCallback(
-    types =>
-      types
-        .map(type => {
-          const text = labelOf(type)
-          return text && text !== type ? text.toLowerCase() : text
-        })
-        .join(" và "),
+    types => {
+      const names = types.map(type => {
+        const text = labelOf(type)
+        return text && text !== type ? text.toLowerCase() : text
+      })
+      if (names.length <= 1) return names.join("")
+      if (names.length === 2) return `${names[0]} và ${names[1]}`
+      return `${names.slice(0, -1).join(", ")} và ${names[names.length - 1]}`
+    },
     [labelOf],
   )
 
@@ -105,25 +109,38 @@ function DailyMealConfirm() {
     }
   }, [schedule, activeMeals, meals])
   const nextInfo = plan.nextDay[0]?.schedule
+  const hasTodayCard = isWeekend || plan.todayMeals.length > 0
+  const hasNextCard = Boolean(nextInfo)
+  const dayCardCount = (hasTodayCard ? 1 : 0) + (hasNextCard ? 1 : 0)
 
   const ready = !loading && !mealsLoading
 
   return (
     <div className="meal-report">
-      <header className="meal-report__header">
-        <div>
-          <h1>Báo suất ăn</h1>
-          <p>
-            {klass && (
-              <>
-                <Users size={16} aria-hidden /> <strong>{klass.name}</strong> ·{" "}
-              </>
-            )}
-            Hôm nay {dayName(today)}
-          </p>
-        </div>
-      </header>
-      <MealOverdueBanner step={5} />
+      <PageTitleBar
+        icon={<ClipboardCheck size={20} />}
+        title="Báo Suất Ăn"
+        actions={
+          <>
+            <span className="meal-report__header-meta">
+              {klass ? (
+                <>
+                  <strong>{klass.name}</strong> · <strong>{klass.registeredMealPortions}</strong> suất ·{" "}
+                </>
+              ) : null}
+              Hôm nay <strong>{dayName(today)}</strong>
+            </span>
+            <Button
+              component={Link}
+              to={ROUTER.SCHOOL_HOMEROOM_ALLERGIES}
+              variant="outlined"
+              startIcon={<ShieldAlert size={16} aria-hidden="true" />}
+            >
+              Dị ứng của lớp
+            </Button>
+          </>
+        }
+      />
 
       {!ready && (
         <div className="meal-report__loading" role="status">
@@ -160,7 +177,9 @@ function DailyMealConfirm() {
             </Alert>
           )}
 
-          <div className="meal-report__days">
+          <div
+            className={`meal-report__days ${dayCardCount <= 1 ? "meal-report__days--single" : ""}`}
+          >
             {isWeekend ? (
               <section className="meal-report__day" aria-label="Hôm nay">
                 <div className="meal-report__day-head">
@@ -194,8 +213,10 @@ function DailyMealConfirm() {
                   <h2>Điểm danh · {dayName(nextInfo.date)}</h2>
                 </div>
                 <div className="meal-report__card meal-report__rest">
-                  Điểm danh các bữa {dayName(nextInfo.date)} mở sau khi phân bổ
-                  xong các bữa của ngày học trước đó
+                  Điểm danh các bữa {dayName(nextInfo.date)} mở sau{" "}
+                  {nextInfo.opensAt
+                    ? `${dayjs(nextInfo.opensAt).format("HH:mm [ngày] DD/MM/YYYY")} (giờ hoàn thành phân bổ ${nextInfo.lastMealName || "bữa cuối"} của ngày học trước đó)`
+                    : "giờ hoàn thành phân bổ của bữa cuối có thực đơn ngày học trước đó"}
                   {nextInfo.deadline
                     ? `, hạn ${dayjs(nextInfo.deadline).format("HH:mm [ngày] DD/MM/YYYY")}`
                     : ""}

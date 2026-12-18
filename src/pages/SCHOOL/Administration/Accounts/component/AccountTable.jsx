@@ -136,9 +136,9 @@ function AccountTable({
         <thead>
           <tr>
             <th scope="col" className={styles.thName}>Họ tên</th>
+            <th scope="col" className={styles.thDept}>Phòng ban</th>
             <th scope="col" className={styles.thEmail}>Email</th>
             <th scope="col" className={styles.thPhone}>Số điện thoại</th>
-            <th scope="col" className={styles.thDept}>Ban</th>
             <th scope="col" className={styles.thStatus}>Trạng thái</th>
             <th scope="col" className={styles.thActions}>Thao tác</th>
           </tr>
@@ -156,16 +156,30 @@ function AccountTable({
                   <span className={styles.userName}>{account.fullName || "—"}</span>
                 </td>
 
+                <td className={styles.tdDept}>
+                  <span
+                    className={styles.deptBadge}
+                    style={{
+                      color: deptConfig.color,
+                      backgroundColor: deptConfig.bgColor,
+                      borderColor: deptConfig.borderColor,
+                    }}
+                  >
+                    <span
+                      className={styles.deptDot}
+                      style={{ backgroundColor: deptConfig.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{deptConfig.label}</span>
+                  </span>
+                </td>
+
                 <td className={styles.tdEmail} title={account.email || ""}>
                   {account.email || "—"}
                 </td>
 
                 <td className={styles.tdPhone}>
                   {account.phone || "—"}
-                </td>
-
-                <td className={styles.tdDept}>
-                  <span className={styles.deptText}>{deptConfig.label}</span>
                 </td>
 
                 <td className={styles.tdStatus}>

@@ -31,6 +31,9 @@ export default function IngredientCascadeSelect({
   options = [],
   onChange,
   getDisabledReason,
+  disabled = false,
+  placeholder = "-- Chọn nguyên liệu * --",
+  emptyMessage = "Chưa có nguyên liệu",
   invalid = false,
   ariaLabel = "Nguyên liệu",
 }) {
@@ -43,6 +46,7 @@ export default function IngredientCascadeSelect({
   const [activeGroup, setActiveGroup] = useState("")
 
   const openPanel = () => {
+    if (disabled) return
     const rect = triggerRef.current?.getBoundingClientRect()
     if (!rect) return
     const width = Math.min(520, window.innerWidth - 16)
@@ -79,6 +83,10 @@ export default function IngredientCascadeSelect({
     }
   }, [open])
 
+  useEffect(() => {
+    if (disabled && open) setOpen(false)
+  }, [disabled, open])
+
   const items = groups.find(group => group.id === activeGroup)?.items || []
 
   return (
@@ -86,14 +94,15 @@ export default function IngredientCascadeSelect({
       <button
         ref={triggerRef}
         type="button"
+        disabled={disabled}
         className={`${styles.trigger} ${invalid ? styles.invalid : ""} ${selected ? "" : styles.placeholder}`}
-        onClick={() => (open ? setOpen(false) : openPanel())}
+        onClick={() => (!disabled && (open ? setOpen(false) : openPanel()))}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={ariaLabel}
         aria-invalid={invalid}
       >
-        <span className={styles.triggerText}>{selected ? optionLabel(selected) : "-- Chọn nguyên liệu * --"}</span>
+        <span className={styles.triggerText}>{selected ? optionLabel(selected) : placeholder}</span>
         <ChevronDown size={18} className={styles.chevron} aria-hidden="true" />
       </button>
 
@@ -107,7 +116,7 @@ export default function IngredientCascadeSelect({
         >
           <div className={styles.column} role="listbox" aria-label="Nhóm nguyên liệu">
             <div className={styles.columnTitle}>Nhóm nguyên liệu</div>
-            {groups.length === 0 && <div className={styles.empty}>Chưa có nguyên liệu</div>}
+            {groups.length === 0 && <div className={styles.empty}>{emptyMessage}</div>}
             {groups.map(group => (
               <button
                 key={group.id}
@@ -158,6 +167,9 @@ IngredientCascadeSelect.propTypes = {
   options: PropTypes.arrayOf(PropTypes.object),
   onChange: PropTypes.func,
   getDisabledReason: PropTypes.func,
+  disabled: PropTypes.bool,
+  placeholder: PropTypes.string,
+  emptyMessage: PropTypes.string,
   invalid: PropTypes.bool,
   ariaLabel: PropTypes.string,
 }

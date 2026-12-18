@@ -26,19 +26,26 @@ export function expiryTone(daysLeft) {
   return "ok"
 }
 
-const IN_STOCK_STATUSES = new Set(["AVAILABLE", "RELEASED", "EXPIRED"])
+const ACTIVE_LOT_STATUSES = new Set(["AVAILABLE", "RELEASED"])
 
 /**
- * Hạn dùng sớm nhất của các lô còn hàng trong kho (kể cả lô đã quá hạn nhưng còn tồn, để cảnh báo đỏ).
- * Lô chưa nhập kho (BLOCKED) không tính vào tồn, chỉ báo lại hạn sớm nhất của chúng ở `pendingExpiry`.
+ * Hạn dùng sớm nhất của các lô còn tồn đang ở trạng thái "Khả dụng" hoặc "Sắp hết hạn"
+ * (trạng thái AVAILABLE/RELEASED, còn tồn > 0 và chưa quá hạn dùng).
+ * Lô chưa nhập kho (BLOCKED) không tính vào tồn, chỉ báo lại hạn sớm nhất ở `pendingExpiry`.
  */
-export function nearestLotExpiry(lots = []) {
+export function nearestLotExpiry(lots = [], today = vietnamTodayISO()) {
   const earliest = rows =>
     rows
       .map(lot => String(lot.expiryDate || "").slice(0, 10))
       .filter(Boolean)
       .sort()[0] || null
-  const inStock = lots.filter(lot => IN_STOCK_STATUSES.has(lot.status) && Number(lot.availableQuantity) > 0)
+  const inStock = lots.filter(lot => {
+    if (!ACTIVE_LOT_STATUSES.has(lot.status) || Number(lot.availableQuantity) <= 0) {
+      return false
+    }
+    const daysLeft = daysUntilExpiry(lot.expiryDate, today)
+    return daysLeft !== null && daysLeft >= 0
+  })
   const pending = lots.filter(lot => lot.status === "BLOCKED")
   return { expiry: earliest(inStock), pendingExpiry: earliest(pending) }
 }

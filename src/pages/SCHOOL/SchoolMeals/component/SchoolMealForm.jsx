@@ -117,7 +117,12 @@ export default function SchoolMealForm({ meal, meals, times, serverErrors, clear
                 })
               }}
               error={Boolean(errors[name])}
-              helperText={errors[name]}
+              helperText={
+                errors[name] ||
+                (name === "servingEnd"
+                  ? "Với trường có bữa sáng, giờ hoàn thành phân bổ của bữa cuối có thực đơn cũng là mốc mở điểm danh ngày học kế tiếp cho GVCN."
+                  : undefined)
+              }
               disabled={busy || locked(name)}
               fullWidth
               slotProps={{ inputLabel: { shrink: true } }}

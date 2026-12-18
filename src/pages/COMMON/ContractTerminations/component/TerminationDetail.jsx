@@ -6,15 +6,17 @@ import {
   Chip,
   CircularProgress,
   Dialog,
-  TextField,
   DialogActions,
   DialogContent,
   DialogTitle,
   Skeleton,
+  TextField,
 } from "@mui/material"
 import dayjs from "dayjs"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, ExternalLink, FileX2 } from "lucide-react"
 import { Link } from "react-router-dom"
+import { PageTitleBar } from "src/components/ListToolbar"
+import { resetMealPauses } from "src/components/MealPause/useMealPauses"
 import notice from "src/components/Notice"
 import { ROLES } from "src/constants/roles"
 import {
@@ -27,10 +29,9 @@ import {
 import ROUTER from "src/router/ROUTER"
 import ContractTerminationService from "src/services/ContractTerminationService"
 import MealPauseService from "src/services/MealPauseService"
-import { resetMealPauses } from "src/components/MealPause/useMealPauses"
 import ReplacementTable from "./ReplacementTable"
-import TerminationOutcome from "./TerminationOutcome"
 import styles from "./TerminationDetail.module.scss"
+import TerminationOutcome from "./TerminationOutcome"
 
 const ORDER_STATUS = {
   DRAFT: "Nháp",
@@ -97,7 +98,8 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
     return (
       <div className={styles.page}>
         {back}
-        <Skeleton variant="rounded" height={360} />
+        <Skeleton variant="rounded" height={110} />
+        <Skeleton variant="rounded" height={260} />
       </div>
     )
   if (error || !data)
@@ -115,8 +117,6 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
   const canWithdraw =
     canWrite && data.canWithdraw && !data.pause?.noticeSent
   const canAcknowledge = canWrite && data.canAcknowledge
-  const later = data.openOrders.filter(order => order.afterEffective)
-  const kept = data.openOrders.filter(order => !order.afterEffective)
   const pause = data.pause && data.pause.status === "ACTIVE" ? data.pause : null
   const canSendNotice =
     Boolean(pause) &&
@@ -127,22 +127,52 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
     role === ROLES.SCHOOL_MANAGEMENT_BOARD &&
     pause.noticeSent &&
     !pause.resumeNoticeSent
+  const showOpenOrders = pending && data.openOrders.length > 0
 
   return (
     <div className={styles.page}>
       {back}
-      <header className={styles.header}>
-        <div>
-          <h1 className={styles.title}>
-            {data.urgent ? "Chấm dứt khẩn hợp đồng" : "Hủy liên kết"} với{" "}
-            {partner}
-          </h1>
-          <p className={styles.subtitle}>
-            Hợp đồng {data.contract.number || "chưa có số"}
-          </p>
-        </div>
-        <Chip label={meta.label} color={meta.tone} />
-      </header>
+
+      <div className={styles.topHeader}>
+        <PageTitleBar
+          icon={<FileX2 size={20} />}
+          title={`${data.urgent ? "Chấm dứt khẩn hợp đồng" : "Hủy liên kết"} với ${partner}`}
+          actions={
+            <div className={styles.headerActions}>
+              {busy && <CircularProgress size={18} />}
+              <Chip label={meta.label} color={meta.tone} />
+              {canAcknowledge && (
+                <Button
+                  variant="contained"
+                  disabled={busy}
+                  onClick={() =>
+                    act(
+                      () => ContractTerminationService.acknowledge(id),
+                      "Đã xác nhận nhận được thông báo",
+                    )
+                  }
+                >
+                  Đã nhận thông báo
+                </Button>
+              )}
+              {canWithdraw && (
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  disabled={busy}
+                  onClick={() => setConfirmWithdraw(true)}
+                >
+                  Rút yêu cầu
+                </Button>
+              )}
+            </div>
+          }
+        />
+        <p className={styles.subtitle}>
+          Số hợp đồng:{" "}
+          <strong>{data.contract.number || "Chưa có số"}</strong>
+        </p>
+      </div>
 
       {pending && (
         <Alert severity={data.urgent ? "error" : "warning"}>
@@ -162,22 +192,31 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
       )}
 
       <section className={styles.card}>
-        <dl className={styles.facts}>
-          <div>
+        <div className={styles.sectionHead}>
+          <h2 className={styles.sectionTitle}>Thông tin yêu cầu</h2>
+        </div>
+
+        <dl className={styles.factsGrid}>
+          <div className={styles.factTile}>
             <dt>Bên đề nghị</dt>
             <dd>
-              {SIDE_LABELS[data.initiatedBy]} – {data.requestedBy}
+              <strong>{SIDE_LABELS[data.initiatedBy]}</strong>
+              <span>{data.requestedBy}</span>
             </dd>
           </div>
-          <div>
+          <div className={styles.factTile}>
             <dt>Ngày gửi</dt>
-            <dd>{dateTimeText(data.requestedAt)}</dd>
+            <dd>
+              <strong>{dateTimeText(data.requestedAt)}</strong>
+            </dd>
           </div>
-          <div>
+          <div className={styles.factTile}>
             <dt>Ngày cuối của hợp đồng</dt>
-            <dd>{dayText(data.effectiveOn)}</dd>
+            <dd>
+              <strong>{dayText(data.effectiveOn)}</strong>
+            </dd>
           </div>
-          <div>
+          <div className={styles.factTile}>
             <dt>
               {data.initiatedBy === side
                 ? "Bên kia đã nhận thông báo"
@@ -186,138 +225,150 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
                   : "Nhà cung cấp xác nhận"}
             </dt>
             <dd>
-              {data.urgent
-                ? "Chấm dứt khẩn, không cần xác nhận"
-                : data.acknowledgedAt
-                  ? `${data.acknowledgedBy || ""} lúc ${dateTimeText(data.acknowledgedAt)}`
-                  : `Chưa (hạn ${dateTimeText(data.acknowledgeDeadline)})`}
+              {data.urgent ? (
+                <span>Chấm dứt khẩn, không cần xác nhận</span>
+              ) : data.acknowledgedAt ? (
+                <>
+                  <strong>{data.acknowledgedBy || "Đã xác nhận"}</strong>
+                  <span>{dateTimeText(data.acknowledgedAt)}</span>
+                </>
+              ) : (
+                <span>Chưa (hạn {dateTimeText(data.acknowledgeDeadline)})</span>
+              )}
             </dd>
           </div>
-          <div className={styles.wide}>
-            <dt>Lý do</dt>
-            <dd>{data.reason}</dd>
-          </div>
         </dl>
-        {(canWithdraw || canAcknowledge) && (
-          <div className={styles.actions}>
-            {busy && <CircularProgress size={20} />}
-            {canAcknowledge && (
-              <Button
-                variant="contained"
-                disabled={busy}
-                onClick={() =>
-                  act(
-                    () => ContractTerminationService.acknowledge(id),
-                    "Đã xác nhận nhận được thông báo",
-                  )
-                }
-              >
-                Đã nhận thông báo
-              </Button>
-            )}
-            {canWithdraw && (
-              <Button
-                variant="outlined"
-                color="inherit"
-                disabled={busy}
-                onClick={() => setConfirmWithdraw(true)}
-              >
-                Rút yêu cầu
-              </Button>
-            )}
-          </div>
-        )}
+
+        <div className={styles.reasonBox}>
+          <span className={styles.reasonLabel}>Lý do chấm dứt</span>
+          <p className={styles.reasonText}>{data.reason}</p>
+        </div>
       </section>
 
-      {pause && (
-        <section className={styles.card}>
-          <h2 className={styles.sectionTitle}>Tạm dừng bán trú</h2>
-          <dl className={styles.facts}>
-            <div>
-              <dt>Tạm dừng từ ngày</dt>
-              <dd>{dayText(pause.fromDate)}</dd>
-            </div>
-            <div>
-              <dt>Ăn bán trú trở lại từ</dt>
-              <dd>
-                {pause.resumeOn
-                  ? dayText(pause.resumeOn)
-                  : "Chưa có (nghỉ cho đến khi gửi thông báo ăn bán trú trở lại)"}
-              </dd>
-            </div>
-            <div>
-              <dt>Thông báo tạm dừng</dt>
-              <dd>
-                {pause.noticeSent
-                  ? `Đã gửi lúc ${dateTimeText(pause.noticeSentAt)}`
-                  : "Chưa gửi cho nhà cung cấp khác và phụ huynh"}
-              </dd>
-            </div>
-            <div>
-              <dt>Thông báo ăn bán trú trở lại</dt>
-              <dd>
-                {pause.resumeNoticeSent
-                  ? `Đã gửi lúc ${dateTimeText(pause.resumeNoticeSentAt)}`
-                  : "Chưa gửi"}
-              </dd>
-            </div>
-          </dl>
-          <p className={styles.hint}>
-            Mọi ngày nghỉ bị khóa: thực đơn hiện &quot;Nghỉ bán trú&quot;, đơn
-            hàng, mẻ nấu và phân bổ suất ăn bị hủy cho đến khi có ngày ăn bán
-            trú trở lại.
-          </p>
-          {(canSendNotice || canSendResume) && (
-            <div className={styles.actions}>
-              {canSendNotice && (
-                <Button
-                  variant="contained"
-                  disabled={busy}
-                  onClick={() => setConfirmNotice(true)}
-                >
-                  Gửi thông báo tạm dừng
-                </Button>
-              )}
-              {canSendResume && (
-                <Button
-                  variant="contained"
-                  color="success"
-                  disabled={busy}
-                  onClick={() => {
-                    setResumeDate("")
-                    setResumeOpen(true)
-                  }}
-                >
-                  Gửi thông báo ăn bán trú trở lại
-                </Button>
-              )}
-            </div>
-          )}
-        </section>
-      )}
+      {(pause || showOpenOrders) && (
+        <div className={styles.twoCol}>
+          {pause && (
+            <section className={styles.card}>
+              <div className={styles.sectionHead}>
+                <h2 className={styles.sectionTitle}>Tạm dừng bán trú</h2>
+                {(canSendNotice || canSendResume) && (
+                  <div className={styles.actions}>
+                    {canSendNotice && (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        disabled={busy}
+                        onClick={() => setConfirmNotice(true)}
+                      >
+                        Gửi thông báo tạm dừng
+                      </Button>
+                    )}
+                    {canSendResume && (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="success"
+                        disabled={busy}
+                        onClick={() => {
+                          setResumeDate("")
+                          setResumeOpen(true)
+                        }}
+                      >
+                        Gửi thông báo ăn bán trú trở lại
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
 
-      {pending && data.openOrders.length > 0 && (
-        <section className={styles.card}>
-          <h2 className={styles.sectionTitle}>Đơn hàng còn mở</h2>
-          {kept.length > 0 && (
-            <>
+              <dl className={styles.pauseFacts}>
+                <div>
+                  <dt>Tạm dừng từ ngày</dt>
+                  <dd>{dayText(pause.fromDate)}</dd>
+                </div>
+                <div>
+                  <dt>Ăn bán trú trở lại từ</dt>
+                  <dd>
+                    {pause.resumeOn
+                      ? dayText(pause.resumeOn)
+                      : "Chưa có (nghỉ cho đến khi gửi thông báo trở lại)"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Thông báo tạm dừng</dt>
+                  <dd>
+                    {pause.noticeSent
+                      ? `Đã gửi lúc ${dateTimeText(pause.noticeSentAt)}`
+                      : "Chưa gửi cho NCC khác và phụ huynh"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Thông báo ăn bán trú trở lại</dt>
+                  <dd>
+                    {pause.resumeNoticeSent
+                      ? `Đã gửi lúc ${dateTimeText(pause.resumeNoticeSentAt)}`
+                      : "Chưa gửi"}
+                  </dd>
+                </div>
+              </dl>
+
               <p className={styles.hint}>
-                Giao đến hết ngày {dayText(data.effectiveOn)}: vẫn giao bình
-                thường.
+                Mọi ngày nghỉ bị khóa: thực đơn hiện &quot;Nghỉ bán trú&quot;,
+                đơn hàng, mẻ nấu và phân bổ suất ăn bị hủy cho đến khi có ngày
+                ăn bán trú trở lại.
               </p>
-              <OrderList orders={kept} />
-            </>
+            </section>
           )}
-          {later.length > 0 && (
-            <>
+
+          {showOpenOrders && (
+            <section className={styles.card}>
+              <div className={styles.sectionHead}>
+                <h2 className={styles.sectionTitle}>
+                  Đơn hàng còn mở ({data.openOrders.length})
+                </h2>
+              </div>
               <p className={styles.hint}>
-                Giao sau ngày {dayText(data.effectiveOn)}: sẽ bị hủy khi hợp
-                đồng kết thúc.
+                Đơn giao đến hết {dayText(data.effectiveOn)} vẫn giao bình
+                thường; đơn giao sau ngày này sẽ bị hủy khi hợp đồng kết thúc.
               </p>
-              <OrderList orders={later} />
-            </>
+              <div className={styles.orderTableWrap}>
+                <table className={styles.orderTable}>
+                  <thead>
+                    <tr>
+                      <th>Mã đơn</th>
+                      <th>Ngày giao</th>
+                      <th>Trạng thái</th>
+                      <th>Xử lý sau kết thúc</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.openOrders.map(order => (
+                      <tr key={order.id}>
+                        <td>
+                          <strong>{order.requestNo}</strong>
+                        </td>
+                        <td>{dayText(order.deliveryDate)}</td>
+                        <td>{ORDER_STATUS[order.status] || order.status}</td>
+                        <td>
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            color={order.afterEffective ? "error" : "success"}
+                            label={
+                              order.afterEffective
+                                ? "Sẽ bị hủy"
+                                : "Vẫn giao bình thường"
+                            }
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           )}
-        </section>
+        </div>
       )}
 
       {data.affected && (
@@ -330,40 +381,73 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
 
       {side === "SCHOOL" && pending && data.suggestions?.length > 0 && (
         <section className={styles.card}>
-          <h2 className={styles.sectionTitle}>
-            Nhà cung cấp có thể thay thế
-          </h2>
-          <p className={styles.hint}>
-            Các nhà cung cấp đang hoạt động có nhiều nguyên liệu giống hoặc cùng
-            nhóm với nguyên liệu bị ảnh hưởng. Sau khi hợp đồng kết thúc, trường
-            liên kết và kích hoạt hợp đồng với nhà cung cấp mới để chọn nguyên
-            liệu thay thế.
-          </p>
-          <ul className={styles.suggestions}>
+          <div className={styles.sectionHead}>
+            <div>
+              <h2 className={styles.sectionTitle}>
+                Nhà cung cấp có thể thay thế
+              </h2>
+              <p className={styles.hint}>
+                Các nhà cung cấp đang hoạt động có nhiều nguyên liệu giống hoặc
+                cùng nhóm với nguyên liệu bị ảnh hưởng. Bạn có thể liên kết
+                trước hoặc sau khi hợp đồng này kết thúc; bảng chọn nguyên liệu
+                thay thế sẽ mở sau khi hợp đồng chuyển sang trạng thái Đã kết
+                thúc.
+              </p>
+            </div>
+            {role === ROLES.SCHOOL_MANAGEMENT_BOARD && (
+              <Button
+                component={Link}
+                to={ROUTER.SCHOOL_SUPPLIERS}
+                variant="outlined"
+                size="small"
+                endIcon={<ExternalLink size={14} />}
+                className={styles.headerActionLink}
+              >
+                Mở danh sách nhà cung cấp
+              </Button>
+            )}
+          </div>
+
+          <div className={styles.suggestionsGrid}>
             {data.suggestions.map(item => (
-              <li key={item.supplierId}>
+              <div key={item.supplierId} className={styles.suggestionCard}>
                 <strong>{item.supplierName}</strong>
-                <span>
-                  Có {item.matchedCount}/{item.total} nguyên liệu trùng tên
-                  {item.similarCount
-                    ? `, ${item.similarCount} nguyên liệu cùng nhóm`
-                    : ""}
-                  {item.sameProvince ? " · Cùng tỉnh" : ""}
-                  {item.validCertification
-                    ? " · Có chứng nhận ATTP còn hạn"
-                    : " · Chưa có chứng nhận ATTP còn hạn"}
-                </span>
+                <div className={styles.suggestionChips}>
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    color="primary"
+                    label={`Trùng tên: ${item.matchedCount}/${item.total}`}
+                  />
+                  {item.similarCount > 0 && (
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      label={`Cùng nhóm: ${item.similarCount}`}
+                    />
+                  )}
+                  {item.sameProvince && (
+                    <Chip size="small" variant="outlined" label="Cùng tỉnh" />
+                  )}
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    color={item.validCertification ? "success" : "warning"}
+                    label={
+                      item.validCertification
+                        ? "Có chứng nhận ATTP còn hạn"
+                        : "Chưa có chứng nhận ATTP còn hạn"
+                    }
+                  />
+                </div>
                 {item.missing.length > 0 && (
-                  <small>Không có: {item.missing.join(", ")}</small>
+                  <small className={styles.missingList}>
+                    Không có: {item.missing.join(", ")}
+                  </small>
                 )}
-              </li>
+              </div>
             ))}
-          </ul>
-          {role === ROLES.SCHOOL_MANAGEMENT_BOARD && (
-            <Button component={Link} to={ROUTER.SCHOOL_SUPPLIERS}>
-              Mở danh sách nhà cung cấp
-            </Button>
-          )}
+          </div>
         </section>
       )}
 
@@ -520,22 +604,6 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
     </div>
   )
 }
-
-function OrderList({ orders }) {
-  return (
-    <ul className={styles.orders}>
-      {orders.map(order => (
-        <li key={order.id}>
-          <strong>{order.requestNo}</strong>
-          <span>Giao ngày {dayText(order.deliveryDate)}</span>
-          <span>{ORDER_STATUS[order.status] || order.status}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-OrderList.propTypes = { orders: PropTypes.arrayOf(PropTypes.object).isRequired }
 
 TerminationDetail.propTypes = {
   id: PropTypes.string.isRequired,

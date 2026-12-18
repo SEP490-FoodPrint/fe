@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import PropTypes from "prop-types";
 import IngredientOrderService from "src/services/IngredientOrderService";
-import notice from "src/components/Notice";
-import { resolveLabelQrImageSrc, resolvePublicTraceUrl } from "src/utils/publicTraceUrl";
 import {
   Box,
   Typography,
@@ -17,18 +15,12 @@ import {
   Alert,
   Paper,
   TextField,
-
   Tooltip,
   CircularProgress,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   IconButton,
 } from "@mui/material";
 import {
   ArrowLeft,
-  QrCode,
   ShieldCheck,
   Stethoscope,
   HeartHandshake,
@@ -37,15 +29,9 @@ import {
   XCircle,
   Clock,
   Truck,
-  Printer,
-
   Users,
   Check,
   Layers,
-
-  Maximize2,
-  Copy,
-  X,
 } from "lucide-react";
 import {
   PageTitleBar,
@@ -153,40 +139,6 @@ export default function DeliveryDetailView({
   }, [delivery?.actualAttendance]);
   const [updating, setUpdating] = useState(false);
   const [expandedItems, setExpandedItems] = useState({});
-
-  // State cho Popup Modal hiển thị nhãn QR dán bao bì nguyên liệu (giống NCC)
-  const [itemQrModalOpen, setItemQrModalOpen] = useState(false);
-  const [focusedItemId, setFocusedItemId] = useState(null);
-  const [showAllLabels, setShowAllLabels] = useState(true);
-  const [copiedLabelId, setCopiedLabelId] = useState("");
-
-  const handleOpenItemQrModal = (item) => {
-    const targetId = item?.id || item?.ingredientId || item?.name || null;
-    setFocusedItemId(targetId);
-    setShowAllLabels(false);
-    setItemQrModalOpen(true);
-    setCopiedLabelId("");
-  };
-
-  const handleCloseItemQrModal = () => {
-    setItemQrModalOpen(false);
-    setFocusedItemId(null);
-    setCopiedLabelId("");
-  };
-
-  const handleCopyTraceUrl = async (labelId, url) => {
-    if (!url) return;
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-      }
-      setCopiedLabelId(labelId);
-      notice({ msg: "Đã sao chép liên kết", isSuccess: true });
-      setTimeout(() => setCopiedLabelId(""), 2000);
-    } catch {
-      // fallback
-    }
-  };
 
   const toggleExpandItem = (idx) => {
     setExpandedItems((prev) => ({ ...prev, [idx]: !prev[idx] }));
@@ -559,132 +511,6 @@ export default function DeliveryDetailView({
     return cleaned || "Không có ghi chú thêm";
   }, [delivery?.note, delivery?.menuName]);
 
-  // Kiểm tra NCC đã bàn giao xe vận chuyển xong hay chưa
-  const isItemVehicleDispatched = (item, idx) => {
-    // 1. Nếu phiếu nhập ở trạng thái sơ khai (chờ chốt sĩ số, chờ xác nhận, nháp), tuyệt đối KHÔNG hiện QR
-    const dStatus = String(delivery?.status || delivery?.rawStatus || "").toUpperCase();
-    if (
-      dStatus === "WAITING_ATTENDANCE" ||
-      dStatus === "CREATED" ||
-      dStatus === "PENDING" ||
-      dStatus === "DRAFT" ||
-      dStatus === "IN_PROGRESS" ||
-      dStatus === "SENT"
-    ) {
-      return false;
-    }
-
-    const sName = getItemSupplierName(item);
-    const transport = getSupplierTransportInfo(sName, idx);
-    const sStatus = String(transport?.status || "").toUpperCase();
-
-    if (
-      sStatus === "CREATED" ||
-      sStatus === "PENDING" ||
-      sStatus === "DRAFT" ||
-      sStatus === "IN_PROGRESS" ||
-      sStatus === "SENT"
-    ) {
-      return false;
-    }
-
-    // 2. Chỉ hiện khi trạng thái thực sự là đang giao hoặc đã đến / đã kiểm tra / hoàn thành
-    const validDispatchedStatuses = [
-      "IN_TRANSIT",
-      "ARRIVED",
-      "INSPECTING",
-      "PENDING_APPROVAL",
-      "RECEIVED",
-      "APPROVED",
-      "COMPLETED",
-    ];
-
-    if (validDispatchedStatuses.includes(sStatus) || validDispatchedStatuses.includes(dStatus)) {
-      return true;
-    }
-
-    // 3. Hoặc khi phương tiện đã được phân công biển số xe thực tế
-    const transportVehicle = String(transport?.vehicle || "");
-    const hasValidTransportVehicle =
-      Boolean(transportVehicle) &&
-      !transportVehicle.includes("Chưa") &&
-      !transportVehicle.includes("Chờ");
-
-    const deliveryVehicle = String(delivery?.vehiclePlate || "");
-    const hasValidDeliveryVehicle =
-      Boolean(deliveryVehicle) &&
-      !deliveryVehicle.includes("Chưa") &&
-      !deliveryVehicle.includes("Chờ");
-
-    return hasValidTransportVehicle || hasValidDeliveryVehicle;
-  };
-
-  // Cấu trúc dữ liệu Nhãn QR dán bao bì cho từng dòng nguyên liệu (chuẩn hóa giống NCC)
-  const getLabelDataForItem = (item, idx) => {
-    const sName = getItemSupplierName(item);
-    const idKey = item?.id || item?.ingredientId || `item-${idx + 1}`;
-    const token =
-      item?.qrToken ||
-      item?.qrCode ||
-      `TOKEN-${delivery?.deliveryNo || "DEL"}-${String(idKey).replace(/[^a-zA-Z0-9]/g, "").slice(0, 8)}`;
-
-    const rawTraceUrl = item?.qrUrl || item?.traceUrl || "";
-    const traceUrl = resolvePublicTraceUrl(rawTraceUrl, token);
-
-    const facilityName =
-      item?.sourceFacility?.name ||
-      item?.sourceFacilityName ||
-      item?.sourceFacilityNameSnapshot ||
-      item?.facilityName ||
-      "Cơ sở nguồn cung đạt chuẩn VietGAP";
-
-    const facilityCode =
-      item?.sourceFacility?.facilityCode ||
-      item?.sourceFacilityCode ||
-      item?.sourceFacilityCodeSnapshot ||
-      "";
-
-    const actualQty =
-      item?.deliveredQty ??
-      item?.actualQuantity ??
-      item?.orderedQty ??
-      item?.quantity ??
-      0;
-
-    return {
-      deliveryItemId: idKey,
-      deliveryNo: delivery?.deliveryNo || "DEL",
-      supplierName: sName,
-      ingredientName: item?.ingredientName || item?.name || "Nguyên liệu",
-      actualQuantity: actualQty,
-      unit: item?.unit || "kg",
-      sourceFacility: {
-        name: facilityName,
-        facilityCode: facilityCode,
-      },
-      rawTraceUrl,
-      traceUrl,
-      qrToken: token,
-      qrImageDataUrl: item?.qrImageDataUrl || null,
-    };
-  };
-
-  const allLabels = useMemo(() => {
-    if (!Array.isArray(delivery?.items)) return [];
-    return delivery.items.map((it, idx) => getLabelDataForItem(it, idx));
-  }, [delivery?.items]);
-
-  const visibleLabels = useMemo(() => {
-    if (showAllLabels || !focusedItemId) return allLabels;
-    const matched = allLabels.filter(
-      (lb) =>
-        lb.deliveryItemId === focusedItemId ||
-        lb.ingredientName === focusedItemId ||
-        String(lb.deliveryItemId) === String(focusedItemId),
-    );
-    return matched.length > 0 ? matched : allLabels;
-  }, [allLabels, showAllLabels, focusedItemId]);
-
   if (!delivery) return null;
 
   const isBatch1 = delivery.batchType === "BATCH_1";
@@ -952,11 +778,10 @@ export default function DeliveryDetailView({
         <Box className={listToolbarStyles.tableWrap}>
           <Table size="small" className={`${styles.cleanTable} ${styles.itemsGrid}`}>
             <colgroup>
+              <col style={{ width: "30%" }} />
               <col style={{ width: "26%" }} />
-              <col style={{ width: "24%" }} />
-              <col style={{ width: "20%" }} />
-              <col style={{ width: "18%" }} />
-              <col style={{ width: "12%" }} />
+              <col style={{ width: "22%" }} />
+              <col style={{ width: "22%" }} />
             </colgroup>
             <TableHead>
               <TableRow>
@@ -964,7 +789,6 @@ export default function DeliveryDetailView({
                 <TableCell>Nhà cung cấp</TableCell>
                 <TableCell align="right">Số lượng đặt</TableCell>
                 <TableCell>Cảm quan &amp; ATTP</TableCell>
-                <TableCell align="right">QR bao bì</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -1124,29 +948,13 @@ export default function DeliveryDetailView({
                               : "Đang kiểm tra"}
                         </span>
                       </TableCell>
-
-                      {/* Cột QR bao bì: chỉ có khi NCC đã bàn giao xe vận chuyển */}
-                      <TableCell align="right">
-                        {isItemVehicleDispatched(item, idx) ? (
-                          <Button
-                            size="small"
-                            onClick={() => handleOpenItemQrModal(item)}
-                            startIcon={<QrCode size={15} />}
-                            className={styles.qrBtn}
-                          >
-                            Xem QR
-                          </Button>
-                        ) : (
-                          <span className={styles.mutedCell}>—</span>
-                        )}
-                      </TableCell>
                     </TableRow>
 
                     {/* Dòng mở rộng chi tiết phân rã cho nguyên liệu đa thực đơn */}
                     {isExpanded && isMulti && (
                       <TableRow sx={{ bgcolor: "#f8fafc" }}>
                         <TableCell
-                          colSpan={5}
+                          colSpan={4}
                           sx={{
                             py: 1.25,
                             px: 3,
@@ -1237,304 +1045,6 @@ export default function DeliveryDetailView({
           </Table>
         </Box>
       </Section>
-
-      {/* 8. Modal hiển thị Nhãn QR dán bao bì nguyên liệu (Giống NCC) */}
-      <Dialog
-        open={itemQrModalOpen}
-        onClose={handleCloseItemQrModal}
-        maxWidth="md"
-        fullWidth
-        slotProps={{
-          paper: {
-            sx: {
-              borderRadius: 3,
-              maxHeight: "90vh",
-              display: "flex",
-              flexDirection: "column",
-              overflow: "hidden",
-              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)",
-            },
-          },
-        }}
-      >
-        <DialogTitle
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            px: 3,
-            py: 2,
-            borderBottom: "1px solid #e2e8f0",
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-            <QrCode size={22} color="#0a8066" />
-            <Typography variant="h6" sx={{ fontWeight: 700, fontSize: "1.05rem", color: "#1e293b" }}>
-              Nhãn QR dán bao bì · {delivery.deliveryNo || ""}
-            </Typography>
-          </Box>
-          <IconButton onClick={handleCloseItemQrModal} size="small" sx={{ color: "#64748b" }}>
-            <X size={20} />
-          </IconButton>
-        </DialogTitle>
-
-        {/* Thanh chuyển phạm vi xem: Đơn lẻ vs Toàn bộ */}
-        {focusedItemId && allLabels.length > 1 && (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 2,
-              px: 3,
-              py: 1.25,
-              bgcolor: "#ecfdf5",
-              borderBottom: "1px solid #a7f3d0",
-              flexShrink: 0,
-            }}
-          >
-            <Typography variant="body2" sx={{ color: "#065f46", fontWeight: 600, fontSize: "0.85rem" }}>
-              {showAllLabels
-                ? `Đang xem toàn bộ ${allLabels.length} nhãn nguyên liệu trong đơn giao.`
-                : "Đang xem nhãn QR của nguyên liệu đã chọn."}
-            </Typography>
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => setShowAllLabels((prev) => !prev)}
-              sx={{
-                bgcolor: "#ffffff",
-                borderColor: "#6ee7b7",
-                color: "#047857",
-                textTransform: "none",
-                fontWeight: 600,
-                fontSize: "0.78rem",
-                borderRadius: 1.5,
-                "&:hover": { bgcolor: "#f0fdf4", borderColor: "#059669" },
-              }}
-            >
-              {showAllLabels ? "Chỉ xem dòng đã chọn" : `Hiển thị tất cả (${allLabels.length} nhãn)`}
-            </Button>
-          </Box>
-        )}
-
-        <DialogContent sx={{ p: 3, bgcolor: "#f8fafc", flex: 1, overflowY: "auto" }}>
-          {visibleLabels.length === 0 ? (
-            <Box sx={{ textAlign: "center", py: 5, color: "#64748b" }}>
-              <Typography variant="body2">Chưa có nhãn QR bao bì nào cho đợt giao này.</Typography>
-            </Box>
-          ) : (
-            <Box
-              sx={{
-                display: "grid",
-                gridTemplateColumns: { xs: "1fr", sm: visibleLabels.length > 1 ? "repeat(2, 1fr)" : "1fr" },
-                gap: 2,
-              }}
-            >
-              {visibleLabels.map((label, idx) => (
-                <Paper
-                  key={label.deliveryItemId || idx}
-                  elevation={0}
-                  sx={{
-                    p: 2,
-                    borderRadius: 2.5,
-                    border: "1px solid #e2e8f0",
-                    bgcolor: "#ffffff",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 1.5,
-                  }}
-                >
-                  {/* Top card: Mã đơn + NCC */}
-                  <Box
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      pb: 1,
-                      borderBottom: "1px solid #f1f5f9",
-                    }}
-                  >
-                    <Chip
-                      label={label.deliveryNo || delivery.deliveryNo}
-                      size="small"
-                      sx={{
-                        fontWeight: 700,
-                        fontSize: "0.75rem",
-                        bgcolor: "#f1f5f9",
-                        color: "#1e293b",
-                        borderRadius: 1,
-                      }}
-                    />
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        fontWeight: 600,
-                        color: "#64748b",
-                        maxWidth: 200,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {label.supplierName}
-                    </Typography>
-                  </Box>
-
-                  {/* Mid card: 2 cột - Trái: QR Frame, Phải: Info */}
-                  <Box sx={{ display: "grid", gridTemplateColumns: "116px 1fr", gap: 1.75, alignItems: "start" }}>
-                    <Box
-                      sx={{
-                        width: 116,
-                        height: 116,
-                        p: 0.75,
-                        borderRadius: 2,
-                        border: "1px solid #e2e8f0",
-                        bgcolor: "#ffffff",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        boxSizing: "border-box",
-                      }}
-                    >
-                      <img
-                        src={resolveLabelQrImageSrc(label)}
-                        alt={`Mã QR ${label.ingredientName}`}
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "contain",
-                          display: "block",
-                          borderRadius: 4,
-                        }}
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                          if (e.currentTarget.nextSibling) {
-                            e.currentTarget.nextSibling.style.display = "flex";
-                          }
-                        }}
-                      />
-                      <Box
-                        sx={{
-                          display: "none",
-                          width: "100%",
-                          height: "100%",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <QrCode size={48} color="#0a8066" />
-                      </Box>
-                    </Box>
-
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75, minWidth: 0 }}>
-                      <Typography
-                        variant="subtitle2"
-                        sx={{
-                          fontWeight: 700,
-                          fontSize: "0.95rem",
-                          color: "#1e293b",
-                          lineHeight: 1.3,
-                        }}
-                      >
-                        {label.ingredientName}
-                      </Typography>
-
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          fontWeight: 700,
-                          fontSize: "0.875rem",
-                          color: "#059669",
-                        }}
-                      >
-                        Định lượng: {label.actualQuantity} {label.unit}
-                      </Typography>
-
-                      <Box
-                        sx={{
-                          p: 1,
-                          bgcolor: "#f8fafc",
-                          borderRadius: 1.5,
-                          border: "1px solid #f1f5f9",
-                        }}
-                      >
-                        <Typography variant="caption" sx={{ color: "#64748b", display: "block", fontSize: "0.7rem" }}>
-                          Cơ sở nguồn cung:
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            fontWeight: 600,
-                            color: "#1e293b",
-                            display: "block",
-                            fontSize: "0.75rem",
-                            lineHeight: 1.2,
-                          }}
-                        >
-                          {label.sourceFacility?.name || "Cơ sở nguồn cung đối tác"}
-                          {label.sourceFacility?.facilityCode ? ` (${label.sourceFacility.facilityCode})` : ""}
-                        </Typography>
-                      </Box>
-                    </Box>
-                  </Box>
-
-                  {/* Bottom card: Trace URL & Action copy */}
-                  <Box
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 1,
-                      pt: 1,
-                      borderTop: "1px dashed #e2e8f0",
-                    }}
-                  >
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        color: "#64748b",
-                        fontSize: "0.72rem",
-                        fontFamily: "monospace",
-                        maxWidth: "calc(100% - 110px)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                      title={label.traceUrl}
-                    >
-                      {label.traceUrl}
-                    </Typography>
-
-                    <Button
-                      size="small"
-                      variant="text"
-                      onClick={() => handleCopyTraceUrl(label.deliveryItemId, label.traceUrl)}
-                      startIcon={copiedLabelId === label.deliveryItemId ? <Check size={13} /> : <Copy size={13} />}
-                      sx={{
-                        fontSize: "0.72rem",
-                        color: copiedLabelId === label.deliveryItemId ? "#16a34a" : "#2563eb",
-                        textTransform: "none",
-                        p: "2px 6px",
-                        minWidth: 0,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {copiedLabelId === label.deliveryItemId ? "Đã sao chép" : "Sao chép URL"}
-                    </Button>
-                  </Box>
-                </Paper>
-              ))}
-            </Box>
-          )}
-        </DialogContent>
-
-        <DialogActions sx={{ px: 3, py: 1.5, borderTop: "1px solid #e2e8f0" }}>
-          <Button onClick={handleCloseItemQrModal} variant="contained" sx={{ borderRadius: 2, bgcolor: "#0a8066", "&:hover": { bgcolor: "#086a55" } }}>
-            Đóng
-          </Button>
-        </DialogActions>
-      </Dialog>
     </Box>
   );
 }

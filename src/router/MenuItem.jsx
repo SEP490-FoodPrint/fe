@@ -138,6 +138,16 @@ export const MenuItemAuthority = () => [
 export const MenuItemSupplier = () => [
   // Mục đầu tiên cũng là trang mặc định sau khi đăng nhập của cả quản trị và nhân viên NCC
   {
+    key: ROUTER.SUPPLIER_ORDERS,
+    label: "Đơn hàng Cung ứng",
+    icon: <ReceiptLongOutlinedIcon />,
+    roles: [
+      ROLES.INGREDIENT_SUPPLIER_ADMIN,
+      ROLES.INGREDIENT_SUPPLIER_STAFF,
+      ROLES.INGREDIENT_SUPPLIER,
+    ],
+  },
+  {
     key: ROUTER.SUPPLIER_INGREDIENTS,
     label: "Danh mục Nguyên liệu",
     icon: <Inventory2OutlinedIcon />,
@@ -176,16 +186,6 @@ export const MenuItemSupplier = () => [
     label: "Bổ sung nguồn cung HĐ",
     icon: <StorefrontOutlinedIcon />,
     roles: [ROLES.INGREDIENT_SUPPLIER_ADMIN],
-  },
-  {
-    key: ROUTER.SUPPLIER_ORDERS,
-    label: "Đơn hàng Cung ứng",
-    icon: <ReceiptLongOutlinedIcon />,
-    roles: [
-      ROLES.INGREDIENT_SUPPLIER_ADMIN,
-      ROLES.INGREDIENT_SUPPLIER_STAFF,
-      ROLES.INGREDIENT_SUPPLIER,
-    ],
   },
   {
     key: ROUTER.SUPPLIER_DELIVERIES,
@@ -434,8 +434,14 @@ export const MenuItemSchool = () => [
 
   {
     key: ROUTER.SCHOOL_DAILY_CONFIRM,
-    label: "Báo suất ăn & Dị ứng lớp",
+    label: "Báo suất ăn",
     icon: <HowToRegOutlinedIcon />,
+    roles: [ROLES.HOMEROOM_TEACHER],
+  },
+  {
+    key: ROUTER.SCHOOL_HOMEROOM_ALLERGIES,
+    label: "Dị ứng của lớp",
+    icon: <HealthAndSafetyOutlinedIcon />,
     roles: [ROLES.HOMEROOM_TEACHER],
   },
 

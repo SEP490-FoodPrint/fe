@@ -1,0 +1,383 @@
+.card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+
+  :global(.MuiButton-root) {
+    height: 36px;
+    border-radius: 8px;
+    text-transform: none;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+}
+
+.cardHeadText {
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 3px 0 0;
+    color: #64748b;
+    font-size: 0.825rem;
+  }
+
+  strong {
+    color: #0f172a;
+    font-weight: 600;
+  }
+}
+
+.dialogHeaderHint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 0.8125rem;
+
+  :global(.MuiButton-root) {
+    text-transform: none;
+    font-weight: 600;
+  }
+}
+
+.dialogTotal {
+  color: #64748b;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    color: #0f172a;
+  }
+}
+
+.alertSlot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 20px;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px 20px;
+  text-align: center;
+
+  h3 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0 0 6px;
+    max-width: 26rem;
+    color: #64748b;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+
+  :global(.MuiButton-root) {
+    border-radius: 8px;
+    text-transform: none;
+    font-weight: 600;
+  }
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background-color: #eaf7f0;
+  color: #0a8066;
+}
+
+.listSurface {
+  display: flex;
+  flex-direction: column;
+}
+
+.listColsHead {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 152px 44px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+
+  @media (max-width: 680px) {
+    display: none;
+  }
+}
+
+.colRight {
+  text-align: right;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 152px 44px;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  background-color: #ffffff;
+  transition: background-color 0.15s ease;
+
+  & + & {
+    border-top: 1px solid #f1f5f9;
+  }
+
+  &:hover {
+    background-color: #f8fafc;
+  }
+
+  @media (max-width: 680px) {
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+    gap: 10px;
+    padding: 14px 16px;
+
+    .rowCount {
+      grid-column: 2 / 4;
+      align-items: flex-start;
+    }
+  }
+}
+
+.rowDialog {
+  grid-template-columns: 34px minmax(0, 1fr) 136px 34px;
+  gap: 10px;
+  padding: 12px 16px;
+
+  @media (max-width: 600px) {
+    grid-template-columns: 30px minmax(0, 1fr) 32px;
+
+    .rowCount {
+      grid-column: 2 / 4;
+      align-items: flex-start;
+    }
+  }
+}
+
+.rowError {
+  background-color: #fffbeb;
+
+  &:hover {
+    background-color: #fef3c7;
+  }
+}
+
+.rowIndexCell {
+  display: flex;
+  align-items: center;
+}
+
+.indexBadge {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background-color: #f1f5f9;
+  color: #334155;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowIngredients {
+  min-width: 0;
+}
+
+.ingredientInput {
+  :global(.MuiOutlinedInput-root) {
+    border-radius: 8px;
+    background-color: #ffffff;
+    min-height: 40px;
+  }
+
+  :global(.MuiOutlinedInput-notchedOutline) {
+    border-color: #e2e8f0;
+  }
+}
+
+.tagChip:global(.MuiChip-root) {
+  background-color: #e8f5f1;
+  color: #084c3e;
+  font-weight: 600;
+  border-radius: 6px;
+
+  :global(.MuiChip-deleteIcon) {
+    color: #0a8066;
+
+    &:hover {
+      color: #06392f;
+    }
+  }
+}
+
+.moreChip:global(.MuiChip-root) {
+  background-color: #f1f5f9;
+  color: #334155;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+.selectAllOption {
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+}
+
+.selectAllText {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+
+  span {
+    color: #0a8066;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  small {
+    color: #64748b;
+    font-size: 0.75rem;
+  }
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+
+  span {
+    color: #0f172a;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  small {
+    color: #64748b;
+    font-size: 0.75rem;
+  }
+}
+
+.rowCount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.fieldError {
+  color: #dc2626;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.rowDelete {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.deleteBtn:global(.MuiIconButton-root) {
+  color: #94a3b8;
+  transition: color 0.15s ease, background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    color: #dc2626;
+    background-color: #fef2f2;
+  }
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-top: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+}
+
+.footerStatus {
+  display: flex;
+  align-items: center;
+}
+
+.dirtyHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #b45309;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.statusDotAmber {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: #d97706;
+}
+
+.cleanHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #168456;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.footerButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+
+  :global(.MuiButton-root) {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 8px;
+    text-transform: none;
+    font-weight: 600;
+  }
+}

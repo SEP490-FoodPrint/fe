@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Alert, Button, InputAdornment, Skeleton, TextField } from "@mui/material"
-import { ChevronLeft, ChevronRight, Search } from "lucide-react"
+import { Alert, Button, IconButton, InputAdornment, Skeleton, TextField } from "@mui/material"
+import { ChevronLeft, ChevronRight, History, RotateCcw, Search, X } from "lucide-react"
 import DateField from "src/components/DateField"
 import { InlineSelect, PageTitleBar, ToolbarRow, listToolbarStyles } from "src/components/ListToolbar"
 import AuditLogService from "src/services/AuditLogService"
@@ -143,62 +143,95 @@ export default function AuditLogs() {
 
   return (
     <div className="audit-logs">
-      <PageTitleBar title="Nhật ký thao tác" />
-
-      <ToolbarRow
-        divider
-        left={
-          <TextField
+      <PageTitleBar
+        icon={<History size={20} />}
+        title="Nhật ký thao tác"
+        actions={
+          <Button
             size="small"
-            placeholder="Tìm nội dung, mã, lý do, người làm..."
-            value={search}
-            onChange={event => setSearch(event.target.value)}
-            className={listToolbarStyles.search}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search size={16} />
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-        }
-        right={
-          <>
-            <InlineSelect
-              name="Hành động"
-              value={action}
-              options={withAll(filters.actions)}
-              onChange={change(setAction)}
-            />
-            <InlineSelect
-              name="Đối tượng"
-              value={entityType}
-              options={withAll(filters.entityTypes)}
-              onChange={change(setEntityType)}
-            />
-            <InlineSelect
-              name="Người làm"
-              value={actor}
-              options={withAll(filters.actors.map(item => ({ value: item.id, label: item.fullName })))}
-              onChange={change(setActor)}
-            />
-          </>
+            variant="outlined"
+            startIcon={<RotateCcw size={15} />}
+            onClick={loadPage}
+            disabled={state.loading}
+          >
+            Làm mới
+          </Button>
         }
       />
 
-      <div className="audit-logs__dates">
-        <DateField label="Từ ngày" value={from} maxDate={to || undefined} onChange={changeFrom} />
-        <DateField label="Đến ngày" value={to} minDate={from || undefined} onChange={changeTo} />
-        {filtering && (
-          <Button size="small" onClick={clear}>
-            Bỏ lọc
-          </Button>
-        )}
-        {!state.loading && !state.error && <span className="audit-logs__total">{state.total} thao tác</span>}
-      </div>
+      <section className="audit-logs__toolbar" aria-label="Tìm kiếm và lọc nhật ký">
+        <ToolbarRow
+          left={
+            <TextField
+              size="small"
+              placeholder="Tìm nội dung, mã, lý do, người làm..."
+              value={search}
+              onChange={event => setSearch(event.target.value)}
+              className={listToolbarStyles.search}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search size={16} />
+                    </InputAdornment>
+                  ),
+                  endAdornment: search ? (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        aria-label="Xóa từ khóa"
+                        onClick={() => setSearch("")}
+                      >
+                        <X size={14} />
+                      </IconButton>
+                    </InputAdornment>
+                  ) : null,
+                },
+              }}
+            />
+          }
+          right={
+            <>
+              <InlineSelect
+                name="Hành động"
+                value={action}
+                options={withAll(filters.actions)}
+                onChange={change(setAction)}
+              />
+              <InlineSelect
+                name="Đối tượng"
+                value={entityType}
+                options={withAll(filters.entityTypes)}
+                onChange={change(setEntityType)}
+              />
+              <InlineSelect
+                name="Người làm"
+                value={actor}
+                options={withAll(filters.actors.map(item => ({ value: item.id, label: item.fullName })))}
+                onChange={change(setActor)}
+              />
+            </>
+          }
+        />
+
+        <div className="audit-logs__dates">
+          <DateField label="Từ ngày" value={from} maxDate={to || undefined} onChange={changeFrom} />
+          <DateField label="Đến ngày" value={to} minDate={from || undefined} onChange={changeTo} />
+          {filtering && (
+            <Button
+              size="small"
+              startIcon={<RotateCcw size={14} />}
+              onClick={clear}
+              className="audit-logs__clear"
+            >
+              Bỏ lọc
+            </Button>
+          )}
+          {!state.loading && !state.error && (
+            <span className="audit-logs__total">{state.total.toLocaleString("vi-VN")} thao tác</span>
+          )}
+        </div>
+      </section>
 
       {state.error && (
         <Alert
@@ -215,52 +248,67 @@ export default function AuditLogs() {
 
       <div className="audit-logs__list">
         {state.loading && !state.items.length ? (
-          <div className="audit-logs__day">
+          <div className="audit-logs__day audit-logs__day--skeleton">
             {[0, 1, 2, 3].map(key => (
-              <Skeleton key={key} variant="rounded" height={56} />
+              <Skeleton key={key} variant="rounded" height={54} />
             ))}
           </div>
         ) : (
           groups.map(group => (
             <section key={group.key} className="audit-logs__day" aria-label={dayLabel(group.key)}>
               <h3 className="audit-logs__day-title">
-                {dayLabel(group.key)}
+                <strong>{dayLabel(group.key)}</strong>
                 <span>{group.items.length} thao tác</span>
               </h3>
-              {group.items.map(item => (
-                <AuditLogRow key={item.id} entry={item} />
-              ))}
+              <div className="audit-logs__rows">
+                {group.items.map(item => (
+                  <AuditLogRow key={item.id} entry={item} />
+                ))}
+              </div>
             </section>
           ))
         )}
         {!state.loading && !state.error && !state.items.length && (
-          <p className="audit-logs__empty">
-            {filtering ? "Không có dòng nào khớp bộ lọc." : "Chưa có thao tác nào được ghi nhận."}
-          </p>
+          <div className="audit-logs__empty">
+            <p>
+              {filtering ? "Không có dòng nào khớp bộ lọc hiện tại." : "Chưa có thao tác nào được ghi nhận."}
+            </p>
+            {filtering && (
+              <Button size="small" variant="outlined" onClick={clear}>
+                Xóa bộ lọc
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
-      {state.totalPages > 1 && (
+      {!state.loading && !state.error && state.total > 0 && (
         <nav className="audit-logs__pager" aria-label="Phân trang">
-          <Button
-            size="small"
-            startIcon={<ChevronLeft size={16} />}
-            disabled={page === 1 || state.loading}
-            onClick={() => setPage(value => value - 1)}
-          >
-            Trước
-          </Button>
-          <span>
-            Trang {page}/{state.totalPages}
+          <span className="audit-logs__pager-info">
+            Trang <strong>{page}</strong> / {state.totalPages} · {state.total.toLocaleString("vi-VN")} thao tác
           </span>
-          <Button
-            size="small"
-            endIcon={<ChevronRight size={16} />}
-            disabled={page >= state.totalPages || state.loading}
-            onClick={() => setPage(value => value + 1)}
-          >
-            Sau
-          </Button>
+          {state.totalPages > 1 && (
+            <div className="audit-logs__pager-actions">
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<ChevronLeft size={16} />}
+                disabled={page === 1 || state.loading}
+                onClick={() => setPage(value => value - 1)}
+              >
+                Trước
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                endIcon={<ChevronRight size={16} />}
+                disabled={page >= state.totalPages || state.loading}
+                onClick={() => setPage(value => value + 1)}
+              >
+                Sau
+              </Button>
+            </div>
+          )}
         </nav>
       )}
     </div>

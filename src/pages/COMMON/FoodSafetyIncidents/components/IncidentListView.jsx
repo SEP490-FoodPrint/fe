@@ -23,12 +23,11 @@ import {
 import IncidentStatusBadge from "./IncidentStatusBadge"
 import SchoolAlertsPanel from "./SchoolAlertsPanel"
 import TruncatedText from "src/components/TruncatedText"
-import { ShieldAlert } from "lucide-react"
+import { ShieldAlert, PlusCircle } from "lucide-react"
 import {
   FilterPills,
   PageTitleBar,
   ToolbarRow,
-  listToolbarStyles as lt,
 } from "src/components/ListToolbar"
 import styles from "../FoodSafetyIncidents.module.scss"
 
@@ -68,18 +67,9 @@ function IncidentListView({
     navigate(url)
   }
 
-  const pageTitle = isAuthority
-    ? "Báo cáo ngộ độc"
-    : isBgh
-      ? "Quản lý báo cáo ngộ độc"
-      : "Báo cáo ngộ độc"
-
-  // ATTP: không có câu giới thiệu đầu trang (giảm chữ).
-  const pageSubtitle = isAuthority
-    ? ""
-    : isBgh
-      ? "Xác minh báo cáo ngộ độc từ phụ huynh và giáo viên, theo dõi cây truy xuất, cảnh báo ATTP và chuyển hồ sơ tới đơn vị ATTP cấp xã."
-      : "Gửi báo cáo ngộ độc khi phát hiện dấu hiệu nghi ngờ mất an toàn thực phẩm và theo dõi tiến độ xử lý."
+  const pageTitle = isBgh
+    ? "Quản Lý Báo Cáo Ngộ Độc"
+    : "Báo Cáo Ngộ Độc"
 
   const renderSkeleton = () => (
     <div
@@ -104,7 +94,7 @@ function IncidentListView({
   const renderIncidentsTab = () => (
     <>
       <ToolbarRow
-        divider
+        divider={isAuthority || isBgh}
         left={
           <FilterPills
             ariaLabel="Lọc theo trạng thái"
@@ -532,38 +522,35 @@ function IncidentListView({
 
   return (
     <div className={styles.page}>
-      <div>
       <PageTitleBar
         icon={<ShieldAlert size={20} />}
         title={pageTitle}
         actions={
-        <>
-          {isBgh ? (
-            <Button
-              type="button"
-              variant="contained"
-              color="primary"
-              startIcon={<AddOutlined />}
-              onClick={onOpenReportDialog}
-            >
-              Tạo báo cáo ngộ độc gửi ATTP
-            </Button>
-          ) : canReport ? (
-            <Button
-              type="button"
-              variant="contained"
-              color="primary"
-              startIcon={<AddOutlined />}
-              onClick={onOpenReportDialog}
-            >
-              Gửi báo cáo ngộ độc
-            </Button>
-          ) : null}
-        </>
+          <>
+            {isBgh ? (
+              <Button
+                type="button"
+                variant="contained"
+                disableElevation
+                startIcon={<PlusCircle size={16} />}
+                onClick={onOpenReportDialog}
+              >
+                Tạo báo cáo ngộ độc gửi ATTP
+              </Button>
+            ) : canReport ? (
+              <Button
+                type="button"
+                variant="contained"
+                disableElevation
+                startIcon={<PlusCircle size={16} />}
+                onClick={onOpenReportDialog}
+              >
+                Gửi báo cáo ngộ độc
+              </Button>
+            ) : null}
+          </>
         }
       />
-      {pageSubtitle && <p className={lt.intro}>{pageSubtitle}</p>}
-      </div>
 
       <section className={styles.listSection}>
         {isAuthority ? (
