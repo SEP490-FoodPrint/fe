@@ -1,7 +1,7 @@
 import { isVietnamWeekend, WEEKEND_LOCK_MESSAGE } from "src/utils/weekend";
 import { formatLargeQuantity, formatLargeQuantityText } from "src/utils/quantity"
 import { formatSmallQuantity, formatSmallQuantityText } from "src/utils/quantity"
-import { batchSampleProgress } from "src/services/KitchenService/adapter";
+import { batchSampleProgress, isCookingStarted } from "src/services/KitchenService/adapter";
 import React, { useMemo, useState, useEffect } from "react";
 import KitchenService from "src/services/KitchenService";
 import { Dialog, DialogContent, IconButton } from "@mui/material";
@@ -124,9 +124,11 @@ export default function CreateBatchDetailModal({
     ? { key: "sampled", label: "Đã lưu mẫu", Icon: ShieldCheck }
     : status === "COMPLETED"
       ? { key: "cooked", label: "Đã nấu xong", Icon: CheckCircle2 }
-      : status === "CONFIRMED"
+      : status === "CONFIRMED" && isCookingStarted(current)
         ? { key: "cooking", label: "Đang nấu", Icon: Flame }
-        : { key: "pending", label: "Chưa nấu", Icon: CookingPot };
+        : status === "CONFIRMED"
+          ? { key: "pending", label: "Sẵn sàng nấu", Icon: CookingPot }
+          : { key: "pending", label: "Chưa nấu", Icon: CookingPot };
 
   const mainIngredients = useMemo(() => toLines(current?.ingredients || current?.cookingBatchLots || []), [current]);
   const seasonings = useMemo(() => toLines(current?.seasonings || current?.mealSeasonings || []), [current]);
@@ -134,7 +136,12 @@ export default function CreateBatchDetailModal({
   if (!current) return null;
 
   const timeline = [
-    { label: "Bắt đầu nấu", value: formatTime(current.confirmedAt), done: Boolean(current.confirmedAt) || status === "CONFIRMED" || status === "COMPLETED" },
+    {
+      label: "Bắt đầu nấu",
+      // API cũ chưa có cookingStartedAt thì dùng giờ xác nhận như trước.
+      value: formatTime(current.cookingStartedAt !== undefined ? current.cookingStartedAt : current.confirmedAt),
+      done: status === "COMPLETED" || ((status === "CONFIRMED" || Boolean(current.confirmedAt)) && isCookingStarted(current)),
+    },
     { label: "Nấu xong", value: formatTime(current.completedAt), done: status === "COMPLETED" },
     { label: "Lưu mẫu", value: formatTime(sample?.sampledAt), done: hasSample },
   ];

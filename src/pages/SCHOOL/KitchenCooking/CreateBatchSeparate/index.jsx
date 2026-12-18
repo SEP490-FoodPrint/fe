@@ -238,6 +238,7 @@ function CreateBatchSeparatePage() {
           plannedPortions: b.plannedPortions || 0,
           status: b.status || "UNCONFIRMED",
           confirmedAt: b.confirmedAt,
+          cookingStartedAt: b.cookingStartedAt,
           completedAt: b.completedAt,
           cookingModeApplied: b.cookingModeApplied,
           retainedFoodSamples: b.retainedFoodSamples || b.RetainedFoodSample || [],
@@ -328,6 +329,17 @@ function CreateBatchSeparatePage() {
     }
     setSubmittingId(dish.id);
     try {
+      // Mẻ chính thức chưa nấu: ghi giờ bắt đầu nấu rồi mới sang cột Đang nấu.
+      for (const id of dish.readyBatchIds || []) {
+        try {
+          await KitchenService.confirmBatch(id);
+        } catch (err) {
+          notice({ msg: err.message || "Không thể bắt đầu nấu.", isSuccess: false });
+          await loadTodayData();
+          return;
+        }
+      }
+      if (dish.readyBatchIds?.length) refreshDayProgress();
       const result = await loadTodayData();
       if (!result) return;
       const waiting = result.pending.find((item) => item.id === dish.id && item.mealType === dish.mealType);
@@ -404,6 +416,7 @@ function CreateBatchSeparatePage() {
                   retainedFoodSamples: fullDetail.retainedFoodSamples ?? prev.retainedFoodSamples,
                   completedAt: fullDetail.completedAt ?? prev.completedAt,
                   confirmedAt: fullDetail.confirmedAt ?? prev.confirmedAt,
+                  cookingStartedAt: fullDetail.cookingStartedAt !== undefined ? fullDetail.cookingStartedAt : prev.cookingStartedAt,
                   batchCode: adapted.code || prev.batchCode,
                   ingredients: adapted.ingredients?.length ? adapted.ingredients : prev.ingredients,
                 }

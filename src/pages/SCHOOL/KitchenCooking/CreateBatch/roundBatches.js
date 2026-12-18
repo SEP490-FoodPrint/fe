@@ -1,4 +1,4 @@
-import { batchServesMenu } from "src/services/KitchenService/adapter";
+import { batchServesMenu, isCookingStarted } from "src/services/KitchenService/adapter";
 
 /**
  * TASK-10 v8 (V29, V32): lô do hệ thống tự lập theo đợt giao, bếp không lập lô thủ công.
@@ -44,18 +44,29 @@ export function mergePendingByDish(pending = []) {
     prev.unfinalizedClasses = [...(prev.unfinalizedClasses || []), ...(dish.unfinalizedClasses || [])];
     prev.waitingBatchCount = Number(prev.waitingBatchCount || 0) + Number(dish.waitingBatchCount || 0);
     if (dish.menuDayId) prev.menuDayIds.push(dish.menuDayId);
+    // Mẻ nấu chung phục vụ nhiều khối: cùng một mẻ chỉ bấm "Nấu" một lần.
+    if (dish.readyBatchIds?.length)
+      prev.readyBatchIds = [...new Set([...(prev.readyBatchIds || []), ...dish.readyBatchIds])];
     const rank = (reason) => { const i = WAIT_ORDER.indexOf(reason); return i < 0 ? WAIT_ORDER.length : i; };
     if (rank(dish.waitReason) < rank(prev.waitReason)) prev.waitReason = dish.waitReason;
   }
   return [...groups.values()];
 }
 
+/** Mẻ chính thức nhưng bếp chưa bấm "Nấu": nằm ở Danh sách món, chưa sang Đang nấu. */
+const readyToCook = (batch) =>
+  !ROUND_WAITING_STATUSES.has(batch.status) && batch.status !== "COMPLETED" && !isCookingStarted(batch);
+
 export function splitRoundBatches(formattedBatches, todayDishes) {
   const live = formattedBatches.filter((batch) => batch.status !== "CANCELLED");
-  const batches = live.filter((batch) => !ROUND_WAITING_STATUSES.has(batch.status));
+  const batches = live.filter((batch) => !ROUND_WAITING_STATUSES.has(batch.status) && !readyToCook(batch));
   const pending = todayDishes
-    .filter((dish) => !batches.some((batch) => servesDish(batch, dish)))
-    .map((dish) => {
+    .map((dish) => ({ dish, ready: live.filter((batch) => readyToCook(batch) && servesDish(batch, dish)) }))
+    // Món còn mẻ sẵn sàng nấu vẫn ở Danh sách món, kể cả khi đã có mẻ khác đang nấu.
+    .filter(({ dish, ready }) => ready.length || !batches.some((batch) => servesDish(batch, dish)))
+    .map(({ dish, ready }) => {
+      if (ready.length)
+        return { ...dish, waitingBatchCount: 0, readyBatchIds: ready.map((batch) => batch.id), waitReason: undefined };
       const waiting = live.filter((batch) => ROUND_WAITING_STATUSES.has(batch.status) && servesDish(batch, dish));
       return { ...dish, waitingBatchCount: waiting.length, waitReason: waitReason(waiting) };
     });

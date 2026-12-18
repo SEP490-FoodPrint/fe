@@ -14,6 +14,7 @@ import KitchenService from "src/services/KitchenService"
 import {
   adaptCookingBatch,
   canRecordBatchSample,
+  isCookingStarted,
   localDateISO,
 } from "src/services/KitchenService/adapter"
 import styles from "./PendingTasksSection.module.scss"
@@ -23,15 +24,17 @@ const VISIBLE_LIMIT = 5
 const GROUPS = [
   {
     key: "confirm",
-    label: "Chờ xác nhận",
+    label: "Chờ nấu",
     icon: UtensilsCrossed,
-    match: batch => batch.status === "UNCONFIRMED",
+    match: batch =>
+      batch.status === "UNCONFIRMED" ||
+      (batch.status === "CONFIRMED" && !isCookingStarted(batch)),
   },
   {
     key: "cooking",
     label: "Đang nấu",
     icon: CookingPot,
-    match: batch => batch.status === "CONFIRMED",
+    match: batch => batch.status === "CONFIRMED" && isCookingStarted(batch),
   },
   {
     key: "sample",
