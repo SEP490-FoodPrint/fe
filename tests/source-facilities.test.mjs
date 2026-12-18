@@ -12,6 +12,7 @@ const LIST_ITEM = {
   facilityCode: "FP-SF-00001",
   name: "Vùng trồng Lâm Hà",
   status: "ACTIVE",
+  suspendedByAuthority: false,
   isVisible: true,
   createdAt: "2026-11-10T08:00:00.000Z",
   updatedAt: "2026-11-12T09:30:00.000Z",
@@ -46,8 +47,9 @@ const savedWindow = globalThis.window
 
 before(async () => {
   server = await createServer({
-    cacheDir: "/tmp/foodprint-source-facility-tests-vite",
-    server: { middlewareMode: true, hmr: false, ws: false },
+    configLoader: "runner",
+    cacheDir: "dist/.source-facility-test-cache",
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true, entries: [] },
     appType: "custom",
   })
@@ -134,7 +136,7 @@ test("list calls GET /source-facilities with only page and limit params", async 
 })
 
 test("getById calls GET /source-facilities/:id and returns detail fields", async () => {
-  respond = () => success(DETAIL_ITEM)
+  respond = () => success({ ...DETAIL_ITEM, suspendedByAuthority: true })
 
   const detail = await SourceFacilityService.getById(FACILITY_ID)
   assert.equal(requests[0].method, "get")
@@ -142,6 +144,7 @@ test("getById calls GET /source-facilities/:id and returns detail fields", async
   assert.equal(detail.id, FACILITY_ID)
   assert.equal(detail.facilityCode, "FP-SF-00001")
   assert.equal(detail.address, DETAIL_ITEM.address)
+  assert.equal(detail.suspendedByAuthority, true)
   assert.equal(detail.contactName, "Nguyễn Văn An")
   assert.equal(detail.contactPhone, "0912345678")
   assert.equal(detail.contactEmail, "an@lamha.vn")
@@ -219,6 +222,18 @@ test("deactivate sends POST /source-facilities/:id/deactivate and returns INACTI
   assert.equal(requests[0].url, `/source-facilities/${FACILITY_ID}/deactivate`)
   assert.deepEqual(JSON.parse(requests[0].data), {})
   assert.equal(deactivated.status, "INACTIVE")
+})
+
+test("activate sends an empty body to the status endpoint", async () => {
+  respond = () => success(DETAIL_ITEM)
+
+  const activated = await SourceFacilityService.activate(FACILITY_ID)
+  assert.equal(requests[0].method, "post")
+  assert.equal(requests[0].url, `/source-facilities/${FACILITY_ID}/activate`)
+  assert.deepEqual(JSON.parse(requests[0].data), {})
+  assert.equal(requests[0].notifyOnError, false)
+  assert.equal(activated.status, "ACTIVE")
+  assert.equal(activated.suspendedByAuthority, false)
 })
 
 test("validateFacilityForm validates required name, phone format, and email format", () => {

@@ -126,6 +126,21 @@
   font-variant-numeric: tabular-nums;
 }
 
+.statusBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.cardHeaderRow .statusBadges {
+  justify-content: flex-end;
+}
+
+.statusSuspended {
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+
 .statusBadge {
   display: inline-flex;
   align-items: center;

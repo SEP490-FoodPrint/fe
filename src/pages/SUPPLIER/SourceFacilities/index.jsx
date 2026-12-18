@@ -6,7 +6,7 @@ import notice from "src/components/Notice"
 import SourceFacilityService, {
   extractApiError,
 } from "src/services/SourceFacilityService"
-import ConfirmDeactivateDialog from "./component/ConfirmDeactivateDialog"
+import ConfirmFacilityStatusDialog from "./component/ConfirmFacilityStatusDialog"
 import FacilityDetailView from "./component/FacilityDetailView"
 import FacilityFilterBar from "./component/FacilityFilterBar"
 import FacilityFormModal from "./component/FacilityFormModal"
@@ -42,8 +42,8 @@ function SourceFacilities() {
   const [editingFacility, setEditingFacility] = useState(null)
   const [loadingEditDetail, setLoadingEditDetail] = useState(false)
 
-  const [deactivateTarget, setDeactivateTarget] = useState(null)
-  const [deactivating, setDeactivating] = useState(false)
+  const [statusTarget, setStatusTarget] = useState(null)
+  const [submittingStatus, setSubmittingStatus] = useState(false)
 
   const refreshList = useCallback((targetPage = 1) => {
     setPagination(prev => ({ ...prev, page: targetPage }))
@@ -228,29 +228,43 @@ function SourceFacilities() {
     refreshList(1)
   }
 
-  const handleConfirmDeactivate = async () => {
-    if (!deactivateTarget?.id || deactivating) return
-    setDeactivating(true)
+  const handleConfirmStatusChange = async () => {
+    if (!statusTarget?.facility.id || submittingStatus) return
+    const { facility, activating } = statusTarget
+    setSubmittingStatus(true)
     try {
-      const updated = await SourceFacilityService.deactivate(deactivateTarget.id)
+      const updated = activating
+        ? await SourceFacilityService.activate(facility.id)
+        : await SourceFacilityService.deactivate(facility.id)
       notice({
-        msg: "Đã dừng hoạt động cơ sở nguồn cung",
+        msg: activating
+          ? "Đã cho cơ sở nguồn cung hoạt động lại"
+          : "Đã dừng hoạt động cơ sở nguồn cung",
         desc: updated.name,
         isSuccess: true,
       })
-      if (detailFacility && detailFacility.id === updated.id) {
-        setDetailFacility(updated)
-      }
-      setDeactivateTarget(null)
+      setDetailFacility(current =>
+        current?.id === updated.id ? updated : current,
+      )
+      setFacilities(current =>
+        current.map(item => (item.id === updated.id ? updated : item)),
+      )
+      setStatusTarget(null)
       refreshList(pagination.page)
     } catch (error) {
       const parsed = extractApiError(
         error,
-        "Không thể dừng hoạt động cơ sở nguồn cung.",
+        activating
+          ? "Không thể cho cơ sở nguồn cung hoạt động lại."
+          : "Không thể dừng hoạt động cơ sở nguồn cung.",
       )
       notice({ msg: parsed.message, isSuccess: false })
+      if (parsed.status === 409) {
+        setStatusTarget(null)
+        refreshList(pagination.page)
+      }
     } finally {
-      setDeactivating(false)
+      setSubmittingStatus(false)
     }
   }
 
@@ -263,7 +277,10 @@ function SourceFacilities() {
           error={detailError}
           onRetry={() => setReloadTick(prev => prev + 1)}
           onEdit={handleOpenEdit}
-          onDeactivate={facility => setDeactivateTarget(facility)}
+          onDeactivate={facility =>
+            setStatusTarget({ facility, activating: false })
+          }
+          onActivate={facility => setStatusTarget({ facility, activating: true })}
         />
 
         <FacilityFormModal
@@ -275,12 +292,13 @@ function SourceFacilities() {
           onSubmit={handleFormSubmit}
         />
 
-        <ConfirmDeactivateDialog
-          open={Boolean(deactivateTarget)}
-          facility={deactivateTarget}
-          submitting={deactivating}
-          onClose={() => setDeactivateTarget(null)}
-          onConfirm={handleConfirmDeactivate}
+        <ConfirmFacilityStatusDialog
+          open={Boolean(statusTarget)}
+          facility={statusTarget?.facility}
+          activating={statusTarget?.activating ?? false}
+          submitting={submittingStatus}
+          onClose={() => setStatusTarget(null)}
+          onConfirm={handleConfirmStatusChange}
         />
       </div>
     )
@@ -367,14 +385,6 @@ function SourceFacilities() {
         loadingDetail={loadingEditDetail}
         onClose={handleCloseModal}
         onSubmit={handleFormSubmit}
-      />
-
-      <ConfirmDeactivateDialog
-        open={Boolean(deactivateTarget)}
-        facility={deactivateTarget}
-        submitting={deactivating}
-        onClose={() => setDeactivateTarget(null)}
-        onConfirm={handleConfirmDeactivate}
       />
     </div>
   )

@@ -6,6 +6,7 @@ import {
   EditOutlined,
   KeyboardArrowLeft,
   PauseCircleOutlined,
+  PlayCircleOutlined,
 } from "@mui/icons-material"
 import ROUTER from "src/router/ROUTER"
 import {
@@ -21,6 +22,7 @@ function FacilityDetailView({
   onRetry,
   onEdit,
   onDeactivate,
+  onActivate,
 }) {
   if (loading) {
     return (
@@ -101,6 +103,22 @@ function FacilityDetailView({
   }
 
   const isActive = facility.status === "ACTIVE"
+  const statusBadges = (
+    <>
+      <span
+        className={`${styles.statusBadge} ${
+          isActive ? styles.statusActive : styles.statusInactive
+        }`}
+      >
+        {getFacilityStatusLabel(facility.status)}
+      </span>
+      {facility.suspendedByAuthority && (
+        <span className={`${styles.statusBadge} ${styles.statusSuspended}`}>
+          Bị đình chỉ bởi ATTP
+        </span>
+      )}
+    </>
+  )
 
   return (
     <div className={styles.detailPage}>
@@ -116,30 +134,36 @@ function FacilityDetailView({
           <h1 className={styles.pageTitle}>Chi tiết cơ sở nguồn cung</h1>
         </div>
 
-        <div className={styles.headerActions}>
-          {isActive && (
+        {!facility.suspendedByAuthority && (
+          <div className={styles.headerActions}>
             <Button
               type="button"
               variant="outlined"
-              color="warning"
-              startIcon={<PauseCircleOutlined className={styles.btnIcon} />}
-              onClick={() => onDeactivate?.(facility)}
+              color={isActive ? "warning" : "primary"}
+              startIcon={
+                isActive ? (
+                  <PauseCircleOutlined className={styles.btnIcon} />
+                ) : (
+                  <PlayCircleOutlined className={styles.btnIcon} />
+                )
+              }
+              onClick={() => (isActive ? onDeactivate : onActivate)?.(facility)}
               className={styles.deactivateBtn}
             >
-              Dừng hoạt động
+              {isActive ? "Dừng hoạt động" : "Cho hoạt động lại"}
             </Button>
-          )}
-          <Button
-            type="button"
-            variant="contained"
-            color="primary"
-            startIcon={<EditOutlined className={styles.btnIcon} />}
-            onClick={() => onEdit?.(facility)}
-            className={styles.editBtn}
-          >
-            Chỉnh sửa
-          </Button>
-        </div>
+            <Button
+              type="button"
+              variant="contained"
+              color="primary"
+              startIcon={<EditOutlined className={styles.btnIcon} />}
+              onClick={() => onEdit?.(facility)}
+              className={styles.editBtn}
+            >
+              Chỉnh sửa
+            </Button>
+          </div>
+        )}
       </div>
 
       <article className={styles.detailCard}>
@@ -149,13 +173,7 @@ function FacilityDetailView({
           </h2>
           <div className={styles.detailStatusMeta}>
             <span className={styles.detailStatusLabel}>Trạng thái:</span>
-            <span
-              className={`${styles.statusBadge} ${
-                isActive ? styles.statusActive : styles.statusInactive
-              }`}
-            >
-              {getFacilityStatusLabel(facility.status)}
-            </span>
+            {statusBadges}
           </div>
         </div>
 
@@ -166,14 +184,15 @@ function FacilityDetailView({
 
           <div className={styles.detailMobileStatusRow}>
             <span className={styles.detailStatusLabel}>Trạng thái:</span>
-            <span
-              className={`${styles.statusBadge} ${
-                isActive ? styles.statusActive : styles.statusInactive
-              }`}
-            >
-              {getFacilityStatusLabel(facility.status)}
-            </span>
+            {statusBadges}
           </div>
+
+          {facility.suspendedByAuthority && (
+            <p className={styles.suspensionHint}>
+              Cơ sở chỉ chỉnh sửa được sau khi cơ quan an toàn thực phẩm gỡ
+              đình chỉ.
+            </p>
+          )}
 
           <div className={styles.detailFieldsCol}>
             <div className={styles.detailFieldBlock}>
@@ -260,6 +279,7 @@ FacilityDetailView.propTypes = {
   onRetry: PropTypes.func,
   onEdit: PropTypes.func,
   onDeactivate: PropTypes.func,
+  onActivate: PropTypes.func,
 }
 
 export default FacilityDetailView
