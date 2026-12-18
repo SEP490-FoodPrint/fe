@@ -24,8 +24,16 @@ const weekdayOf = (d) => {
   return names[new Date(Date.UTC(y, m - 1, day)).getUTCDay()];
 };
 
-/** Giới thiệu gọn: trường, tên món nổi bật và ngữ cảnh khối · ngày · bữa. */
-export default function TraceabilityHero({ data, activeDish, schoolMeals = [] }) {
+/**
+ * Giới thiệu gọn: trường, tên món nổi bật và ngữ cảnh khối · ngày · bữa.
+ * `showMeta = false` ẩn hàng tag khối/ngày/bữa (màn BGH đã có thanh lọc hiển thị các thông tin này).
+ */
+export default function TraceabilityHero({
+  data,
+  activeDish,
+  schoolMeals = [],
+  showMeta = true,
+}) {
   if (!data) return null;
   const school = data.school || {};
   const grade = data.grade || {};
@@ -52,22 +60,24 @@ export default function TraceabilityHero({ data, activeDish, schoolMeals = [] })
 
         <h1 className={styles.dishTitle}>{dishName}</h1>
 
-        <div className={styles.metaRow}>
-          <span className={styles.metaChipPrimary}>
-            <Layers size={14} aria-hidden="true" />
-            <span>{gradeName}</span>
-          </span>
+        {showMeta && (
+          <div className={styles.metaRow}>
+            <span className={styles.metaChipPrimary}>
+              <Layers size={14} aria-hidden="true" />
+              <span>{gradeName}</span>
+            </span>
 
-          <span className={styles.metaChip}>
-            <CalendarDays size={14} aria-hidden="true" />
-            <span>{dateDisplay}</span>
-          </span>
+            <span className={styles.metaChip}>
+              <CalendarDays size={14} aria-hidden="true" />
+              <span>{dateDisplay}</span>
+            </span>
 
-          <span className={styles.metaChip}>
-            <MealIcon size={14} className={styles.mealIcon} aria-hidden="true" />
-            <span>{mealLabel(meal.mealType, schoolMeals, meal.mealName)}</span>
-          </span>
-        </div>
+            <span className={styles.metaChip}>
+              <MealIcon size={14} className={styles.mealIcon} aria-hidden="true" />
+              <span>{mealLabel(meal.mealType, schoolMeals, meal.mealName)}</span>
+            </span>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -79,4 +89,5 @@ TraceabilityHero.propTypes = {
     dishName: PropTypes.string,
   }),
   schoolMeals: PropTypes.array,
+  showMeta: PropTypes.bool,
 };

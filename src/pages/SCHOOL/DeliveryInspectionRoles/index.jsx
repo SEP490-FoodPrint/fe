@@ -160,6 +160,8 @@ function DeliveryInspectionRoles() {
     <div className="deliveryInspectionRolesPage">
       <PageTitleBar icon={<ShieldCheck size={20} />} title="Phân quyền duyệt nguyên liệu" />
 
+      <InspectionTierIntro />
+
       {loading ? (
         <div className="configurationStatus" role="status">
           <CircularProgress size={24} aria-label="Đang tải cấu hình" />
@@ -196,9 +198,6 @@ function DeliveryInspectionRoles() {
               validationError={validationError}
             />
           </section>
-          <div className="helpContainer">
-            <InspectionTierIntro />
-          </div>
         </>
       )}
 

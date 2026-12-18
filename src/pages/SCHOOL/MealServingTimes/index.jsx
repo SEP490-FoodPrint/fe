@@ -169,14 +169,9 @@ function MealServingTimes() {
       <header>
         <PageTitleBar icon={<Clock size={20} />} title="Lịch nhắc việc" />
         <p className={lt.intro}>
-          Các mốc dưới đây dùng để gửi email nhắc trước giờ. Để trống mốc nào thì không nhắc mốc đó.
-          Mốc hằng ngày chỉ nhắc vào ngày học từ Thứ Hai đến Thứ Sáu.
-          Khi lưu, giờ nhập và nhận hàng phải đúng thứ tự, và giờ điểm danh phải trước giờ tạo yêu cầu nhập hàng đợt 2.
-          Nếu đã đặt giờ nhận hàng, mọi bữa đang hoạt động
-          phải nấu từ giờ nhận hàng đợt 1 và phải còn ít nhất một bữa nấu từ giờ nhận hàng đợt 2.
-        </p>
-        <p className={lt.intro} style={{ marginTop: 0 }}>
-          Giờ bắt đầu chế biến và giờ hoàn thành phân bổ của từng bữa được thiết lập tại trang Khung giờ vận hành.{" "}
+          Các mốc dưới đây dùng để gửi email nhắc việc (mốc hằng ngày chỉ nhắc từ Thứ Hai đến Thứ Sáu); để
+          trống mốc nào thì không nhắc mốc đó. Giờ chế biến và giờ phân bổ của từng bữa đặt tại trang Khung giờ
+          vận hành.{" "}
           <Link component={RouterLink} to={ROUTER.SCHOOL_MEALS}>Cấu hình giờ bữa ăn</Link>
         </p>
       </header>
@@ -196,7 +191,7 @@ function MealServingTimes() {
             title="Thực đơn"
             status={sectionStatus(SECTION_PROCESSES.menu, form, saved)}
             fieldsLabel="Hạn mong muốn nộp thực đơn"
-            note="Đây là mốc nhắc trong tuần liền trước tuần áp dụng; quá mốc vẫn sửa được thực đơn. Thực đơn chỉ khoá sau hết Chủ nhật của tuần trước tuần áp dụng, mốc khoá này cố định."
+            note="Nhắc trong tuần liền trước tuần áp dụng. Thực đơn khoá sau Chủ nhật của tuần đó; trước mốc khoá vẫn sửa được."
           >
             <TextField
               select
@@ -254,7 +249,7 @@ function MealServingTimes() {
             title="Hạn dùng khi nhập kho"
             status={shelfDaysStatus(form, saved)}
             emptyLabel={`Mặc định ${DEFAULT_SHELF_DAYS} ngày`}
-            note="Lô đồ lưu kho phải còn ít nhất số ngày hạn dùng này. Áp dụng khi kho tiếp nhận và khi nhà cung cấp khai lô giao cho trường."
+            note="Lô đồ lưu kho phải còn ít nhất số ngày hạn dùng này khi kho tiếp nhận và khi nhà cung cấp khai lô."
             wide
           >
             <TextField

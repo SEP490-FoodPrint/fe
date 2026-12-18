@@ -55,8 +55,12 @@ import SuppliedIngredients from "./SuppliedIngredients"
 import { HANDLING_KIND_OPTIONS } from "src/constants/ui"
 import {
   contractItems,
+  dryStockMissingKind,
+  handlingChanges,
+  handlingPayload,
   handlingText,
   missingHandling as findMissingHandling,
+  toHandlingKind,
   toHandlingMap,
 } from "src/lib/ingredientHandling"
 import DateFieldVN from "src/components/Common/DateFieldVN"
@@ -173,6 +177,32 @@ const contractBody = ({ handling, ingredientIds, sourcesByIngredient, ...rest })
   items: contractItems(ingredientIds, handling, sourcesByIngredient),
 })
 
+// Nút xem từng tệp giấy chứng nhận ATTP; tệp được mở qua URL ký tạm thời do BE cấp.
+function CertificateDocumentButtons({ cert, label, variant, openingId, onOpen }) {
+  const documents = Array.isArray(cert.documents) ? cert.documents : []
+  return documents.map((doc) => (
+    <Button
+      key={doc.id}
+      size="small"
+      variant={variant}
+      startIcon={
+        openingId === doc.id ? (
+          <CircularProgress size={14} color="inherit" />
+        ) : (
+          <ExternalLink size={14} />
+        )
+      }
+      disabled={Boolean(openingId)}
+      onClick={(event) => {
+        event.stopPropagation()
+        onOpen(cert, doc)
+      }}
+    >
+      {documents.length > 1 ? displayName(doc.fileName) || label : label}
+    </Button>
+  ))
+}
+
 function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
   const [data, setData] = useState(null)
   const [tab, setTab] = useState(intent === "link" ? 1 : 0)
@@ -193,6 +223,11 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
   const [terminating, setTerminating] = useState(false)
   const [replacementData, setReplacementData] = useState(null)
   const [replacementOpen, setReplacementOpen] = useState(false)
+  // Đổi loại nguyên liệu của hợp đồng đang hiệu lực: ingredientId → giá trị gộp đang sửa
+  const [handlingDraft, setHandlingDraft] = useState({})
+  const [handlingConfirm, setHandlingConfirm] = useState(false)
+  const [handlingError, setHandlingError] = useState("")
+  const [openingDocumentId, setOpeningDocumentId] = useState("")
   const { userStore } = useContext(StoreContext)
   const navigate = useNavigate()
   const lock = useRef(false)
@@ -204,6 +239,9 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
     setBasis(value?.exemptionNote ? "exemption" : "certificate")
     setEditing(true)
     setError("")
+    setHandlingDraft({})
+    setHandlingConfirm(false)
+    setHandlingError("")
   }
   const newDraft = () => {
     selectContract(null)
@@ -537,6 +575,81 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
     notice({ msg: "Đã cập nhật loại nguyên liệu", isSuccess: true })
   }
 
+  // Loại nguyên liệu của hợp đồng đang hiệu lực lấy theo cấu hình hiện tại của trường (suppliedIngredients)
+  const activeContract = Boolean(!draft && contract?.status === "ACTIVE")
+  const suppliedById = useMemo(
+    () =>
+      new Map(
+        (data?.suppliedIngredients || []).map((item) => [item.ingredientId, item]),
+      ),
+    [data?.suppliedIngredients],
+  )
+  const handlingItems = activeContract
+    ? form.ingredientIds.map((id) => suppliedById.get(id)).filter(Boolean)
+    : []
+  const handlingValues = {
+    ...Object.fromEntries(
+      handlingItems.map((item) => [item.ingredientId, toHandlingKind(item)]),
+    ),
+    ...handlingDraft,
+  }
+  const pendingHandling = handlingChanges(handlingItems, handlingValues)
+  const handlingMissingKind = pendingHandling.length
+    ? dryStockMissingKind(handlingItems, handlingValues)
+    : []
+  const canEditActiveHandling = Boolean(
+    activeContract && data?.canManage && !busy,
+  )
+  const confirmHandling = async () => {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    setHandlingError("")
+    try {
+      await saveHandling(handlingPayload(pendingHandling))
+      setHandlingConfirm(false)
+      setHandlingDraft({})
+    } catch (failure) {
+      setHandlingError(
+        failure?.response?.data?.message ||
+          failure?.message ||
+          "Không thể lưu loại nguyên liệu.",
+      )
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+
+  // Mở tab trước rồi mới gán URL ký để trình duyệt không chặn cửa sổ bật lên
+  const openCertificateDocument = async (cert, doc) => {
+    if (openingDocumentId) return
+    const popup = window.open("", "_blank")
+    if (popup) popup.opener = null
+    setOpeningDocumentId(doc.id)
+    setError("")
+    try {
+      const response = await Service.getCertificationDocument(
+        supplierId,
+        cert.id,
+        doc.id,
+      )
+      const url = response?.data?.url
+      if (!url) throw new Error("Không thể mở tài liệu. Vui lòng thử lại sau.")
+      if (popup) popup.location.href = url
+      else window.open(url, "_blank", "noopener,noreferrer")
+    } catch (failure) {
+      popup?.close()
+      setError(
+        failure?.response?.data?.message ||
+          failure?.message ||
+          "Không thể mở tài liệu. Vui lòng thử lại sau.",
+      )
+    } finally {
+      setOpeningDocumentId("")
+    }
+  }
+
   const openDecision = (type, id, title) => {
     setDecision({ type, id, title })
     setReason("")
@@ -690,18 +803,13 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                               <p className="supplier-evidence-card__expiry">
                                 Hạn dùng: {dateText(cert.expiryDate)}
                               </p>
-                              {cert.documentUrl && (
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  startIcon={<ExternalLink size={14} />}
-                                  href={cert.documentUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  Xem tài liệu công bố
-                                </Button>
-                              )}
+                              <CertificateDocumentButtons
+                                cert={cert}
+                                label="Xem tài liệu công bố"
+                                variant="outlined"
+                                openingId={openingDocumentId}
+                                onOpen={openCertificateDocument}
+                              />
                             </article>
                           ))}
                         </div>
@@ -711,28 +819,10 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                         </Alert>
                       )}
                     </section>
-                    {data.suppliedIngredients && (
-                      <SuppliedIngredients
-                        items={data.suppliedIngredients}
-                        canManage={data.canManage}
-                        onSave={saveHandling}
-                      />
+                    {/* Chỉ hiện khi trường đang liên kết với NCC (kể cả đang tạm dừng hợp tác) */}
+                    {currentRelationship && data.suppliedIngredients && (
+                      <SuppliedIngredients items={data.suppliedIngredients} />
                     )}
-                    <section className="supplier-section-block">
-                      <h3>Danh mục của nhà cung cấp</h3>
-                      <div className="supplier-ingredient-chips">
-                        {data.supplier.ingredients.map((item) => (
-                          <Chip
-                            key={item.id}
-                            label={`${displayName(item.name)} · ${item.defaultUnit}${item.category ? ` (${item.category === "Thịt" ? "Thịt tươi" : item.category})` : ""}`}
-                            variant="outlined"
-                          />
-                        ))}
-                      </div>
-                      {!data.supplier.ingredients.length && (
-                        <p className="supplier-help">NCC chưa có nguyên liệu đang hoạt động.</p>
-                      )}
-                    </section>
                     <section className="supplier-section-block">
                       <h3>Nơi sản xuất / nuôi trồng</h3>
                       {data.supplier.sourceFacilities.length ? (
@@ -1028,13 +1118,6 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                             )}
                           </div>
 
-                          {canEdit && missingHandling.length > 0 && (
-                            <Alert severity="warning" sx={{ mb: 2 }}>
-                              Còn {missingHandling.length} nguyên liệu chưa chọn loại Dùng ngay /
-                              Lưu kho – Đồ khô / Lưu kho – Gia vị.
-                            </Alert>
-                          )}
-
                           {/* Danh sách các nhóm nguyên liệu */}
                           {Object.keys(groupedIngredients).length > 0 ? (
                             <div className="supplier-categories-container">
@@ -1103,37 +1186,6 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                                 {item.defaultUnit}
                                               </span>
                                             </div>
-                                            {isSelected && (
-                                              <TextField
-                                                select
-                                                size="small"
-                                                required
-                                                value={form.handling[item.id] || ""}
-                                                disabled={!canEdit}
-                                                error={canEdit && !form.handling[item.id]}
-                                                onClick={(event) => event.stopPropagation()}
-                                                onChange={(event) =>
-                                                  setHandling(item.id, event.target.value)
-                                                }
-                                                slotProps={{
-                                                  select: {
-                                                    displayEmpty: true,
-                                                    renderValue: (value) =>
-                                                      value ? handlingText(value) : "Chọn loại",
-                                                  },
-                                                  htmlInput: {
-                                                    "aria-label": `Loại của ${item.name}`,
-                                                  },
-                                                }}
-                                                className="supplier-ingredient-handling"
-                                              >
-                                                {HANDLING_KIND_OPTIONS.map((option) => (
-                                                  <MenuItem key={option.value} value={option.value}>
-                                                    {option.label}
-                                                  </MenuItem>
-                                                ))}
-                                              </TextField>
-                                            )}
                                           </div>
                                         )
                                       })}
@@ -1162,11 +1214,11 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                             }
                           />
 
-                          {/* GĐ4 (D18, D19): Nguồn cung đã duyệt cho từng dòng nguyên liệu */}
-                          <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid #e2e8f0" }}>
-                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-                              <strong style={{ fontSize: 14 }}>
-                                Nguồn cung được duyệt theo từng nguyên liệu ({form.ingredientIds.length} mặt hàng)
+                          {/* Loại và nguồn cung theo từng nguyên liệu của hợp đồng (BUG-8 B8-3) */}
+                          <div className="supplier-contract-lines">
+                            <div className="supplier-contract-lines__head">
+                              <strong>
+                                Loại và nguồn cung theo từng nguyên liệu ({form.ingredientIds.length} mặt hàng)
                               </strong>
                               {contract?.id && (
                                 <Button
@@ -1179,25 +1231,34 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                 </Button>
                               )}
                             </div>
-                            <p className="supplier-help" style={{ marginBottom: 10 }}>
+                            <p className="supplier-help">
                               {draft
-                                ? "Chọn các cơ sở nguồn cung đang hoạt động của NCC cho từng nguyên liệu trước khi lưu/kích hoạt hợp đồng."
-                                : "BGH có thể trực tiếp thêm hoặc gỡ nguồn cung đã duyệt cho từng nguyên liệu của hợp đồng đang hiệu lực."}
+                                ? "Chọn loại và các cơ sở nguồn cung đang hoạt động của NCC cho từng nguyên liệu trước khi lưu/kích hoạt hợp đồng."
+                                : "Hợp đồng đang hiệu lực: BGH có thể đổi loại nguyên liệu, thêm hoặc gỡ nguồn cung đã duyệt."}
                             </p>
-
-                            {form.ingredientIds.length === 0 ? (
-                              <p className="supplier-help">Chọn ít nhất 1 nguyên liệu ở trên để cấu hình nguồn cung.</p>
-                            ) : activeSourceFacilities.length === 0 && draft ? (
+                            {canEdit && missingHandling.length > 0 && (
+                              <Alert severity="warning">
+                                Còn {missingHandling.length} nguyên liệu chưa chọn loại Dùng ngay /
+                                Lưu kho – Đồ khô / Lưu kho – Gia vị.
+                              </Alert>
+                            )}
+                            {draft && form.ingredientIds.length > 0 && activeSourceFacilities.length === 0 && (
                               <Alert severity="warning">
                                 NCC chưa khai báo cơ sở nguồn cung đang hoạt động nào.
                               </Alert>
+                            )}
+
+                            {form.ingredientIds.length === 0 ? (
+                              <p className="supplier-help">Chọn ít nhất 1 nguyên liệu ở trên để cấu hình loại và nguồn cung.</p>
                             ) : (
-                              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                              <ul className="supplier-contract-lines__list">
                                 {form.ingredientIds.map((ingId) => {
                                   const ingMeta = allIngredients.find((i) => i.id === ingId)
                                   const savedItem = (contract?.items || []).find(
                                     (it) => it.ingredientId === ingId,
                                   )
+                                  const ingredientName =
+                                    ingMeta?.name || savedItem?.ingredientName || "Nguyên liệu"
                                   const approvedSources = Array.isArray(savedItem?.approvedSources)
                                     ? savedItem.approvedSources
                                     : []
@@ -1206,70 +1267,82 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                   const isMissing = draft
                                     ? selectedIdsForDraft.length === 0
                                     : approvedSources.length === 0
+                                  const supplied = suppliedById.get(ingId)
+                                  const handlingEditable = draft
+                                    ? canEdit
+                                    : Boolean(canEditActiveHandling && supplied)
+                                  const handlingValue = draft
+                                    ? form.handling[ingId] || ""
+                                    : supplied
+                                      ? handlingValues[ingId] || ""
+                                      : form.handling[ingId] || ""
+                                  const handlingChanged = !draft && pendingHandling.some(
+                                    (change) => change.ingredientId === ingId,
+                                  )
+                                  const handlingInvalid =
+                                    (draft && canEdit && !handlingValue) ||
+                                    handlingMissingKind.includes(ingId)
 
                                   return (
-                                    <div
+                                    <li
                                       key={ingId}
-                                      style={{
-                                        padding: "10px 12px",
-                                        borderRadius: 8,
-                                        border: isMissing
-                                          ? "1px solid #f59e0b"
-                                          : "1px solid #dce5e0",
-                                        background: isMissing ? "#fffbeb" : "#fafcfb",
-                                      }}
+                                      className={`supplier-contract-line${isMissing ? " is-missing" : ""}`}
                                     >
-                                      <div
-                                        style={{
-                                          display: "flex",
-                                          alignItems: "center",
-                                          justifyContent: "space-between",
-                                          gap: 8,
-                                          flexWrap: "wrap",
-                                          marginBottom: 8,
-                                        }}
-                                      >
-                                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                          <strong style={{ fontSize: 13.5 }}>
-                                            {displayName(ingMeta?.name || savedItem?.ingredientName || ingId)}
-                                          </strong>
-                                          {isMissing && (
-                                            <Chip
-                                              size="small"
-                                              color="warning"
-                                              label="Chưa đăng ký nguồn cung"
-                                              variant="outlined"
-                                            />
-                                          )}
-                                        </div>
-                                        {!draft && data.canManage && contract?.status === "ACTIVE" && (
-                                          <Button
-                                            size="small"
-                                            variant="outlined"
-                                            startIcon={<Plus size={14} />}
-                                            disabled={busy || activeSourceFacilities.length === 0}
-                                            onClick={() => {
-                                              setAddingSourceForItem({
-                                                ingredientId: ingId,
-                                                ingredientName:
-                                                  ingMeta?.name || savedItem?.ingredientName || "Nguyên liệu",
-                                                existingIds: new Set(
-                                                  approvedSources.map(
-                                                    (s) => s.sourceFacilityId || s.id,
-                                                  ),
-                                                ),
-                                              })
-                                              setSelectedAddSourceId("")
-                                            }}
-                                          >
-                                            Thêm nguồn
-                                          </Button>
+                                      <div className="supplier-contract-line__name">
+                                        <strong>{displayName(ingredientName)}</strong>
+                                        {ingMeta?.defaultUnit && (
+                                          <span className="supplier-ingredient-unit">
+                                            {ingMeta.defaultUnit}
+                                          </span>
                                         )}
                                       </div>
-
-                                      {draft ? (
-                                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                                          {activeSourceFacilities.map((fac) => {
+                                      <div className="supplier-contract-line__handling">
+                                        {handlingEditable ? (
+                                          <TextField
+                                            select
+                                            size="small"
+                                            fullWidth
+                                            required={draft}
+                                            value={handlingValue}
+                                            error={handlingInvalid}
+                                            onChange={(event) =>
+                                              draft
+                                                ? setHandling(ingId, event.target.value)
+                                                : setHandlingDraft((previous) => ({
+                                                    ...previous,
+                                                    [ingId]: event.target.value,
+                                                  }))
+                                            }
+                                            slotProps={{
+                                              select: {
+                                                displayEmpty: true,
+                                                renderValue: (value) =>
+                                                  value ? handlingText(value) : "Chọn loại",
+                                              },
+                                              htmlInput: {
+                                                "aria-label": `Loại của ${displayName(ingredientName)}`,
+                                              },
+                                            }}
+                                            className="supplier-ingredient-handling"
+                                          >
+                                            {HANDLING_KIND_OPTIONS.map((option) => (
+                                              <MenuItem key={option.value} value={option.value}>
+                                                {option.label}
+                                              </MenuItem>
+                                            ))}
+                                          </TextField>
+                                        ) : (
+                                          <span className="supplier-contract-line__kind">
+                                            {handlingText(handlingValue)}
+                                          </span>
+                                        )}
+                                        {handlingChanged && (
+                                          <span className="supplier-contract-line__changed">Chưa lưu</span>
+                                        )}
+                                      </div>
+                                      <div className="supplier-contract-line__sources">
+                                        {draft ? (
+                                          activeSourceFacilities.map((fac) => {
                                             const checked = selectedIdsForDraft.includes(fac.id)
                                             return (
                                               <Chip
@@ -1286,15 +1359,13 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                                 }}
                                               />
                                             )
-                                          })}
-                                        </div>
-                                      ) : approvedSources.length === 0 ? (
-                                        <span className="supplier-help">
-                                          Chưa có nguồn cung nào được duyệt — chưa thể cung ứng nguyên liệu này.
-                                        </span>
-                                      ) : (
-                                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                                          {approvedSources.map((src) => {
+                                          })
+                                        ) : approvedSources.length === 0 ? (
+                                          <span className="supplier-contract-line__warning">
+                                            Chưa có nguồn cung nào được duyệt — chưa thể cung ứng nguyên liệu này.
+                                          </span>
+                                        ) : (
+                                          approvedSources.map((src) => {
                                             const facId = src.sourceFacilityId || src.id
                                             const originMeta = getSourceOriginMeta(src.origin)
                                             const isSuspended = Boolean(src.suspended || src.isSuspended)
@@ -1312,12 +1383,68 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                                 }
                                               />
                                             )
-                                          })}
-                                        </div>
-                                      )}
-                                    </div>
+                                          })
+                                        )}
+                                        {!draft && data.canManage && contract?.status === "ACTIVE" && (
+                                          <Button
+                                            size="small"
+                                            variant="text"
+                                            startIcon={<Plus size={14} />}
+                                            disabled={busy || activeSourceFacilities.length === 0}
+                                            onClick={() => {
+                                              setAddingSourceForItem({
+                                                ingredientId: ingId,
+                                                ingredientName,
+                                                existingIds: new Set(
+                                                  approvedSources.map(
+                                                    (s) => s.sourceFacilityId || s.id,
+                                                  ),
+                                                ),
+                                              })
+                                              setSelectedAddSourceId("")
+                                            }}
+                                          >
+                                            Thêm nguồn
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </li>
                                   )
                                 })}
+                              </ul>
+                            )}
+
+                            {canEditActiveHandling && handlingItems.length > 0 && (
+                              <div className="supplier-contract-lines__actions">
+                                {handlingMissingKind.length > 0 && (
+                                  <span className="supplier-contract-line__warning">
+                                    Chọn Lưu kho – Đồ khô hoặc Lưu kho – Gia vị cho {handlingMissingKind.length} nguyên liệu lưu kho trước khi lưu.
+                                  </span>
+                                )}
+                                <Button
+                                  size="small"
+                                  variant="text"
+                                  color="inherit"
+                                  disabled={busy || !Object.keys(handlingDraft).length}
+                                  onClick={() => setHandlingDraft({})}
+                                >
+                                  Hoàn tác
+                                </Button>
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  disabled={
+                                    busy ||
+                                    !pendingHandling.length ||
+                                    handlingMissingKind.length > 0
+                                  }
+                                  onClick={() => {
+                                    setHandlingError("")
+                                    setHandlingConfirm(true)
+                                  }}
+                                >
+                                  Lưu loại nguyên liệu
+                                </Button>
                               </div>
                             )}
                           </div>
@@ -1412,19 +1539,13 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                             <span className="supplier-cert-card__date">
                                               Hạn dùng: {dateText(cert.expiryDate)}
                                             </span>
-                                            {cert.documentUrl && (
-                                              <Button
-                                                size="small"
-                                                variant="text"
-                                                startIcon={<ExternalLink size={14} />}
-                                                href={cert.documentUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                onClick={(e) => e.stopPropagation()}
-                                              >
-                                                Xem bản gốc NCC tải
-                                              </Button>
-                                            )}
+                                            <CertificateDocumentButtons
+                                              cert={cert}
+                                              label="Xem bản gốc NCC tải"
+                                              variant="text"
+                                              openingId={openingDocumentId}
+                                              onOpen={openCertificateDocument}
+                                            />
                                           </div>
                                         </div>
                                       )
@@ -1832,6 +1953,44 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
           </Button>
           <Button variant="contained" disabled={busy} onClick={activate}>
             Đã kiểm tra, kích hoạt
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={handlingConfirm}
+        onClose={() => {
+          if (!busy) setHandlingConfirm(false)
+        }}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Xác nhận đổi loại nguyên liệu</DialogTitle>
+        <DialogContent>
+          <ul className="supplier-handling-changes">
+            {pendingHandling.map((change) => (
+              <li key={change.ingredientId}>
+                <strong>{displayName(change.name)}</strong>: {handlingText(change.from)} →{" "}
+                {handlingText(change.to)}
+              </li>
+            ))}
+          </ul>
+          <p className="supplier-help">
+            Áp dụng cho các xe giao từ nay. Không đổi được khi còn xe đã đến hoặc đang chờ duyệt
+            có nguyên liệu này.
+          </p>
+          {handlingError && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              {handlingError}
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button disabled={busy} onClick={() => setHandlingConfirm(false)}>
+            Quay lại
+          </Button>
+          <Button variant="contained" disabled={busy} onClick={confirmHandling}>
+            {busy ? "Đang lưu…" : "Xác nhận đổi loại"}
           </Button>
         </DialogActions>
       </Dialog>

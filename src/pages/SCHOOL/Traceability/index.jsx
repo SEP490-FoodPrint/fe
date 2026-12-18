@@ -28,10 +28,9 @@ import {
   buildBlockchainSteps,
   buildVerificationSummary,
 } from "src/pages/SCHOOL/MealTraceability/component/traceabilityBlockchainAdapter";
-import TraceabilityMenuSidebar, {
-  formatDMY,
-} from "./component/TraceabilityMenuSidebar";
-import { firstDishOfMenu, menuHasDish } from "./dailyMenuMeals";
+import TraceabilityMenuDishes from "src/pages/SCHOOL/MealTraceability/component/TraceabilityMenuDishes";
+import TraceabilityFilterBar from "./component/TraceabilityFilterBar";
+import { firstDishOfMenu, formatDMY, menuHasDish } from "./dailyMenuMeals";
 import styles from "./index.module.scss";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -91,8 +90,8 @@ function fetchGradeTraceCached({ schoolCode, gradeId, date, mealType }) {
 
 /**
  * Màn truy xuất nguồn gốc dành cho Ban Giám Hiệu:
- * - Cột trái: Thực đơn hôm nay / theo ngày với bộ lọc ngày/tháng/năm & khối
- * - Cột phải: Hành trình truy xuất nguồn gốc 5 chặng của món ăn đang chọn
+ * - Thanh lọc ngang: ngày/tháng/năm, khối, bữa
+ * - Lưới món của bữa đang chọn, bên dưới là hành trình truy xuất nguồn gốc của món đó
  */
 export default function Traceability() {
   const { userStore } = useContext(StoreContext) || {};
@@ -138,7 +137,6 @@ export default function Traceability() {
   const [loadingTrace, setLoadingTrace] = useState(false);
   const [traceData, setTraceData] = useState(null);
   const [traceError, setTraceError] = useState(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const { meals: schoolMeals } = useSchoolMeals();
 
@@ -487,12 +485,8 @@ export default function Traceability() {
         </div>
       )}
 
-      <div
-        className={`${styles.layout} ${
-          sidebarCollapsed ? styles.layoutCollapsed : ""
-        }`}
-      >
-        <TraceabilityMenuSidebar
+      <div className={styles.layout}>
+        <TraceabilityFilterBar
           date={date}
           todayDate={todayIso}
           onDateChange={handleDateChange}
@@ -504,10 +498,7 @@ export default function Traceability() {
           loadingMenu={loadingMenu}
           menuError={menuError}
           selectedMealType={selectedMealType}
-          selectedDishId={selectedDishId}
           onSelectDish={handleSelectDish}
-          collapsed={sidebarCollapsed}
-          onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
         />
 
         <section className={styles.mainTrace} aria-live="polite">
@@ -532,7 +523,7 @@ export default function Traceability() {
               <h3>Chưa có món ăn để truy xuất</h3>
               <p>
                 Ngày {formatDMY(date)} chưa có thực đơn cho khối đã chọn. Hãy
-                chọn ngày/tháng/năm hoặc khối khác ở cột Thực đơn bên trái.
+                chọn ngày/tháng/năm hoặc khối khác ở thanh lọc phía trên.
               </p>
             </div>
           )}
@@ -553,10 +544,18 @@ export default function Traceability() {
 
           {!schoolError && !isInitialLoading && traceData && (
             <div className={styles.traceStack}>
+              <TraceabilityMenuDishes
+                dishes={dishes}
+                activeDishId={activeDish?.dishId}
+                onSelectDish={(dishId) =>
+                  handleSelectDish(selectedMealType, dishId)
+                }
+              />
               <TraceabilityHero
                 data={viewData}
                 activeDish={activeDish}
                 schoolMeals={schoolMeals}
+                showMeta={false}
               />
               <TraceabilityVerificationSummary
                 summary={verificationSummary}

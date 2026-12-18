@@ -5,6 +5,8 @@ export const supplierUrls = {
   directory: "/supplier-directory",
   partners: "/supplier-partnerships",
   detail: id => `/supplier-directory/${id}`,
+  certificationDocument: (supplierId, certificationId, documentId) =>
+    `/supplier-directory/${supplierId}/certifications/${certificationId}/documents/${documentId}`,
   locations: "/supplier-locations",
   filters: "/supplier-directory-filters",
   contracts: "/supplier-contracts",

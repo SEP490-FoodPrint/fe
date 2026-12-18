@@ -8,13 +8,14 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  MenuItem,
   Skeleton,
   TextField,
 } from "@mui/material"
+import AddRoundedIcon from "@mui/icons-material/AddRounded"
 import notice from "src/components/Notice"
 import AcademicYearService from "src/services/AcademicYearService"
 import DateFieldVN from "src/components/Common/DateFieldVN"
-import AcademicYearList from "./component/AcademicYearList"
 import HolidayEditor from "./component/HolidayEditor"
 import { CalendarRange } from "lucide-react"
 import { PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
@@ -26,6 +27,8 @@ const emptyForm = {
   endDate: "",
   holidays: [],
 }
+const formatDate = value => (value ? value.split("-").reverse().join("/") : "—")
+const NEW_YEAR_VALUE = "__new__"
 const errorMessage = (failure, fallback) =>
   failure?.response?.data?.message || fallback
 const normalize = value => ({
@@ -203,146 +206,182 @@ function AcademicYearConfiguration() {
           {error}
         </Alert>
       )}
-      <div className="academic-year-page__workspace">
-        <AcademicYearList
-          years={years}
-          selectedId={selectedId}
-          loading={loadingList}
-          onCreate={() => requestAction(startCreate)}
-          onSelect={id => requestAction(() => loadDetail(id))}
-        />
-        <section
-          className="academic-year-page__form"
-          aria-busy={loadingDetail || saving}
+      <div className="academic-year-page__toolbar">
+        {loadingList ? (
+          <Skeleton variant="rounded" width={320} height={40} />
+        ) : (
+          <TextField
+            select
+            size="small"
+            label="Niên khóa"
+            className="academic-year-page__picker"
+            value={creating ? NEW_YEAR_VALUE : selectedId || ""}
+            disabled={saving || (!years.length && !creating)}
+            onChange={event => {
+              const id = event.target.value
+              if (id !== NEW_YEAR_VALUE && id !== selectedId)
+                requestAction(() => loadDetail(id))
+            }}
+          >
+            {creating && (
+              <MenuItem value={NEW_YEAR_VALUE} disabled>
+                Niên khóa mới (chưa lưu)
+              </MenuItem>
+            )}
+            {years.map(year => (
+              <MenuItem key={year.id} value={year.id}>
+                {year.academicYear} · {formatDate(year.startDate)} –{" "}
+                {formatDate(year.endDate)}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+        <Button
+          variant="contained"
+          startIcon={<AddRoundedIcon />}
+          disabled={saving || loadingList || creating}
+          onClick={() => requestAction(startCreate)}
         >
-          {loadingDetail ? (
-            <>
-              <Skeleton width="45%" height={38} />
-              <Skeleton variant="rounded" height={230} />
-              <Skeleton variant="rounded" height={180} />
-            </>
-          ) : (
-            <>
-              <div className="academic-year-page__form-heading">
-                <div>
-                  <h2>
-                    {creating
-                      ? "Thêm niên khóa"
-                      : `Niên khóa ${form.academicYear}`}
-                  </h2>
-                  <p>
-                    {creating
-                      ? "Khai báo lịch học chung mới cho toàn trường."
-                      : "Cập nhật khoảng thời gian và ngày nghỉ. Tên niên khóa được giữ nguyên để bảo toàn lịch sử."}
-                  </p>
-                </div>
-                {!creating && <span>Đã lưu</span>}
+          Thêm niên khóa
+        </Button>
+        {!loadingList && !years.length && (
+          <span className="academic-year-page__empty">
+            Chưa có niên khóa. Thêm cấu hình đầu tiên để thiết lập lịch dùng
+            chung cho trường.
+          </span>
+        )}
+      </div>
+      <section
+        className="academic-year-page__form"
+        aria-busy={loadingDetail || saving}
+      >
+        {loadingDetail ? (
+          <>
+            <Skeleton width="45%" height={38} />
+            <Skeleton variant="rounded" height={230} />
+            <Skeleton variant="rounded" height={180} />
+          </>
+        ) : (
+          <>
+            <div className="academic-year-page__form-heading">
+              <div>
+                <h2>
+                  {creating
+                    ? "Thêm niên khóa"
+                    : `Niên khóa ${form.academicYear}`}
+                </h2>
+                <p>
+                  {creating
+                    ? "Khai báo lịch học chung mới cho toàn trường."
+                    : "Cập nhật khoảng thời gian và ngày nghỉ. Tên niên khóa được giữ nguyên để bảo toàn lịch sử."}
+                </p>
               </div>
-              <div className="academic-year-page__fields">
-                <TextField
-                  fullWidth
-                  size="small"
-                  label="Niên khóa"
-                  value={form.academicYear}
-                  disabled={!creating || saving}
-                  error={duplicateLabel}
-                  helperText={
-                    duplicateLabel
-                      ? "Niên khóa này đã tồn tại."
-                      : creating
-                        ? "Nhập theo dạng năm-năm sau, ví dụ 2027-2028. Khoảng ngày không được chồng niên khóa khác."
-                        : undefined
-                  }
-                  placeholder="2027-2028"
-                  slotProps={{ htmlInput: { maxLength: 30 } }}
-                  onChange={event =>
-                    setForm(current => ({
-                      ...current,
-                      academicYear: event.target.value,
-                    }))
-                  }
-                />
-                <DateFieldVN
-                  fullWidth
-                  size="small"
-                  label="Ngày bắt đầu"
-                  value={form.startDate}
-                  disabled={saving}
-                  onChange={startDate =>
-                    setForm(current => ({
-                      ...current,
-                      startDate,
-                    }))
-                  }
-                />
-                <DateFieldVN
-                  fullWidth
-                  size="small"
-                  label="Ngày kết thúc"
-                  value={form.endDate}
-                  disabled={saving}
-                  min={form.startDate}
-                  error={dateRangeInvalid}
-                  helperText={
-                    dateRangeInvalid
-                      ? "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu."
+              {!creating && <span>Đã lưu</span>}
+            </div>
+            <div className="academic-year-page__fields">
+              <TextField
+                fullWidth
+                size="small"
+                label="Niên khóa"
+                value={form.academicYear}
+                disabled={!creating || saving}
+                error={duplicateLabel}
+                helperText={
+                  duplicateLabel
+                    ? "Niên khóa này đã tồn tại."
+                    : creating
+                      ? "Nhập theo dạng năm-năm sau, ví dụ 2027-2028. Khoảng ngày không được chồng niên khóa khác."
                       : undefined
-                  }
-                  onChange={endDate =>
-                    setForm(current => ({
-                      ...current,
-                      endDate,
-                    }))
-                  }
-                />
-              </div>
-              {holidayRangeInvalid && (
-                <Alert severity="warning">
-                  Có kỳ nghỉ nằm ngoài khoảng niên khóa mới. Hãy sửa hoặc xóa
-                  khoảng đó trước khi lưu.
-                </Alert>
-              )}
-              <HolidayEditor
-                holidays={form.holidays}
-                startDate={form.startDate}
-                endDate={form.endDate}
-                disabled={saving}
-                onChange={holidays =>
-                  setForm(current => ({ ...current, holidays }))
+                }
+                placeholder="2027-2028"
+                slotProps={{ htmlInput: { maxLength: 30 } }}
+                onChange={event =>
+                  setForm(current => ({
+                    ...current,
+                    academicYear: event.target.value,
+                  }))
                 }
               />
-              <div className="academic-year-page__actions">
-                <p>
-                  {changed
-                    ? "Bạn có thay đổi chưa lưu."
-                    : "Dữ liệu đang hiển thị đã được lưu."}
-                </p>
-                <div>
-                  <Button
-                    disabled={saving || !changed}
-                    onClick={() => requestAction(cancelChanges)}
-                  >
-                    Hủy thay đổi
-                  </Button>
-                  <Button
-                    variant="contained"
-                    disabled={saving || !changed || !valid}
-                    onClick={save}
-                  >
-                    {saving ? (
-                      <>
-                        <CircularProgress size={18} color="inherit" /> Đang lưu
-                      </>
-                    ) : (
-                      "Lưu cấu hình"
-                    )}
-                  </Button>
-                </div>
+              <DateFieldVN
+                fullWidth
+                size="small"
+                label="Ngày bắt đầu"
+                value={form.startDate}
+                disabled={saving}
+                onChange={startDate =>
+                  setForm(current => ({
+                    ...current,
+                    startDate,
+                  }))
+                }
+              />
+              <DateFieldVN
+                fullWidth
+                size="small"
+                label="Ngày kết thúc"
+                value={form.endDate}
+                disabled={saving}
+                min={form.startDate}
+                error={dateRangeInvalid}
+                helperText={
+                  dateRangeInvalid
+                    ? "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu."
+                    : undefined
+                }
+                onChange={endDate =>
+                  setForm(current => ({
+                    ...current,
+                    endDate,
+                  }))
+                }
+              />
+            </div>
+            {holidayRangeInvalid && (
+              <Alert severity="warning">
+                Có kỳ nghỉ nằm ngoài khoảng niên khóa mới. Hãy sửa hoặc xóa
+                khoảng đó trước khi lưu.
+              </Alert>
+            )}
+            <HolidayEditor
+              holidays={form.holidays}
+              startDate={form.startDate}
+              endDate={form.endDate}
+              disabled={saving}
+              onChange={holidays =>
+                setForm(current => ({ ...current, holidays }))
+              }
+            />
+            <div className="academic-year-page__actions">
+              <p>
+                {changed
+                  ? "Bạn có thay đổi chưa lưu."
+                  : "Dữ liệu đang hiển thị đã được lưu."}
+              </p>
+              <div>
+                <Button
+                  disabled={saving || !changed}
+                  onClick={() => requestAction(cancelChanges)}
+                >
+                  Hủy thay đổi
+                </Button>
+                <Button
+                  variant="contained"
+                  disabled={saving || !changed || !valid}
+                  onClick={save}
+                >
+                  {saving ? (
+                    <>
+                      <CircularProgress size={18} color="inherit" /> Đang lưu
+                    </>
+                  ) : (
+                    "Lưu cấu hình"
+                  )}
+                </Button>
               </div>
-            </>
-          )}
-        </section>
-      </div>
+            </div>
+          </>
+        )}
+      </section>
       <Dialog
         open={Boolean(pendingAction)}
         onClose={() => setPendingAction(null)}

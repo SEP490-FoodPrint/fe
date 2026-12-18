@@ -1,24 +1,29 @@
 import React from "react"
-import ExpandMoreOutlinedIcon from "@mui/icons-material/ExpandMoreOutlined"
-import { TIER_CONFIG } from "./inspectionTierConfig"
+import { TIER_CONFIG, TIER_KEYS } from "./inspectionTierConfig"
 import styles from "./InspectionTierIntro.module.scss"
 
+const TONE = {
+  [TIER_KEYS.PRIMARY]: styles.primary,
+  [TIER_KEYS.REQUIRED]: styles.required,
+  [TIER_KEYS.OPTIONAL]: styles.optional,
+}
+
+// Giải thích 3 nhóm duyệt, luôn hiển thị ở đầu trang.
 function InspectionTierIntro() {
   return (
-    <details className={styles.help}>
-      <summary>
-        <ExpandMoreOutlinedIcon fontSize="small" />
+    <section className={styles.intro} aria-labelledby="inspection-tier-intro-title">
+      <h2 id="inspection-tier-intro-title" className={styles.title}>
         Ý nghĩa các nhóm duyệt
-      </summary>
-      <dl>
-        {Object.values(TIER_CONFIG).map(tier => (
-          <div key={tier.shortLabel}>
-            <dt>{tier.shortLabel}</dt>
-            <dd>{tier.description}</dd>
-          </div>
+      </h2>
+      <ul className={styles.grid}>
+        {Object.entries(TIER_CONFIG).map(([key, tier]) => (
+          <li key={key} className={`${styles.card} ${TONE[key] || ""}`}>
+            <strong className={styles.label}>{tier.shortLabel}</strong>
+            <p className={styles.description}>{tier.description}</p>
+          </li>
         ))}
-      </dl>
-    </details>
+      </ul>
+    </section>
   )
 }
 

@@ -4,24 +4,9 @@
 }
 
 .layout {
-  display: grid;
-  grid-template-columns: minmax(230px, 260px) minmax(0, 1fr);
-  gap: var(--space-5, 20px);
-  align-items: start;
-  transition: grid-template-columns 0.2s ease;
-
-  @media (max-width: 960px) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4, 16px);
-  }
-}
-
-.layoutCollapsed {
-  grid-template-columns: 48px minmax(0, 1fr);
-
-  @media (max-width: 960px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
 .mainTrace {

@@ -16,22 +16,27 @@
     }
   }
 
-  &__workspace {
+  &__toolbar {
     display: flex;
-    overflow: hidden;
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-xl);
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-sm);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  &__picker {
+    width: min(100%, 22rem);
+  }
+
+  &__empty {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
   }
 
   &__form {
     min-width: 0;
-    flex: 1;
     display: grid;
     align-content: start;
     gap: var(--space-6);
-    padding: var(--space-8);
   }
 
   &__form-heading {
@@ -97,8 +102,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    margin: 0 calc(var(--space-8) * -1) calc(var(--space-8) * -1);
-    padding: var(--space-4) var(--space-8);
+    padding: var(--space-4) 0;
     border-top: 1px solid var(--border-default);
     background: var(--bg-surface);
 
@@ -127,19 +131,6 @@
 @media (max-width: 900px) {
   .academic-year-page {
     padding: var(--space-6);
-
-    &__workspace {
-      display: block;
-    }
-
-    &__form {
-      padding: var(--space-6);
-    }
-
-    &__actions {
-      margin: 0 calc(var(--space-6) * -1) calc(var(--space-6) * -1);
-      padding: var(--space-4) var(--space-6);
-    }
   }
 }
 
@@ -147,10 +138,6 @@
   .academic-year-page {
     padding: var(--space-4);
     gap: var(--space-4);
-
-    &__form {
-      padding: var(--space-4);
-    }
 
     &__fields {
       grid-template-columns: 1fr;
@@ -166,8 +153,6 @@
     &__actions {
       position: static;
       display: grid;
-      margin: 0 calc(var(--space-4) * -1) calc(var(--space-4) * -1);
-      padding: var(--space-4);
 
       > div {
         display: grid;
