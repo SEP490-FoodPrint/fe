@@ -6,6 +6,7 @@ import {
   apiLogin,
   apiLogout,
   apiOnboarding,
+  apiOnboardingDocument,
   apiSendActivationCode,
   apiSignup,
   apiUpdatePersonalProfile,
@@ -24,6 +25,7 @@ import STORAGE, {
   setStorage,
 } from "src/lib/storage";
 import { ROLES } from "src/constants/roles";
+import { readSignedDocumentLink } from "src/lib/registration";
 
 const normalizeUser = (user) => {
   if (!user?.id || !user.role || !user.orgType)
@@ -238,6 +240,16 @@ const AuthService = {
     if (!response?.success)
       throw new Error(response?.message || "Không thể tải hồ sơ của bạn.");
     return response.data;
+  },
+  /** Link ký ngắn hạn (~60 giây) để người nộp xem lại tệp trong hồ sơ của chính mình. */
+  getOnboardingDocument: async (documentId, { signal } = {}) => {
+    const response = await http.get(apiOnboardingDocument(documentId), {
+      signal,
+      notifyOnError: false,
+    });
+    if (!response?.success)
+      throw new Error(response?.message || "Không thể tải tài liệu.");
+    return readSignedDocumentLink(response.data);
   },
   submitOnboarding: async (values) => {
     const body = onboardingBody(values);

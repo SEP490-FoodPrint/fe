@@ -3,10 +3,25 @@ export const COOKING_MODES = {
   SEPARATE_BY_LOT: "Nấu riêng theo lô",
 };
 
+/**
+ * Mọi thực đơn mẻ phục vụ. Mẻ nấu chung nhiều khối có `menuDayIds` từ bảng nối;
+ * `menuDayId` chỉ là thực đơn chính (API cũ chưa có `menuDayIds` thì dùng nó).
+ */
+export function batchMenuDayIds(batch) {
+  if (Array.isArray(batch?.menuDayIds) && batch.menuDayIds.length) return batch.menuDayIds;
+  return batch?.menuDayId ? [batch.menuDayId] : [];
+}
+
+/** Mẻ có phục vụ thực đơn này không; mẻ không rõ thực đơn coi như phục vụ. */
+export function batchServesMenu(batch, menuDayId) {
+  const ids = batchMenuDayIds(batch);
+  return !menuDayId || !ids.length || ids.includes(menuDayId);
+}
+
 export function getDishBatchState(batches, dishId, mealType, menuDayId) {
   const matches = (batches || []).filter(batch =>
     batch.mealType === mealType &&
-    (!menuDayId || batch.menuDayId === menuDayId) &&
+    batchServesMenu(batch, menuDayId) &&
     (Array.isArray(batch.dishes) && batch.dishes.length
       ? batch.dishes.some(dish => dish.dishId === dishId)
       : batch.dishId === dishId),
@@ -49,7 +64,17 @@ export const BATCH_STATUSES = {
   COMPLETED: "Đã hoàn thành",
 };
 
+/**
+ * Bếp đã bấm "Nấu" chưa. API mới trả `cookingStartedAt` (null = mẻ chính thức, chưa nấu);
+ * API cũ chưa có trường này thì giữ cách hiểu cũ: mẻ CONFIRMED là đang nấu.
+ */
+export function isCookingStarted(batch) {
+  return batch?.cookingStartedAt !== null;
+}
+
 function batchStatusLabel(batch) {
+  if (batch.status === "CONFIRMED" && batch.cookingStartedAt !== undefined)
+    return batch.cookingStartedAt ? "Đang nấu" : "Chính thức – sẵn sàng nấu";
   return batch.status === "CONFIRMED" && batch.BatchGroup?.supplyRoundId
     ? "Chính thức – sẵn sàng nấu"
     : BATCH_STATUSES[batch.status] || "Chưa xác định";
@@ -244,6 +269,7 @@ export function adaptCookingBatch(batch) {
     note: batch.note || "",
     createdAt: batch.createdAt,
     confirmedAt: batch.confirmedAt,
+    cookingStartedAt: batch.cookingStartedAt,
     completedAt: batch.completedAt,
   };
 }

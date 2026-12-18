@@ -12,7 +12,7 @@ import notice from "src/components/Notice";
 import ROUTER from "src/router/ROUTER";
 import MenuService from "src/services/MenuService";
 import KitchenService from "src/services/KitchenService";
-import { adaptBatchDetail } from "src/services/KitchenService/adapter";
+import { adaptBatchDetail, batchMenuDayIds } from "src/services/KitchenService/adapter";
 import CreateBatchHeader from "./component/CreateBatchHeader";
 import CreateBatchKanban from "./component/CreateBatchKanban";
 import CreateBatchDetailModal from "./component/CreateBatchDetailModal";
@@ -223,7 +223,7 @@ function CreateBatchPage() {
         const mealType = String(b.mealType || "").toLowerCase() === "afternoon" ? "afternoon" : "lunch";
         const mealName = mealType === "afternoon" ? "Bữa xế" : "Bữa trưa";
         const matchedDish = allTodayDishes.find(
-          (d) => batchDishIds.some((id) => id === d.dishId || id === d.id) && d.mealType === mealType && d.menuDayId === b.menuDayId
+          (d) => batchDishIds.some((id) => id === d.dishId || id === d.id) && d.mealType === mealType && batchMenuDayIds(b).includes(d.menuDayId)
         );
 
         // Tổng hợp cookingBatchLots từ cả batch-level và dish-level
@@ -237,6 +237,7 @@ function CreateBatchPage() {
         return {
           id: b.id,
           menuDayId: b.menuDayId,
+          menuDayIds: batchMenuDayIds(b),
           batchNumber: b.batchNumber ?? null,
           batchCode: b.batchCode || "",
           dishId: primaryDishId,
@@ -250,6 +251,7 @@ function CreateBatchPage() {
           plannedPortions: b.plannedPortions || 0,
           status: b.status || "UNCONFIRMED",
           confirmedAt: b.confirmedAt,
+          cookingStartedAt: b.cookingStartedAt,
           completedAt: b.completedAt,
           cookingModeApplied: b.cookingModeApplied,
           retainedFoodSamples: b.retainedFoodSamples || b.RetainedFoodSample || [],
@@ -342,6 +344,17 @@ function CreateBatchPage() {
     }
     setSubmittingId(dish.id);
     try {
+      // Mẻ chính thức chưa nấu: ghi giờ bắt đầu nấu rồi mới sang cột Đang nấu.
+      for (const id of dish.readyBatchIds || []) {
+        try {
+          await KitchenService.confirmBatch(id);
+        } catch (err) {
+          notice({ msg: err.message || "Không thể bắt đầu nấu.", isSuccess: false });
+          await loadTodayData();
+          return;
+        }
+      }
+      if (dish.readyBatchIds?.length) refreshDayProgress();
       const result = await loadTodayData();
       if (!result) return;
       const waiting = result.pending.find((item) => item.id === dish.id && item.mealType === dish.mealType);
@@ -418,6 +431,7 @@ function CreateBatchPage() {
                   retainedFoodSamples: fullDetail.retainedFoodSamples ?? prev.retainedFoodSamples,
                   completedAt: fullDetail.completedAt ?? prev.completedAt,
                   confirmedAt: fullDetail.confirmedAt ?? prev.confirmedAt,
+                  cookingStartedAt: fullDetail.cookingStartedAt !== undefined ? fullDetail.cookingStartedAt : prev.cookingStartedAt,
                   batchCode: adapted.code || prev.batchCode,
                   ingredients: adapted.ingredients?.length ? adapted.ingredients : prev.ingredients,
                 }

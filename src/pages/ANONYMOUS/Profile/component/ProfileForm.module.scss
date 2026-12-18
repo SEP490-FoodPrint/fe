@@ -1,10 +1,91 @@
-.page { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 960px; min-width: 0; }
-.heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); p { margin: 0 0 var(--space-2); color: var(--color-primary); font-size: var(--text-xs); font-weight: var(--font-semibold); } h1 { margin: 0 0 var(--space-2); font-size: var(--text-2xl); font-weight: var(--font-bold); } span { color: var(--text-secondary); font-size: var(--text-sm); } :global(.MuiButton-root) { flex-shrink: 0; text-transform: none; min-height: var(--control-height-lg); } }
-.card:global(.MuiCard-root) { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr); align-items: start; gap: var(--space-8); padding: var(--space-8); border: 1px solid var(--border-default); border-radius: var(--radius-lg); background: var(--bg-surface); box-shadow: none; }
-.identity { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); min-width: 0; h2 { margin: 0; font-size: var(--text-lg); font-weight: var(--font-semibold); overflow-wrap: anywhere; } p { margin: var(--space-1) 0 0; color: var(--text-secondary); font-size: var(--text-sm); overflow-wrap: anywhere; } }
-.formBody { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
-.avatar:global(.MuiAvatar-root) { width: var(--space-16); height: var(--space-16); color: var(--color-primary); background: var(--color-primary-soft); font-weight: var(--font-semibold); }
-.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6) var(--space-4); }
-.actions { display: flex; justify-content: flex-end; gap: var(--space-3); border-top: 1px solid var(--border-default); padding-top: var(--space-6); :global(.MuiButton-root) { text-transform: none; min-height: var(--control-height-lg); border-radius: var(--radius-md); padding-inline: var(--space-6); box-shadow: none; } }
-@media (max-width: 900px) { .card:global(.MuiCard-root) { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); } .identity { flex-direction: row; align-items: center; padding-bottom: var(--space-6); border-bottom: 1px solid var(--border-default); } }
-@media (max-width: 600px) { .heading { align-items: flex-start; flex-direction: column; } .card:global(.MuiCard-root) { padding: var(--space-5); } .fields { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); } .actions { flex-direction: column-reverse; :global(.MuiButton-root) { width: 100%; } } }
+// Bố cục theo độ rộng thật của vùng nội dung (container query) chứ không theo màn hình,
+// vì khi có sidebar tài khoản thì vùng nội dung hẹp hơn màn hình khá nhiều.
+.page { container-type: inline-size; display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 960px; min-width: 0; }
+
+.heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  h1 { margin: 0 0 var(--space-2); font-size: var(--text-2xl); font-weight: var(--font-bold); line-height: var(--leading-tight); }
+  p { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
+  :global(.MuiCircularProgress-root) { flex-shrink: 0; margin-top: var(--space-1); }
+}
+
+// Thẻ chia đôi: bên trái là ô chân dung chứa avatar, bên phải là form.
+.card:global(.MuiCard-root) {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  padding: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: none;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: var(--space-8);
+  border-right: 1px solid var(--border-default);
+  background: var(--bg-accent);
+}
+.avatar:global(.MuiAvatar-root) {
+  width: calc(var(--space-16) * 2.5);
+  height: calc(var(--space-16) * 2.5);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  font-weight: var(--font-semibold);
+  box-shadow: 0 0 0 var(--space-1) var(--bg-surface), var(--shadow-md);
+}
+
+.formBody { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; padding: var(--space-8); }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-4); }
+
+// Ô bị khóa: nền xám nhạt, chữ vẫn đọc rõ thay vì mờ như placeholder.
+.locked {
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border-default);
+  :global(.MuiOutlinedInput-root.Mui-disabled) { background: var(--bg-muted); }
+  :global(.MuiOutlinedInput-root.Mui-disabled .MuiOutlinedInput-notchedOutline) { border-color: var(--border-default); }
+  :global(.MuiOutlinedInput-input.Mui-disabled) { color: var(--text-secondary); -webkit-text-fill-color: var(--text-secondary); cursor: not-allowed; }
+  :global(.MuiFormHelperText-root.Mui-disabled) { color: var(--text-muted); }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border-default);
+  :global(.MuiButton-root) {
+    // Giữ nguyên bề rộng khi nút chuyển sang vòng xoay lúc đang lưu.
+    min-width: calc(var(--space-16) * 2);
+    min-height: var(--control-height-lg);
+    padding-inline: var(--space-6);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+    text-transform: none;
+    transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
+  }
+  :global(.MuiButton-root:not(.Mui-disabled):active) { transform: translateY(1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .actions :global(.MuiButton-root) { transition: none; }
+  .actions :global(.MuiButton-root:not(.Mui-disabled):active) { transform: none; }
+}
+
+// Vùng nội dung hẹp (máy tính bảng, hoặc có sidebar trên màn nhỏ): avatar lên trên thành dải ngang.
+@container (max-width: 760px) {
+  .card:global(.MuiCard-root) { grid-template-columns: minmax(0, 1fr); }
+  .identity { padding: var(--space-6); border-right: 0; border-bottom: 1px solid var(--border-default); }
+  .avatar:global(.MuiAvatar-root) { width: calc(var(--space-12) * 2.5); height: calc(var(--space-12) * 2.5); }
+}
+
+@container (max-width: 520px) {
+  .identity { padding: var(--space-5); }
+  .formBody { padding: var(--space-5); }
+  .fields { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .actions :global(.MuiButton-root) { width: 100%; }
+}

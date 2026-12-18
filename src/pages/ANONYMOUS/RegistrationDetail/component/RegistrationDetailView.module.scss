@@ -1,0 +1,83 @@
+.page { display: flex; flex-direction: column; gap: var(--space-6); width: 100%; max-width: 960px; min-width: 0; overflow-wrap: anywhere; }
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  h1 { margin: 0 0 var(--space-2); font-size: var(--text-2xl); font-weight: var(--font-bold); line-height: var(--leading-tight); }
+  span { color: var(--text-secondary); font-size: var(--text-sm); }
+  :global(.MuiButton-root) { flex-shrink: 0; min-height: var(--control-height-lg); }
+}
+.summary:global(.MuiCard-root) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-6);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: none;
+}
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  h2 { flex: 1 1 280px; min-width: 0; margin: 0; font-size: var(--text-xl); font-weight: var(--font-semibold); line-height: var(--leading-tight); }
+}
+.metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  > div { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+  dt { color: var(--text-muted); }
+  dd { margin: 0; color: var(--text-primary); font-weight: var(--font-medium); }
+}
+.rejected {
+  strong { display: block; }
+  p { margin: var(--space-1) 0 0; white-space: pre-wrap; }
+  :global(.MuiAlert-action) { flex-shrink: 0; overflow-wrap: normal; white-space: nowrap; }
+}
+.card:global(.MuiCard-root) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  padding: var(--space-6);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: none;
+  h2 { margin: 0; font-size: var(--text-base); font-weight: var(--font-semibold); line-height: var(--leading-normal); }
+}
+.cardHeading { display: flex; flex-direction: column; gap: var(--space-1); p { margin: 0; color: var(--text-muted); font-size: var(--text-xs); } }
+.certificate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  h3 { margin: 0; font-size: var(--text-sm); font-weight: var(--font-semibold); }
+}
+.empty { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.loading { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-16); border: 1px solid var(--border-default); border-radius: var(--radius-lg); background: var(--bg-surface); color: var(--text-muted); font-size: var(--text-sm); }
+.footer { color: var(--text-secondary); font-size: var(--text-xs); p { margin: 0; } }
+
+@media (max-width: 600px) {
+  .page { gap: var(--space-4); }
+  .heading { align-items: flex-start; flex-direction: column; }
+  .titleRow h2 { font-size: var(--text-lg); }
+  // Màn hẹp: nút Chỉnh sửa xuống dòng riêng dưới lý do từ chối thay vì chen cạnh nội dung.
+  .rejected:global(.MuiAlert-root) { flex-wrap: wrap; }
+  .rejected :global(.MuiAlert-message) { flex: 1 1 0; }
+  .rejected :global(.MuiAlert-action) { flex-basis: 100%; justify-content: flex-end; margin: 0; padding: 0; }
+  .summary:global(.MuiCard-root), .card:global(.MuiCard-root) { padding: var(--space-4); }
+  .certificate { padding: var(--space-3); }
+}

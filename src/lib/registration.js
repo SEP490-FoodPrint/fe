@@ -18,6 +18,16 @@ export function formatRequestDate(value, withTime = false) {
   return `${day} · ${time}`
 }
 
+const INVALID_DOCUMENT_LINK = "Không nhận được đường dẫn xem tài liệu hợp lệ."
+
+/** Kiểm tra link xem tài liệu do backend ký: chỉ nhận https, không kèm thông tin đăng nhập, có hạn dùng. */
+export function readSignedDocumentLink(data) {
+  let url
+  try { url = new URL(data?.url) } catch { throw new Error(INVALID_DOCUMENT_LINK) }
+  if (url.protocol !== "https:" || url.username || url.password || !Number.isInteger(data.expiresIn) || data.expiresIn <= 0) throw new Error(INVALID_DOCUMENT_LINK)
+  return { url: url.href, expiresIn: data.expiresIn }
+}
+
 export function requestDateKey(value) {
   return formatRequestDate(value).split("/").reverse().join("-")
 }

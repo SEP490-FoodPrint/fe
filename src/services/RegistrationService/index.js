@@ -1,5 +1,5 @@
 import http from "../01_axios"
-import { normalizeRequestSearch, requestDateKey } from "src/lib/registration"
+import { normalizeRequestSearch, readSignedDocumentLink, requestDateKey } from "src/lib/registration"
 import { apiApproveRegistrationRequest, apiGetRegistrationDocument, apiGetRegistrationRequest, apiGetRegistrationRequests, apiRejectRegistrationRequest } from "./urls"
 import { isInvalidRegistrationCodeSearch, isRegistrationSearch, registrationList, registrationQuery, registrationRequest } from "./adapter"
 
@@ -72,11 +72,7 @@ const getRequest = async (id, { signal } = {}) => {
 }
 const getDocument = async (requestId, documentId, { signal } = {}) => {
   const response = checkResponse(await http.get(apiGetRegistrationDocument(requestId, documentId), { signal, notifyOnError: false }))
-  const data = response?.data
-  let url
-  try { url = new URL(data?.url) } catch { throw new Error("Không nhận được đường dẫn xem tài liệu hợp lệ.") }
-  if (url.protocol !== "https:" || url.username || url.password || !Number.isInteger(data.expiresIn) || data.expiresIn <= 0) throw new Error("Không nhận được đường dẫn xem tài liệu hợp lệ.")
-  return { url: url.href, expiresIn: data.expiresIn }
+  return readSignedDocumentLink(response?.data)
 }
 const readReviewVersion = value => {
   if (typeof value !== "string" || !/^[a-f0-9]{64}$/.test(value)) throw new Error("Không xác định được phiên bản hồ sơ. Vui lòng tải lại trang.")
