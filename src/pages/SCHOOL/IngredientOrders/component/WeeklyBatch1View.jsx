@@ -147,7 +147,7 @@ function SupplierDemandTable({ supplier, dates }) {
             ))}
             {hasSample && (
               <TableCell align="right">
-                <Tooltip title="Đặt thêm cho món có mẻ quá nhỏ, không cắt được phần lưu mẫu từ lượng theo suất. Đã gồm trong số lượng từng ngày.">
+                <Tooltip title="Đặt thêm một phần mẫu cho món có mẻ quá nhỏ, không cắt được phần lưu mẫu từ lượng theo suất. Đã gồm trong số lượng từng ngày. Mỗi lô lưu một mẫu: nhà cung cấp giao nhiều lô thì phần mẫu của các lô thêm được bù ở Đợt 2.">
                   <span>Phần mẫu</span>
                 </Tooltip>
               </TableCell>
