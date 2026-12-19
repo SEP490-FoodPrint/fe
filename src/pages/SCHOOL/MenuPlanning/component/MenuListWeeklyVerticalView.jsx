@@ -33,6 +33,7 @@ export default function MenuListWeeklyVerticalView({
   menus = [],
   allMenus = menus,
   mealTypeFilter = "all",
+  mealTypeFilterCodes = null,
   schoolMeals = [],
   activeMeals = [],
   onViewDetail,
@@ -129,8 +130,13 @@ export default function MenuListWeeklyVerticalView({
   }, [menuApplicableMeals, allMenus, schoolMeals])
 
   const visibleMealCodes = useMemo(
-    () => displayMealCodes.filter((code) => mealTypeFilter === "all" || mealTypeFilter === code),
-    [displayMealCodes, mealTypeFilter],
+    () =>
+      displayMealCodes.filter(
+        (code) =>
+          mealTypeFilter === "all" ||
+          (mealTypeFilterCodes ? mealTypeFilterCodes.includes(code) : mealTypeFilter === code),
+      ),
+    [displayMealCodes, mealTypeFilter, mealTypeFilterCodes],
   )
 
   // Đánh giá dữ liệu & tiến độ nhập liệu của từng ngày
