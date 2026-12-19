@@ -2,18 +2,16 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import {
   Alert,
   Button,
-  Checkbox,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
-  FormControlLabel,
   TextField,
 } from "@mui/material"
 import dayjs from "dayjs"
-import { CheckCircle2, Clock, MessageSquarePlus, Send, ShieldAlert } from "lucide-react"
+import { CheckCircle2, MessageSquarePlus, Send, ShieldAlert } from "lucide-react"
 import { Link } from "react-router-dom"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import notice from "src/components/Notice"
@@ -25,19 +23,25 @@ import {
   groupAllergyRows,
   totalAllergyCount,
 } from "src/utils/allergyGroups"
+import MealGroupPicker from "./MealGroupPicker"
 import PortionStepper from "./PortionStepper"
 
 const errorMessage = (failure, fallback) =>
   failure?.response?.data?.message || fallback
 
+const isMealOpen = ({ schedule }) =>
+  !schedule?.nextDay || (schedule.opened !== false && !schedule.closed)
+
+const canResendMeal = meal =>
+  Boolean(meal.schedule?.nextDay && meal.schedule.deadline) && isMealOpen(meal)
+
 /**
- * Một thẻ báo suất ăn cho một ngày: điền sẵn sĩ số đăng ký, chỉnh số em vắng bằng −/+, tích bữa cần báo
- * rồi bấm "Gửi bếp". Dùng cho bữa hôm nay và ngày học kế tiếp (specs/next-day-attendance).
+ * Một thẻ báo suất ăn cho các bữa cùng ngày, dùng chung số suất, dị ứng và ghi chú.
+ * Bước chọn bữa hiển thị từng nhóm hạn. Gửi lại chỉ áp dụng cho bữa đã gửi còn hạn.
  *
- * props: date (YYYY-MM-DD), dayText ("hôm nay" | "Thứ Năm 05/11/2026"), title, mealList [{ type, label }],
- * labelOf, joinMeals, deadline (ISO | null: hạn điểm danh ngày học kế tiếp), closed, onClass(klass), onSent().
- * Có hạn và chưa đóng (trường có bữa sáng): bữa đã gửi bếp vẫn "Gửi lại" được tới hạn
- * (specs/next-day-attendance).
+ * props: date (YYYY-MM-DD), dayText ("hôm nay" | "Thứ Năm 05/11/2026"), title,
+ * mealList [{ type, label, schedule }] với cửa sổ điểm danh của từng bữa,
+ * labelOf, joinMeals, onClass(klass), onSent().
  */
 function MealReportForm({
   date,
@@ -46,8 +50,6 @@ function MealReportForm({
   mealList,
   labelOf,
   joinMeals,
-  deadline = null,
-  closed = false,
   onClass,
   onSent,
 }) {
@@ -64,8 +66,6 @@ function MealReportForm({
   const [sending, setSending] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [sendErrors, setSendErrors] = useState([])
-  // Trường có bữa sáng: trước hạn được gửi lại bữa đã gửi bếp.
-  const resendable = Boolean(deadline) && !closed
   const [editing, setEditing] = useState(false)
 
   const load = useCallback(async () => {
@@ -84,10 +84,8 @@ function MealReportForm({
 
       // Chỉ các bữa lớp có thực đơn đã duyệt trong ngày (hoặc đã có bản ghi).
       const applicable = classMealsForDay(mealList, next)
-      const open = applicable
-        .map(meal => meal.type)
-        .filter(type => next[type]?.submission?.status !== "FINALIZED")
-      setSelected(Object.fromEntries(applicable.map(meal => [meal.type, false])))
+      const open = applicable.filter(isMealOpen)
+      setSelected({})
       const firstContext =
         next[applicable[0]?.type] ||
         next[mealList[0]?.type] ||
@@ -95,10 +93,10 @@ function MealReportForm({
       onClass?.(firstContext?.class || null)
       // Điền sẵn: bản nháp đang dở; trước hạn thì lấy số đã gửi bếp; không có thì sĩ số đăng ký.
       const draft =
-        open.map(type => next[type]?.submission).find(Boolean) ||
-        (resendable
-          ? applicable.map(meal => next[meal.type]?.submission).find(Boolean)
-          : null)
+        open.map(meal => next[meal.type]?.submission)
+          .find(submission => submission && submission.status !== "FINALIZED") ||
+        open.filter(canResendMeal).map(meal => next[meal.type]?.submission)
+          .find(submission => submission?.status === "FINALIZED")
       const registered = Number(firstContext?.class?.registeredMealPortions || 0)
       // Bản nháp không ghi dòng 0 suất: nhóm không có dòng nào trong bản nháp nghĩa là đã nhập 0.
       const savedGroups = groupAllergyRows(
@@ -109,6 +107,7 @@ function MealReportForm({
       const classGroups = groupAllergyRows(firstContext?.class?.classAllergies || [])
       // Ô chính là suất thường: tổng của bản nháp trừ phần suất dị ứng; chưa có nháp thì đủ suất thường
       // (sĩ số đăng ký trừ tổng số em dị ứng của lớp, các em này không ăn suất thường).
+      // Suất dị ứng cũng điền sẵn tối đa: mỗi nhóm bằng số em của nhóm.
       const classAllergyStudents = classGroups.reduce(
         (sum, group) => sum + group.count,
         0,
@@ -127,7 +126,7 @@ function MealReportForm({
             draft
               ? (savedGroups.find(saved => saved.groupNo === group.groupNo)
                   ?.count ?? 0)
-              : "",
+              : group.count,
           ]),
         ),
       )
@@ -141,7 +140,7 @@ function MealReportForm({
     }
     // onClass chỉ báo tên lớp lên trang, không cần tải lại khi đổi hàm.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, mealList, resendable])
+  }, [date, mealList])
 
   useEffect(() => {
     load()
@@ -165,22 +164,28 @@ function MealReportForm({
   const sentMeals = applicableMeals.filter(
     meal => submissions[meal.type]?.status === "FINALIZED",
   )
-  const openMeals = applicableMeals.filter(
+  const unsentMeals = applicableMeals.filter(
     meal => submissions[meal.type]?.status !== "FINALIZED",
   )
-  // Đang gửi lại: mọi bữa của ngày đều chọn được.
-  const formMeals = editing ? applicableMeals : openMeals
-  const chosen = formMeals.map(meal => meal.type).filter(type => selected[type])
-  const allMealsChosen =
-    formMeals.length > 1 && chosen.length === formMeals.length
-  const toggleAllMeals = () => {
-    const nextValue = !allMealsChosen
-    setSelected(
-      Object.fromEntries(formMeals.map(meal => [meal.type, nextValue])),
-    )
+  const openMeals = unsentMeals.filter(isMealOpen)
+  const resendableMeals = sentMeals.filter(canResendMeal)
+  const formMeals = editing ? resendableMeals : openMeals
+  const showPortions = formMeals.length > 0
+  const attendance = mealList.some(meal => meal.schedule?.nextDay)
+  const pickerMeals = attendance ? applicableMeals : formMeals
+  const chosen = formMeals.filter(meal => selected[meal.type]).map(meal => meal.type)
+  const chosenByDeadline = new Map()
+  for (const meal of formMeals) {
+    if (!selected[meal.type]) continue
+
+    const deadline = meal.schedule?.nextDay ? meal.schedule.deadline : null
+    if (!chosenByDeadline.has(deadline)) chosenByDeadline.set(deadline, [])
+    chosenByDeadline.get(deadline).push(meal.type)
   }
-  const formMealCols =
-    formMeals.length <= 3 ? formMeals.length : formMeals.length === 4 ? 2 : 3
+  const changeEditing = nextEditing => {
+    setEditing(nextEditing)
+    setSelected({})
+  }
   const sentMealCols =
     sentMeals.length <= 3 ? sentMeals.length : sentMeals.length === 4 ? 2 : 3
   // Nhóm dị ứng của lớp: ví dụ "Sữa": 1, "Lạc": 1, "Sữa + Lạc": 1 -> 3 em dị ứng
@@ -209,14 +214,10 @@ function MealReportForm({
     )
   })
   const canSend =
-    !closed &&
     chosen.length > 0 &&
     portionCount !== null &&
     allergyValid &&
     !sending
-  const deadlineText = deadline
-    ? dayjs(deadline).format("HH:mm [ngày] DD/MM/YYYY")
-    : ""
 
   // Suất thường không được vượt mức tối đa
   useEffect(() => {
@@ -224,6 +225,8 @@ function MealReportForm({
   }, [portions, regularMax])
 
   const send = async () => {
+    if (!canSend) return
+
     setConfirmOpen(false)
     setSending(true)
     setSendErrors([])
@@ -266,14 +269,6 @@ function MealReportForm({
     <section className="meal-report__day" aria-label={title}>
       <div className="meal-report__day-head">
         <h2>{title}</h2>
-        {deadline && (
-          <span
-            className={`meal-report__deadline ${closed ? "meal-report__deadline--closed" : ""}`}
-          >
-            <Clock size={14} aria-hidden />
-            {closed ? `Đã đóng lúc ${deadlineText}` : `Hạn điểm danh ${deadlineText}`}
-          </span>
-        )}
       </div>
 
       {loading && (
@@ -320,7 +315,7 @@ function MealReportForm({
                 <div className="meal-report__sent-title">
                   <CheckCircle2 size={18} aria-hidden />
                   <strong>
-                    {openMeals.length
+                    {unsentMeals.length
                       ? `Đã gửi bếp (${sentMeals.length}/${applicableMeals.length} bữa)`
                       : applicableMeals.length === 1
                         ? "Đã gửi bếp"
@@ -329,16 +324,13 @@ function MealReportForm({
                           : `Đã gửi bếp cả ${applicableMeals.length} bữa`}
                   </strong>
                 </div>
-                {resendable && !editing && (
+                {resendableMeals.length > 0 && !editing && (
                   <div className="meal-report__sent-actions">
-                    <span className="meal-report__hint">
-                      Điều chỉnh đến {deadlineText}
-                    </span>
                     <Button
                       size="small"
                       variant="outlined"
                       startIcon={<Send size={14} aria-hidden />}
-                      onClick={() => setEditing(true)}
+                      onClick={() => changeEditing(true)}
                     >
                       Gửi lại
                     </Button>
@@ -374,7 +366,7 @@ function MealReportForm({
                   )
                 })}
               </ul>
-              {!resendable && !openMeals.length && (
+              {resendableMeals.length === 0 && openMeals.length === 0 && (
                 <p className="meal-report__hint">
                   Cần thay đổi sau khi đã gửi? Vui lòng báo Ban giám hiệu để
                   điều chỉnh với bếp.
@@ -383,240 +375,179 @@ function MealReportForm({
             </div>
           )}
 
-          {openMeals.length > 0 && closed && (
-            <div className="meal-report__card meal-report__rest">
-              Đã quá hạn điểm danh {joinMeals(openMeals.map(meal => meal.type))}{" "}
-              {dayText}. Hệ thống tự lấy đủ sĩ số bán trú ({registered} suất).
-            </div>
-          )}
-
-          {formMeals.length > 0 && !closed && (
+          {pickerMeals.length > 0 && (
             <div
-              className="meal-report__card meal-report__workspace"
+              className={`meal-report__card${showPortions ? " meal-report__workspace" : ""}`}
               aria-busy={sending}
             >
               <div className="meal-report__panel meal-report__panel--input">
-                <div
-                  className="meal-report__section"
-                  role="group"
-                  aria-labelledby={`meal-select-${date}`}
-                >
-                  <div className="meal-report__section-head">
-                    <span
-                      id={`meal-select-${date}`}
-                      className="meal-report__label"
-                    >
-                      {editing ? "1. Chọn bữa muốn gửi lại" : "1. Chọn bữa cần báo"}
-                    </span>
-                    {formMeals.length > 1 && (
-                      <button
-                        type="button"
-                        className="meal-report__select-all"
-                        disabled={sending}
-                        onClick={toggleAllMeals}
-                      >
-                        {allMealsChosen
-                          ? "Bỏ chọn"
-                          : `Chọn tất cả (${formMeals.length})`}
-                      </button>
-                    )}
+                <MealGroupPicker
+                  meals={pickerMeals}
+                  selectableMeals={formMeals}
+                  submissions={submissions}
+                  selected={selected}
+                  onSelect={changes => setSelected(current => ({ ...current, ...changes }))}
+                  editing={editing}
+                  sending={sending}
+                  registered={registered}
+                />
+
+                {showPortions && (
+                  <div className="meal-report__portions">
+                    <div className="meal-report__portions-head">
+                      <span className="meal-report__label">
+                        {allergies.length > 0
+                          ? "2. Suất thường mỗi bữa"
+                          : "2. Số suất ăn mỗi bữa"}
+                      </span>
+                      <span className="meal-report__quota">
+                        Đăng ký <strong>{registered}</strong>
+                      </span>
+                    </div>
+                    <PortionStepper
+                      size="lg"
+                      label="số suất thường"
+                      value={portions}
+                      max={regularMax}
+                      disabled={sending}
+                      onChange={setPortions}
+                    />
+                    <p className="meal-report__absent">
+                      {allergyStudents > 0 && (
+                        <>
+                          Tối đa {regularMax} suất thường (trừ {allergyStudents} dị ứng)
+                        </>
+                      )}
+                      {absent !== null && (
+                        <>
+                          {allergyStudents > 0 ? " · " : ""}
+                          {absent > 0 ? <b>vắng {absent}</b> : "đủ sĩ số"}
+                        </>
+                      )}
+                    </p>
                   </div>
-                  <div
-                    className={`meal-report__meals meal-report__meals--cols-${formMealCols}`}
-                  >
-                    {formMeals.map(meal => {
-                      const sub = submissions[meal.type]
-                      return (
-                        <FormControlLabel
-                          key={meal.type}
-                          className={`meal-report__meal ${selected[meal.type] ? "meal-report__meal--on" : ""}`}
-                          control={
-                            <Checkbox
-                              size="small"
-                              checked={Boolean(selected[meal.type])}
+                )}
+              </div>
+
+              {showPortions && (
+                <div className="meal-report__panel meal-report__panel--summary">
+                  {allergyGroups.length > 0 && (
+                    <div className="meal-report__allergies">
+                      <div className="meal-report__allergies-head">
+                        <span className="meal-report__label">
+                          3. Suất tránh dị ứng ({allergyStudents} em)
+                        </span>
+                        <Link
+                          to={ROUTER.SCHOOL_HOMEROOM_ALLERGIES}
+                          className="meal-report__allergy-link"
+                        >
+                          <ShieldAlert size={14} aria-hidden="true" />
+                          Chỉnh sửa
+                        </Link>
+                      </div>
+                      <div className="meal-report__allergy-list">
+                        {allergyGroups.map(group => (
+                          <div className="meal-report__allergy" key={group.groupNo}>
+                            <span>
+                              <strong>{allergyGroupLabel(group)}</strong>
+                              <small>
+                                Nhóm {group.groupNo} · {group.count} em
+                              </small>
+                            </span>
+                            <PortionStepper
+                              label={`số suất tránh ${allergyGroupLabel(group)}`}
+                              value={allergyCounts[group.groupNo] ?? ""}
+                              max={group.count}
                               disabled={sending}
-                              onChange={event =>
-                                setSelected(current => ({
+                              onChange={value =>
+                                setAllergyCounts(current => ({
                                   ...current,
-                                  [meal.type]: event.target.checked,
+                                  [group.groupNo]: value,
                                 }))
                               }
                             />
-                          }
-                          label={
-                            <span>
-                              {meal.label}
-                              {sub ? (
-                                <small>
-                                  {sub.status === "FINALIZED"
-                                    ? `Đã gửi ${sub.totalPortions}`
-                                    : `Nháp ${sub.totalPortions}`}
-                                </small>
-                              ) : (
-                                <small className="meal-report__meal-idle">
-                                  Chưa báo
-                                </small>
-                              )}
-                            </span>
-                          }
-                        />
-                      )
-                    })}
-                  </div>
-                </div>
-
-                <div className="meal-report__portions">
-                  <div className="meal-report__portions-head">
-                    <span className="meal-report__label">
-                      {allergies.length > 0
-                        ? "2. Suất thường mỗi bữa"
-                        : "2. Số suất ăn mỗi bữa"}
-                    </span>
-                    <span className="meal-report__quota">
-                      Đăng ký <strong>{registered}</strong>
-                    </span>
-                  </div>
-                  <PortionStepper
-                    size="lg"
-                    label="số suất thường"
-                    value={portions}
-                    max={regularMax}
-                    disabled={sending}
-                    onChange={setPortions}
-                  />
-                  <p className="meal-report__absent">
-                    {allergyStudents > 0 && (
-                      <>
-                        Tối đa {regularMax} suất thường (trừ {allergyStudents} dị ứng)
-                      </>
-                    )}
-                    {absent !== null && (
-                      <>
-                        {allergyStudents > 0 ? " · " : ""}
-                        {absent > 0 ? <b>vắng {absent}</b> : "đủ sĩ số"}
-                      </>
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div className="meal-report__panel meal-report__panel--summary">
-                {allergyGroups.length > 0 && (
-                  <div className="meal-report__allergies">
-                    <div className="meal-report__allergies-head">
-                      <span className="meal-report__label">
-                        3. Suất tránh dị ứng ({allergyStudents} em)
-                      </span>
-                      <Link
-                        to={ROUTER.SCHOOL_HOMEROOM_ALLERGIES}
-                        className="meal-report__allergy-link"
-                      >
-                        <ShieldAlert size={14} aria-hidden="true" />
-                        Chỉnh sửa
-                      </Link>
-                    </div>
-                    <div className="meal-report__allergy-list">
-                      {allergyGroups.map(group => (
-                        <div className="meal-report__allergy" key={group.groupNo}>
-                          <span>
-                            <strong>{allergyGroupLabel(group)}</strong>
-                            <small>
-                              Nhóm {group.groupNo} · {group.count} em
-                            </small>
-                          </span>
-                          <PortionStepper
-                            label={`số suất tránh ${allergyGroupLabel(group)}`}
-                            value={allergyCounts[group.groupNo] ?? ""}
-                            max={group.count}
-                            disabled={sending}
-                            onChange={value =>
-                              setAllergyCounts(current => ({
-                                ...current,
-                                [group.groupNo]: value,
-                              }))
-                            }
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="meal-report__commit">
-                  {portionCount !== null && (
-                    <div className="meal-report__summary-bar" aria-live="polite">
-                      <div>
-                        <span>Tổng dự kiến gửi bếp</span>
-                        {chosen.length > 0 && (
-                          <small className="meal-report__summary-meals">
-                            Bữa chọn: {chosen.map(labelOf).join(", ")}
-                          </small>
-                        )}
+                          </div>
+                        ))}
                       </div>
-                      <strong className="meal-report__summary-total">
-                        {portionCount} suất
-                        {allergyGroups.length > 0 && (
-                          <small>
-                            {regularCount} thường + {allergyPortions} dị ứng
-                          </small>
-                        )}
-                      </strong>
                     </div>
                   )}
 
-                  {showNotes ? (
-                    <TextField
-                      multiline
-                      minRows={2}
-                      size="small"
-                      label="Ghi chú cho bếp"
-                      value={notes}
-                      disabled={sending}
-                      onChange={event => setNotes(event.target.value)}
-                      slotProps={{ htmlInput: { maxLength: 1000 } }}
-                    />
-                  ) : (
-                    <Button
-                      className="meal-report__add-note"
-                      size="small"
-                      startIcon={<MessageSquarePlus size={15} aria-hidden />}
-                      onClick={() => setShowNotes(true)}
-                    >
-                      Thêm ghi chú cho bếp
-                    </Button>
-                  )}
+                  <div className="meal-report__commit">
+                    {portionCount !== null && (
+                      <div className="meal-report__summary-bar" aria-live="polite">
+                        <div>
+                          <span>Tổng dự kiến gửi bếp</span>
+                          {chosen.length > 0 && (
+                            <small className="meal-report__summary-meals">
+                              Bữa chọn: {chosen.map(labelOf).join(", ")}
+                            </small>
+                          )}
+                        </div>
+                        <strong className="meal-report__summary-total">
+                          {portionCount} suất
+                          {allergyGroups.length > 0 && (
+                            <small>
+                              {regularCount} thường + {allergyPortions} dị ứng
+                            </small>
+                          )}
+                        </strong>
+                      </div>
+                    )}
 
-                  <div className="meal-report__actions">
-                    {editing && (
-                      <Button disabled={sending} onClick={() => setEditing(false)}>
-                        Hủy
+                    {showNotes ? (
+                      <TextField
+                        multiline
+                        minRows={2}
+                        size="small"
+                        label="Ghi chú cho bếp"
+                        value={notes}
+                        disabled={sending}
+                        onChange={event => setNotes(event.target.value)}
+                        slotProps={{ htmlInput: { maxLength: 1000 } }}
+                      />
+                    ) : (
+                      <Button
+                        className="meal-report__add-note"
+                        size="small"
+                        startIcon={<MessageSquarePlus size={15} aria-hidden />}
+                        onClick={() => setShowNotes(true)}
+                      >
+                        Thêm ghi chú cho bếp
                       </Button>
                     )}
-                    <Button
-                      fullWidth
-                      size="large"
-                      variant="contained"
-                      disabled={!canSend}
-                      onClick={() => setConfirmOpen(true)}
-                      startIcon={
-                        sending ? (
-                          <CircularProgress size={17} color="inherit" />
-                        ) : (
-                          <Send size={17} aria-hidden />
-                        )
-                      }
-                    >
-                      {sending
-                        ? "Đang gửi…"
-                        : chosen.length === 1
-                          ? `Gửi bếp ${portionCount ?? 0} suất · ${labelOf(chosen[0])}`
-                          : chosen.length > 1
-                            ? `Gửi bếp ${portionCount ?? 0} suất · ${chosen.length} bữa`
-                            : "Chọn bữa cần báo"}
-                    </Button>
+
+                    <div className="meal-report__actions">
+                      {editing && (
+                        <Button disabled={sending} onClick={() => changeEditing(false)}>
+                          Hủy
+                        </Button>
+                      )}
+                      <Button
+                        fullWidth
+                        size="large"
+                        variant="contained"
+                        disabled={!canSend}
+                        onClick={() => setConfirmOpen(true)}
+                        startIcon={
+                          sending ? (
+                            <CircularProgress size={17} color="inherit" />
+                          ) : (
+                            <Send size={17} aria-hidden />
+                          )
+                        }
+                      >
+                        {sending
+                          ? "Đang gửi…"
+                          : chosen.length === 1
+                            ? `Gửi bếp ${portionCount ?? 0} suất · ${labelOf(chosen[0])}`
+                            : chosen.length > 1
+                              ? `Gửi bếp ${portionCount ?? 0} suất · ${chosen.length} bữa`
+                              : "Chọn bữa cần báo"}
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
         </>
@@ -642,17 +573,22 @@ function MealReportForm({
               cho {joinMeals(chosen)} {dayText}
               {absent > 0 ? ` (vắng ${absent} em)` : ""}.
             </p>
-            <p>
-              {resendable
-                ? `Trước ${deadlineText} vẫn gửi lại được; sau đó sẽ khóa.`
-                : "Sau khi gửi sẽ không tự sửa được, cần thay đổi thì báo Ban giám hiệu."}
-            </p>
+            {[...chosenByDeadline.entries()].sort(([a], [b]) =>
+              (a ?? "").localeCompare(b ?? ""),
+            ).map(([deadline, types]) => (
+              <p key={deadline ?? "no-deadline"}>
+                {deadline
+                  ? `Có thể gửi lại ${joinMeals(types)} trước ${dayjs(deadline).format("HH:mm [ngày] DD/MM/YYYY")}.`
+                  : "Sau khi gửi sẽ không tự sửa được, cần thay đổi thì báo Ban giám hiệu."}
+              </p>
+            ))}
           </DialogContentText>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmOpen(false)}>Kiểm tra lại</Button>
           <Button
             variant="contained"
+            disabled={!canSend}
             onClick={send}
             startIcon={<Send size={16} aria-hidden />}
           >

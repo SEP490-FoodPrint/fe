@@ -1,0 +1,19 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+
+  > :global(.meal-report__deadline) {
+    align-self: flex-start;
+  }
+}
+
+.status {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
