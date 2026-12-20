@@ -1,0 +1,67 @@
+.paper.paper {
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.title.title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.schoolName {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.content {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.deliveryTime {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.table {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+
+  th {
+    white-space: nowrap;
+  }
+
+  td {
+    overflow-wrap: anywhere;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.orders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.orderLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actions button,
+.actions a {
+  text-transform: none;
+}
