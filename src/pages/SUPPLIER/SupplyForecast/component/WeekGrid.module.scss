@@ -1,0 +1,312 @@
+// Khung tuần của NCC: lưới CSS để mọi thẻ cùng rộng, cùng cao; cột hôm nay có khung nổi.
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.subtitle {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.weekNav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
+  background: var(--bg-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    min-width: 6.5rem;
+    text-align: center;
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  span {
+    width: var(--space-3);
+    height: var(--space-3);
+    border: 1px solid;
+    border-radius: var(--radius-sm);
+  }
+}
+
+.todaySwatch {
+  border-color: var(--color-primary) !important;
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.18);
+}
+
+.scroll {
+  overflow-x: auto;
+  padding-block: var(--space-2);
+
+  &:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-md);
+  }
+}
+
+.board {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    minmax(6rem, 7rem)
+    repeat(var(--day-count), minmax(10.5rem, 1fr));
+  // Hàng tiêu đề theo nội dung; các hàng đợt cùng cao (1fr) nên mọi thẻ bằng nhau.
+  grid-template-rows: auto repeat(var(--batch-count), 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-3);
+  min-width: max-content;
+  padding-inline: var(--space-1);
+}
+
+.row {
+  display: contents;
+}
+
+.corner,
+.dayHead,
+.batchHead,
+.cell {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.corner,
+.dayHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dayHead {
+  justify-content: space-between;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+
+  &.today {
+    color: var(--color-primary);
+  }
+}
+
+.todayBadge {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--text-on-primary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+// Khung nổi bao cả cột hôm nay (tiêu đề và các đợt).
+.todayFrame {
+  grid-row: 1 / -1;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-1));
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  background: rgba(var(--color-primary-rgb), 0.05);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+}
+
+.batchHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: center;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.batchNo {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+}
+
+.cell {
+  display: flex;
+}
+
+.card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+
+  &:hover {
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+  }
+}
+
+.today .card {
+  box-shadow: var(--shadow-md);
+}
+
+.forecast {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+}
+
+.ordered {
+  border-color: var(--color-success-border);
+  background: var(--color-success-bg);
+}
+
+.empty {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  background: var(--bg-muted);
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+
+  &:hover {
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
+.status {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  font-size: var(--text-xs);
+  font-weight: 700;
+
+  .forecast & {
+    color: var(--color-warning);
+  }
+
+  .ordered & {
+    color: var(--color-success);
+  }
+}
+
+.time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.items {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+
+  li {
+    position: relative;
+    overflow: hidden;
+    padding-inline-start: var(--space-3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &::before {
+      position: absolute;
+      inset-block-start: 0.55em;
+      inset-inline-start: 2px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.45;
+      content: "";
+    }
+  }
+}
+
+.more {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+
+  &::before {
+    display: none;
+  }
+}
+
+.noItems {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+// Nút luôn nằm đáy thẻ để các thẻ cùng hàng thẳng nhau.
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin-block-start: auto;
+  padding-block-start: var(--space-1);
+
+  a,
+  button {
+    text-transform: none;
+  }
+}

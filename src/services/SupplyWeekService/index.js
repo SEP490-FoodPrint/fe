@@ -19,17 +19,6 @@ const SupplyWeekService = {
   /** days: [{ date, deliveryTime: "HH:mm" }] */
   create: ({ weekStart, days, note }) =>
     http.post(BASE_URL, { weekStart, days, note: note || null }, quiet).then(unwrap),
-  /** sources: [{ ingredientEntryId, sourceFacilityId }] */
-  accept: (id, { vehiclePlate, driverName, driverPhone, sources }) =>
-    http
-      .post(`${BASE_URL}/${id}/accept`, { vehiclePlate, driverName, driverPhone, sources }, quiet)
-      .then(unwrap),
-  /**
-   * NCC sửa chuyến của một ngày tới khi trường xác nhận xe đến (BE specs/weekly-delivery-day-edit).
-   * body chỉ gồm phần thay đổi: { vehiclePlate?, driverName?, driverPhone?, sources?: [{ ingredientEntryId, sourceFacilityId }] }
-   */
-  updateDelivery: (id, deliveryId, body) =>
-    http.patch(`${BASE_URL}/${id}/deliveries/${deliveryId}`, body, quiet).then(unwrap),
 }
 
 /** Bỏ khoảng trắng, dấu chấm, gạch nối, ngoặc; đầu +84 / 84 đổi thành 0 (giống backend). */
@@ -38,21 +27,6 @@ export const normalizePhone = value => {
   if (digits.startsWith("+84")) return `0${digits.slice(3)}`
   if (/^84\d{9}$/.test(digits)) return `0${digits.slice(2)}`
   return digits
-}
-
-/** Thông tin vận chuyển khi NCC tiếp nhận tuần; trả về lỗi theo từng ô (rỗng nếu hợp lệ). */
-export const validateTransport = ({ plate, driverName, driverPhone }) => {
-  const errors = {}
-  const name = String(driverName || "").trim().replace(/\s+/g, " ")
-  if (!String(plate || "").trim()) errors.plate = "Nhập biển số xe giao hàng"
-  if (!name) errors.driverName = "Nhập tên tài xế"
-  else if (name.length < 2) errors.driverName = "Tên tài xế phải có ít nhất 2 ký tự"
-  else if (name.length > 100) errors.driverName = "Tên tài xế tối đa 100 ký tự"
-  else if (!/^\p{L}[\p{L}\p{M} .'-]*$/u.test(name)) errors.driverName = "Tên tài xế chỉ gồm chữ cái và khoảng trắng"
-  if (!String(driverPhone || "").trim()) errors.driverPhone = "Nhập số điện thoại tài xế"
-  else if (!/^0[35789]\d{8}$/.test(normalizePhone(driverPhone)))
-    errors.driverPhone = "Số di động Việt Nam 10 số, ví dụ 0912345678"
-  return errors
 }
 
 /** 0912345678 → 0912 345 678 */
