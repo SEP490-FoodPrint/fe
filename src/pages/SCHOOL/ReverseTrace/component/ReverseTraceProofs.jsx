@@ -99,18 +99,6 @@ function ProofRow({ proof, checked, checking }) {
           {live && <HashLine label="Mã băm trên blockchain" value={live.onChainHash} />}
           <HashLine label="Mã giao dịch" value={proof.transactionHash} href={proof.explorerUrl} />
           <dl className={styles.facts}>
-            {proof.networkName && (
-              <div>
-                <dt>Mạng</dt>
-                <dd>{proof.networkName}</dd>
-              </div>
-            )}
-            {proof.blockNumber && (
-              <div>
-                <dt>Khối</dt>
-                <dd>{proof.blockNumber}</dd>
-              </div>
-            )}
             {checked && proof.verifiedAt && (
               <div>
                 <dt>Kiểm lúc</dt>
