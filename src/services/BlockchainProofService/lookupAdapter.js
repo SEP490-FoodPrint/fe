@@ -37,6 +37,7 @@ export const CHECK_LABELS = {
   snapshot: "Dữ liệu lưu trong hệ thống",
   chain: "Mã băm trên blockchain",
   transaction: "Giao dịch trên blockchain",
+  sealed: "Bản chụp mã hoá trên blockchain",
 }
 
 export const CHECK_STATUSES = {
@@ -67,7 +68,7 @@ export const STATUS_LABELS = {
  * không coi ba dấu "Khớp" là kết luận — kết luận nằm ở `verification`.
  */
 export const CHECKS_NOTE =
-  "Ba phép kiểm này đối chiếu bản đã niêm phong với mã băm và giao dịch của nó. Không phép nào băm lại dữ liệu hiện tại, nên kết luận nằm ở phần trên."
+  "Các phép kiểm này đối chiếu bản đã niêm phong với mã băm, giao dịch và bản chụp mã hoá của nó. Không phép nào băm lại dữ liệu hiện tại, nên kết luận nằm ở phần trên."
 
 const text = value => (typeof value === "string" && value ? value : null)
 const array = value => (Array.isArray(value) ? value : [])
