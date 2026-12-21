@@ -30,10 +30,18 @@
 .root button {
   min-height: 44px;
 }
+.header > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .desktop {
   overflow-x: auto;
   background: var(--bg-surface);
   border-radius: var(--radius-lg);
+  th,
+  td:not(:first-child) {
+    white-space: nowrap;
+  }
 }
 .mobile {
   display: none;

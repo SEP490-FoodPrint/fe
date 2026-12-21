@@ -12,13 +12,14 @@ import {
   Typography,
 } from "@mui/material"
 import { HANDLING_TYPES } from "src/services/IngredientOrderService/adapter"
+import { listToolbarStyles as lt } from "src/components/ListToolbar"
 import DryStockKindChip from "src/components/DryStockKindChip"
 import styles from "./CatalogTable.module.scss"
 
 export default function CatalogTable({ catalog = [] }) {
   return (
     <TableContainer component={Paper} className={styles.tableWrapper}>
-      <Table className={styles.table} aria-label="Bảng danh mục nguyên liệu chuẩn">
+      <Table className={`${styles.table} ${lt.cardTable}`} aria-label="Bảng danh mục nguyên liệu chuẩn">
         <TableHead className={styles.tableHead}>
           <TableRow>
             <TableCell>Tên nguyên liệu</TableCell>
@@ -46,12 +47,12 @@ export default function CatalogTable({ catalog = [] }) {
                       {item.name}
                     </Typography>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Nhóm mặt hàng">
                     <Typography variant="body2" className={styles.categoryText}>
                       {item.category}
                     </Typography>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Phân loại kho">
                     <span className={styles.handlingCell}>
                       <Chip
                         label={handling.label}
@@ -62,17 +63,17 @@ export default function CatalogTable({ catalog = [] }) {
                       <DryStockKindChip kind={item.dryStockKind} className={styles.kindChip} />
                     </span>
                   </TableCell>
-                  <TableCell align="center">
+                  <TableCell align="center" data-label="Đơn vị">
                     <Typography variant="body2" className={styles.unitText}>
                       {item.defaultUnit}
                     </Typography>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Nhà cung cấp đối tác">
                     <Typography variant="body2" className={styles.supplierText}>
                       {item.supplierName}
                     </Typography>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Yêu cầu bảo quản & Quy cách">
                     <Typography variant="caption" className={styles.storageText}>
                       {item.storageRequirements || "Bảo quản nhiệt độ thường"}
                     </Typography>

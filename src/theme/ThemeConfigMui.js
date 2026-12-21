@@ -69,6 +69,8 @@ export const getMuiTheme = (mode = "light") => {
             "&:hover": {
               boxShadow: "0 2px 8px rgba(10, 128, 102, 0.25)",
             },
+            // Màn cảm ứng: nút đủ cao để bấm
+            "@media (pointer: coarse)": { minHeight: 36 },
           },
         },
       },

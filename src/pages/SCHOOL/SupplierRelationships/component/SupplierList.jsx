@@ -26,7 +26,7 @@ function SupplierList({
   return (
     <section className="supplier-results" aria-label="Tất cả nhà cung cấp">
       <TableContainer>
-        <Table className={lt.dataTable}>
+        <Table className={`${lt.dataTable} ${lt.cardTable}`}>
           <TableHead>
             <TableRow>
               <TableCell>Nhà cung cấp</TableCell>
@@ -43,7 +43,7 @@ function SupplierList({
                   <small>MST: {displayName(supplier.taxCode) || "Chưa cập nhật"}</small>
                   <small>{supplier.phone || supplier.email || ""}</small>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label="Trụ sở / Nhóm hàng">
                   {(supplier.location?.name || supplier.location?.parent?.name) && (
                     <span>
                       {[supplier.location?.name, supplier.location?.parent?.name]
@@ -64,7 +64,7 @@ function SupplierList({
                     ).join(" · ") || "Chưa cập nhật nhóm hàng"}
                   </small>
                 </TableCell>
-                <TableCell className="supplier-status-cell">
+                <TableCell data-label="Trạng thái" className="supplier-status-cell">
                   <RelationshipStatus
                     status={supplier.relationship?.status}
                   />

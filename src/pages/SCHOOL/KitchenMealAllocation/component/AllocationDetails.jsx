@@ -13,6 +13,7 @@ import { isWithinCorrectionWindow } from "src/utils/correctionWindow";
 import { mealLabel as resolveMealLabel, mealTone, orderMealCodes } from "src/utils/schoolMeals";
 import ClassAllocationDetailModal from "./ClassAllocationDetailModal";
 import DistributionCorrectionModal from "./DistributionCorrectionModal";
+import lt from "src/components/ListToolbar/ListToolbar.module.scss";
 import styles from "./AllocationDetails.module.scss";
 
 export function distributionBlockMessage(mealDistribution, meals = []) {
@@ -278,7 +279,7 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
                   .map((dish) => (
                     <div key={dish.dishId} style={{ display: "grid", gap: "var(--space-2)" }}>
                       <p className={styles.kicker} style={{ marginTop: "var(--space-1)" }}>
-                        Món: {dish.dishName} ({labelOf(dish.mealType)}) — {dish.totalRequiredPortions} suất
+                        Món: {dish.dishName} ({labelOf(dish.mealType)}) — {fmt(dish.totalRequiredPortions)} suất
                       </p>
 
                       {(dish.batches || []).map((batchSlot) => {
@@ -364,7 +365,7 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
                         title={batch.name}
                         expanded={expandedBatches.has(batch.id)}
                         onChange={(_, expanded) => setBatchExpansion([batch], expanded)}
-                        summary={batch.plannedPortions == null ? "Chưa có tổng suất" : `${batch.plannedPortions} suất`}
+                        summary={batch.plannedPortions == null ? "Chưa có tổng suất" : `${fmt(batch.plannedPortions)} suất`}
                         badge={
                           <span className={styles.badge} data-complete={fullyAllocated}>
                             {fullyAllocated ? "Đã phân hết" : "Chưa phân hết"}
@@ -399,7 +400,7 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
       {/* VIEW THEO LỚP: Dạng BẢNG (Table/Grid) */}
       {groupBy === "class" && (
         <div className={styles.classTableWrapper}>
-          <table className={styles.classTable}>
+          <table className={`${styles.classTable} ${lt.cardTable}`}>
             <thead>
               <tr>
                 <th style={{ width: "25%" }}>Lớp học</th>
@@ -414,7 +415,7 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
                   .filter((d) => d.batches && d.batches.length > 0)
                   .map(
                     (d) =>
-                      `${d.dishName}: ${d.batches.map((b) => `${b.batchCode} (${b.allocatedPortions})`).join(", ")}`,
+                      `${d.dishName}: ${d.batches.map((b) => `${b.batchCode} (${fmt(b.allocatedPortions)})`).join(", ")}`,
                   )
                   .join(" · ");
 
@@ -432,12 +433,12 @@ export default function AllocationDetails({ data, meals = [], activeMeals = [], 
                         {labelOf(demand.mealType)}
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Nhu cầu suất ăn">
                       <b style={{ color: isFullPortions ? "var(--color-success, #16a34a)" : "var(--color-warning, #d97706)" }}>
                         {classAllocatedPortions}
                       </b> / {demand.requiredPortions} suất
                     </td>
-                    <td className={styles.batchSummaryCell}>
+                    <td className={styles.batchSummaryCell} data-label="Lô món ăn tiếp nhận (nhấp để xem chi tiết)">
                       {summaryString ? (
                         <span
                           className={styles.batchSummaryText}

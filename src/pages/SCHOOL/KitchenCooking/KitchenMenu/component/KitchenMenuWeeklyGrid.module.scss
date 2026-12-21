@@ -97,7 +97,7 @@
     }
   }
 
-  &.mobileDayPillHoliday {
+  &.mobileDayPillHoliday:not(.mobileDayPillActive) {
     background-color: #f1f5f9 !important;
     border-color: #cbd5e1 !important;
     color: #475569 !important;

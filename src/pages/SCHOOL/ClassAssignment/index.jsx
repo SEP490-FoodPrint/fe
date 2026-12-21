@@ -309,6 +309,7 @@ function ClassAssignment() {
       />
       {configuredLoaded && !writableYears.length && (
         <Alert
+          className="class-assignment-year-alert"
           severity="info"
           action={
             <Button

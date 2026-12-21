@@ -13,9 +13,9 @@ export default function SupportingDocuments({ documents, organization }) {
       <h2 id="supporting-documents-title">Giấy phép và tệp minh chứng</h2>
       <p className={styles.caption}>Minh chứng do người đăng ký cung cấp.</p>
       {!documents.length ? <p className={styles.empty}>Chưa cung cấp tệp minh chứng.</p> : <>
-        <TableContainer className={styles.desktop} tabIndex={0} role="region" aria-label="Giấy phép và minh chứng, có thể cuộn ngang">
+        <TableContainer className={styles.desktop}>
           <Table className={styles.table} aria-label="Giấy phép và tệp minh chứng">
-            <colgroup>{[64, 432, 184, 144, 144, 144].map((width, index) => <col key={index} width={width} />)}</colgroup>
+            <colgroup>{["56px", "36%", undefined, "13%", "13%", "13%"].map((width, index) => <col key={index} width={width} />)}</colgroup>
             <TableHead><TableRow>{["STT", "Loại chứng nhận", "Số chứng nhận", "Ngày cấp", "Ngày hết hạn", "Tệp minh chứng"].map(label => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
             <TableBody>{documents.map((document, index) => <TableRow key={document.id || index}>
               <TableCell>{String(index + 1).padStart(2, "0")}</TableCell><TableCell>{document.name || "Tệp minh chứng"}{document.file_name && <div className={styles.filename}>{document.file_name}</div>}</TableCell><TableCell>{document.number || "Chưa cung cấp"}</TableCell><TableCell>{formatRequestDate(document.issued_at)}</TableCell><TableCell>{formatRequestDate(document.expires_at)}</TableCell>

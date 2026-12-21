@@ -27,10 +27,32 @@
 
 .table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
 
+  th:first-child {
+    width: 144px;
+  }
+
+  th:nth-child(4) {
+    width: 148px;
+  }
+
+  th:last-child {
+    width: 132px;
+  }
+
+  td {
+    overflow-wrap: anywhere;
+  }
+
+  .actionRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   thead th {
-    padding: 11px 16px;
+    padding: 11px 12px;
     border-bottom: 1px solid #dce5e0;
     background: #f8faf9;
     font-size: 12px;
@@ -38,7 +60,6 @@
     line-height: 16px;
     color: #52635c;
     text-align: left;
-    white-space: nowrap;
   }
 
   tbody tr {
@@ -50,7 +71,7 @@
   }
 
   tbody td {
-    padding: 13px 16px;
+    padding: 13px 12px;
     font-size: 13.5px;
     line-height: 20px;
     color: #1d2b26;
@@ -285,12 +306,25 @@
   flex-wrap: wrap;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .tableWrap {
     display: none;
   }
 
   .mobileList {
     display: flex;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .mobileList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobileCard > .actionRow,
+  .mobileCard > button {
+    margin-top: auto;
+    align-self: flex-start;
   }
 }

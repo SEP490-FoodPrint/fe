@@ -14,6 +14,7 @@ import styles from "./RegistrationList.module.scss"
 export default function RegistrationList() {
   const [params, setParams] = useSearchParams()
   const isMobile = useMediaQuery("(max-width:600px)")
+  const isCompact = useMediaQuery("(max-width:1023px)")
   const pageSize = isMobile ? 2 : 5
   const filters = Object.fromEntries(["search", "type", "status", "from", "to"].map(key => [key, params.get(key) || ""]))
   const page = Math.max(1, Number.parseInt(params.get("page"), 10) || 1)
@@ -100,7 +101,7 @@ export default function RegistrationList() {
         {invalidSearch ? null : error ? <Alert severity="error" className={styles.feedback} action={<Button onClick={() => setRetry(value => value + 1)}>Thử lại</Button>}>{error}</Alert>
           : loading ? <div className={styles.loading} role="status"><CircularProgress size={28} /><span>Đang tải hồ sơ…</span></div>
             : !result.data.length || invalidDates ? <div className={styles.empty}><h2>Không tìm thấy hồ sơ</h2><p>Thử thay đổi từ khóa hoặc điều kiện lọc.</p><Button onClick={() => setParams({})}>Xóa bộ lọc</Button></div>
-              : <RegistrationTable requests={result.data} start={start} isMobile={isMobile} busy={loading} />}
+              : <RegistrationTable requests={result.data} start={start} isCompact={isCompact} busy={loading} />}
         {!error && !loading && !invalidSearch && (result.total > 0 || result.total === null && (result.data.length > 0 || currentPage > 1)) && !invalidDates && (
           <div className={styles.pagination}>
             <p aria-live="polite">{range}</p>

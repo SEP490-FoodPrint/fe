@@ -233,6 +233,10 @@
   @media (max-width: 640px) {
     flex: 1;
   }
+
+  @media (max-width: 480px) {
+    flex: 1 1 100%;
+  }
 }
 
 .selectIcon {

@@ -141,3 +141,9 @@
   font-size: 11px;
   opacity: 0.85;
 }
+
+@media (pointer: coarse) {
+  .footerLink {
+    padding-block: 6px;
+  }
+}

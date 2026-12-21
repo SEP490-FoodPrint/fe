@@ -224,7 +224,7 @@ function EnforcementListView({
           </div>
         ) : (
           <>
-            <div className={styles.tableWrap}>
+            <div className={`${styles.tableWrap} ${styles.listTable}`}>
               <table
                 className={styles.table}
                 aria-label="Danh sách yêu cầu chế tài nhà cung cấp"
@@ -234,10 +234,8 @@ function EnforcementListView({
                     <th scope="col">Báo cáo ngộ độc</th>
                     <th scope="col">Đối tượng chế tài</th>
                     <th scope="col">Nấc &amp; loại chế tài</th>
-                    <th scope="col">Quyết định</th>
-                    <th scope="col">Thực thi</th>
-                    <th scope="col">Người thực hiện / đề nghị</th>
-                    <th scope="col">Ngày gửi</th>
+                    <th scope="col">Quyết định / Thực thi</th>
+                    <th scope="col">Người đề nghị / Ngày gửi</th>
                     <th scope="col" className={styles.actionCell}>
                       Thao tác
                     </th>
@@ -300,25 +298,34 @@ function EnforcementListView({
                         </td>
                         <td>
                           <StatusPill
-                            label={`${typeMeta.tierLabel ? `${typeMeta.tierLabel} · ` : ""}${typeMeta.shortLabel}`}
+                            label={typeMeta.shortLabel}
                             tone={typeMeta.tone}
                           />
+                          {typeMeta.tierLabel ? (
+                            <div className={styles.incidentSubline}>
+                              {typeMeta.tierLabel}
+                            </div>
+                          ) : null}
                         </td>
                         <td>
-                          <StatusPill
-                            label={decMeta.label}
-                            tone={decMeta.tone}
-                          />
+                          <div className={styles.pillStack}>
+                            <StatusPill
+                              label={decMeta.label}
+                              tone={decMeta.tone}
+                            />
+                            <StatusPill
+                              label={execMeta.label}
+                              tone={execMeta.tone}
+                            />
+                          </div>
                         </td>
                         <td>
-                          <StatusPill
-                            label={execMeta.label}
-                            tone={execMeta.tone}
-                          />
-                        </td>
-                        <td>{item.requestedBy?.fullName || "—"}</td>
-                        <td className={styles.tabularNum}>
-                          {formatDateTimeVi(item.createdAt)}
+                          {item.requestedBy?.fullName || "—"}
+                          <div
+                            className={`${styles.incidentSubline} ${styles.tabularNum}`}
+                          >
+                            {formatDateTimeVi(item.createdAt)}
+                          </div>
                         </td>
                         <td className={styles.actionCell}>
                           <Link to={detailUrl} className={styles.detailLink}>
@@ -333,12 +340,14 @@ function EnforcementListView({
               </table>
             </div>
 
-            <div className={styles.mobileList}>
+            <div className={`${styles.mobileList} ${styles.listCards}`}>
               {actions.map(item => {
                 const detailUrl = `${basePath}/${item.id}`
                 const typeMeta = getActionTypeMeta(item.actionType)
                 const decMeta = getDecisionStatusMeta(item.decisionStatus)
                 const execMeta = getExecutionStatusMeta(item.executionStatus)
+                const sourceName =
+                  item.sourceFacilityName || item.sourceFacility?.name || ""
 
                 return (
                   <Link key={item.id} to={detailUrl} className={styles.mobileCard}>
@@ -349,12 +358,26 @@ function EnforcementListView({
                       <StatusPill label={decMeta.label} tone={decMeta.tone} />
                     </div>
                     <div className={styles.mobileTitle}>
-                      {item.supplier?.name || "Nhà cung cấp"}
+                      {sourceName || item.supplier?.name || "Nhà cung cấp"}
                     </div>
+                    {item.incident?.title ? (
+                      <div className={styles.mobileSubtitle}>
+                        {item.incident.title}
+                      </div>
+                    ) : null}
                     <div className={styles.mobileMetaList}>
+                      {sourceName && item.supplier?.name ? (
+                        <div className={styles.mobileMetaRow}>
+                          <span>NCC</span>
+                          <span>{item.supplier.name}</span>
+                        </div>
+                      ) : null}
                       <div className={styles.mobileMetaRow}>
                         <span>Loại chế tài</span>
-                        <span>{typeMeta.shortLabel}</span>
+                        <span>
+                          {typeMeta.tierLabel ? `${typeMeta.tierLabel} · ` : ""}
+                          {typeMeta.shortLabel}
+                        </span>
                       </div>
                       <div className={styles.mobileMetaRow}>
                         <span>Thực thi</span>
