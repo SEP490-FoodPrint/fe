@@ -613,6 +613,7 @@ test("danh sách thay đổi: null, không xác định, bị cắt và có giá
     ],
   })
   assert.equal(staff.truncated, true)
+  assert.equal(staff.sealed, false)
   assert.equal(differencesHaveValues(staff), true)
   assert.deepEqual(staff.items[0], {
     subject: "Thịt gà",
@@ -622,6 +623,14 @@ test("danh sách thay đổi: null, không xác định, bị cắt và có giá
     before: "15 kg",
     after: "16 kg",
   })
+
+  const sealed = proofDifferences({
+    dataResult: "MISMATCH",
+    differencesSource: "SEALED",
+    differences: [{ field: "vehiclePlate", label: "Biển số xe", change: "CHANGED", before: null, after: "99Z-999.99" }],
+  })
+  assert.equal(sealed.sealed, true)
+  assert.equal(unknown.sealed, false)
 
   const many = proofDifferences({
     differences: ["A", "B", "C", "D", "E"].map(label => ({ label, change: "CHANGED" })),

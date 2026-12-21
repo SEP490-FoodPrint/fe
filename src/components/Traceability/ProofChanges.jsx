@@ -43,6 +43,11 @@ export default function ProofChanges({ differences, loading = false }) {
       )}
 
       {differences.truncated && <p className={styles.note}>Còn thay đổi khác chưa liệt kê hết.</p>}
+      {differences.sealed && withValues && (
+        <p className={styles.note}>
+          Bản lưu trong hệ thống cũng đã bị sửa. Giá trị lúc niêm phong được khôi phục từ bản mã hoá trên blockchain.
+        </p>
+      )}
       {loading && !withValues && <p className={styles.note}>Đang tải giá trị lúc niêm phong và hiện tại…</p>}
     </section>
   )
@@ -61,6 +66,7 @@ ProofChanges.propTypes = {
     ).isRequired,
     unknown: PropTypes.bool,
     truncated: PropTypes.bool,
+    sealed: PropTypes.bool,
   }),
   loading: PropTypes.bool,
 }
