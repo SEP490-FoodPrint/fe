@@ -198,6 +198,15 @@ textarea {
   font: inherit;
 }
 
+/* iOS tự phóng to trang khi chạm vào ô nhập có chữ dưới 16px */
+@media (max-width: 767px) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 a {
   color: inherit;
   text-decoration: none;

@@ -49,6 +49,7 @@
 }
 
 .titleGroup {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -541,7 +542,8 @@
 .requestNo {
   color: var(--text-muted);
   font-size: var(--text-xs);
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ===== Bảng kết quả kiểm tra từng bộ phận ===== */

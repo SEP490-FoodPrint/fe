@@ -574,3 +574,15 @@
     color: var(--color-primary-dark, #08604d);
   }
 }
+
+@media (pointer: coarse) {
+  .eyeToggleBtn {
+    padding: 9px;
+  }
+}
+
+@media (pointer: coarse) {
+  .forgotLink {
+    padding-block: 8px;
+  }
+}

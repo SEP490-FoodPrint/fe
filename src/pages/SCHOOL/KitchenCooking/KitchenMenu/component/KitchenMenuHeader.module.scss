@@ -400,3 +400,38 @@
     margin-right: 2px;
   }
 }
+
+/* Tablet và điện thoại: bộ lọc tự xuống dòng thay vì phải vuốt ngang */
+@media (max-width: 1199px) {
+  .controlLeft {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .selectWrapperAcademicYear,
+  .weekControlBox {
+    max-width: 100%;
+  }
+
+  .selectInput,
+  .selectInputMiddle {
+    text-overflow: ellipsis;
+  }
+
+  .inlineDivider {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .selectWrapperAcademicYear,
+  .selectWrapperScope,
+  .weekControlBox {
+    flex: 1 1 100%;
+  }
+
+  .weekSelectMiddle {
+    flex: 1;
+    min-width: 0;
+  }
+}

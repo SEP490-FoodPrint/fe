@@ -3,7 +3,7 @@ import PropTypes from "prop-types"
 import { Alert, Button, Chip, Skeleton } from "@mui/material"
 import { FileX2 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
-import { FilterPills, PageTitleBar } from "src/components/ListToolbar"
+import { FilterPills, PageTitleBar, listToolbarStyles as lt } from "src/components/ListToolbar"
 import {
   SIDE_LABELS,
   STATUS_FILTERS,
@@ -48,7 +48,7 @@ function TerminationList({
         </Alert>
       )}
       <div className={styles.tableWrap}>
-        <table className={styles.table}>
+        <table className={`${styles.table} ${lt.cardTable}`}>
           <thead>
             <tr>
               <th>{partnerLabel}</th>
@@ -87,14 +87,14 @@ function TerminationList({
                         ? row.contract.supplier?.name
                         : row.contract.school?.name}
                     </td>
-                    <td>{row.contract.number || "Chưa có số"}</td>
-                    <td>
+                    <td data-label="Hợp đồng">{row.contract.number || "Chưa có số"}</td>
+                    <td data-label="Bên đề nghị">
                       {SIDE_LABELS[row.initiatedBy]}
                       {row.urgent ? " (chấm dứt khẩn)" : " (hủy liên kết)"}
                     </td>
-                    <td>{dayText(row.requestedAt)}</td>
-                    <td>{dayText(row.effectiveOn)}</td>
-                    <td>
+                    <td data-label="Ngày gửi">{dayText(row.requestedAt)}</td>
+                    <td data-label="Ngày cuối của hợp đồng">{dayText(row.effectiveOn)}</td>
+                    <td data-label="Trạng thái">
                       <Chip
                         size="small"
                         label={meta.label}

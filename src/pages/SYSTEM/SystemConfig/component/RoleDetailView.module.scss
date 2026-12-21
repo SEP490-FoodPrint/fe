@@ -535,16 +535,18 @@
 
   .filterControls {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
 
   .selectGroup {
     justify-content: space-between;
+    min-width: 0;
   }
 
   .filterSelect {
     flex: 1;
+    width: 0;
     min-width: 0;
     height: 44px;
   }

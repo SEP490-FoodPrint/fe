@@ -54,3 +54,10 @@
   object-fit: contain;
   pointer-events: none;
 }
+
+@media (pointer: coarse) {
+  .traceBtn {
+    width: 36px;
+    height: 36px;
+  }
+}

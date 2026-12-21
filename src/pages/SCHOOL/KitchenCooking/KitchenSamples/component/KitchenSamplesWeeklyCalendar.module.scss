@@ -38,6 +38,8 @@
 }
 
 .totalBadge {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   font-size: 0.75rem;
@@ -121,6 +123,8 @@
 }
 
 .currentWeekBadge {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;

@@ -45,7 +45,7 @@
 
 .table {
   width: 100%;
-  min-width: 720px;
+  min-width: 600px;
   border-collapse: collapse;
   font-size: var(--text-sm);
 
@@ -73,6 +73,10 @@
   th:last-child,
   td:last-child {
     width: 45%;
+
+    @media (max-width: 767px) {
+      width: auto;
+    }
   }
 }
 
