@@ -47,3 +47,24 @@
     flex-direction: column;
   }
 }
+
+.search {
+  width: 260px;
+  max-width: 100%;
+  flex-shrink: 0;
+
+  :global(.MuiOutlinedInput-root) {
+    border-radius: 999px;
+  }
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}

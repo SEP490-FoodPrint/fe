@@ -1,0 +1,544 @@
+.paper:global(.MuiPaper-root) {
+  display: flex;
+  flex-direction: column;
+  width: 600px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: 16px;
+  border-radius: 16px;
+  border: 1px solid #e2ebe6;
+  box-shadow:
+    0 20px 44px rgba(15, 23, 42, 0.14),
+    0 4px 12px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+
+.paperWide:global(.MuiPaper-root) {
+  width: 780px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+/* ===== Header ===== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 18px 20px 16px 24px;
+  border-bottom: 1px solid #e8efeb;
+  background: linear-gradient(180deg, #fafdfb 0%, #ffffff 100%);
+}
+
+.headerLead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.headerIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #e9f6f0;
+  color: #0a8066;
+  flex-shrink: 0;
+}
+
+.headerText {
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 17.5px;
+    font-weight: 700;
+    line-height: 24px;
+    letter-spacing: -0.25px;
+    color: #0f172a;
+    text-wrap: balance;
+  }
+
+  p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    line-height: 18px;
+    color: #52635c;
+  }
+}
+
+.closeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+
+  &:hover:not(:disabled) {
+    background: #f1f5f3;
+    color: #0f172a;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0a8066;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+/* ===== Body ===== */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 24px;
+
+  > * {
+    flex-shrink: 0;
+  }
+}
+
+.infoBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid #bae6fd;
+  background: #f0f9ff;
+  color: #0c4a6e;
+  font-size: 13px;
+  line-height: 19px;
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: #0284c7;
+  }
+}
+
+.infoBannerWarn {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #78350f;
+
+  svg {
+    color: #d97706;
+  }
+}
+
+.errorAlert {
+  outline: none;
+  border-radius: 10px;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px #dc2626;
+  }
+}
+
+/* ===== Section Cards & Fields ===== */
+.sectionCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #dce6e1;
+  background: #f8fbf9;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 20px;
+  color: #0f172a;
+}
+
+.sectionHint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: #52635c;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  :global(.MuiInputBase-root) {
+    border-radius: 9px;
+    font-size: 13.5px;
+    background: #ffffff;
+  }
+
+  :global(.MuiOutlinedInput-notchedOutline) {
+    border-color: #d6e2dc;
+  }
+
+  :global(.MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline) {
+    border-color: #94afa3;
+  }
+
+  :global(.MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline) {
+    border-color: #0a8066;
+    border-width: 1.5px;
+  }
+
+  :global(.MuiFormHelperText-root) {
+    margin-inline: 0;
+    font-size: 12px;
+  }
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  label,
+  .fieldLegend {
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 20px;
+    color: #1e293b;
+  }
+}
+
+.required {
+  color: #dc2626;
+  margin-left: 2px;
+}
+
+.charCount {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.charCountOver {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+/* ===== Decision Radio Cards (Inspection) ===== */
+.decisionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.decisionCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #dce6e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: #94afa3;
+    background: #fafcfb;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0a8066;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.decisionCardIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #f1f5f3;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.decisionCardText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.decisionCardLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.decisionCardSub {
+  font-size: 12px;
+  line-height: 16px;
+  color: #64748b;
+}
+
+.decisionApproveActive {
+  border-color: #0a8066;
+  background: #edf8f3;
+  box-shadow: 0 0 0 1px #0a8066;
+
+  .decisionCardIcon {
+    background: #0a8066;
+    color: #ffffff;
+  }
+
+  .decisionCardLabel {
+    color: #065f46;
+  }
+}
+
+.decisionRejectActive {
+  border-color: #dc2626;
+  background: #fef2f2;
+  box-shadow: 0 0 0 1px #dc2626;
+
+  .decisionCardIcon {
+    background: #dc2626;
+    color: #ffffff;
+  }
+
+  .decisionCardLabel {
+    color: #991b1b;
+  }
+}
+
+/* ===== Multi-column grids & Nested item cards ===== */
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lotGrid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.9fr 1fr 1fr;
+  gap: 10px;
+}
+
+.batchGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.recordCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #dbe6e0;
+  background: #ffffff;
+}
+
+.recordCardLocked {
+  background: #f8faf9;
+  border-color: #e5ebe8;
+  opacity: 0.85;
+}
+
+.recordCardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.recordCardTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.dishRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed #e2ebe6;
+}
+
+.dishHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dishName {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.dishTotal {
+  font-size: 12px;
+  font-weight: 600;
+  color: #52635c;
+  font-variant-numeric: tabular-nums;
+}
+
+.dishTotalError {
+  color: #dc2626;
+}
+
+.lotStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mutedNote {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+/* ===== Footer ===== */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: 14px 24px;
+  border-top: 1px solid #e8efeb;
+  background: #fafdfb;
+}
+
+.footerHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #52635c;
+  min-width: 0;
+
+  svg {
+    color: #0a8066;
+    flex-shrink: 0;
+  }
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+
+  :global(.MuiButton-root) {
+    height: 40px;
+    border-radius: 9px;
+    font-weight: 600;
+    text-transform: none;
+    padding-inline: 18px;
+  }
+}
+
+@media (max-width: 600px) {
+  .header {
+    padding: 14px 14px 14px 16px;
+  }
+
+  .headerText h2 {
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .body {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .decisionGrid,
+  .grid2,
+  .grid3,
+  .lotGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .footer {
+    padding: 12px 16px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .footerActions {
+    margin-left: 0;
+    width: 100%;
+
+    :global(.MuiButton-root) {
+      flex: 1;
+      min-height: 44px;
+    }
+  }
+}

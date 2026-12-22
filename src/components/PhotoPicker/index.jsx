@@ -6,7 +6,7 @@ import styles from "./style.module.scss";
 
 const MAX_SIZE = 5 * 1024 * 1024;
 
-export default function PhotoPicker({ value, onChange, disabled = false, required = true }) {
+export default function PhotoPicker({ value, onChange, disabled = false, required = true, hideLabel = false }) {
   const id = useId();
   const [error, setError] = useState("");
   const [preview, setPreview] = useState("");
@@ -43,7 +43,7 @@ export default function PhotoPicker({ value, onChange, disabled = false, require
   const locked = disabled || processing;
 
   return <div className={styles.picker}>
-    <span className={styles.label}>Ảnh đính kèm <span>({required ? "bắt buộc" : "tùy chọn"})</span></span>
+    {!hideLabel && <span className={styles.label}>Ảnh đính kèm <span>({required ? "bắt buộc" : "tùy chọn"})</span></span>}
     <div className={styles.actions}>
       <label className={styles.action} htmlFor={`${id}-camera`}><Camera size={16} /> Chụp ảnh<input id={`${id}-camera`} className={styles.input} type="file" accept="image/jpeg,image/png" capture="environment" onChange={select} disabled={locked} /></label>
       <label className={styles.action} htmlFor={`${id}-upload`}><ImagePlus size={16} /> Tải ảnh lên<input id={`${id}-upload`} className={styles.input} type="file" accept="image/jpeg,image/png" onChange={select} disabled={locked} /></label>
@@ -57,4 +57,4 @@ export default function PhotoPicker({ value, onChange, disabled = false, require
   </div>;
 }
 
-PhotoPicker.propTypes = { value: PropTypes.object, onChange: PropTypes.func.isRequired, disabled: PropTypes.bool, required: PropTypes.bool };
+PhotoPicker.propTypes = { value: PropTypes.object, onChange: PropTypes.func.isRequired, disabled: PropTypes.bool, required: PropTypes.bool, hideLabel: PropTypes.bool };

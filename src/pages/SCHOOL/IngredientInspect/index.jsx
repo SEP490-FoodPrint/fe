@@ -269,9 +269,7 @@ export default function IngredientInspect() {
         (result.status === "RECEIVED"
           ? "Đủ các bộ phận bắt buộc đồng ý. Đợt giao đã được tiếp nhận."
           : decision === "REJECT"
-            ? deliveryForApproval.currentTier === "OPTIONAL"
-              ? "Đã lưu ý kiến không đồng ý của bạn (ý kiến tham khảo, không từ chối đợt giao)."
-              : "Đã từ chối đợt giao. Cần giao lại và kiểm tra mới."
+            ? "Đã từ chối đợt giao. Cần giao lại và kiểm tra mới."
             : "Đã lưu quyết định của bộ phận bạn. Đang chờ các bên còn lại."),
     )
     // The decision is committed; a failed detail refresh must not look like a failed write.

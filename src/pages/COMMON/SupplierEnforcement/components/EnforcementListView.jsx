@@ -8,6 +8,7 @@ import {
   GavelOutlined,
   ReplayOutlined,
 } from "@mui/icons-material"
+import CleanSelect from "src/components/CleanSelect"
 import ROUTER from "src/router/ROUTER"
 import {
   formatCode,
@@ -94,44 +95,47 @@ function EnforcementListView({
       <section className={styles.surface}>
         <div className={styles.filterBar}>
           <div className={styles.filterGroup}>
-            <select
+            <CleanSelect
               aria-label="Lọc theo loại chế tài"
-              className={styles.selectInput}
+              size="md"
               value={filters.actionType}
               onChange={e => onFilterChange("actionType", e.target.value)}
+              style={{ width: "auto", minWidth: 184, "--cs-height": "38px" }}
             >
               {ENFORCEMENT_ACTION_TYPE_OPTIONS.map(opt => (
                 <option key={opt.value || "ALL"} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </CleanSelect>
 
-            <select
+            <CleanSelect
               aria-label="Lọc theo quyết định phê duyệt"
-              className={styles.selectInput}
+              size="md"
               value={filters.decisionStatus}
               onChange={e => onFilterChange("decisionStatus", e.target.value)}
+              style={{ width: "auto", minWidth: 184, "--cs-height": "38px" }}
             >
               {DECISION_STATUS_OPTIONS.map(opt => (
                 <option key={opt.value || "ALL"} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </CleanSelect>
 
-            <select
+            <CleanSelect
               aria-label="Lọc theo trạng thái thực thi"
-              className={styles.selectInput}
+              size="md"
               value={filters.executionStatus}
               onChange={e => onFilterChange("executionStatus", e.target.value)}
+              style={{ width: "auto", minWidth: 184, "--cs-height": "38px" }}
             >
               {EXECUTION_STATUS_OPTIONS.map(opt => (
                 <option key={opt.value || "ALL"} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </CleanSelect>
 
             {hasActiveFilters ? (
               <Button

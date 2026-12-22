@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react"
 import PropTypes from "prop-types"
-import { ChevronDown } from "lucide-react"
+import CleanSelect from "src/components/CleanSelect"
 import SampleStorageService from "src/services/SampleStorageService"
 import fieldStyles from "./StorageUnitField.module.scss"
 
@@ -111,9 +111,8 @@ export default function StorageUnitField({
           Tủ lưu mẫu <span className={styles.required}>*</span>
         </label>
         <div className={styles.selectWrap}>
-          <select
+          <CleanSelect
             id="sample-storage-unit"
-            className={styles.selectInput}
             value={unitId}
             onChange={event => {
               onPositionChange("")
@@ -134,8 +133,7 @@ export default function StorageUnitField({
                 </option>
               )
             })}
-          </select>
-          <ChevronDown size={16} className={styles.selectChevron} />
+          </CleanSelect>
         </div>
         {error && <p className={styles.alertError} role="alert">{error}</p>}
         {noUsableUnit && (
@@ -160,9 +158,8 @@ export default function StorageUnitField({
         {selectedUnit && standardCompartments.length > 0 ? (
           <div className={fieldStyles.compartmentContainer}>
             <div className={styles.selectWrap}>
-              <select
+              <CleanSelect
                 id="sample-storage-compartment"
-                className={styles.selectInput}
                 value={position}
                 onChange={event => onPositionChange(event.target.value)}
                 disabled={disabled || loadedUnitId !== unitId}
@@ -177,8 +174,7 @@ export default function StorageUnitField({
                     </option>
                   )
                 })}
-              </select>
-              <ChevronDown size={16} className={styles.selectChevron} />
+              </CleanSelect>
             </div>
             {loadedUnitId !== unitId && !compartmentError && <p className={fieldStyles.compartmentHint}>Đang kiểm tra ngăn còn trống...</p>}
             {loadedUnitId === unitId && standardCompartments.every(comp => occupiedCompartments.includes(comp)) && <p className={styles.alertError}>Các ngăn của tủ đã có mẫu lưu. Vui lòng chọn tủ khác.</p>}

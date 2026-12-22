@@ -58,8 +58,14 @@
   text-align: center;
   color: var(--text-secondary);
 }
+/* Hộp thoại "Hồ sơ & lịch sử": cùng ngôn ngữ thiết kế với trang Nhà cung cấp (thẻ bo góc, viên lọc xanh). */
+.supplier-workspace-dialog .MuiDialog-paper {
+  border-radius: 16px;
+  overflow: hidden;
+}
 .supplier-dialog-title-wrapper {
-  padding: 20px 24px 16px;
+  padding: 20px 24px 12px !important;
+  background: var(--bg-surface);
 }
 .supplier-dialog-title {
   display: flex;
@@ -67,22 +73,50 @@
   align-items: flex-start;
   gap: 16px;
   h2 {
-    margin: 0 0 6px;
+    margin: 0 0 4px;
     font-size: 20px;
-    font-weight: 600;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--text-primary);
   }
   small {
     color: var(--text-secondary);
     font-size: 13.5px;
   }
+  &__main {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+  &__icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--color-primary-soft, #e8f5f1);
+    color: var(--color-primary, #0a8066);
+  }
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
 }
 .supplier-workspace-tabs {
+  flex-shrink: 0;
+  padding: 4px 24px 14px;
   border-bottom: 1px solid var(--border-default);
-  padding: 0 24px;
+  background: var(--bg-surface);
+  overflow-x: auto;
 }
 .supplier-workspace-content {
   padding: 24px !important;
-  background: #fbfcfc;
+  background: var(--bg-page, #f6f8f7);
 }
 .supplier-profile {
   display: flex;
@@ -91,24 +125,36 @@
   h3 {
     font-size: 16px;
     font-weight: 600;
-    margin: 0 0 12px;
+    margin: 0;
   }
+  /* Thông tin doanh nghiệp: lưới 2 cột, nhãn nhỏ phía trên giá trị */
   dl {
     display: grid;
-    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 24px;
+    margin: 0;
   }
   dl > div {
-    display: grid;
-    grid-template-columns: 160px 1fr;
-    gap: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
   dt {
-    color: var(--text-secondary);
-    font-size: 13.5px;
+    color: var(--text-muted, #6b7c74);
+    font-size: 12px;
   }
   dd {
     margin: 0;
     font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 600px) {
+    dl {
+      grid-template-columns: 1fr;
+    }
   }
 }
 .supplier-section-block {
@@ -335,11 +381,33 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    font: inherit;
     font-size: 14px;
+    color: var(--text-primary);
+    cursor: pointer;
+    text-align: left;
+  }
+  &__chevron {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    transform: rotate(-90deg);
+    transition: transform 150ms ease;
+  }
+  &.is-open &__chevron {
+    transform: rotate(0deg);
+  }
+  &:not(.is-open) &__header {
+    border-bottom: 0;
   }
   &__count {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--bg-surface);
     color: var(--text-secondary);
-    font-size: 13px;
+    font-size: 12px;
   }
   &__toggle {
     margin: 0;
@@ -553,12 +621,56 @@
   font-size: 13px;
   color: var(--text-secondary);
 }
+/* Lịch sử hợp tác: dòng thời gian, mỗi hoạt động là một thẻ có chấm mốc */
+.supplier-timeline {
+  display: flex;
+  flex-direction: column;
+  > small {
+    margin-top: 8px;
+    color: var(--text-muted, #6b7c74);
+    font-size: 12px;
+  }
+}
 .supplier-timeline article {
-  border-left: 3px solid var(--color-primary);
-  padding: 8px 20px;
-  margin: 20px 0;
-  small {
+  position: relative;
+  margin: 0 0 12px 22px;
+  padding: 14px 18px;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  strong {
+    font-size: 14px;
+    color: var(--text-primary);
+  }
+  p {
+    margin: 4px 0 6px;
+    font-size: 14px;
     color: var(--text-secondary);
+  }
+  small {
+    color: var(--text-muted, #6b7c74);
+    font-size: 12px;
+  }
+  &::before {
+    content: "";
+    position: absolute;
+    top: 18px;
+    left: -22px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--color-primary, #0a8066);
+    border-radius: 50%;
+    background: var(--bg-surface);
+  }
+  &:not(:last-of-type)::after {
+    content: "";
+    position: absolute;
+    top: 32px;
+    bottom: -14px;
+    left: -16px;
+    width: 2px;
+    background: var(--border-default);
   }
 }
 
@@ -703,4 +815,31 @@
     grid-template-columns: 1fr;
     gap: var(--space-2);
   }
+}
+
+/* Bảng "Loại và nguồn cung": thanh lọc + phân trang 10 dòng */
+.supplier-lines-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.supplier-lines-search {
+  width: 260px;
+  max-width: 100%;
+  .MuiOutlinedInput-root {
+    border-radius: 999px;
+    background: var(--bg-surface);
+  }
+}
+.supplier-lines-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  color: var(--text-secondary);
+  font-size: 13px;
 }

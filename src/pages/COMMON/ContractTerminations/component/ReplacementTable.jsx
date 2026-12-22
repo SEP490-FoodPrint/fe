@@ -139,6 +139,8 @@ function ReplacementTable({ data, canEdit, onSaved }) {
                     <span className={styles.meta}>
                       {handlingText(row)}
                       {row.category ? ` · ${row.category}` : ""}
+                      {/* BUG-15: ĐVT gốc để đối chiếu với ĐVT nguyên liệu thay thế. */}
+                      {row.unit ? ` · ĐVT: ${row.unit}` : ""}
                     </span>
                   </td>
                   <td className={styles.usage} data-label="Đang dùng ở">
@@ -160,11 +162,12 @@ function ReplacementTable({ data, canEdit, onSaved }) {
                       </span>
                     ) : !completed ? (
                       <span className={styles.meta}>
+                        {/* BUG-14: lý do "hợp đồng chưa kết thúc" đã nêu một lần ở đầu bảng; mỗi dòng chỉ ghi trạng thái riêng. */}
                         {auto
-                          ? `Hợp đồng chưa kết thúc (dùng đến hết ${dayText(data.effectiveOn)}). Đã có “${auto.name}” (${auto.supplierName}) trùng tên — hệ thống sẽ tự đổi khi kết thúc.`
+                          ? `Sẽ tự đổi sang “${auto.name}” (${auto.supplierName}) khi kết thúc.`
                           : options.length > 0
-                            ? `Hợp đồng chưa kết thúc (dùng đến hết ${dayText(data.effectiveOn)}). Đã có ${options.length} nguyên liệu phù hợp từ NCC khác; sẽ chọn được sau khi hợp đồng kết thúc.`
-                            : `Hợp đồng chưa kết thúc (dùng đến hết ${dayText(data.effectiveOn)}). Chỉ chọn nguyên liệu thay thế sau khi hợp đồng kết thúc và trường có NCC phù hợp.`}
+                            ? `Đã có ${options.length} nguyên liệu phù hợp từ NCC khác.`
+                            : "Chưa có nguyên liệu phù hợp."}
                       </span>
                     ) : !canEdit ? (
                       <span className={styles.meta}>

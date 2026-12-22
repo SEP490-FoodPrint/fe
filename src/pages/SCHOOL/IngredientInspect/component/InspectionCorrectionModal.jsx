@@ -1,20 +1,13 @@
 import React, { useEffect, useState } from "react"
 import PropTypes from "prop-types"
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControlLabel,
-  Radio,
-  RadioGroup,
-  TextField,
-  Typography,
-} from "@mui/material"
+import { TextField } from "@mui/material"
+import { CheckCircle2, ClipboardCheck, XCircle } from "lucide-react"
 import notice from "src/components/Notice"
+import PhotoPicker from "src/components/PhotoPicker"
+import {
+  CorrectionDialog,
+  correctionDialogStyles as styles,
+} from "src/components/RecordCorrectionDialog"
 import RecordCorrectionService from "src/services/RecordCorrectionService"
 
 export default function InspectionCorrectionModal({
@@ -25,8 +18,12 @@ export default function InspectionCorrectionModal({
   onSubmitted,
 }) {
   const currentDecision = primaryApproval?.decision || "APPROVE"
-  const [decision, setDecision] = useState(currentDecision === "APPROVE" ? "REJECT" : "APPROVE")
-  const [inspectionNote, setInspectionNote] = useState(primaryApproval?.reason || "")
+  const [decision, setDecision] = useState(
+    currentDecision === "APPROVE" ? "REJECT" : "APPROVE",
+  )
+  const [inspectionNote, setInspectionNote] = useState(
+    primaryApproval?.reason || "",
+  )
   const [photoFile, setPhotoFile] = useState(null)
   const [reason, setReason] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -43,23 +40,7 @@ export default function InspectionCorrectionModal({
 
   if (!delivery || !primaryApproval) return null
 
-  const handlePhotoChange = event => {
-    const file = event.target.files?.[0] || null
-    if (!file) {
-      setPhotoFile(null)
-      return
-    }
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-      setError("Chỉ nhận ảnh JPG hoặc PNG.")
-      return
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Ảnh tối đa 5 MB.")
-      return
-    }
-    setError("")
-    setPhotoFile(file)
-  }
+  const reasonLength = reason.trim().length
 
   const handleSubmit = async event => {
     event.preventDefault()
@@ -81,8 +62,14 @@ export default function InspectionCorrectionModal({
       return
     }
     const origNote = (primaryApproval.reason || "").trim()
-    if (decision === currentDecision && noteTrimmed === origNote && !photoFile) {
-      setError("Chưa có thay đổi nào về quyết định, ghi chú hoặc ảnh kiểm nhận.")
+    if (
+      decision === currentDecision &&
+      noteTrimmed === origNote &&
+      !photoFile
+    ) {
+      setError(
+        "Chưa có thay đổi nào về quyết định, ghi chú hoặc ảnh kiểm nhận.",
+      )
       return
     }
 
@@ -113,84 +100,141 @@ export default function InspectionCorrectionModal({
   }
 
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} fullWidth maxWidth="sm">
-      <form onSubmit={handleSubmit} noValidate>
-        <DialogTitle>Yêu cầu duyệt lại kiểm nhận · {delivery.deliveryNo}</DialogTitle>
-        <DialogContent dividers>
-          <Alert severity="info" sx={{ mb: 2 }}>
-            Chỉ người duyệt chính được gửi yêu cầu đổi quyết định kiểm nhận (Đạt / Không đạt), ghi chú hoặc ảnh để Ban Giám hiệu duyệt và tạo bằng chứng phiên bản mới.
-          </Alert>
-
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
-
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-            Quyết định mới
-          </Typography>
-          <RadioGroup
-            row
-            value={decision}
-            onChange={e => setDecision(e.target.value)}
-            sx={{ mb: 1.5 }}
+    <CorrectionDialog
+      open={open}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      icon={ClipboardCheck}
+      title={`Yêu cầu duyệt lại kiểm nhận · ${delivery.deliveryNo}`}
+      subtitle="Đề xuất Ban Giám hiệu phê duyệt cập nhật biên bản kiểm nhận đã chốt"
+      infoText="Chỉ người duyệt chính được gửi yêu cầu đổi quyết định kiểm nhận (Đạt / Không đạt), ghi chú hoặc ảnh để Ban Giám hiệu duyệt và tạo bằng chứng phiên bản mới."
+      error={error}
+      submitting={submitting}
+      submitLabel="Gửi BGH duyệt"
+    >
+      <div className={styles.field}>
+        <div className={styles.labelRow}>
+          <span id="ic-decision-label" className={styles.fieldLegend}>
+            Quyết định mới <span className={styles.required}>*</span>
+          </span>
+        </div>
+        <div
+          className={styles.decisionGrid}
+          role="radiogroup"
+          aria-labelledby="ic-decision-label"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={decision === "APPROVE"}
+            disabled={submitting}
+            className={`${styles.decisionCard} ${
+              decision === "APPROVE" ? styles.decisionApproveActive : ""
+            }`}
+            onClick={() => setDecision("APPROVE")}
           >
-            <FormControlLabel value="APPROVE" control={<Radio size="small" />} label="Đạt / Tiếp nhận" />
-            <FormControlLabel value="REJECT" control={<Radio size="small" />} label="Không đạt / Từ chối" />
-          </RadioGroup>
+            <span className={styles.decisionCardIcon} aria-hidden="true">
+              <CheckCircle2 size={17} />
+            </span>
+            <span className={styles.decisionCardText}>
+              <span className={styles.decisionCardLabel}>Đạt / Tiếp nhận</span>
+              <span className={styles.decisionCardSub}>Chấp nhận đợt giao</span>
+            </span>
+          </button>
 
-          <TextField
-            fullWidth
-            multiline
-            minRows={2}
-            label={decision === "REJECT" ? "Ghi chú kiểm nhận (bắt buộc khi Không đạt)" : "Ghi chú kiểm nhận"}
-            value={inspectionNote}
-            onChange={e => setInspectionNote(e.target.value)}
-            slotProps={{ htmlInput: { maxLength: 500 } }}
-            sx={{ mb: 2 }}
-          />
+          <button
+            type="button"
+            role="radio"
+            aria-checked={decision === "REJECT"}
+            disabled={submitting}
+            className={`${styles.decisionCard} ${
+              decision === "REJECT" ? styles.decisionRejectActive : ""
+            }`}
+            onClick={() => setDecision("REJECT")}
+          >
+            <span className={styles.decisionCardIcon} aria-hidden="true">
+              <XCircle size={17} />
+            </span>
+            <span className={styles.decisionCardText}>
+              <span className={styles.decisionCardLabel}>
+                Không đạt / Từ chối
+              </span>
+              <span className={styles.decisionCardSub}>Từ chối đợt giao</span>
+            </span>
+          </button>
+        </div>
+      </div>
 
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-              Ảnh kiểm nhận mới (không bắt buộc — mặc định giữ ảnh hiện tại)
-            </Typography>
-            <input
-              type="file"
-              accept="image/jpeg,image/png"
-              onChange={handlePhotoChange}
-              disabled={submitting}
-            />
-            {photoFile && (
-              <Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 0.5 }}>
-                Đã chọn: {photoFile.name}
-              </Typography>
-            )}
-          </Box>
+      <div className={styles.field}>
+        <div className={styles.labelRow}>
+          <label htmlFor="ic-note">
+            Ghi chú kiểm nhận{" "}
+            {decision === "REJECT" ? (
+              <span className={styles.required}>*</span>
+            ) : null}
+          </label>
+        </div>
+        <TextField
+          id="ic-note"
+          fullWidth
+          multiline
+          minRows={2}
+          placeholder={
+            decision === "REJECT"
+              ? "Bắt buộc nhập ghi chú/lý do không đạt khi chuyển sang Từ chối..."
+              : "Nhập ghi chú kiểm nhận (nếu có thay đổi)..."
+          }
+          value={inspectionNote}
+          disabled={submitting}
+          onChange={e => setInspectionNote(e.target.value)}
+          slotProps={{ htmlInput: { maxLength: 500 } }}
+        />
+      </div>
 
-          <TextField
-            fullWidth
-            required
-            multiline
-            minRows={2}
-            label="Lý do gửi Ban Giám hiệu duyệt lại"
-            placeholder="Nêu rõ lý do cần đổi quyết định hoặc cập nhật biên bản kiểm nhận..."
-            value={reason}
-            onChange={e => setReason(e.target.value)}
-            helperText={`${reason.trim().length}/255 ký tự`}
-            slotProps={{ htmlInput: { maxLength: 255 } }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={onClose} disabled={submitting}>
-            Hủy
-          </Button>
-          <Button type="submit" variant="contained" disabled={submitting}>
-            {submitting ? "Đang gửi..." : "Gửi BGH duyệt"}
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+      <div className={styles.sectionCard}>
+        <div className={styles.sectionHeader}>
+          <h3 className={styles.sectionTitle}>Ảnh kiểm nhận mới</h3>
+          <span className={styles.sectionHint}>
+            Mặc định giữ ảnh hiện tại nếu không tải mới
+          </span>
+        </div>
+        <PhotoPicker
+          value={photoFile}
+          onChange={setPhotoFile}
+          disabled={submitting}
+          required={false}
+          hideLabel
+        />
+      </div>
+
+      <div className={styles.field}>
+        <div className={styles.labelRow}>
+          <label htmlFor="ic-reason">
+            Lý do gửi Ban Giám hiệu duyệt lại{" "}
+            <span className={styles.required}>*</span>
+          </label>
+          <span
+            className={`${styles.charCount} ${
+              reasonLength > 255 ? styles.charCountOver : ""
+            }`}
+          >
+            {reasonLength}/255
+          </span>
+        </div>
+        <TextField
+          id="ic-reason"
+          fullWidth
+          required
+          multiline
+          minRows={2}
+          placeholder="Nêu rõ lý do cần đổi quyết định hoặc cập nhật biên bản kiểm nhận..."
+          value={reason}
+          disabled={submitting}
+          onChange={e => setReason(e.target.value)}
+          slotProps={{ htmlInput: { maxLength: 255 } }}
+        />
+      </div>
+    </CorrectionDialog>
   )
 }
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useState } from "react";
+import CleanSelect from "src/components/CleanSelect";
 import styles from "./MenuScopeSelect.module.scss";
 import { hasMenuScope } from "src/services/MenuService/scope";
 
@@ -51,20 +52,20 @@ export default function MenuScopeSelect({ menus = [], grades = [], gradeValue, v
   }, [shared, value, onChange]);
   if (shared) return <div className={`${styles.gradeFilter} ${className}`}>
     <label className={styles.srOnly} htmlFor={id}>Lọc theo khối lớp</label>
-    <select id={id} className={styles.select} aria-label="Lọc theo khối lớp" value="shared" disabled title="Các khối dùng chung một thực đơn" onChange={() => {}}>
+    <CleanSelect id={id} tone="soft" aria-label="Lọc theo khối lớp" value="shared" disabled title="Các khối dùng chung một thực đơn" onChange={() => {}}>
       <option value="shared">{shared.label}</option>
-    </select>
+    </CleanSelect>
   </div>;
   if (!options.length) return null;
   return <div className={`${styles.gradeFilter} ${className}`}>
     <label className={styles.srOnly} htmlFor={id}>Lọc theo khối lớp</label>
-    <select id={id} className={styles.select} aria-label="Lọc theo khối lớp" value={selected?.key || ""} disabled={disabled} onChange={(event) => {
+    <CleanSelect id={id} tone="soft" aria-label="Lọc theo khối lớp" value={selected?.key || ""} disabled={disabled} onChange={(event) => {
       const option = options.find((item) => item.key === event.target.value);
       setChosenGrade(option?.key || "");
       onChange(option?.menuId || "", option?.key || "");
     }}>
       <option value="">Chọn khối</option>
       {options.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-    </select>
+    </CleanSelect>
   </div>;
 }

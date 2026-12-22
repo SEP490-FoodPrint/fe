@@ -1,0 +1,186 @@
+.select {
+  width: 100%;
+  min-width: 0;
+
+  &:global(.MuiOutlinedInput-root) {
+    position: relative;
+    height: var(--cs-height, 36px);
+    padding: 0;
+    border-radius: var(--cs-radius, 6px);
+    border: var(--cs-border, 1px solid var(--border-default, #e2e8f0));
+    background-color: var(--cs-bg, #ffffff);
+    color: var(--cs-color, var(--text-primary, #1e293b));
+    font-family: var(--cs-font, var(--font-sans, "Be Vietnam Pro", sans-serif));
+    font-size: var(--cs-font-size, 12.5px);
+    font-weight: var(--cs-font-weight, 500);
+    line-height: 1.4;
+    box-sizing: border-box;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease,
+      box-shadow 0.15s ease;
+
+    &:hover:not(.Mui-disabled) {
+      background-color: var(--cs-hover-bg, #f8fafc);
+      border-color: var(--cs-hover-border, #cbd5e1);
+    }
+
+    &.Mui-focused {
+      background-color: var(--cs-focus-bg, #ffffff);
+      border-color: var(--cs-focus-border, var(--color-primary, #0a8066));
+      box-shadow: var(--cs-focus-shadow, 0 0 0 2px rgba(10, 128, 102, 0.12));
+    }
+
+    &.Mui-disabled {
+      background-color: var(--cs-disabled-bg, #f1f5f3);
+      color: var(--cs-disabled-color, #6b7772);
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+  }
+
+  :global(.MuiOutlinedInput-notchedOutline) {
+    border: 0 !important;
+    padding: 0;
+  }
+
+  :global(.MuiSelect-select) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    min-height: 0 !important;
+    padding: 0 var(--cs-pr, 28px) 0 var(--cs-pl, 12px) !important;
+    line-height: var(--cs-line-height, calc(var(--cs-height, 36px) - 2px));
+    font: inherit;
+    color: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+
+    &:focus {
+      background-color: transparent;
+    }
+  }
+
+  :global(.Mui-disabled.MuiSelect-select) {
+    cursor: not-allowed;
+    -webkit-text-fill-color: currentColor;
+  }
+
+  :global(.MuiSelect-icon) {
+    position: absolute;
+    right: var(--cs-icon-right, 8px);
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--cs-icon-size, 15px);
+    height: var(--cs-icon-size, 15px);
+    color: var(--cs-icon-color, #64748b);
+    pointer-events: none;
+    transition: transform 0.15s ease;
+  }
+
+  :global(.MuiSelect-iconOpen) {
+    transform: translateY(-50%) rotate(180deg);
+  }
+}
+
+.soft {
+  --cs-bg: #f8fafc;
+  --cs-hover-bg: #f1f5f9;
+  --cs-focus-bg: #ffffff;
+}
+
+.md {
+  --cs-height: 40px;
+  --cs-radius: 8px;
+  --cs-font-size: 14px;
+  --cs-font-weight: 400;
+  --cs-pr: 34px;
+  --cs-icon-right: 10px;
+  --cs-icon-size: 16px;
+}
+
+.lg {
+  --cs-height: 42px;
+  --cs-radius: 8px;
+  --cs-font-size: 14px;
+  --cs-font-weight: 500;
+  --cs-pl: 14px;
+  --cs-pr: 36px;
+  --cs-icon-right: 12px;
+  --cs-icon-size: 16px;
+}
+
+.compact {
+  --cs-height: 28px;
+  --cs-radius: 5px;
+  --cs-font-size: 11.5px;
+  --cs-font-weight: 600;
+  --cs-pl: 8px;
+  --cs-pr: 24px;
+  --cs-icon-right: 6px;
+  --cs-icon-size: 14px;
+}
+
+.borderless {
+  --cs-border: 0px solid transparent;
+  --cs-line-height: var(--cs-height, 36px);
+  --cs-bg: transparent;
+  --cs-hover-bg: transparent;
+  --cs-focus-bg: transparent;
+  --cs-hover-border: transparent;
+  --cs-focus-border: transparent;
+  --cs-focus-shadow: none;
+  --cs-disabled-bg: transparent;
+}
+
+.withLeftIcon {
+  --cs-pl: 28px;
+}
+
+.withWideLeftIcon {
+  --cs-pl: 32px;
+}
+
+.isPlaceholder {
+  --cs-color: #6b7772;
+}
+
+.hasError {
+  &:global(.MuiOutlinedInput-root) {
+    border-color: var(--color-error, #d64545);
+
+    &.Mui-focused {
+      border-color: var(--color-error, #d64545);
+      box-shadow: 0 0 0 2px rgba(214, 69, 69, 0.15);
+    }
+  }
+}
+
+.menuPaper:global(.MuiPaper-root) {
+  max-height: 320px;
+  border-radius: 10px;
+  border: 1px solid #e2ebe6;
+  box-shadow:
+    0 12px 28px rgba(15, 23, 42, 0.12),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.menuItem:global(.MuiMenuItem-root) {
+  font-family: var(--font-sans, "Be Vietnam Pro", sans-serif);
+  font-size: 13px;
+  line-height: 1.4;
+  min-height: 34px;
+  white-space: normal;
+}
+
+.groupHeader:global(.MuiListSubheader-root) {
+  font-family: var(--font-sans, "Be Vietnam Pro", sans-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 28px;
+  color: #64748b;
+  background: #f8fafc;
+}

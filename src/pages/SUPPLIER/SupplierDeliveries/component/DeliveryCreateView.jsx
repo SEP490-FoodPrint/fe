@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
+import CleanSelect from "src/components/CleanSelect"
 import DispatchDueTime from "src/components/DispatchDueTime"
 import { vietnamToday } from "src/utils/lotDates"
 import PropTypes from "prop-types"
@@ -10,7 +11,6 @@ import {
   ArrowForward,
   DeleteOutlined,
   InfoOutlined,
-  KeyboardArrowDown,
   KeyboardArrowLeft,
   LocalShippingOutlined,
 } from "@mui/icons-material"
@@ -653,32 +653,26 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                       <span>{"Trường học nhận hàng "}</span>
                       <span className={styles.requiredMark}>*</span>
                     </label>
-                    <div className={styles.selectWrap}>
-                      <select
-                        id="school-select"
-                        value={schoolId}
-                        onChange={event => {
-                          rotateKey()
-                          setSchoolId(event.target.value)
-                          setErrors(prev => ({ ...prev, schoolId: undefined }))
-                        }}
-                        className={`${styles.selectControl} ${
-                          errors.schoolId ? styles.hasError : ""
-                        }`}
-                        aria-invalid={Boolean(errors.schoolId)}
-                      >
-                        <option value="">-- Chọn trường học đang liên kết --</option>
-                        {schoolOptions.map(school => (
-                          <option key={school.id} value={school.id}>
-                            {school.name}
-                          </option>
-                        ))}
-                      </select>
-                      <KeyboardArrowDown
-                        className={styles.selectChevron}
-                        aria-hidden="true"
-                      />
-                    </div>
+                    <CleanSelect
+                      id="school-select"
+                      size="md"
+                      value={schoolId}
+                      onChange={event => {
+                        rotateKey()
+                        setSchoolId(event.target.value)
+                        setErrors(prev => ({ ...prev, schoolId: undefined }))
+                      }}
+                      isPlaceholder={!schoolId}
+                      error={Boolean(errors.schoolId)}
+                      aria-invalid={Boolean(errors.schoolId)}
+                    >
+                      <option value="">-- Chọn trường học đang liên kết --</option>
+                      {schoolOptions.map(school => (
+                        <option key={school.id} value={school.id}>
+                          {school.name}
+                        </option>
+                      ))}
+                    </CleanSelect>
                     {errors.schoolId && (
                       <p className={styles.fieldError} role="alert">
                         {errors.schoolId}
@@ -738,18 +732,17 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                       >
                         Áp dụng nhanh cơ sở nguồn cung cho tất cả dòng
                       </label>
-                      <div className={styles.selectWrap}>
-                        <select
-                          id="standalone-bulk-facility"
-                          defaultValue=""
-                          onChange={event => {
-                            if (event.target.value) {
-                              handleApplyAllStandaloneFacilities(event.target.value)
-                              event.target.value = ""
-                            }
-                          }}
-                          className={styles.selectControl}
-                        >
+                      <CleanSelect
+                        id="standalone-bulk-facility"
+                        size="md"
+                        value=""
+                        isPlaceholder
+                        onChange={event => {
+                          if (event.target.value) {
+                            handleApplyAllStandaloneFacilities(event.target.value)
+                          }
+                        }}
+                      >
                           <option value="">
                             -- Chọn để gán hàng loạt cơ sở nguồn cung --
                           </option>
@@ -766,12 +759,7 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                               </option>
                             )
                           })}
-                        </select>
-                        <KeyboardArrowDown
-                          className={styles.selectChevron}
-                          aria-hidden="true"
-                        />
-                      </div>
+                      </CleanSelect>
                     </div>
                   )}
 
@@ -840,67 +828,61 @@ function DeliveryCreateView({ prefillDeliveryId = "", onCreated }) {
                             </div>
 
                             <div className={styles.rowCell}>
-                              <div className={styles.selectWrap}>
-                                <select
-                                  value={row.sourceFacilityId}
-                                  disabled={sourceFacilityOptions.length === 0}
-                                  onChange={event =>
-                                    handleRowFacilityChange(
-                                      row.rowKey,
-                                      event.target.value,
-                                    )
-                                  }
-                                  className={`${styles.selectControl} ${
-                                    rowErr.sourceFacilityId ? styles.hasError : ""
-                                  }`}
-                                  aria-label={`Cơ sở nguồn cung dòng ${idx + 1}`}
-                                  aria-invalid={Boolean(rowErr.sourceFacilityId)}
-                                >
-                                  <option value="">
-                                    -- Chọn cơ sở nguồn cung * --
-                                  </option>
-                                  {sourceFacilityOptions.map(fac => {
-                                    const facNorm = normalizeOptionId(fac.id)
-                                    const alreadyUsedForIngredient =
-                                      Boolean(otherUsedFacilities?.has(facNorm)) &&
-                                      facNorm !==
-                                        normalizeOptionId(row.sourceFacilityId)
-                                    const approvedSet = getApprovedSetForIngredient(
-                                      row.ingredientId,
-                                    )
-                                    const evalResult = evaluateSourceFacilityOption(
-                                      fac,
-                                      approvedSet,
-                                    )
-                                    const isDisabled =
-                                      evalResult.disabled || alreadyUsedForIngredient
-                                    const optionTitle =
-                                      evalResult.reason ||
-                                      (alreadyUsedForIngredient
-                                        ? "Cơ sở này đã được chọn cho nguyên liệu này ở dòng khác"
-                                        : "")
+                              <CleanSelect
+                                size="sm"
+                                value={row.sourceFacilityId}
+                                disabled={sourceFacilityOptions.length === 0}
+                                onChange={event =>
+                                  handleRowFacilityChange(
+                                    row.rowKey,
+                                    event.target.value,
+                                  )
+                                }
+                                isPlaceholder={!row.sourceFacilityId}
+                                error={Boolean(rowErr.sourceFacilityId)}
+                                aria-label={`Cơ sở nguồn cung dòng ${idx + 1}`}
+                                aria-invalid={Boolean(rowErr.sourceFacilityId)}
+                              >
+                                <option value="">
+                                  -- Chọn cơ sở nguồn cung * --
+                                </option>
+                                {sourceFacilityOptions.map(fac => {
+                                  const facNorm = normalizeOptionId(fac.id)
+                                  const alreadyUsedForIngredient =
+                                    Boolean(otherUsedFacilities?.has(facNorm)) &&
+                                    facNorm !==
+                                      normalizeOptionId(row.sourceFacilityId)
+                                  const approvedSet = getApprovedSetForIngredient(
+                                    row.ingredientId,
+                                  )
+                                  const evalResult = evaluateSourceFacilityOption(
+                                    fac,
+                                    approvedSet,
+                                  )
+                                  const isDisabled =
+                                    evalResult.disabled || alreadyUsedForIngredient
+                                  const optionTitle =
+                                    evalResult.reason ||
+                                    (alreadyUsedForIngredient
+                                      ? "Cơ sở này đã được chọn cho nguyên liệu này ở dòng khác"
+                                      : "")
 
-                                    return (
-                                      <option
-                                        key={fac.id}
-                                        value={fac.id}
-                                        disabled={isDisabled}
-                                        title={optionTitle || undefined}
-                                      >
-                                        {evalResult.disabled
-                                          ? evalResult.label
-                                          : alreadyUsedForIngredient
-                                            ? `${evalResult.label} — Đã chọn`
-                                            : evalResult.label}
-                                      </option>
-                                    )
-                                  })}
-                                </select>
-                                <KeyboardArrowDown
-                                  className={styles.selectChevron}
-                                  aria-hidden="true"
-                                />
-                              </div>
+                                  return (
+                                    <option
+                                      key={fac.id}
+                                      value={fac.id}
+                                      disabled={isDisabled}
+                                      title={optionTitle || undefined}
+                                    >
+                                      {evalResult.disabled
+                                        ? evalResult.label
+                                        : alreadyUsedForIngredient
+                                          ? `${evalResult.label} — Đã chọn`
+                                          : evalResult.label}
+                                    </option>
+                                  )
+                                })}
+                              </CleanSelect>
                               {rowErr.sourceFacilityId && (
                                 <p className={styles.fieldError} role="alert">
                                   {rowErr.sourceFacilityId}

@@ -62,6 +62,17 @@ export default function ComplaintDrawer({ isTeacher, onClose, onCreated }) {
   const [saving, setSaving] = useState(false)
 
   const errorAlertRef = useRef(null)
+  const optionalCardRef = useRef(null)
+
+  useEffect(() => {
+    if (!attachMeal) return
+    requestAnimationFrame(() => {
+      optionalCardRef.current?.scrollIntoView?.({
+        block: "nearest",
+        behavior: "smooth",
+      })
+    })
+  }, [attachMeal, Boolean(options), optionsError])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -340,6 +351,7 @@ export default function ComplaintDrawer({ isTeacher, onClose, onCreated }) {
 
           {/* 4. Gắn bữa ăn cụ thể — Progressive Disclosure (Optional) */}
           <div
+            ref={optionalCardRef}
             className={`${styles.optionalCard} ${
               attachMeal ? styles.optionalCardActive : ""
             }`}

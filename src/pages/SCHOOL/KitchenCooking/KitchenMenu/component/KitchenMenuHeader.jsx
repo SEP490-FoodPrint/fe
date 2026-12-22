@@ -3,7 +3,6 @@ import PropTypes from "prop-types"
 import {
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
   GraduationCap,
   CalendarDays,
   CookingPot,
@@ -11,7 +10,8 @@ import {
   ArrowRight,
   Utensils,
 } from "lucide-react"
-import { Button, NativeSelect } from "@mui/material"
+import { Button } from "@mui/material"
+import CleanSelect from "src/components/CleanSelect"
 import { mealTone } from "src/utils/schoolMeals"
 import styles from "./KitchenMenuHeader.module.scss"
 
@@ -87,20 +87,20 @@ export default function KitchenMenuHeader({
         <div className={styles.controlLeft}>
           {/* 1. Bộ lọc Năm học (đồng bộ từ thiết lập BGH) */}
           <div className={styles.selectWrapperAcademicYear}>
-            <GraduationCap size={15} className={styles.selectIcon} />
-            <select
-              className={styles.selectInput}
+            <GraduationCap size={15} className={styles.selectIcon} aria-hidden="true" />
+            <CleanSelect
+              wideLeftIcon
               value={academicYear}
               onChange={(e) => onAcademicYearChange?.(e.target.value)}
               title="Chọn năm học"
+              aria-label="Chọn năm học"
             >
               {academicYearOptions.map((ay) => (
                 <option key={ay.academicYear} value={ay.academicYear}>
                   {ay.label || `Năm học ${ay.academicYear}`}
                 </option>
               ))}
-            </select>
-            <ChevronDown size={14} className={styles.chevronIcon} />
+            </CleanSelect>
           </div>
 
           {/* 2. Cụm điều hướng tuần học đường: Nút < + Dropdown chọn tuần + Nút > */}
@@ -117,20 +117,22 @@ export default function KitchenMenuHeader({
             </button>
 
             <div className={styles.weekSelectMiddle}>
-              <CalendarDays size={14} className={styles.selectIconMiddle} />
-              <select
-                className={styles.selectInputMiddle}
+              <CalendarDays size={14} className={styles.selectIconMiddle} aria-hidden="true" />
+              <CleanSelect
+                borderless
+                wideLeftIcon
                 value={String(week)}
                 onChange={(e) => onWeekChange?.(Number(e.target.value))}
                 title="Chọn tuần học trong năm học"
+                aria-label="Chọn tuần học trong năm học"
+                style={{ fontWeight: 600 }}
               >
                 {weeks.map((w) => (
                   <option key={w.key || w.isoWeek} value={w.isoWeek}>
                     {w.label}
                   </option>
                 ))}
-              </select>
-              <ChevronDown size={14} className={styles.chevronIconMiddle} />
+              </CleanSelect>
             </div>
 
             <button
@@ -149,14 +151,13 @@ export default function KitchenMenuHeader({
 
           {/* 4. Bộ lọc Ca ăn (Tất cả / Bữa trưa / Bữa xế) */}
           <div className={styles.selectWrapperScope}>
-            <GraduationCap size={15} className={styles.selectIcon} />
-            <NativeSelect
-              className={styles.scopeControl}
+            <GraduationCap size={15} className={styles.selectIcon} aria-hidden="true" />
+            <CleanSelect
+              wideLeftIcon
               value={gradeId}
               onChange={(event) => onGradeChange?.(event.target.value)}
               disabled={gradeLoading}
-              disableUnderline
-              inputProps={{ "aria-label": "Lọc thực đơn theo khối" }}
+              aria-label="Lọc thực đơn theo khối"
             >
               <option value="">
                 {gradeLoading ? "Đang tải khối…" : "Tất cả khối"}
@@ -171,7 +172,7 @@ export default function KitchenMenuHeader({
                   {gradeError ? "Chưa tải được khối" : "Chưa cấu hình khối"}
                 </option>
               )}
-            </NativeSelect>
+            </CleanSelect>
           </div>
 
           <div

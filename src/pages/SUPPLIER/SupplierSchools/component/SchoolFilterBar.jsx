@@ -1,6 +1,7 @@
 import React from "react"
 import PropTypes from "prop-types"
 import { Close, Search } from "@mui/icons-material"
+import CleanSelect from "src/components/CleanSelect"
 import { RELATIONSHIP_STATUS_OPTIONS } from "src/services/SupplierSchoolService"
 import styles from "./SchoolFilterBar.module.scss"
 
@@ -42,24 +43,27 @@ function SchoolFilterBar({
       </div>
 
       <div className={styles.filterRight}>
-        <label
-          className={styles.selectGroup}
-          htmlFor="supplier-school-status-filter"
-        >
-          <span className={styles.selectLabel}>Liên kết</span>
-          <select
+        <div className={styles.selectGroup}>
+          <label
+            className={styles.selectLabel}
+            htmlFor="supplier-school-status-filter"
+          >
+            Liên kết
+          </label>
+          <CleanSelect
             id="supplier-school-status-filter"
-            className={styles.statusSelect}
+            size="md"
             value={statusFilter}
             onChange={event => onStatusChange(event.target.value)}
+            style={{ minWidth: 176, "--cs-font-weight": 500 }}
           >
             {RELATIONSHIP_STATUS_OPTIONS.map(option => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
-        </label>
+          </CleanSelect>
+        </div>
 
         <span className={styles.countSummary}>
           {visibleCount === totalCount

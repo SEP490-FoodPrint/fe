@@ -1,5 +1,6 @@
 import React from "react"
-import { Search, ChevronDown, RotateCcw, X, Utensils, Filter, Calendar } from "lucide-react"
+import { Search, RotateCcw, X, Utensils, Filter, Calendar } from "lucide-react"
+import CleanSelect from "src/components/CleanSelect"
 import { BATCH_STATUSES } from "src/services/KitchenService/adapter"
 import styles from "./CookingBatchesFilter.module.scss"
 
@@ -72,31 +73,34 @@ export default function CookingBatchesFilter({
       {/* 2. Nhóm bộ lọc Dropdown chuẩn đẹp & gọn */}
       <div className={styles.filtersGroup}>
         {/* Năm học */}
-        <div className={styles.selectWrapper} style={{ minWidth: 145 }}>
+        <div className={styles.selectWrapper} style={{ minWidth: 155 }}>
           <Calendar size={14} className={styles.selectIcon} aria-hidden="true" />
-          <select
-            className={styles.selectInput}
+          <CleanSelect
+            tone="soft"
+            hasLeftIcon
             value={filters.academicYear || "2026-2027"}
             onChange={(event) => update("academicYear", event.target.value)}
             title="Lọc theo năm học"
+            aria-label="Lọc theo năm học"
           >
             {academicYearOptions.map((ay) => (
               <option key={ay.academicYear} value={ay.academicYear}>
                 {ay.label || `Năm học ${ay.academicYear}`}
               </option>
             ))}
-          </select>
-          <ChevronDown size={14} className={styles.chevronIcon} aria-hidden="true" />
+          </CleanSelect>
         </div>
 
         {/* Tuần học */}
         <div className={styles.selectWrapper} style={{ minWidth: 220, maxWidth: 300 }}>
           <Calendar size={14} className={styles.selectIcon} aria-hidden="true" />
-          <select
-            className={styles.selectInput}
+          <CleanSelect
+            tone="soft"
+            hasLeftIcon
             value={currentWeekValue}
             onChange={(event) => update("week", event.target.value)}
             title="Lọc theo tuần học"
+            aria-label="Lọc theo tuần học"
           >
             <option value="all">Tất cả các tuần</option>
             {weeks.map((w) => (
@@ -104,18 +108,19 @@ export default function CookingBatchesFilter({
                 {w.label}
               </option>
             ))}
-          </select>
-          <ChevronDown size={14} className={styles.chevronIcon} aria-hidden="true" />
+          </CleanSelect>
         </div>
 
         {/* Bữa ăn */}
-        <div className={styles.selectWrapper} style={{ minWidth: 130 }}>
+        <div className={styles.selectWrapper} style={{ minWidth: 140 }}>
           <Utensils size={14} className={styles.selectIcon} aria-hidden="true" />
-          <select
-            className={styles.selectInput}
+          <CleanSelect
+            tone="soft"
+            hasLeftIcon
             value={filters.mealType || ""}
             onChange={(event) => update("mealType", event.target.value)}
             title="Lọc theo bữa ăn"
+            aria-label="Lọc theo bữa ăn"
           >
             <option value="">Tất cả bữa ăn</option>
             {mealOptions.map((meal) => (
@@ -123,18 +128,19 @@ export default function CookingBatchesFilter({
                 {meal.name || meal.code}
               </option>
             ))}
-          </select>
-          <ChevronDown size={14} className={styles.chevronIcon} aria-hidden="true" />
+          </CleanSelect>
         </div>
 
         {/* Trạng thái */}
         <div className={styles.selectWrapper} style={{ minWidth: 155 }}>
           <Filter size={14} className={styles.selectIcon} aria-hidden="true" />
-          <select
-            className={styles.selectInput}
+          <CleanSelect
+            tone="soft"
+            hasLeftIcon
             value={filters.status || ""}
             onChange={(event) => update("status", event.target.value)}
             title="Lọc theo trạng thái lô"
+            aria-label="Lọc theo trạng thái lô"
           >
             <option value="">Tất cả trạng thái</option>
             {Object.entries(BATCH_STATUSES).map(([value, label]) => (
@@ -142,8 +148,7 @@ export default function CookingBatchesFilter({
                 {label}
               </option>
             ))}
-          </select>
-          <ChevronDown size={14} className={styles.chevronIcon} aria-hidden="true" />
+          </CleanSelect>
         </div>
 
         {/* Nút Đặt lại bộ lọc */}

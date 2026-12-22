@@ -126,10 +126,10 @@
 .controlLeft {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 12px;
-  width: max-content;
-  min-width: 100%;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
 }
 
 /* 1. Bộ lọc Năm học (đồng bộ với MenuPlanning) */
@@ -138,33 +138,14 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  min-width: 180px;
-
+  min-width: 168px;
 }
 
 .selectWrapperScope {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 0 0 180px;
-
-  .selectIcon { z-index: 1; }
-}
-
-.scopeControl {
-  width: 100%;
-  height: 36px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-
-  :global(.MuiNativeSelect-select) {
-    padding-left: var(--space-8);
-    font-family: var(--font-sans);
-    font-size: var(--text-xs);
-    color: var(--text-primary);
-    text-overflow: ellipsis;
-  }
+  flex: 0 0 152px;
 }
 
 .selectIcon {
@@ -172,6 +153,7 @@
   left: 10px;
   color: #64748b;
   pointer-events: none;
+  z-index: 1;
 }
 
 .selectInput {
@@ -249,8 +231,8 @@
   height: 100%;
   border-left: 1px solid var(--border-default, #e2e8f0);
   border-right: 1px solid var(--border-default, #e2e8f0);
-  min-width: 270px;
-
+  min-width: 235px;
+  max-width: 270px;
 }
 
 .selectIconMiddle {
@@ -259,6 +241,7 @@
   color: var(--color-primary, #0a8066);
   pointer-events: none;
   flex-shrink: 0;
+  z-index: 1;
 }
 
 .selectInputMiddle {

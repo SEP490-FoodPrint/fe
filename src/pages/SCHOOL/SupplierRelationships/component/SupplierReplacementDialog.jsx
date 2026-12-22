@@ -8,9 +8,14 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
+  InputAdornment,
   MenuItem,
+  Pagination,
   TextField,
 } from "@mui/material"
+import { Replace, Search, X } from "lucide-react"
+import { FilterPills } from "src/components/ListToolbar"
 import notice from "src/components/Notice"
 import {
   collectCategoryOptions,
@@ -22,6 +27,8 @@ import { displayName } from "src/lib/displayName"
 import { handlingText } from "src/lib/ingredientHandling"
 import ContractTerminationService from "src/services/ContractTerminationService"
 import styles from "./SupplierReplacementDialog.module.scss"
+
+const PAGE_SIZE = 10
 
 function buildInitialSelection(terminations) {
   const initial = {}
@@ -43,6 +50,9 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
   const [supplierFilter, setSupplierFilter] = useState("")
   const [categoryFilter, setCategoryFilter] = useState("")
   const [search, setSearch] = useState("")
+  // Lọc theo tình trạng chọn và trang hiện tại của từng hợp đồng cũ
+  const [choiceFilter, setChoiceFilter] = useState("ALL")
+  const [pages, setPages] = useState({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
@@ -52,6 +62,8 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
     setSupplierFilter("")
     setCategoryFilter("")
     setSearch("")
+    setChoiceFilter("ALL")
+    setPages({})
     setError("")
   }, [open, data])
 
@@ -132,24 +144,42 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
       collectCategoryOptions(terminations.flatMap(term => term.items || [])),
     [terminations],
   )
-  const filteredTerminations = useMemo(
-    () =>
-      terminations
-        .filter(term => !supplierFilter || term.supplierId === supplierFilter)
-        .map(term => ({
-          ...term,
-          items: (term.items || []).filter(item =>
-            matchesIngredientFilter(item, { categoryFilter, search }),
-          ),
-        }))
-        .filter(term => term.items.length > 0),
-    [terminations, supplierFilter, categoryFilter, search],
+  const isChosen = (termId, entryId) => Boolean(selected[termId]?.[entryId])
+  // Đếm theo bộ lọc NCC/danh mục/tìm kiếm (chưa áp dụng lọc tình trạng chọn)
+  const baseItems = terminations
+    .filter(term => !supplierFilter || term.supplierId === supplierFilter)
+    .flatMap(term =>
+      (term.items || [])
+        .filter(item => matchesIngredientFilter(item, { categoryFilter, search }))
+        .map(item => ({ termId: term.id, entryId: item.entryId })),
+    )
+  const choiceCounts = {
+    ALL: baseItems.length,
+    PENDING: baseItems.filter(item => !isChosen(item.termId, item.entryId)).length,
+    CHOSEN: baseItems.filter(item => isChosen(item.termId, item.entryId)).length,
+  }
+  const filteredTerminations = terminations
+    .filter(term => !supplierFilter || term.supplierId === supplierFilter)
+    .map(term => ({
+      ...term,
+      items: (term.items || []).filter(
+        item =>
+          matchesIngredientFilter(item, { categoryFilter, search }) &&
+          (choiceFilter === "ALL" ||
+            (choiceFilter === "CHOSEN") === isChosen(term.id, item.entryId)),
+      ),
+    }))
+    .filter(term => term.items.length > 0)
+  const hasFilter = Boolean(
+    supplierFilter || categoryFilter || search.trim() || choiceFilter !== "ALL",
   )
-  const hasFilter = Boolean(supplierFilter || categoryFilter || search.trim())
+  const resetPages = () => setPages({})
   const clearFilters = () => {
     setSupplierFilter("")
     setCategoryFilter("")
     setSearch("")
+    setChoiceFilter("ALL")
+    resetPages()
   }
 
   return (
@@ -161,9 +191,25 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
       maxWidth="md"
       fullWidth
       scroll="paper"
+      slotProps={{ paper: { className: styles.paper } }}
     >
-      <DialogTitle>
-        Chọn nguyên liệu thay thế từ {supplierName}
+      <DialogTitle component="div" className={styles.title}>
+        <div className={styles.titleMain}>
+          <span className={styles.titleIcon} aria-hidden="true">
+            <Replace size={20} />
+          </span>
+          <div>
+            <h2>Chọn nguyên liệu thay thế</h2>
+            <small>Từ {supplierName}</small>
+          </div>
+        </div>
+        <IconButton
+          aria-label="Đóng"
+          disabled={busy}
+          onClick={onClose}
+        >
+          <X size={20} />
+        </IconButton>
       </DialogTitle>
       <DialogContent dividers className={styles.content}>
         <Alert severity="info">
@@ -179,7 +225,10 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
             size="small"
             label="Nhà cung cấp cũ"
             value={supplierFilter}
-            onChange={event => setSupplierFilter(event.target.value)}
+            onChange={event => {
+              setSupplierFilter(event.target.value)
+              resetPages()
+            }}
             className={styles.filterField}
           >
             <MenuItem value="">Tất cả NCC cũ</MenuItem>
@@ -194,7 +243,10 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
             size="small"
             label="Danh mục nguyên liệu"
             value={categoryFilter}
-            onChange={event => setCategoryFilter(event.target.value)}
+            onChange={event => {
+              setCategoryFilter(event.target.value)
+              resetPages()
+            }}
             className={styles.filterField}
           >
             <MenuItem value="">Tất cả danh mục</MenuItem>
@@ -206,11 +258,37 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
           </TextField>
           <TextField
             size="small"
-            label="Tìm nguyên liệu"
-            placeholder="Nhập tên nguyên liệu…"
+            placeholder="Tìm nguyên liệu…"
             value={search}
-            onChange={event => setSearch(event.target.value)}
-            className={styles.filterField}
+            onChange={event => {
+              setSearch(event.target.value)
+              resetPages()
+            }}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search size={16} />
+                  </InputAdornment>
+                ),
+              },
+            }}
+            className={`${styles.filterField} ${styles.searchField}`}
+          />
+        </div>
+        <div className={styles.statusRow}>
+          <FilterPills
+            ariaLabel="Lọc theo tình trạng chọn"
+            value={choiceFilter}
+            onChange={id => {
+              setChoiceFilter(id)
+              resetPages()
+            }}
+            items={[
+              { id: "ALL", label: "Tất cả", count: choiceCounts.ALL },
+              { id: "PENDING", label: "Chưa chọn", count: choiceCounts.PENDING },
+              { id: "CHOSEN", label: "Đã chọn", count: choiceCounts.CHOSEN },
+            ]}
           />
           {hasFilter && (
             <Button size="small" onClick={clearFilters}>
@@ -225,7 +303,14 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
           </Alert>
         )}
 
-        {filteredTerminations.map(term => (
+        {filteredTerminations.map(term => {
+          const pageCount = Math.max(1, Math.ceil(term.items.length / PAGE_SIZE))
+          const page = Math.min(pages[term.id] || 1, pageCount)
+          const pageItems = term.items.slice(
+            (page - 1) * PAGE_SIZE,
+            page * PAGE_SIZE,
+          )
+          return (
           <section key={term.id} className={styles.section}>
             <div className={styles.sectionHead}>
               <div>
@@ -259,7 +344,7 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {term.items.map(item => {
+                  {pageItems.map(item => {
                     const value = selected[term.id]?.[item.entryId] || ""
                     const options = (item.compatibleCandidateIds || [])
                       .map(id => candidateById.get(id))
@@ -290,6 +375,7 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
                             fullWidth
                             disabled={busy}
                             value={value}
+                            className={value ? styles.chosenSelect : undefined}
                             onChange={event =>
                               setChoice(
                                 term.id,
@@ -298,6 +384,21 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
                               )
                             }
                             slotProps={{
+                              select: {
+                                displayEmpty: true,
+                                renderValue: selectedId => {
+                                  if (!selectedId)
+                                    return (
+                                      <span className={styles.placeholder}>
+                                        Chọn nguyên liệu thay thế…
+                                      </span>
+                                    )
+                                  const candidate = candidateById.get(selectedId)
+                                  return candidate
+                                    ? `${candidate.name} (${candidate.unit})`
+                                    : selectedId
+                                },
+                              },
                               htmlInput: {
                                 "aria-label": `Nguyên liệu thay thế cho ${item.name}`,
                               },
@@ -325,12 +426,35 @@ function SupplierReplacementDialog({ open, data, onClose, onApplied }) {
                 </tbody>
               </table>
             </div>
+            {term.items.length > PAGE_SIZE && (
+              <div className={styles.pagination}>
+                <span>
+                  {(page - 1) * PAGE_SIZE + 1}–
+                  {Math.min(page * PAGE_SIZE, term.items.length)} trong{" "}
+                  {term.items.length} nguyên liệu
+                </span>
+                <Pagination
+                  size="small"
+                  shape="rounded"
+                  color="primary"
+                  count={pageCount}
+                  page={page}
+                  onChange={(_, value) =>
+                    setPages(previous => ({ ...previous, [term.id]: value }))
+                  }
+                />
+              </div>
+            )}
           </section>
-        ))}
+          )
+        })}
 
         {error && <Alert severity="error">{error}</Alert>}
       </DialogContent>
-      <DialogActions>
+      <DialogActions className={styles.actions}>
+        <span className={styles.actionsHint}>
+          Đã chọn {totalChosen} nguyên liệu thay thế
+        </span>
         <Button disabled={busy} onClick={onClose}>
           Để sau
         </Button>

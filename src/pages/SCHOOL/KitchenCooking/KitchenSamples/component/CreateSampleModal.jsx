@@ -5,6 +5,7 @@ import useMeasurementUnits from "src/hooks/useMeasurementUnits";
 import useSchoolMeals from "src/hooks/useSchoolMeals";
 import { mealLabel } from "src/utils/schoolMeals";
 import PhotoPicker from "src/components/PhotoPicker";
+import CleanSelect from "src/components/CleanSelect";
 import PropTypes from "prop-types";
 import { minimumSampleQuantity, sampleQuantityError, sampleUnitOptions, selectedSampleUnit } from "src/utils/sampleRules";
 import StorageUnitField, { storageUnitBlockReason, storageCompartmentBlockReason } from "./StorageUnitField";
@@ -16,7 +17,6 @@ import {
   AlertCircle,
   ShieldCheck,
   Check,
-  ChevronDown,
 } from "lucide-react";
 import styles from "./CreateSampleModal.module.scss";
 
@@ -228,9 +228,8 @@ export default function CreateSampleModal({
 
             {availableBatches.length > 0 ? (
               <div className={styles.selectWrap}>
-                <select
+                <CleanSelect
                   id="batch-select"
-                  className={styles.selectInput}
                   value={selectedBatchId}
                   onChange={(e) => handleBatchSelectChange(e.target.value)}
                   disabled={submitting}
@@ -245,8 +244,7 @@ export default function CreateSampleModal({
                         : ""}
                     </option>
                   ))}
-                </select>
-                <ChevronDown size={16} className={styles.selectChevron} />
+                </CleanSelect>
               </div>
             ) : (
               <div className={styles.noBatchWarning}>
@@ -300,9 +298,8 @@ export default function CreateSampleModal({
                     <span className={styles.required}>*</span>
                   </label>
                   <div className={styles.selectWrap}>
-                    <select
+                    <CleanSelect
                       id="dish-select"
-                      className={styles.selectInput}
                       value={selectedDishId}
                       onChange={(e) => setSelectedDishId(e.target.value)}
                       disabled={submitting}
@@ -316,8 +313,7 @@ export default function CreateSampleModal({
                           </option>
                         );
                       })}
-                    </select>
-                    <ChevronDown size={16} className={styles.selectChevron} />
+                    </CleanSelect>
                   </div>
                   <span
                     className={styles.fieldHint}

@@ -241,10 +241,10 @@ export default function AuthoritySchoolsPage() {
                     <th>Mã trường</th>
                     <th>Tên trường</th>
                     <th>Phường / Xã</th>
-                    <th>Địa chỉ</th>
+                    <th className={styles.addressCol}>Địa chỉ</th>
                     <th>Liên hệ</th>
                     <th>Trạng thái</th>
-                    <th>Thao tác</th>
+                    <th className={styles.actionCol}>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -262,9 +262,15 @@ export default function AuthoritySchoolsPage() {
                           >
                             {school.name || "—"}
                           </Link>
+                          {/* Khổ hẹp ẩn cột Địa chỉ: hiện địa chỉ ngay dưới tên trường */}
+                          <span className={styles.inlineAddress}>
+                            {school.address || "—"}
+                          </span>
                         </td>
                         <td>{school.location?.name || "—"}</td>
-                        <td className={styles.addressCell}>
+                        <td
+                          className={`${styles.addressCell} ${styles.addressCol}`}
+                        >
                           {school.address || "—"}
                         </td>
                         <td>
@@ -288,13 +294,16 @@ export default function AuthoritySchoolsPage() {
                             {statusMeta.label}
                           </span>
                         </td>
-                        <td>
+                        <td className={styles.actionCol}>
                           <Link
                             to={detailUrl(school.id)}
                             className={styles.detailLink}
+                            aria-label={`Xem chi tiết ${school.name || "trường"}`}
                           >
                             <VisibilityOutlined sx={{ fontSize: 16 }} />
-                            <span>Xem chi tiết</span>
+                            <span className={styles.detailText}>
+                              Xem chi tiết
+                            </span>
                           </Link>
                         </td>
                       </tr>

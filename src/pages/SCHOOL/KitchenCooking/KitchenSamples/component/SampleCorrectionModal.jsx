@@ -1,17 +1,13 @@
 import React, { useEffect, useState } from "react"
 import PropTypes from "prop-types"
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  TextField,
-  Typography,
-} from "@mui/material"
+import { TextField } from "@mui/material"
+import { FlaskConical } from "lucide-react"
 import notice from "src/components/Notice"
+import PhotoPicker from "src/components/PhotoPicker"
+import {
+  CorrectionDialog,
+  correctionDialogStyles as styles,
+} from "src/components/RecordCorrectionDialog"
 import RecordCorrectionService from "src/services/RecordCorrectionService"
 import StorageUnitField from "./StorageUnitField"
 import modalStyles from "./CreateSampleModal.module.scss"
@@ -63,23 +59,7 @@ export default function SampleCorrectionModal({
 
   if (!sample) return null
 
-  const handlePhotoChange = event => {
-    const file = event.target.files?.[0] || null
-    if (!file) {
-      setPhotoFile(null)
-      return
-    }
-    if (!["image/jpeg", "image/png"].includes(file.type)) {
-      setError("Chỉ nhận ảnh JPG hoặc PNG.")
-      return
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Ảnh tối đa 5 MB.")
-      return
-    }
-    setError("")
-    setPhotoFile(file)
-  }
+  const reasonLength = reason.trim().length
 
   const handleSubmit = async event => {
     event.preventDefault()
@@ -100,7 +80,10 @@ export default function SampleCorrectionModal({
       return
     }
     const qtyNormalized = String(quantity || "").trim().replace(",", ".")
-    if (!/^\d{1,11}(\.\d{1,3})?$/.test(qtyNormalized) || Number(qtyNormalized) <= 0) {
+    if (
+      !/^\d{1,11}(\.\d{1,3})?$/.test(qtyNormalized) ||
+      Number(qtyNormalized) <= 0
+    ) {
       setError("Lượng mẫu không hợp lệ.")
       return
     }
@@ -155,92 +138,116 @@ export default function SampleCorrectionModal({
   }
 
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} fullWidth maxWidth="sm">
-      <form onSubmit={handleSubmit} noValidate>
-        <DialogTitle>Yêu cầu điều chỉnh mẫu lưu · {sample.dishName}</DialogTitle>
-        <DialogContent dividers>
-          <Alert severity="info" sx={{ mb: 2 }}>
-            Thay đổi tủ/ngăn lưu mẫu, lượng mẫu, thời điểm hoặc ảnh sẽ được gửi lên Ban Giám hiệu phê duyệt trước khi cập nhật và tạo bằng chứng phiên bản mới.
-          </Alert>
+    <CorrectionDialog
+      open={open}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      icon={FlaskConical}
+      title={`Yêu cầu điều chỉnh mẫu lưu · ${sample.dishName}`}
+      subtitle="Đề xuất Ban Giám hiệu phê duyệt cập nhật vị trí lưu, lượng mẫu hoặc ảnh"
+      infoText="Thay đổi tủ/ngăn lưu mẫu, lượng mẫu, thời điểm hoặc ảnh sẽ được gửi lên Ban Giám hiệu phê duyệt trước khi cập nhật và tạo bằng chứng phiên bản mới."
+      error={error}
+      submitting={submitting}
+      submitLabel="Gửi BGH duyệt"
+    >
+      <div className={styles.sectionCard}>
+        <div className={styles.sectionHeader}>
+          <h3 className={styles.sectionTitle}>Vị trí &amp; thông số mẫu lưu</h3>
+        </div>
+        <div className={modalStyles.formGrid}>
+          <StorageUnitField
+            styles={modalStyles}
+            unitId={unitId}
+            onUnitChange={setUnitId}
+            position={compartment}
+            onPositionChange={setCompartment}
+            disabled={submitting}
+            excludeSampleId={sample.id}
+            allowCurrentUnitId={sample.storageUnitId || ""}
+          />
+        </div>
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
-
-          <Box sx={{ display: "grid", gap: 1.5, mb: 2 }}>
-            <StorageUnitField
-              styles={modalStyles}
-              unitId={unitId}
-              onUnitChange={setUnitId}
-              position={compartment}
-              onPositionChange={setCompartment}
-              disabled={submitting}
-              excludeSampleId={sample.id}
-              allowCurrentUnitId={sample.storageUnitId || ""}
-            />
-          </Box>
-
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5, mb: 2 }}>
+        <div className={styles.grid2}>
+          <div className={styles.field}>
+            <div className={styles.labelRow}>
+              <label htmlFor="sc-quantity">
+                Lượng mẫu ({sample.unit || ""})
+                <span className={styles.required}>*</span>
+              </label>
+            </div>
             <TextField
+              id="sc-quantity"
+              fullWidth
               size="small"
               required
-              label={`Lượng mẫu (${sample.unit || ""})`}
               value={quantity}
+              disabled={submitting}
               onChange={e => setQuantity(e.target.value)}
             />
+          </div>
+          <div className={styles.field}>
+            <div className={styles.labelRow}>
+              <label htmlFor="sc-sampled-at">
+                Thời điểm lấy mẫu <span className={styles.required}>*</span>
+              </label>
+            </div>
             <TextField
+              id="sc-sampled-at"
+              fullWidth
               size="small"
               required
               type="datetime-local"
-              label="Thời điểm lấy mẫu"
-              slotProps={{ inputLabel: { shrink: true } }}
               value={sampledLocal}
+              disabled={submitting}
               onChange={e => setSampledLocal(e.target.value)}
             />
-          </Box>
+          </div>
+        </div>
+      </div>
 
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-              Ảnh mẫu lưu mới (không bắt buộc)
-            </Typography>
-            <input
-              type="file"
-              accept="image/jpeg,image/png"
-              onChange={handlePhotoChange}
-              disabled={submitting}
-            />
-            {photoFile && (
-              <Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 0.5 }}>
-                Đã chọn: {photoFile.name}
-              </Typography>
-            )}
-          </Box>
+      <div className={styles.sectionCard}>
+        <div className={styles.sectionHeader}>
+          <h3 className={styles.sectionTitle}>Ảnh mẫu lưu mới</h3>
+          <span className={styles.sectionHint}>
+            Mặc định giữ ảnh hiện tại nếu không tải mới
+          </span>
+        </div>
+        <PhotoPicker
+          value={photoFile}
+          onChange={setPhotoFile}
+          disabled={submitting}
+          required={false}
+          hideLabel
+        />
+      </div>
 
-          <TextField
-            fullWidth
-            required
-            multiline
-            minRows={2}
-            label="Lý do điều chỉnh"
-            placeholder="Nêu rõ lý do cần điều chỉnh thông tin mẫu lưu..."
-            value={reason}
-            onChange={e => setReason(e.target.value)}
-            helperText={`${reason.trim().length}/255 ký tự`}
-            slotProps={{ htmlInput: { maxLength: 255 } }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={onClose} disabled={submitting}>
-            Hủy
-          </Button>
-          <Button type="submit" variant="contained" disabled={submitting}>
-            {submitting ? "Đang gửi..." : "Gửi BGH duyệt"}
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+      <div className={styles.field}>
+        <div className={styles.labelRow}>
+          <label htmlFor="sc-reason">
+            Lý do điều chỉnh <span className={styles.required}>*</span>
+          </label>
+          <span
+            className={`${styles.charCount} ${
+              reasonLength > 255 ? styles.charCountOver : ""
+            }`}
+          >
+            {reasonLength}/255
+          </span>
+        </div>
+        <TextField
+          id="sc-reason"
+          fullWidth
+          required
+          multiline
+          minRows={2}
+          placeholder="Nêu rõ lý do cần điều chỉnh thông tin mẫu lưu..."
+          value={reason}
+          disabled={submitting}
+          onChange={e => setReason(e.target.value)}
+          slotProps={{ htmlInput: { maxLength: 255 } }}
+        />
+      </div>
+    </CorrectionDialog>
   )
 }
 

@@ -131,10 +131,12 @@ const IngredientDetailView = ({
           <h1 className={styles.pageTitle}>Chi tiết nguyên liệu</h1>
         </div>
 
-        <button type="button" className={styles.editBtn} onClick={onEdit}>
-          <EditOutlined className={styles.btnIcon} />
-          <span>Sửa Nguyên Liệu</span>
-        </button>
+        {onEdit && (
+          <button type="button" className={styles.editBtn} onClick={onEdit}>
+            <EditOutlined className={styles.btnIcon} />
+            <span>Sửa Nguyên Liệu</span>
+          </button>
+        )}
       </div>
 
       <div className={styles.detailCard}>

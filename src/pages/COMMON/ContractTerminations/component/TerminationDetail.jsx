@@ -40,6 +40,36 @@ const ORDER_STATUS = {
   IN_PROGRESS: "Đang giao",
 }
 
+/** BUG-14: danh sách nguyên liệu NCC gợi ý không có, rút gọn để thẻ không kéo dài (có thể tới vài chục tên). */
+const MISSING_PREVIEW = 5
+function MissingIngredients({ names }) {
+  const [expanded, setExpanded] = useState(false)
+  const hidden = names.length - MISSING_PREVIEW
+  const shown = expanded || hidden <= 0 ? names : names.slice(0, MISSING_PREVIEW)
+  return (
+    <small className={styles.missingList}>
+      Không có {names.length} nguyên liệu: {shown.join(", ")}
+      {hidden > 0 && (
+        <>
+          {expanded ? " " : `, … `}
+          <button
+            type="button"
+            className={styles.missingToggle}
+            onClick={() => setExpanded(value => !value)}
+            aria-expanded={expanded}
+          >
+            {expanded ? "Thu gọn" : `Xem tất cả (+${hidden})`}
+          </button>
+        </>
+      )}
+    </small>
+  )
+}
+
+MissingIngredients.propTypes = {
+  names: PropTypes.arrayOf(PropTypes.string).isRequired,
+}
+
 function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -441,9 +471,7 @@ function TerminationDetail({ id, side, basePath, role, canWrite, canMap }) {
                   />
                 </div>
                 {item.missing.length > 0 && (
-                  <small className={styles.missingList}>
-                    Không có: {item.missing.join(", ")}
-                  </small>
+                  <MissingIngredients names={item.missing} />
                 )}
               </div>
             ))}

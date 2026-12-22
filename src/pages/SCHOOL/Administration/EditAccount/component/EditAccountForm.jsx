@@ -12,6 +12,7 @@ import {
   DEPARTMENT_CONFIGS,
   ACCOUNT_STATUSES,
 } from "../../Accounts/accountsData"
+import CleanSelect from "src/components/CleanSelect"
 import styles from "./EditAccountForm.module.scss"
 
 function EditAccountForm({
@@ -34,10 +35,10 @@ function EditAccountForm({
             <label className={styles.label} htmlFor="departmentId">
               Phòng ban <span className={styles.required}>*</span>
             </label>
-            <select
+            <CleanSelect
               id="departmentId"
               name="departmentId"
-              className={styles.selectInput}
+              size="lg"
               value={formData.departmentId}
               onChange={(e) => onChangeField("departmentId", e.target.value)}
             >
@@ -46,7 +47,7 @@ function EditAccountForm({
                   {dept.label}
                 </option>
               ))}
-            </select>
+            </CleanSelect>
           </div>
 
           {/* Trạng thái hoạt động */}
@@ -54,16 +55,17 @@ function EditAccountForm({
             <label className={styles.label} htmlFor="status">
               Trạng thái hoạt động
             </label>
-            <select
+            <CleanSelect
               id="status"
               name="status"
-              className={`${styles.selectInput} ${styles.statusSelect} ${styles[`status_${formData.status}`]}`}
+              size="lg"
+              className={`${styles.statusSelect} ${styles[`status_${formData.status}`]}`}
               value={formData.status}
               onChange={(e) => onChangeField("status", e.target.value)}
             >
               <option value="ACTIVE">{ACCOUNT_STATUSES.ACTIVE.label}</option>
               <option value="LOCKED">{ACCOUNT_STATUSES.LOCKED.label}</option>
-            </select>
+            </CleanSelect>
           </div>
         </div>
       </div>

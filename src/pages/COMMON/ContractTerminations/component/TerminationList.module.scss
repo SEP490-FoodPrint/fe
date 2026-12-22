@@ -59,8 +59,25 @@
     white-space: normal;
   }
 
+  /* BUG-15: 768px tràn ~12px với padding 16px × 6 cột; thu padding và độ rộng tối thiểu cột đơn vị. */
+  .table th,
+  .table td {
+    padding: var(--space-3);
+  }
+
   .partner {
-    min-width: 150px;
+    min-width: 120px;
+  }
+
+  /* Chip trạng thái dài ("Đang chấm dứt khẩn") được xuống dòng thay vì đẩy bảng tràn. */
+  .table :global(.MuiChip-root) {
+    height: auto;
+    max-width: 100%;
+  }
+
+  .table :global(.MuiChip-label) {
+    padding-block: 2px;
+    white-space: normal;
   }
 }
 

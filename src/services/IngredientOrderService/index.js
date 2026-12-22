@@ -783,9 +783,11 @@ const IngredientOrderService = {
             skipAuthRedirect: true,
           })
           .catch(() => null),
+        // BUG-05: ?include=items trả sẵn mặt hàng, ngày giao, ghi chú, tên NCC trong một request,
+        // không gọi /supply-requests/:id cho từng đơn (N+1).
         http
           .get(apiSupplyOrders, {
-            params: { page: 1, limit: 100 },
+            params: { page: 1, limit: 100, include: "items" },
             notifyOnError: false,
             skipAuthRedirect: true,
           })
@@ -821,34 +823,7 @@ const IngredientOrderService = {
         return so.orderType !== "DRY_STOCK";
       });
 
-      // Lấy chi tiết song song cho các đơn hàng tươi sống vừa lấy để có đầy đủ items, ngày giao, ghi chú
-      const detailedFreshSupply = await Promise.all(
-        freshSupplyItems.map(async (so) => {
-          try {
-            const detailRes = await http
-              .get(`/supply-requests/${so.id}`, {
-                notifyOnError: false,
-                skipAuthRedirect: true,
-              })
-              .catch(() => null);
-            const detailData = detailRes?.data || detailRes;
-            if (detailData && detailData.id) {
-              return {
-                ...so,
-                ...detailData,
-                items: detailData.items || so.items || [],
-                requestedDeliveryDate:
-                  detailData.requestedDeliveryDate || so.requestedDeliveryDate,
-              };
-            }
-          } catch {
-            // bỏ qua lỗi nếu có
-          }
-          return so;
-        }),
-      );
-
-      supplyList = detailedFreshSupply
+      supplyList = freshSupplyItems
         .map((so) => {
           const batchType = batchTypeOf(so);
           const isB2 = batchType === BATCH_TYPE.BATCH_2;

@@ -5,8 +5,8 @@ import {
   Close,
   EditOutlined,
   ImageOutlined,
-  KeyboardArrowDown,
 } from "@mui/icons-material";
+import CleanSelect from "src/components/CleanSelect";
 import SupplierIngredientService, {
   INGREDIENT_STATUS,
 } from "src/services/SupplierIngredientService";
@@ -796,8 +796,12 @@ const IngredientFormModal = ({
                     </span>
                   </div>
                   <div className={styles.selectWrap}>
-                    <select
+                    <CleanSelect
                       id={`${formId}-category`}
+                      size="md"
+                      borderless
+                      isPlaceholder={!categoryId}
+                      error={Boolean(errors.categoryId)}
                       value={categoryId}
                       onChange={(event) => {
                         setCategoryId(event.target.value);
@@ -805,9 +809,6 @@ const IngredientFormModal = ({
                           setErrors((prev) => ({ ...prev, categoryId: "" }));
                         }
                       }}
-                      className={`${styles.selectControl} ${
-                        !categoryId ? styles.isPlaceholder : ""
-                      } ${errors.categoryId ? styles.inputError : ""}`}
                     >
                       <option value="">Nhập hoặc chọn nhóm</option>
                       {categories.map((cat) => (
@@ -815,8 +816,7 @@ const IngredientFormModal = ({
                           {cat.categoryName}
                         </option>
                       ))}
-                    </select>
-                    <KeyboardArrowDown className={styles.selectChevron} />
+                    </CleanSelect>
                   </div>
                   {errors.categoryId && (
                     <p className={styles.fieldError} role="alert">
@@ -839,8 +839,11 @@ const IngredientFormModal = ({
                     </span>
                   </div>
                   <div className={styles.comboInputWrap}>
-                    <select
+                    <CleanSelect
                       id={`${formId}-unit`}
+                      size="md"
+                      isPlaceholder={!defaultUnit}
+                      error={Boolean(errors.defaultUnit)}
                       value={defaultUnit}
                       onChange={(event) => {
                         setDefaultUnit(event.target.value);
@@ -848,9 +851,6 @@ const IngredientFormModal = ({
                           setErrors((prev) => ({ ...prev, defaultUnit: "" }));
                         }
                       }}
-                      className={`${styles.textInput} ${styles.comboInput} ${
-                        errors.defaultUnit ? styles.inputError : ""
-                      }`}
                     >
                       <option value="">Chọn đơn vị tính</option>
                       {initialData?.defaultUnit &&
@@ -864,8 +864,7 @@ const IngredientFormModal = ({
                           {unit}
                         </option>
                       ))}
-                    </select>
-                    <KeyboardArrowDown className={styles.selectChevron} />
+                    </CleanSelect>
                   </div>
                   {errors.defaultUnit && (
                     <p className={styles.fieldError} role="alert">

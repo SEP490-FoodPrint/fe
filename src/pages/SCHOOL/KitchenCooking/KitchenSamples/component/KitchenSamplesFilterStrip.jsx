@@ -1,6 +1,7 @@
 import React from "react"
 import PropTypes from "prop-types"
-import { Search, ChevronDown, RotateCcw, X, Utensils, Filter, Calendar } from "lucide-react"
+import { Search, RotateCcw, X, Utensils, Filter, Calendar } from "lucide-react"
+import CleanSelect from "src/components/CleanSelect"
 import styles from "./KitchenSamplesFilterStrip.module.scss"
 
 export default function KitchenSamplesFilterStrip({
@@ -49,29 +50,32 @@ export default function KitchenSamplesFilterStrip({
       <div className={styles.filtersGroup}>
         {/* Lọc Trạng thái */}
         <div className={styles.selectWrapper}>
-          <Filter size={14} className={styles.selectIcon} />
-          <select
-            className={styles.selectInput}
+          <Filter size={14} className={styles.selectIcon} aria-hidden="true" />
+          <CleanSelect
+            tone="soft"
+            hasLeftIcon
             value={statusFilter}
             onChange={(e) => onStatusChange?.(e.target.value)}
             title="Lọc theo trạng thái mẫu lưu"
+            aria-label="Lọc theo trạng thái mẫu lưu"
           >
             <option value="ALL">Tất cả trạng thái</option>
             <option value="STORED">Đang lưu mẫu</option>
             <option value="READY_TO_DISPOSE">Đã đủ 24 giờ (chờ hủy)</option>
             <option value="DISPOSED">Đã tiêu hủy</option>
-          </select>
-          <ChevronDown size={14} className={styles.chevronIcon} />
+          </CleanSelect>
         </div>
 
         {/* Lọc Bữa ăn */}
         <div className={styles.selectWrapper}>
-          <Utensils size={14} className={styles.selectIcon} />
-          <select
-            className={styles.selectInput}
+          <Utensils size={14} className={styles.selectIcon} aria-hidden="true" />
+          <CleanSelect
+            tone="soft"
+            hasLeftIcon
             value={mealTypeFilter}
             onChange={(e) => onMealTypeChange?.(e.target.value)}
             title="Lọc theo ca ăn"
+            aria-label="Lọc theo ca ăn"
           >
             <option value="ALL">Tất cả bữa ăn</option>
             {mealOptions.map((opt) => (
@@ -79,18 +83,19 @@ export default function KitchenSamplesFilterStrip({
                 {opt.label}
               </option>
             ))}
-          </select>
-          <ChevronDown size={14} className={styles.chevronIcon} />
+          </CleanSelect>
         </div>
 
         {/* Lọc Tuần học */}
         <div className={styles.selectWrapper} style={{ minWidth: 200, maxWidth: 300 }}>
-          <Calendar size={14} className={styles.selectIcon} />
-          <select
-            className={styles.selectInput}
+          <Calendar size={14} className={styles.selectIcon} aria-hidden="true" />
+          <CleanSelect
+            tone="soft"
+            hasLeftIcon
             value={weekFilter}
             onChange={(e) => onWeekChange?.(e.target.value)}
             title="Lọc theo tuần học"
+            aria-label="Lọc theo tuần học"
           >
             <option value="ALL">Tất cả các tuần</option>
             <option value="CURRENT">Tuần hiện tại (Tuần này)</option>
@@ -99,8 +104,7 @@ export default function KitchenSamplesFilterStrip({
                 {w.label}
               </option>
             ))}
-          </select>
-          <ChevronDown size={14} className={styles.chevronIcon} />
+          </CleanSelect>
         </div>
 
         {/* Nút Hủy tất cả cho những mẫu đã đủ 24h */}

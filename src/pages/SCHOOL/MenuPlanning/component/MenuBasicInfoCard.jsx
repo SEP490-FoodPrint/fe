@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo, useRef } from "react";
 import { TextField } from "@mui/material";
+import CleanSelect from "src/components/CleanSelect";
 import styles from "./MenuBasicInfoCard.module.scss";
 import MenuService from "src/services/MenuService";
 import { activeSchoolMeals, mealLabel } from "src/utils/schoolMeals";
@@ -279,9 +280,9 @@ export default function MenuBasicInfoCard({
             Loại bữa ăn <span className={styles.req}>*</span>
           </label>
           <div className={styles.selectWrapper}>
-            <select
+            <CleanSelect
               id="mealType"
-              className={styles.selectInput}
+              size="lg"
               value={formState.mealType}
               disabled={readOnly}
               onChange={(e) => onChangeField("mealType", e.target.value)}
@@ -299,12 +300,7 @@ export default function MenuBasicInfoCard({
                   );
                 })
               )}
-            </select>
-            <span
-              className={`material-symbols-outlined ${styles.selectChevron}`}
-            >
-              expand_more
-            </span>
+            </CleanSelect>
           </div>
         </div>
 

@@ -62,7 +62,7 @@ function ComplaintTick({ x, y, payload }) {
   </text>
 }
 
-export default function AnalyticsGrid({ data, complaintRoute }) {
+export default function AnalyticsGrid({ data, complaintRoute, menuRoute = null }) {
   const menus = data.menus === null ? null : groupRows(data.menus || [], "status", statusLabels)
   const complaints = data.complaints === null ? null : groupRows(data.complaints || [], "type", complaintLabels)
   const suppliers = data.suppliers === null ? null : groupRows(data.suppliers || [], "status", statusLabels)
@@ -78,7 +78,7 @@ export default function AnalyticsGrid({ data, complaintRoute }) {
   }
   if (menus === null && complaints === null && suppliers === null && data.incidents === null) return null
   return <section className={styles.grid} aria-label="Phân tích dữ liệu">
-    <ChartCard title="Trạng thái thẩm định thực đơn" subtitle="Phân bổ thực đơn hiện có" rows={menus} to={ROUTER.SCHOOL_MENU_APPROVAL}>
+    <ChartCard title="Trạng thái thẩm định thực đơn" subtitle="Phân bổ thực đơn hiện có" rows={menus} to={menuRoute}>
       <Donut rows={menus || []} unit="thực đơn" />
     </ChartCard>
     <ChartCard title="Phân loại khiếu nại" subtitle="Nhóm vấn đề được phản ánh" rows={complaints} to={complaintRoute}>

@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { Link, Outlet, useParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft } from "lucide-react";
 import { CircularProgress, Typography } from "@mui/material";
 
 import ROUTER from "src/router/ROUTER";
 import SchoolService from "src/services/SchoolService";
+import { StoreContext } from "src/contexts";
+import NotFound from "src/pages/SUPPORTPAGES/NotFound";
 
 import SchoolHeader from "./component/SchoolHeader";
 import SchoolFooter from "./component/SchoolFooter";
@@ -15,6 +17,9 @@ function SchoolPublicLayout() {
   const [school, setSchool] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  const { loginStore } = useContext(StoreContext) || {};
+  const isLoggedIn = Boolean(loginStore?.isLoginContext);
 
   useEffect(() => {
     let isMounted = true;
@@ -27,6 +32,7 @@ function SchoolPublicLayout() {
 
       setLoading(true);
       setError(null);
+      setNotFound(false);
       try {
         const res = await SchoolService.getSchoolDetailByCode(schoolCode);
         const data = res?.data && !res.data.data ? res.data : res?.data?.data || res;
@@ -34,6 +40,7 @@ function SchoolPublicLayout() {
           if (data && (data.id || data.code || data.name)) {
             setSchool(data);
           } else {
+            setNotFound(true);
             setError("Không tìm thấy trường này.");
           }
         }
@@ -41,6 +48,7 @@ function SchoolPublicLayout() {
         if (isMounted) {
           console.error("Lỗi khi tải thông tin trường học tại SchoolPublicLayout:", err);
           const status = err?.response?.status;
+          setNotFound(status === 404 || status === 400);
           setError(
             status === 404 || status === 400
               ? "Không tìm thấy trường này. Kiểm tra lại đường dẫn hoặc mã trường."
@@ -59,6 +67,10 @@ function SchoolPublicLayout() {
       isMounted = false;
     };
   }, [schoolCode]);
+
+  // BUG-04: /school/:schoolCode bắt mọi đường dẫn /school/<chữ> không phải màn nội bộ. Người đã đăng nhập
+  // gõ nhầm (vd. /school/cooking) thấy trang 404 chung có nút về màn làm việc, không phải cổng công khai trường.
+  if (!loading && notFound && isLoggedIn) return <NotFound />;
 
   return (
     <div className={styles.layoutWrapper}>

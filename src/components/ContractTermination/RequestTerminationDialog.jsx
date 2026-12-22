@@ -148,10 +148,10 @@ function RequestTerminationDialog({
         )}
         {side === "SCHOOL" && (
           <p className={styles.note}>
-            Sau khi gửi, nhân viên dinh dưỡng chọn nguyên liệu thay thế từ nhà
-            cung cấp khác ở mục &quot;Chấm dứt hợp đồng&quot;. Nguyên liệu không
-            có nguyên liệu thay thế: món dùng nó sẽ ngừng sử dụng khi hợp đồng
-            kết thúc.
+            Sau khi hợp đồng kết thúc, Ban Giám hiệu chọn nguyên liệu thay thế
+            từ nhà cung cấp khác ở mục &quot;Chấm dứt hợp đồng&quot;. Nguyên liệu
+            chưa có nguyên liệu thay thế: món dùng nó sẽ ngừng sử dụng khi hợp
+            đồng kết thúc.
           </p>
         )}
 
