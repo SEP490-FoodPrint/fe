@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react"
 import PropTypes from "prop-types"
-import { ROLE_LABELS } from "src/constants/roles"
 import {
   Button,
   Dialog,
@@ -322,8 +321,8 @@ PlanInspectionDialog.propTypes = {
 
 /**
  * Ghi kết quả đoàn kiểm tra (một lần): file kết quả bắt buộc (1–5), tóm tắt kết luận và
- * v2.1 (E1–E8) xác nhận mẫu lưu theo bữa. Nhà cung cấp/nguồn cung vi phạm do hệ thống suy ra
- * từ các lô bị chọn, không còn chọn tay.
+ * xác nhận mẫu lưu theo bữa. Nhà cung cấp/nguồn cung liên quan do hệ thống suy ra từ các lô
+ * được chọn là nguyên nhân.
  */
 export function RecordInspectionResultDialog({
   open,
@@ -385,7 +384,7 @@ export function RecordInspectionResultDialog({
       return
     }
 
-    const { sampleAssessments, mealAssessments, sampleKeys, mealKeys } = form.serialize()
+    const { sampleAssessments, sampleKeys } = form.serialize()
     setSubmitting(true)
     setSubmitError("")
     setFieldErrors({})
@@ -397,22 +396,21 @@ export function RecordInspectionResultDialog({
           resultSummary: resultSummary.trim(),
           files,
           sampleAssessments,
-          mealAssessments,
         },
       )
       onSuccess(response)
     } catch (error) {
       const parsed = extractApiError(error, "Không thể ghi kết quả lúc này.")
       if (parsed.status === 400 && Object.keys(parsed.fields).length > 0) {
-        // Lỗi của tóm tắt/file gộp về trường gốc; lỗi xác nhận mẫu gắn về từng món, từng bữa.
+        // Lỗi của tóm tắt/file gộp về trường gốc; lỗi xác nhận mẫu gắn về từng món.
         const grouped = {}
         for (const [key, message] of Object.entries(parsed.fields)) {
           const root = key.split(/[.[]/)[0]
-          if (root === "sampleAssessments" || root === "mealAssessments") continue
+          if (root === "sampleAssessments") continue
           grouped[root] = grouped[root] ? `${grouped[root]} ${message}` : message
         }
         setFieldErrors(grouped)
-        const mapped = form.applyServerErrors(parsed.fields, { sampleKeys, mealKeys })
+        const mapped = form.applyServerErrors(parsed.fields, { sampleKeys })
         focusFirst(grouped, mapped.errors)
       }
       if (parsed.status === 413) {
@@ -481,7 +479,7 @@ export function RecordInspectionResultDialog({
                 className={`${styles.textareaInput} ${
                   fieldErrors.resultSummary ? styles.inputError : ""
                 }`}
-                placeholder="VD: Mẫu thịt kho bữa trưa 12/12 nhiễm khuẩn; bếp bảo quản thức ăn quá giờ."
+                placeholder="VD: Mẫu lưu món thịt kho bữa trưa 12/12 nhiễm khuẩn Salmonella."
                 value={resultSummary}
                 aria-invalid={fieldErrors.resultSummary ? true : undefined}
                 aria-describedby={fieldErrors.resultSummary ? "result-summary-error" : undefined}
@@ -502,7 +500,7 @@ export function RecordInspectionResultDialog({
 
             <span className={styles.fieldHint}>
               Biên bản và tóm tắt lưu một lần. Xác nhận mẫu lưu vẫn sửa được cho tới khi đóng hồ sơ;
-              hệ thống gửi email kết quả tới BGH, người báo và nhà cung cấp có lô bị chọn.
+              hệ thống gửi email kết quả tới BGH, người báo và nhà cung cấp có lô được chọn.
             </span>
           </div>
         </DialogContent>
@@ -660,7 +658,7 @@ CloseIncidentDialog.propTypes = {
  * Đoàn kiểm tra của hồ sơ. Nút "Lập đoàn kiểm tra" / "Ghi kết quả" nằm ở đầu trang chi tiết;
  * nút "Sửa" ở đây chỉ hiện khi hồ sơ đang kiểm tra và đoàn chưa có kết quả.
  */
-function InspectionsSection({ inspections, canEditTeam, onEditTeam }) {
+function InspectionsSection({ inspections, hasResult, canEditTeam, onEditTeam }) {
   const list = Array.isArray(inspections) ? inspections : []
 
   return (
@@ -696,11 +694,6 @@ function InspectionsSection({ inspections, canEditTeam, onEditTeam }) {
                       label={statusMeta.label}
                       tone={statusMeta.tone}
                     />
-                    <span className={styles.mutedText}>
-                      <span className={styles.tabularNum}>
-                        {formatDateTimeVi(insp.scheduledAt)}
-                      </span>
-                    </span>
                   </div>
 
                   {canEdit ? (
@@ -717,64 +710,75 @@ function InspectionsSection({ inspections, canEditTeam, onEditTeam }) {
                   ) : null}
                 </div>
 
+                <dl className={styles.metaGrid}>
+                  <div className={styles.metaRow}>
+                    <dt className={styles.metaLabel}>Thời điểm lập đoàn</dt>
+                    <dd className={styles.metaValue}>{formatDateTimeVi(insp.scheduledAt)}</dd>
+                  </div>
+                  {insp.status === "COMPLETED" ? (
+                    <>
+                      <div className={styles.metaRow}>
+                        <dt className={styles.metaLabel}>Thời điểm ghi kết quả</dt>
+                        <dd className={styles.metaValue}>
+                          {formatDateTimeVi(insp.completedAt || insp.recordedAt)}
+                        </dd>
+                      </div>
+                      <div className={styles.metaRow}>
+                        <dt className={styles.metaLabel}>Người ghi kết quả</dt>
+                        <TruncatedText component="dd" className={styles.metaValue}>
+                          {insp.recordedBy?.fullName || "—"}
+                        </TruncatedText>
+                      </div>
+                      {/* Kết quả cũ có kết luận chung; kết quả mới chỉ có tóm tắt + file. */}
+                      {insp.overallConclusion ? (
+                        <div className={styles.metaRow}>
+                          <dt className={styles.metaLabel}>Kết luận chung</dt>
+                          <TruncatedText component="dd" className={styles.metaValue}>
+                            {OVERALL_CONCLUSION_LABELS[insp.overallConclusion] ||
+                              insp.overallConclusion}
+                          </TruncatedText>
+                        </div>
+                      ) : null}
+                      {hasResult && !legacyFindings ? (
+                        <div className={styles.metaRow}>
+                          <dt className={styles.metaLabel}>Nhà cung cấp liên quan</dt>
+                          <TruncatedText component="dd" className={styles.metaValue}>
+                            {findingsList.length > 0
+                              ? findingsList
+                                  .map(f => f.supplier?.name || f.supplierName || f.supplierId)
+                                  .join(", ")
+                              : "Không có"}
+                          </TruncatedText>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : null}
+                </dl>
+
                 {members.length > 0 ? (
-                  <div>
-                    <div className={styles.blockHeading}>Thành viên</div>
-                    <ul className={styles.memberViewList}>
-                      {members.map((member, memberIdx) => (
-                        <li key={memberIdx}>
-                          <strong>{member.fullName}</strong>
-                          <span className={styles.mutedText}>
-                            {member.jobTitle}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                  <div className={styles.dataTableWrap}>
+                    <table className={styles.table} aria-label={`Thành viên đoàn kiểm tra ${idx + 1}`}>
+                      <thead>
+                        <tr>
+                          <th scope="col">Thành viên</th>
+                          <th scope="col">Chức vụ</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {members.map((member, memberIdx) => (
+                          <tr key={`${member.fullName}-${memberIdx}`}>
+                            <td>{member.fullName}</td>
+                            <td>{member.jobTitle || "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 ) : insp.teamDescription ? (
                   // Đợt cũ: đoàn kiểm tra nhập dạng mô tả tự do.
                   <div>
                     <div className={styles.blockHeading}>Thành viên</div>
                     <p className={styles.proseText}>{insp.teamDescription}</p>
-                  </div>
-                ) : null}
-
-                {insp.status === "COMPLETED" ? (
-                  <div className={styles.metaGrid}>
-                    <div className={styles.metaRow}>
-                      <span className={styles.metaLabel}>Người ghi</span>
-                      <TruncatedText className={styles.metaValue}>
-                        {insp.recordedBy?.fullName || "—"}
-                        {insp.recordedBy?.roleCode
-                          ? ` (${ROLE_LABELS[insp.recordedBy.roleCode] || insp.recordedBy.roleCode})`
-                          : ""}
-                        {insp.completedAt || insp.recordedAt
-                          ? ` · ${formatDateTimeVi(insp.completedAt || insp.recordedAt)}`
-                          : ""}
-                      </TruncatedText>
-                    </div>
-                    {/* Kết quả cũ có kết luận chung; kết quả mới chỉ có tóm tắt + file. */}
-                    {insp.overallConclusion ? (
-                      <div className={styles.metaRow}>
-                        <span className={styles.metaLabel}>Kết luận chung</span>
-                        <TruncatedText className={styles.metaValue}>
-                          {OVERALL_CONCLUSION_LABELS[insp.overallConclusion] ||
-                            insp.overallConclusion}
-                        </TruncatedText>
-                      </div>
-                    ) : null}
-                    {legacyFindings ? null : (
-                      <div className={styles.metaRow}>
-                        <span className={styles.metaLabel}>NCC vi phạm</span>
-                        <TruncatedText className={styles.metaValue}>
-                          {findingsList.length > 0
-                            ? findingsList
-                                .map(f => f.supplier?.name || f.supplierName || f.supplierId)
-                                .join(", ")
-                            : "Không có"}
-                        </TruncatedText>
-                      </div>
-                    )}
                   </div>
                 ) : null}
 
@@ -786,7 +790,7 @@ function InspectionsSection({ inspections, canEditTeam, onEditTeam }) {
                 ) : null}
 
                 {legacyFindings ? (
-                  <div className={styles.tableWrap}>
+                  <div className={styles.dataTableWrap}>
                     <table
                       className={styles.table}
                       aria-label={`Kết quả đánh giá nhà cung cấp đoàn ${idx + 1}`}
@@ -845,6 +849,7 @@ function InspectionsSection({ inspections, canEditTeam, onEditTeam }) {
 
 InspectionsSection.propTypes = {
   inspections: PropTypes.array,
+  hasResult: PropTypes.bool,
   canEditTeam: PropTypes.bool,
   onEditTeam: PropTypes.func,
 }

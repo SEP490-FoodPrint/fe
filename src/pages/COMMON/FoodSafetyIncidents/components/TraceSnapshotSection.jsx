@@ -128,10 +128,6 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
     }
   }
 
-  // v2.1 (E16): danh sách lô/NCC đầy đủ không hiện ở đây nữa; phần "Truy xuất thực phẩm"
-  // hiện theo kết quả kiểm tra, cây truy xuất vẫn hiện toàn bộ. Khối này chỉ giữ thông tin đối chiếu.
-  const exposedPortionCount = activeDetail?.payload?.potentialExposedPortionCount
-
   if (sortedSnapshots.length === 0) {
     return (
       <section className={styles.surface}>
@@ -197,11 +193,6 @@ function TraceSnapshotSection({ incidentId, traceSnapshots, traceCompleteness })
                   <span>Dữ liệu nguyên vẹn</span>
                 </span>
               )
-            ) : null}
-            {typeof exposedPortionCount === "number" ? (
-              <span className={styles.codeChip}>
-                Suất có nguy cơ: {exposedPortionCount.toLocaleString("vi-VN")}
-              </span>
             ) : null}
           </div>
 

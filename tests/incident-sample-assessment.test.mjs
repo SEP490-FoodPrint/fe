@@ -5,7 +5,6 @@ import {
   assessmentFieldId,
   assessmentReducer,
   buildItemKey,
-  buildMealKey,
   clearAssessmentErrors,
   countAssessmentItems,
   createAssessmentDraft,
@@ -19,27 +18,19 @@ import {
   validateAssessmentDraft,
 } from "../src/pages/COMMON/FoodSafetyIncidents/components/sampleAssessmentModel.js"
 import {
-  FOOD_TRACE_MODE,
-  FOOD_TRACE_TEXT,
-  foodTraceMealView,
-  formatDishBatch,
-  formatSourceFacility,
-  normalizeFoodTrace,
-} from "../src/pages/COMMON/FoodSafetyIncidents/components/foodTraceModel.js"
-import {
   clampZoom,
   collectAllPaths,
+  collectTreeMarks,
   computeSiblingConnectorVars,
   filterFlaggedBranches,
   hasFlaggedNode,
   LINE_FLAGGED,
   LINE_NORMAL,
   MAX_ZOOM,
-  mealNodeView,
+  mealNodeDate,
   MIN_ZOOM,
   nodeTitle,
   sampleNodeView,
-  TRACE_TIERS_TEXT,
 } from "../src/pages/COMMON/FoodSafetyIncidents/components/traceTreeModel.js"
 import {
   DECISION_STATUS_FILTER,
@@ -68,7 +59,6 @@ const OPTIONS_PAYLOAD = {
       mealDate: "2026-12-10",
       schoolMealId: MEAL_LUNCH,
       mealName: "Bữa trưa",
-      kitchenFault: null,
       items: [
         {
           cookingBatchId: BATCH_A,
@@ -97,7 +87,6 @@ const OPTIONS_PAYLOAD = {
       mealDate: "2026-12-10",
       schoolMealId: MEAL_SNACK,
       mealName: "Bữa xế",
-      kitchenFault: null,
       items: [],
     },
   ],
@@ -105,8 +94,6 @@ const OPTIONS_PAYLOAD = {
 
 const RICE_KEY = buildItemKey(BATCH_A, DISH_RICE)
 const SOUP_KEY = buildItemKey(BATCH_B, DISH_SOUP)
-const LUNCH_KEY = buildMealKey("2026-12-10", MEAL_LUNCH)
-const SNACK_KEY = buildMealKey("2026-12-10", MEAL_SNACK)
 
 function freshState() {
   const options = normalizeAssessmentOptions(OPTIONS_PAYLOAD)
@@ -189,32 +176,17 @@ test("lots that do not belong to the item's dish in that batch are rejected", ()
   assert.equal(validateAssessmentDraft(options, next)[errorKey.lots(RICE_KEY)], ASSESSMENT_MESSAGES.lotsInvalid)
 })
 
-test("kitchen fault requires its own 10–2000 character description", () => {
-  const { options, draft } = freshState()
-  let next = apply(
-    draft,
-    { type: "SET_STATUS", key: RICE_KEY, status: "NO_ISSUE" },
-    { type: "SET_STATUS", key: SOUP_KEY, status: "NO_ISSUE" },
-    { type: "SET_KITCHEN_FAULT", key: LUNCH_KEY, checked: true },
-  )
-  assert.equal(validateAssessmentDraft(options, next)[errorKey.kitchen(LUNCH_KEY)], ASSESSMENT_MESSAGES.kitchenRequired)
-  next = apply(next, { type: "SET_KITCHEN_DESCRIPTION", key: LUNCH_KEY, value: "Để thức ăn quá 4 giờ" })
-  assert.deepEqual(validateAssessmentDraft(options, next), {})
-})
-
-test("serialization omits lots/description for NO_ISSUE, trims text, and lists only kitchen-fault meals", () => {
+test("serialization omits lots/description for NO_ISSUE, and trims text", () => {
   const { options, draft } = freshState()
   const next = apply(
     draft,
     { type: "SET_STATUS", key: RICE_KEY, status: "HAS_ISSUE" },
     { type: "SET_LOTS", key: RICE_KEY, ingredientLotIds: [LOT_PORK, LOT_PORK, LOT_RICE] },
     { type: "SET_DESCRIPTION", key: RICE_KEY, value: "  Thịt có mùi lạ, mẫu dương tính  " },
-    // Nhập lô rồi đổi sang "Không có vấn đề": draft giữ lại nhưng không gửi lên.
+    // Nhập lô rồi đổi sang "Không phải nguyên nhân": draft giữ lại nhưng không gửi lên.
     { type: "SET_STATUS", key: SOUP_KEY, status: "HAS_ISSUE" },
     { type: "SET_LOTS", key: SOUP_KEY, ingredientLotIds: [LOT_VEG] },
     { type: "SET_STATUS", key: SOUP_KEY, status: "NO_ISSUE" },
-    { type: "SET_KITCHEN_FAULT", key: LUNCH_KEY, checked: true },
-    { type: "SET_KITCHEN_DESCRIPTION", key: LUNCH_KEY, value: " Bảo quản canh quá giờ " },
   )
   assert.deepEqual(next.items[SOUP_KEY].ingredientLotIds, [LOT_VEG])
 
@@ -229,17 +201,13 @@ test("serialization omits lots/description for NO_ISSUE, trims text, and lists o
     },
     { cookingBatchId: BATCH_B, dishId: DISH_SOUP, status: "NO_ISSUE" },
   ])
-  assert.deepEqual(result.mealAssessments, [
-    { mealDate: "2026-12-10", schoolMealId: MEAL_LUNCH, kitchenFaultDescription: "Bảo quản canh quá giờ" },
-  ])
   assert.deepEqual(result.sampleKeys, [RICE_KEY, SOUP_KEY])
-  assert.deepEqual(result.mealKeys, [LUNCH_KEY])
+  assert.equal("mealAssessments" in result, false)
 })
 
-test("editing pre-fills existing assessments and kitchen fault, dropping lots no longer in scope", () => {
+test("editing pre-fills existing assessments, dropping lots no longer in scope", () => {
   const payload = structuredClone(OPTIONS_PAYLOAD)
   payload.hasResult = true
-  payload.meals[0].kitchenFault = { description: "Bếp để nguội quá lâu" }
   payload.meals[0].items[0].assessment = {
     status: "HAS_ISSUE",
     ingredientLotIds: [LOT_PORK, "lot-removed"],
@@ -254,8 +222,6 @@ test("editing pre-fills existing assessments and kitchen fault, dropping lots no
     description: "Thịt nhiễm khuẩn",
   })
   assert.equal(draft.items[SOUP_KEY].status, "NO_ISSUE")
-  assert.deepEqual(draft.meals[LUNCH_KEY], { kitchenFault: true, description: "Bếp để nguội quá lâu" })
-  assert.deepEqual(draft.meals[SNACK_KEY], { kitchenFault: false, description: "" })
 })
 
 test("reducer ignores unknown statuses and actions", () => {
@@ -264,47 +230,41 @@ test("reducer ignores unknown statuses and actions", () => {
   assert.equal(assessmentReducer(draft, { type: "UNKNOWN" }), draft)
 })
 
-test("backend 400 field paths map back to the right item/meal and unmatched ones become general errors", () => {
-  const indexMaps = { sampleKeys: [RICE_KEY, SOUP_KEY], mealKeys: [LUNCH_KEY] }
+test("backend 400 field paths map back to the right item and unmatched ones become general errors", () => {
+  const indexMaps = { sampleKeys: [RICE_KEY, SOUP_KEY] }
   const { errors, general } = mapAssessmentServerErrors(
     {
       "sampleAssessments.0.ingredientLotIds": "Lô không thuộc món.",
-      "sampleAssessments[1].description": "Không gửi mô tả khi không có vấn đề.",
+      "sampleAssessments[1].description": "Không gửi mô tả khi không phải nguyên nhân.",
       "sampleAssessments.1": "Trùng mục.",
-      "mealAssessments.0.kitchenFaultDescription": "Mô tả quá ngắn.",
       sampleAssessments: "Thiếu xác nhận cho 1 món.",
       resultSummary: "Bỏ qua: không thuộc phần xác nhận.",
     },
     indexMaps,
   )
   assert.equal(errors[errorKey.lots(RICE_KEY)], "Lô không thuộc món.")
-  assert.equal(errors[errorKey.description(SOUP_KEY)], "Không gửi mô tả khi không có vấn đề.")
+  assert.equal(errors[errorKey.description(SOUP_KEY)], "Không gửi mô tả khi không phải nguyên nhân.")
   assert.equal(errors[errorKey.item(SOUP_KEY)], "Trùng mục.")
-  assert.equal(errors[errorKey.kitchen(LUNCH_KEY)], "Mô tả quá ngắn.")
   assert.deepEqual(general, ["Thiếu xác nhận cho 1 món."])
 })
 
 test("first invalid field is found in form order and resolves to a focusable DOM id", () => {
   const { options } = freshState()
   const errors = {
-    [errorKey.kitchen(LUNCH_KEY)]: "x",
     [errorKey.description(SOUP_KEY)]: "x",
     [errorKey.status(RICE_KEY)]: "x",
   }
   const ordered = orderedErrorKeys(options, errors)
-  assert.deepEqual(ordered, [errorKey.status(RICE_KEY), errorKey.description(SOUP_KEY), errorKey.kitchen(LUNCH_KEY)])
+  assert.deepEqual(ordered, [errorKey.status(RICE_KEY), errorKey.description(SOUP_KEY)])
   assert.match(assessmentFieldId(ordered[0]), /^sa-status-[A-Za-z0-9_-]+$/)
   assert.match(assessmentFieldId(ordered[1]), /^sa-desc-/)
-  assert.match(assessmentFieldId(ordered[2]), /^sa-kitchen-(?!toggle)/)
-  assert.match(assessmentFieldId(errorKey.meal(LUNCH_KEY)), /^sa-kitchen-toggle-/)
   assert.match(assessmentFieldId(errorKey.lots(RICE_KEY)), /^sa-lots-/)
   assert.deepEqual(clearAssessmentErrors(errors, [errorKey.status(RICE_KEY)]), {
-    [errorKey.kitchen(LUNCH_KEY)]: "x",
     [errorKey.description(SOUP_KEY)]: "x",
   })
 })
 
-test("meal conclusion preview: issue or kitchen fault → có vấn đề; all clear → không có vấn đề; otherwise incomplete", () => {
+test("meal conclusion preview: any causal sample → bữa ăn nguyên nhân; all clear → không phải; otherwise incomplete", () => {
   const { options, draft } = freshState()
   const lunch = options.meals[0]
 
@@ -318,86 +278,12 @@ test("meal conclusion preview: issue or kitchen fault → có vấn đề; all c
   next = apply(next, { type: "SET_STATUS", key: SOUP_KEY, status: "NO_ISSUE" })
   preview = previewMealConclusion(lunch, next)
   assert.equal(preview.state, "NO_ISSUE")
-  assert.equal(preview.label, "Bữa ăn không có vấn đề")
-
-  preview = previewMealConclusion(lunch, apply(next, { type: "SET_KITCHEN_FAULT", key: LUNCH_KEY, checked: true }))
-  assert.equal(preview.state, "HAS_ISSUE")
-  assert.equal(preview.label, "Bữa ăn có vấn đề")
+  assert.equal(preview.label, "Không phải bữa ăn nguyên nhân")
 
   preview = previewMealConclusion(lunch, apply(draft, { type: "SET_STATUS", key: SOUP_KEY, status: "HAS_ISSUE" }))
   assert.equal(preview.state, "HAS_ISSUE")
+  assert.equal(preview.label, "Bữa ăn nguyên nhân")
   assert.equal(preview.issueCount, 1)
-})
-
-// ---------- D: truy xuất thực phẩm ----------
-
-const FOOD_TRACE_ITEM = {
-  ingredientName: "Thịt heo",
-  lotCode: "FP-LO-00013",
-  dishName: "Cơm thịt kho",
-  cookingBatchCode: "MN-001",
-  delivery: { code: "FP-DE-00021", deliveredAt: "2026-12-10T00:30:00.000Z" },
-  supplier: { id: "sup-1", name: "Công ty Thực phẩm An Phát" },
-  sourceFacility: { id: "src-1", name: "Trại heo Bình An", facilityCode: "CS-001" },
-}
-
-test("before a result every meal lists all items with no headline", () => {
-  const trace = normalizeFoodTrace({
-    hasResult: false,
-    meals: [{ mealDate: "2026-12-10", schoolMealId: MEAL_LUNCH, mealName: "Bữa trưa", conclusion: null, kitchenFault: null, items: [FOOD_TRACE_ITEM] }],
-  })
-  const view = foodTraceMealView(trace.meals[0], trace.hasResult)
-  assert.equal(view.mode, FOOD_TRACE_MODE.ALL_ITEMS)
-  assert.equal(view.headline, null)
-  assert.equal(view.items.length, 1)
-})
-
-test("after a result: NO_ISSUE shows a single line and no list", () => {
-  const trace = normalizeFoodTrace({
-    hasResult: true,
-    meals: [{ mealDate: "2026-12-10", schoolMealId: MEAL_LUNCH, mealName: "Bữa trưa", conclusion: "NO_ISSUE", kitchenFault: null, items: [FOOD_TRACE_ITEM] }],
-  })
-  const view = foodTraceMealView(trace.meals[0], true)
-  assert.equal(view.mode, FOOD_TRACE_MODE.NO_ISSUE)
-  assert.equal(view.headline, FOOD_TRACE_TEXT.noIssue)
-  assert.deepEqual(view.items, [])
-})
-
-test("after a result: kitchen-only meal shows the kitchen line and description without a list", () => {
-  const trace = normalizeFoodTrace({
-    hasResult: true,
-    meals: [{ mealDate: "2026-12-10", schoolMealId: MEAL_LUNCH, mealName: "Bữa trưa", conclusion: "HAS_ISSUE", kitchenFault: { description: " Để canh qua đêm " }, items: [] }],
-  })
-  const view = foodTraceMealView(trace.meals[0], true)
-  assert.equal(view.mode, FOOD_TRACE_MODE.KITCHEN_ONLY)
-  assert.equal(view.headline, "Bữa ăn có vấn đề do chế biến hoặc bảo quản tại bếp")
-  assert.equal(view.kitchenFault.description, "Để canh qua đêm")
-  assert.deepEqual(view.items, [])
-})
-
-test("after a result: HAS_ISSUE lists problem ingredients, with the kitchen line only when there is a kitchen fault", () => {
-  const withKitchen = normalizeFoodTrace({
-    hasResult: true,
-    meals: [{ mealDate: "2026-12-10", schoolMealId: MEAL_LUNCH, mealName: "Bữa trưa", conclusion: "HAS_ISSUE", kitchenFault: { description: "Bảo quản sai" }, items: [FOOD_TRACE_ITEM] }],
-  })
-  let view = foodTraceMealView(withKitchen.meals[0], true)
-  assert.equal(view.mode, FOOD_TRACE_MODE.HAS_ISSUE)
-  assert.equal(view.headline, FOOD_TRACE_TEXT.kitchenFault)
-  assert.equal(view.items.length, 1)
-
-  const lotsOnly = normalizeFoodTrace({
-    hasResult: true,
-    meals: [{ mealDate: "2026-12-10", schoolMealId: MEAL_LUNCH, mealName: "Bữa trưa", conclusion: "HAS_ISSUE", kitchenFault: null, items: [FOOD_TRACE_ITEM] }],
-  })
-  view = foodTraceMealView(lotsOnly.meals[0], true)
-  assert.equal(view.mode, FOOD_TRACE_MODE.HAS_ISSUE)
-  assert.equal(view.headline, null)
-  const [item] = view.items
-  assert.equal(formatDishBatch(item), "Cơm thịt kho · Mẻ MN-001")
-  assert.equal(formatSourceFacility(item.sourceFacility), "Trại heo Bình An (CS-001)")
-  assert.equal(item.delivery.code, "FP-DE-00021")
-  assert.equal(item.supplier.name, "Công ty Thực phẩm An Phát")
-  assert.equal(formatSourceFacility(null), null)
 })
 
 // ---------- C: cây truy xuất ----------
@@ -411,7 +297,7 @@ test("RETAINED_SAMPLE nodes expose text labels for sample and assessment status 
     assessmentDescription: "  Dương tính Salmonella ",
   })
   assert.equal(stored.sampleLabel, "Đã lưu mẫu")
-  assert.equal(stored.assessmentLabel, "Có vấn đề")
+  assert.equal(stored.assessmentLabel, "Nguyên nhân")
   assert.equal(stored.assessmentTone, "danger")
   assert.equal(stored.description, "Dương tính Salmonella")
 
@@ -420,7 +306,7 @@ test("RETAINED_SAMPLE nodes expose text labels for sample and assessment status 
     meta: { hasRetainedSample: true, retainedSampleStatus: "DISPOSED", assessmentStatus: "NO_ISSUE" },
   })
   assert.equal(viaMeta.sampleLabel, "Mẫu đã hủy")
-  assert.equal(viaMeta.assessmentLabel, "Không có vấn đề")
+  assert.equal(viaMeta.assessmentLabel, "Không phải nguyên nhân")
 
   const missing = { type: "RETAINED_SAMPLE", label: "Mẫu", hasRetainedSample: false, assessmentStatus: null }
   assert.equal(sampleNodeView(missing).hasRetainedSample, false)
@@ -429,14 +315,33 @@ test("RETAINED_SAMPLE nodes expose text labels for sample and assessment status 
   assert.equal(nodeTitle(missing), "Không có mẫu lưu")
 })
 
-test("MEAL nodes show the kitchen fault description only when kitchenFault is true", () => {
-  assert.deepEqual(mealNodeView({ type: "MEAL", kitchenFault: true, kitchenFaultDescription: "Nấu chưa chín" }), {
-    kitchenFault: true,
-    label: "Lỗi chế biến/bảo quản tại bếp",
-    description: "Nấu chưa chín",
-  })
-  assert.equal(mealNodeView({ type: "MEAL", kitchenFault: null }).kitchenFault, false)
-  assert.equal(mealNodeView({ type: "MEAL", kitchenFault: false, kitchenFaultDescription: "x" }).description, null)
+test("meal nodes keep the date as its own field instead of joining it to the name", () => {
+  const meal = {
+    type: "MEAL",
+    label: "Bữa trưa (2026-12-10)",
+    meta: { mealName: "Bữa trưa", mealDate: "2026-12-10" },
+  }
+  assert.equal(nodeTitle(meal), "Bữa trưa")
+  assert.equal(mealNodeDate(meal), "10/12/2026")
+  assert.equal(nodeTitle({ type: "MEAL", label: "LUNCH (2026-12-10)", meta: { mealName: null } }), "LUNCH (2026-12-10)")
+  assert.equal(mealNodeDate({ type: "MEAL" }), null)
+})
+
+test("legend marks reflect only what is present on the tree", () => {
+  const plain = [{ type: "CLASS", id: "c", children: [{ type: "MEAL", id: "m", children: [] }] }]
+  assert.deepEqual(collectTreeMarks(plain), { flagged: false, noSample: false, suspended: false })
+  const marked = [
+    {
+      type: "COOKING_BATCH",
+      id: "b",
+      flagged: true,
+      children: [
+        { type: "RETAINED_SAMPLE", id: "s", hasRetainedSample: false, children: [] },
+        { type: "SOURCE_FACILITY", id: "f", suspended: true, children: [] },
+      ],
+    },
+  ]
+  assert.deepEqual(collectTreeMarks(marked), { flagged: true, noSample: true, suspended: true })
 })
 
 test("red only follows backend `flagged === true` for filtering and connectors", () => {
@@ -464,13 +369,12 @@ test("red only follows backend `flagged === true` for filtering and connectors",
   assert.equal(collectAllPaths(tree).length, 5)
 })
 
-test("zoom stays within bounds and the tier text includes the sample tier", () => {
+test("zoom stays within bounds", () => {
   assert.equal(clampZoom(10), MAX_ZOOM)
   assert.equal(clampZoom(0), MIN_ZOOM)
   assert.equal(clampZoom(Infinity), MAX_ZOOM)
   assert.equal(clampZoom("abc"), 1)
   assert.equal(clampZoom(1.234), 1.23)
-  assert.match(TRACE_TIERS_TEXT, /Mẻ nấu → Mẫu lưu → Lô nguyên liệu/)
 })
 
 // ---------- F: trang quyết định chế tài của NCC ----------

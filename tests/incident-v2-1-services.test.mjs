@@ -8,7 +8,6 @@ const INSPECTION_ID = "00000000-0000-4000-8000-000000000902"
 const BATCH_ID = "00000000-0000-4000-8000-000000000903"
 const DISH_ID = "00000000-0000-4000-8000-000000000904"
 const LOT_ID = "00000000-0000-4000-8000-000000000905"
-const MEAL_ID = "00000000-0000-4000-8000-000000000906"
 
 const success = (data, statusCode = 200) => ({
   success: true,
@@ -90,9 +89,6 @@ test("recordInspectionResult posts multipart with JSON-string assessments and no
       description: "Mẫu thịt dương tính",
     },
   ]
-  const mealAssessments = [
-    { mealDate: "2026-12-10", schoolMealId: MEAL_ID, kitchenFaultDescription: "Bảo quản quá giờ" },
-  ]
   const file = new File(["%PDF-1.4"], "bien-ban.pdf", { type: "application/pdf" })
   respond = () => success({ id: INSPECTION_ID }, 201)
 
@@ -100,7 +96,6 @@ test("recordInspectionResult posts multipart with JSON-string assessments and no
     resultSummary: "Kết luận: thịt kho nhiễm khuẩn",
     files: [file],
     sampleAssessments,
-    mealAssessments,
   })
 
   assert.deepEqual(result, { id: INSPECTION_ID })
@@ -111,21 +106,11 @@ test("recordInspectionResult posts multipart with JSON-string assessments and no
   assert.ok(request.data instanceof FormData)
   assert.equal(request.data.get("resultSummary"), "Kết luận: thịt kho nhiễm khuẩn")
   assert.deepEqual(JSON.parse(request.data.get("sampleAssessments")), sampleAssessments)
-  assert.deepEqual(JSON.parse(request.data.get("mealAssessments")), mealAssessments)
+  assert.equal(request.data.has("mealAssessments"), false)
   assert.equal(request.data.getAll("files").length, 1)
   assert.equal(request.data.has("atFaultSupplierIds"), false)
   assert.equal(request.data.has("culprits"), false)
   assert.equal(request.notifyOnError, false)
-})
-
-test("recordInspectionResult sends an empty mealAssessments array when no kitchen fault is chosen", async () => {
-  const file = new File(["x"], "anh.png", { type: "image/png" })
-  await IncidentService.recordInspectionResult(INCIDENT_ID, INSPECTION_ID, {
-    resultSummary: "Không phát hiện vấn đề",
-    files: [file],
-    sampleAssessments: [{ cookingBatchId: BATCH_ID, dishId: DISH_ID, status: "NO_ISSUE" }],
-  })
-  assert.equal(requests[0].data.get("mealAssessments"), "[]")
 })
 
 test("the culprit endpoint helper is removed from the incident service", () => {
@@ -133,13 +118,21 @@ test("the culprit endpoint helper is removed from the incident service", () => {
   assert.equal(IncidentServiceModule.updateCulprits, undefined)
 })
 
-test("sample assessment options, update and food trace hit the v2.1 endpoints", async () => {
-  respond = config =>
-    success(
-      config.url.endsWith("/food-trace")
-        ? { hasResult: true, meals: [] }
-        : { editable: true, hasResult: true, meals: [] },
-    )
+test("helpers for the removed food-trace and inspection-suppliers endpoints are gone", () => {
+  assert.equal(IncidentService.getFoodTrace, undefined)
+  assert.equal(IncidentService.getInspectionSuppliers, undefined)
+})
+
+test("an incident has a result only once inspection is completed or it is closed", () => {
+  const withResult = Object.values(IncidentServiceModule.INCIDENT_STATUS).filter(
+    IncidentServiceModule.hasInspectionResult,
+  )
+  assert.deepEqual(withResult.sort(), ["CLOSED", "INSPECTION_COMPLETED"])
+  assert.equal(IncidentServiceModule.hasInspectionResult(undefined), false)
+})
+
+test("sample assessment options and update hit their endpoints", async () => {
+  respond = () => success({ editable: true, hasResult: true, meals: [] })
 
   const options = await IncidentService.getSampleAssessmentOptions(INCIDENT_ID)
   assert.deepEqual(options, { editable: true, hasResult: true, meals: [] })
@@ -148,16 +141,11 @@ test("sample assessment options, update and food trace hit the v2.1 endpoints", 
 
   const body = {
     sampleAssessments: [{ cookingBatchId: BATCH_ID, dishId: DISH_ID, status: "NO_ISSUE" }],
-    mealAssessments: [],
   }
   await IncidentService.updateSampleAssessments(INCIDENT_ID, body)
   assert.equal(requests[1].method, "put")
   assert.equal(requests[1].url, `/food-safety-incidents/${INCIDENT_ID}/sample-assessments`)
   assert.deepEqual(JSON.parse(requests[1].data), body)
-
-  const trace = await IncidentService.getFoodTrace(INCIDENT_ID)
-  assert.deepEqual(trace, { hasResult: true, meals: [] })
-  assert.equal(requests[2].url, `/food-safety-incidents/${INCIDENT_ID}/food-trace`)
 })
 
 test("a 400 from the update endpoint maps field errors back onto form items", async () => {
@@ -174,7 +162,6 @@ test("a 400 from the update endpoint maps field errors back onto form items", as
           code: "VALIDATION_ERROR",
           fields: [
             { field: "sampleAssessments.0.description", message: "Mô tả cần ít nhất 10 ký tự." },
-            { field: "mealAssessments.0.kitchenFaultDescription", message: "Mô tả lỗi bếp quá ngắn." },
           ],
         },
       },
@@ -184,7 +171,6 @@ test("a 400 from the update endpoint maps field errors back onto form items", as
 
   const parsed = await IncidentService.updateSampleAssessments(INCIDENT_ID, {
     sampleAssessments: [],
-    mealAssessments: [],
   }).then(
     () => assert.fail("expected rejection"),
     error => IncidentServiceModule.extractApiError(error),
@@ -192,13 +178,10 @@ test("a 400 from the update endpoint maps field errors back onto form items", as
   assert.equal(parsed.status, 400)
 
   const itemKey = AssessmentModel.buildItemKey(BATCH_ID, DISH_ID)
-  const mealKey = AssessmentModel.buildMealKey("2026-12-10", MEAL_ID)
   const { errors, general } = AssessmentModel.mapAssessmentServerErrors(parsed.fields, {
     sampleKeys: [itemKey],
-    mealKeys: [mealKey],
   })
   assert.equal(errors[AssessmentModel.errorKey.description(itemKey)], "Mô tả cần ít nhất 10 ký tự.")
-  assert.equal(errors[AssessmentModel.errorKey.kitchen(mealKey)], "Mô tả lỗi bếp quá ngắn.")
   assert.deepEqual(general, [])
 })
 

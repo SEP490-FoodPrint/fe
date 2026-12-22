@@ -14,7 +14,7 @@ import {
   validateAssessmentDraft,
 } from "./sampleAssessmentModel"
 
-const EMPTY_DRAFT = { items: {}, meals: {} }
+const EMPTY_DRAFT = { items: {} }
 
 function prefersReducedMotion() {
   return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)

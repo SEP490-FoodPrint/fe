@@ -2,8 +2,7 @@ import React, { useEffect, useRef } from "react"
 import PropTypes from "prop-types"
 import { Button, Dialog } from "@mui/material"
 import { ChevronsDownUp, ChevronsUpDown, Filter, GitBranch, X } from "lucide-react"
-import { TRACE_TIERS_TEXT } from "./traceTreeModel"
-import { OrgChartCanvas, useChartViewport, ZoomControls } from "./TraceOrgChart"
+import { OrgChartCanvas, TraceLegend, useChartViewport, ZoomControls } from "./TraceOrgChart"
 import styles from "./TraceTreeFullscreen.module.scss"
 
 /**
@@ -14,7 +13,7 @@ function TraceTreeFullscreen({
   open,
   onClose,
   roots,
-  snapshotVersion,
+  marks,
   expandedPaths,
   onTogglePath,
   onExpandAll,
@@ -22,7 +21,6 @@ function TraceTreeFullscreen({
   flaggedOnly,
   canFilterFlagged,
   onToggleFlaggedOnly,
-  sharedCounts,
   activeSyncKey,
   onHoverEntity,
   onPinEntity,
@@ -54,7 +52,6 @@ function TraceTreeFullscreen({
       onClose={onClose}
       fullScreen
       aria-labelledby="trace-fullscreen-title"
-      aria-describedby="trace-fullscreen-hint"
     >
       <div className={styles.shell}>
         <header className={styles.toolbar}>
@@ -63,9 +60,6 @@ function TraceTreeFullscreen({
             <h2 id="trace-fullscreen-title" className={styles.title}>
               Cây truy xuất nguồn gốc
             </h2>
-            {snapshotVersion != null ? (
-              <span className={styles.versionTag}>Snapshot v{snapshotVersion}</span>
-            ) : null}
           </div>
 
           <div className={styles.actions}>
@@ -90,18 +84,19 @@ function TraceTreeFullscreen({
             >
               Thu gọn tất cả
             </Button>
-            <Button
-              type="button"
-              size="small"
-              variant={flaggedOnly ? "contained" : "outlined"}
-              color={flaggedOnly ? "error" : "inherit"}
-              startIcon={<Filter size={14} aria-hidden="true" />}
-              disabled={!canFilterFlagged}
-              aria-pressed={flaggedOnly}
-              onClick={onToggleFlaggedOnly}
-            >
-              Chỉ nhánh có vấn đề
-            </Button>
+            {canFilterFlagged ? (
+              <Button
+                type="button"
+                size="small"
+                variant={flaggedOnly ? "contained" : "outlined"}
+                color={flaggedOnly ? "error" : "inherit"}
+                startIcon={<Filter size={14} aria-hidden="true" />}
+                aria-pressed={flaggedOnly}
+                onClick={onToggleFlaggedOnly}
+              >
+                Chỉ nhánh nguyên nhân
+              </Button>
+            ) : null}
             <Button
               type="button"
               size="small"
@@ -114,20 +109,18 @@ function TraceTreeFullscreen({
               Thoát
             </Button>
           </div>
+          <TraceLegend marks={marks} />
         </header>
 
         <div className={styles.body}>
           {roots.length === 0 ? (
-            <p className={styles.empty}>
-              {flaggedOnly ? "Chưa có nhánh nào có vấn đề." : "Chưa có dữ liệu cây truy xuất."}
-            </p>
+            <p className={styles.empty}>Chưa có dữ liệu truy xuất.</p>
           ) : (
             <OrgChartCanvas
               roots={roots}
               viewport={viewport}
               expandedPaths={expandedPaths}
               onTogglePath={onTogglePath}
-              sharedCounts={sharedCounts}
               activeSyncKey={activeSyncKey}
               onHoverEntity={onHoverEntity}
               onPinEntity={onPinEntity}
@@ -137,13 +130,6 @@ function TraceTreeFullscreen({
           )}
         </div>
 
-        <footer id="trace-fullscreen-hint" className={styles.hint}>
-          <span>
-            Kéo nền để di chuyển · Ctrl + cuộn chuột hoặc phím +/− để thu phóng · Phím mũi tên để di chuyển
-            · Esc để thoát
-          </span>
-          <span>{TRACE_TIERS_TEXT}</span>
-        </footer>
       </div>
     </Dialog>
   )
@@ -153,7 +139,7 @@ TraceTreeFullscreen.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   roots: PropTypes.array.isRequired,
-  snapshotVersion: PropTypes.number,
+  marks: PropTypes.object.isRequired,
   expandedPaths: PropTypes.instanceOf(Set).isRequired,
   onTogglePath: PropTypes.func.isRequired,
   onExpandAll: PropTypes.func.isRequired,
@@ -161,7 +147,6 @@ TraceTreeFullscreen.propTypes = {
   flaggedOnly: PropTypes.bool,
   canFilterFlagged: PropTypes.bool,
   onToggleFlaggedOnly: PropTypes.func.isRequired,
-  sharedCounts: PropTypes.instanceOf(Map).isRequired,
   activeSyncKey: PropTypes.string,
   onHoverEntity: PropTypes.func.isRequired,
   onPinEntity: PropTypes.func.isRequired,

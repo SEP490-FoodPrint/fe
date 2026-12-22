@@ -14,6 +14,7 @@ import {
   CancelOutlined,
   CheckOutlined,
   ChevronRight,
+  EditOutlined,
   ErrorOutlineOutlined,
   EventNoteOutlined,
   FactCheckOutlined,
@@ -39,6 +40,7 @@ import FoodSafetyIncidentService, {
   formatDateVi,
   getForwardingStatusMeta,
   getIncidentStatusMeta,
+  hasInspectionResult,
   INCIDENT_SOURCE_LABELS,
   INCIDENT_STATUS,
   PRELIMINARY_ASSESSMENT_LABELS,
@@ -57,7 +59,6 @@ import {
   ForwardIncidentDialog,
 } from "./BghActionDialogs"
 import TraceTreeView from "./TraceTreeView"
-import FoodTraceSection from "./FoodTraceSection"
 import EditSampleAssessmentsDialog from "./EditSampleAssessmentsDialog"
 import RelatedSchoolsPanel from "./RelatedSchoolsPanel"
 import TraceSnapshotSection from "./TraceSnapshotSection"
@@ -87,13 +88,6 @@ const LIFECYCLE_STEPS = [
   { key: INCIDENT_STATUS.INSPECTION_COMPLETED, label: "ATTP đã có kết quả kiểm tra" },
   { key: INCIDENT_STATUS.CLOSED, label: "ATTP đã đóng phiếu" },
 ]
-
-const ENFORCEMENT_BUTTON_STATUSES = new Set([
-  INCIDENT_STATUS.AUTHORITY_ACKNOWLEDGED,
-  INCIDENT_STATUS.UNDER_INSPECTION,
-  INCIDENT_STATUS.INSPECTION_COMPLETED,
-  INCIDENT_STATUS.CLOSED,
-])
 
 function IncidentDetailView({
   basePath,
@@ -308,8 +302,11 @@ function IncidentDetailView({
           .filter(item => item?.id && item.status === "SENT")
           .sort((a, b) => Number(Boolean(a.receivedAt)) - Number(Boolean(b.receivedAt)))[0]
       : null
-  const canRequestEnforcement =
-    isAuthority && ENFORCEMENT_BUTTON_STATUSES.has(incident.status)
+  // Trường liên đới và chế tài chỉ mở khi hồ sơ đã có kết quả; đã đóng thì chỉ còn gỡ chế tài NCC.
+  const hasResult = hasInspectionResult(incident.status)
+  const canRequestEnforcement = isAuthority && hasResult
+  const enforcementLabel =
+    incident.status === INCIDENT_STATUS.CLOSED ? "Gỡ chế tài NCC" : "Chế tài"
 
   const statusMeta = getIncidentStatusMeta(incident.status)
   const isCancelled = incident.status === INCIDENT_STATUS.CANCELLED_BY_SCHOOL
@@ -452,6 +449,17 @@ function IncidentDetailView({
               Đóng hồ sơ
             </Button>
           ) : null}
+          {assessmentsEditable ? (
+            <Button
+              type="button"
+              variant="outlined"
+              color="primary"
+              startIcon={<EditOutlined />}
+              onClick={() => setEditAssessmentsOpen(true)}
+            >
+              Sửa xác nhận mẫu lưu
+            </Button>
+          ) : null}
           {canRequestEnforcement ? (
             <Button
               type="button"
@@ -460,7 +468,7 @@ function IncidentDetailView({
               startIcon={<GavelOutlined />}
               onClick={() => setEnforceOpen(true)}
             >
-              Chế tài nguồn / NCC
+              {enforcementLabel}
             </Button>
           ) : null}
         </div>
@@ -484,9 +492,6 @@ function IncidentDetailView({
                 <span className={styles.impactUnit}>học sinh</span>
               ) : null}
             </div>
-            <span className={styles.impactCaption}>
-              Theo ghi nhận của người lập báo cáo sự cố
-            </span>
           </div>
         </div>
 
@@ -495,7 +500,7 @@ function IncidentDetailView({
             <Utensils size={20} />
           </div>
           <div className={styles.impactBody}>
-            <span className={styles.impactLabel}>Số suất ăn phơi nhiễm</span>
+            <span className={styles.impactLabel}>Số suất ăn</span>
             <div>
               <span className={styles.impactValue}>
                 {exposedPortionCount != null
@@ -506,9 +511,6 @@ function IncidentDetailView({
                 <span className={styles.impactUnit}>suất ăn</span>
               ) : null}
             </div>
-            <span className={styles.impactCaption}>
-              Số suất ăn đã phân bổ theo mẻ nấu (không phải danh sách học sinh)
-            </span>
           </div>
         </div>
       </div>
@@ -627,9 +629,14 @@ function IncidentDetailView({
                     <dt className={styles.metaLabel}>Người xác minh</dt>
                     <TruncatedText component="dd" className={styles.metaValue}>
                       {incident.reviewedBy.fullName}
-                      {incident.reviewedAt
-                        ? ` · ${formatDateTimeVi(incident.reviewedAt)}`
-                        : ""}
+                    </TruncatedText>
+                  </div>
+                ) : null}
+                {incident.reviewedBy && incident.reviewedAt ? (
+                  <div className={styles.metaRow}>
+                    <dt className={styles.metaLabel}>Thời điểm xác minh</dt>
+                    <TruncatedText component="dd" className={styles.metaValue}>
+                      {formatDateTimeVi(incident.reviewedAt)}
                     </TruncatedText>
                   </div>
                 ) : null}
@@ -683,22 +690,13 @@ function IncidentDetailView({
         </div>
       </section>
 
-            {/* v2.1 (E16–E19): Truy xuất thực phẩm theo kết quả kiểm tra, giống nhau cho mọi vai trò */}
-      <FoodTraceSection
-        incidentId={incident.id}
-        reloadTick={traceReloadTick}
-        canEditAssessments={assessmentsEditable}
-        onEditAssessments={() => setEditAssessmentsOpen(true)}
-      />
-
       <TraceTreeView incidentId={incident.id} reloadTick={traceReloadTick} />
 
-      {/* GĐ2 (FR-208, FR-209, D12–D13): Trường liên đới & Gửi cảnh báo (chỉ ATTP) */}
-      {isAuthority ? (
+      {/* GĐ2 (FR-208, FR-209): Trường liên đới & Gửi cảnh báo (chỉ ATTP, sau khi có kết quả) */}
+      {isAuthority && hasResult ? (
         <div ref={relatedSchoolsRef}>
           <RelatedSchoolsPanel
             incidentId={incident.id}
-            incidentStatus={incident.status}
             preselectedSchoolIds={preselectedAlertSchoolIds}
             autoOpenAlertTick={autoOpenAlertTick}
             externalReloadTick={traceReloadTick}
@@ -711,7 +709,7 @@ function IncidentDetailView({
         <section className={styles.surface}>
           <div className={styles.sectionHeader}>
             <h2 className={styles.sectionTitle}>
-              Bữa ăn nghi ngờ đã gắn lúc tạo phiếu ({allocations.length})
+              Bữa ăn nghi ngờ ({allocations.length})
             </h2>
           </div>
           {allocations.length === 0 ? (
@@ -721,7 +719,7 @@ function IncidentDetailView({
               </span>
             </div>
           ) : (
-            <div className={styles.tableWrap}>
+            <div className={styles.dataTableWrap}>
               <table className={styles.table} aria-label="Danh sách bữa ăn nghi ngờ">
                 <thead>
                   <tr>
@@ -759,7 +757,7 @@ function IncidentDetailView({
               <h3 className={styles.blockHeading}>
                 Chuyển tiếp ATTP ({forwardings.length})
               </h3>
-              <div className={styles.tableWrap}>
+              <div className={styles.dataTableWrap}>
                 <table className={styles.table}>
                   <thead>
                     <tr>
@@ -817,6 +815,7 @@ function IncidentDetailView({
       {inspections.length > 0 ? (
         <InspectionsSection
           inspections={inspections}
+          hasResult={hasResult}
           canEditTeam={canUpdateTeam}
           onEditTeam={insp => setEditingTeam(insp)}
         />
@@ -827,20 +826,8 @@ function IncidentDetailView({
         <section className={styles.surface}>
           <div className={styles.sectionHeader}>
             <h2 className={styles.sectionTitle}>
-              Chế tài nguồn cung &amp; NCC ({enforcementActions.length})
+              Chế tài ({enforcementActions.length})
             </h2>
-            {canRequestEnforcement ? (
-              <Button
-                type="button"
-                size="small"
-                variant="outlined"
-                color="warning"
-                startIcon={<GavelOutlined />}
-                onClick={() => setEnforceOpen(true)}
-              >
-                Thêm chế tài
-              </Button>
-            ) : null}
           </div>
 
           {loadingEnforcements && enforcementActions.length === 0 ? (
@@ -848,12 +835,13 @@ function IncidentDetailView({
               <span className={styles.mutedText}>Đang tải...</span>
             </div>
           ) : (
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
+            <div className={styles.dataTableWrap}>
+              <table className={styles.table} aria-label="Danh sách chế tài">
                 <thead>
                   <tr>
-                    <th scope="col">Đối tượng chế tài</th>
-                    <th scope="col">Nấc &amp; loại chế tài</th>
+                    <th scope="col">Nhà cung cấp</th>
+                    <th scope="col">Nguồn cung</th>
+                    <th scope="col">Biện pháp</th>
                     <th scope="col">Quyết định</th>
                     <th scope="col">Thực thi</th>
                     <th scope="col">Thời điểm</th>
@@ -868,33 +856,15 @@ function IncidentDetailView({
                     const decMeta = getDecisionStatusMeta(act.decisionStatus)
                     const execMeta = getExecutionStatusMeta(act.executionStatus)
                     const actUrl = `${ROUTER.AUTHORITY_ENFORCEMENT_ACTIONS}/${act.id}`
-                    const isSource =
-                      act.actionType === ENFORCEMENT_ACTION_TYPE.SUSPEND_SOURCE ||
-                      act.actionType === ENFORCEMENT_ACTION_TYPE.RESTORE_SOURCE
-
                     const sourceName =
-                      act.sourceFacilityName || act.sourceFacility?.name || ""
+                      act.sourceFacilityName || act.sourceFacility?.name || "—"
                     return (
                       <tr key={act.id}>
-                        <td style={{ fontWeight: 600 }}>
-                          {isSource && sourceName ? (
-                            <div>
-                              <div>{sourceName}</div>
-                              {act.supplier?.name ? (
-                                <div className={styles.subline}>
-                                  NCC: {act.supplier.name}
-                                </div>
-                              ) : null}
-                            </div>
-                          ) : (
-                            <TruncatedText style={{ maxWidth: 240 }}>
-                              {act.supplier?.name || "—"}
-                            </TruncatedText>
-                          )}
-                        </td>
+                        <td className={styles.wrapCell}>{act.supplier?.name || "—"}</td>
+                        <td className={styles.wrapCell}>{sourceName}</td>
                         <td>
                           <IncidentStatusBadge
-                            label={`${typeMeta.tierLabel ? `${typeMeta.tierLabel} · ` : ""}${typeMeta.shortLabel}`}
+                            label={typeMeta.shortLabel}
                             tone={typeMeta.tone}
                           />
                         </td>
@@ -1125,37 +1095,29 @@ function IncidentDetailView({
                 Nguồn cung <strong>{affectedStockPrompt?.sourceFacilityName}</strong> đã
                 bị đình chỉ trên toàn hệ thống. Hiện có{" "}
                 <strong>{affectedStockPrompt?.schools?.length || 0} trường</strong> đang
-                còn tồn kho nguyên liệu từ nguồn này. Hệ thống không tự gửi cảnh báo — bạn có muốn chuyển nhanh sang gửi cảnh báo cho các trường này không?
+                còn tồn kho nguyên liệu từ nguồn này.
               </span>
             </div>
 
-            <div className={styles.allocationPickList}>
-              {(affectedStockPrompt?.schools || []).map(school => (
-                <div
-                  key={school.schoolId || school.id}
-                  className={styles.treeItemRow}
-                >
-                  <div className={styles.treeItemTitle}>
-                    <span>{school.schoolName || school.name || "Trường học"}</span>
-                    {(school.lotCount ?? school.activeLotCount) != null ? (
-                      <span className={styles.portionPill}>
-                        {school.lotCount ?? school.activeLotCount} lô tồn
-                      </span>
-                    ) : null}
-                  </div>
-                  {Array.isArray(school.lots) && school.lots.length > 0 ? (
-                    <div className={styles.treeItemMeta}>
-                      Lô tồn:{" "}
-                      {school.lots
-                        .map(
-                          l =>
-                            `${l.lotCode || l.id}${l.ingredientName ? ` (${l.ingredientName})` : ""}`,
-                        )
-                        .join(", ")}
-                    </div>
-                  ) : null}
-                </div>
-              ))}
+            <div className={styles.dataTableWrap}>
+              <table className={styles.table} aria-label="Trường đang giữ lô tồn">
+                <thead>
+                  <tr>
+                    <th scope="col">Trường học</th>
+                    <th scope="col">Lô tồn</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(affectedStockPrompt?.schools || []).map(school => (
+                    <tr key={school.schoolId || school.id}>
+                      <td>{school.schoolName || school.name || "—"}</td>
+                      <td className={styles.tabularNum}>
+                        {school.lotCount ?? school.activeLotCount ?? "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </DialogContent>
@@ -1177,7 +1139,7 @@ function IncidentDetailView({
               handleJumpToAlertAffectedSchools(affectedStockPrompt?.schools)
             }
           >
-            Chuyển nhanh sang gửi cảnh báo
+            Gửi cảnh báo cho các trường này
           </Button>
         </DialogActions>
       </Dialog>

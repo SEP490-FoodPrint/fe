@@ -42,19 +42,18 @@ function EditSampleAssessmentsDialog({ open, incidentId, onClose, onSuccess }) {
       return
     }
 
-    const { sampleAssessments, mealAssessments, sampleKeys, mealKeys } = form.serialize()
+    const { sampleAssessments, sampleKeys } = form.serialize()
     setSubmitting(true)
     setSubmitError("")
     try {
       const saved = await FoodSafetyIncidentService.updateSampleAssessments(incidentId, {
         sampleAssessments,
-        mealAssessments,
       })
       onSuccess(saved)
     } catch (error) {
       const parsed = extractApiError(error, "Không thể lưu xác nhận mẫu lưu lúc này.")
       if (parsed.status === 400 && Object.keys(parsed.fields).length > 0) {
-        const mapped = form.applyServerErrors(parsed.fields, { sampleKeys, mealKeys })
+        const mapped = form.applyServerErrors(parsed.fields, { sampleKeys })
         form.focusFirstError(mapped.errors)
       }
       // 409: phiếu đã đóng, hoặc lô bỏ chọn đang là căn cứ của chế tài từ chính phiếu này.
@@ -85,8 +84,8 @@ function EditSampleAssessmentsDialog({ open, incidentId, onClose, onSuccess }) {
             <div className={`${styles.banner} ${styles.bannerInfo}`}>
               <InfoOutlined fontSize="small" sx={{ mt: "1px", flexShrink: 0 }} />
               <span>
-                Lưu sẽ thay toàn bộ xác nhận hiện có và ghi người sửa, thời điểm sửa. Bữa nào đổi kết
-                luận thì BGH và người tạo phiếu nhận lại email kết quả.
+                Lưu sẽ thay toàn bộ xác nhận hiện có. Bữa nào đổi kết luận thì BGH và người tạo phiếu
+                nhận lại email kết quả.
               </span>
             </div>
 

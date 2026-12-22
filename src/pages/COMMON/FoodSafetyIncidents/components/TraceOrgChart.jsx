@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import PropTypes from "prop-types"
-import { Ban, ChefHat, Link2, Maximize2, Minus, Plus, ZoomIn, ZoomOut } from "lucide-react"
+import { Ban, Maximize2, Minus, Plus, ZoomIn, ZoomOut } from "lucide-react"
 import { TRACE_NODE_TYPE_META } from "src/services/FoodSafetyIncidentService"
 import {
   clampZoom,
@@ -8,7 +8,7 @@ import {
   LINE_FLAGGED,
   LINE_NORMAL,
   MAX_ZOOM,
-  mealNodeView,
+  mealNodeDate,
   MIN_ZOOM,
   nodeKey,
   nodeSegment,
@@ -20,7 +20,6 @@ import {
 import styles from "../FoodSafetyIncidents.module.scss"
 
 const TIER_CLASS_MAP = {
-  INCIDENT_ROOT: styles.orgTierRoot,
   CLASS: styles.orgTierClass,
   MEAL: styles.orgTierMeal,
   DISH: styles.orgTierDish,
@@ -41,8 +40,8 @@ const TONE_CLASS = {
 
 const PAN_STEP = 80
 
-/** Mô tả dài (vấn đề của mẫu, lỗi bếp): rút gọn 3 dòng, có nút mở rộng dùng được bằng bàn phím/cảm ứng. */
-export function NodeNote({ text, label }) {
+/** Mô tả dài của mẫu lưu: rút gọn 3 dòng, có nút mở rộng dùng được bằng bàn phím/cảm ứng. */
+function NodeNote({ text, label }) {
   const [expanded, setExpanded] = useState(false)
   if (!text) return null
   const long = text.length > 90
@@ -82,41 +81,32 @@ function StatusText({ tone, children }) {
 
 StatusText.propTypes = { tone: PropTypes.string, children: PropTypes.node }
 
-/** Nhãn chữ trạng thái của nút mẫu lưu và lỗi bếp ở nút bữa (dùng ở sơ đồ và danh sách). */
-export function NodeStatusDetails({ node }) {
-  if (node.type === "RETAINED_SAMPLE") {
-    const view = sampleNodeView(node)
-    return (
-      <div className={styles.nodeDetails}>
-        <div className={styles.nodeStatusRow}>
-          {view.hasRetainedSample ? (
-            <StatusText tone={view.sampleTone}>{view.sampleLabel}</StatusText>
-          ) : null}
-          {view.assessmentLabel ? (
-            <StatusText tone={view.assessmentTone}>{view.assessmentLabel}</StatusText>
-          ) : null}
-        </div>
-        <NodeNote text={view.description} label="Mô tả vấn đề:" />
-      </div>
-    )
-  }
+/** Trường riêng của nút: ngày ăn (bữa ăn); kết luận và mô tả vấn đề (mẫu lưu). */
+function NodeDetails({ node }) {
   if (node.type === "MEAL") {
-    const view = mealNodeView(node)
-    if (!view.kitchenFault) return null
+    const mealDate = mealNodeDate(node)
+    if (!mealDate) return null
     return (
-      <div className={styles.nodeDetails}>
-        <span className={styles.kitchenFaultPill}>
-          <ChefHat size={11} aria-hidden="true" />
-          <span>{view.label}</span>
-        </span>
-        <NodeNote text={view.description} label="Mô tả:" />
-      </div>
+      <dl className={styles.nodeField}>
+        <dt>Ngày ăn</dt>
+        <dd>{mealDate}</dd>
+      </dl>
     )
   }
-  return null
+  if (node.type !== "RETAINED_SAMPLE") return null
+  const view = sampleNodeView(node)
+  if (!view.assessmentLabel && !view.description) return null
+  return (
+    <div className={styles.nodeDetails}>
+      {view.assessmentLabel ? (
+        <StatusText tone={view.assessmentTone}>{view.assessmentLabel}</StatusText>
+      ) : null}
+      <NodeNote text={view.description} label="Mô tả vấn đề" />
+    </div>
+  )
 }
 
-NodeStatusDetails.propTypes = { node: PropTypes.object.isRequired }
+NodeDetails.propTypes = { node: PropTypes.object.isRequired }
 
 function prefersReducedMotion() {
   return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
@@ -305,13 +295,40 @@ export function useChartViewport({ active = true, fitHeight = false, maxFitZoom 
   }
 }
 
+/** Chú giải: chỉ hiện dấu hiệu đang có trên cây. */
+export function TraceLegend({ marks }) {
+  const items = [
+    marks.flagged && { key: "flagged", swatch: styles.legendSwatchFlagged, label: "Nhánh nguyên nhân" },
+    marks.noSample && { key: "noSample", swatch: styles.legendSwatchNoSample, label: "Không có mẫu lưu" },
+    marks.suspended && { key: "suspended", swatch: styles.legendSwatchSuspended, label: "Đang bị đình chỉ" },
+  ].filter(Boolean)
+  if (items.length === 0) return null
+  return (
+    <ul className={styles.traceLegend} aria-label="Chú giải">
+      {items.map(item => (
+        <li key={item.key} className={styles.legendItem}>
+          <span className={item.swatch} aria-hidden="true" />
+          <span>{item.label}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+TraceLegend.propTypes = {
+  marks: PropTypes.shape({
+    flagged: PropTypes.bool,
+    noSample: PropTypes.bool,
+    suspended: PropTypes.bool,
+  }).isRequired,
+}
+
 /** Sơ đồ cây từ trên xuống: nút cha nối nút con; đỏ chỉ ở nút/đường có `flagged`. */
 export function OrgChartCanvas({
   roots,
   viewport,
   expandedPaths,
   onTogglePath,
-  sharedCounts,
   activeSyncKey,
   onHoverEntity,
   onPinEntity,
@@ -321,20 +338,17 @@ export function OrgChartCanvas({
   const renderNode = (node, path, siblings, idx, isRoot) => {
     const children = Array.isArray(node.children) ? node.children : []
     const hasChildren = children.length > 0
-    const isExpanded = node.isVirtualRoot ? true : expandedPaths.has(path)
+    const isExpanded = expandedPaths.has(path)
     const flagged = node.flagged === true
-    const meta = node.isVirtualRoot
-      ? { label: "Hồ sơ truy xuất" }
-      : TRACE_NODE_TYPE_META[node.type] || { label: node.type }
+    const meta = TRACE_NODE_TYPE_META[node.type] || { label: node.type }
     const entityKey = nodeKey(node.type, node.id)
     const isSyncTarget = SYNC_HIGHLIGHT_TYPES.has(node.type) && Boolean(node.id)
-    const sharedCount = isSyncTarget ? sharedCounts.get(entityKey) || 1 : 1
     const isSynced = isSyncTarget && activeSyncKey === entityKey
     const noSample = node.type === "RETAINED_SAMPLE" && !sampleNodeView(node).hasRetainedSample
     const title = nodeTitle(node)
     const showPortion =
       typeof node.portionCount === "number" &&
-      (node.type === "CLASS" || node.type === "COOKING_BATCH" || node.isVirtualRoot)
+      (node.type === "CLASS" || node.type === "COOKING_BATCH")
 
     return (
       <li
@@ -343,12 +357,11 @@ export function OrgChartCanvas({
         style={isRoot ? undefined : computeSiblingConnectorVars(siblings, idx)}
         role="treeitem"
         aria-expanded={hasChildren ? isExpanded : undefined}
-        aria-label={`${meta.label}: ${title}${flagged ? " (nhánh có vấn đề)" : ""}`}
+        aria-label={`${meta.label}: ${title}${flagged ? " (nhánh nguyên nhân)" : ""}`}
       >
         <div
           className={[
             styles.orgNodeBox,
-            node.isVirtualRoot ? styles.orgNodeBoxVirtual : "",
             noSample ? styles.orgNodeBoxNoSample : "",
             flagged ? styles.orgNodeBoxFlagged : "",
             isSynced ? styles.orgNodeBoxSynced : "",
@@ -377,28 +390,14 @@ export function OrgChartCanvas({
               {title}
             </span>
 
-            <NodeStatusDetails node={node} />
+            <NodeDetails node={node} />
 
-            {showPortion || (isSyncTarget && sharedCount > 1) || node.suspended ? (
+            {showPortion || node.suspended ? (
               <div className={styles.orgNodeMeta}>
                 {showPortion ? (
-                  <span className={styles.portionPill} title="Số suất ăn đã phân bổ">
-                    {node.portionCount.toLocaleString("vi-VN")} suất
+                  <span className={styles.portionPill}>
+                    {node.portionCount.toLocaleString("vi-VN")} suất ăn
                   </span>
-                ) : null}
-                {isSyncTarget && sharedCount > 1 ? (
-                  <button
-                    type="button"
-                    className={styles.sharedCountPill}
-                    onClick={event => {
-                      event.stopPropagation()
-                      onPinEntity(entityKey)
-                    }}
-                    aria-label={`Làm sáng ${sharedCount} nhánh dùng chung ${title}`}
-                  >
-                    <Link2 size={11} aria-hidden="true" />
-                    <span>{sharedCount} nhánh</span>
-                  </button>
                 ) : null}
                 {node.suspended ? (
                   <span className={styles.suspendedBadge}>
@@ -411,7 +410,7 @@ export function OrgChartCanvas({
           </div>
         </div>
 
-        {hasChildren && !node.isVirtualRoot ? (
+        {hasChildren ? (
           <button
             type="button"
             className={`${styles.orgCollapseBtn} ${flagged ? styles.orgCollapseBtnFlagged : ""}`}
@@ -442,7 +441,7 @@ export function OrgChartCanvas({
           >
             {children.map((child, childIdx) => {
               const segment = nodeSegment(child, childIdx)
-              const childPath = node.isVirtualRoot ? segment : `${path}/${segment}`
+              const childPath = `${path}/${segment}`
               return renderNode(child, childPath, children, childIdx, false)
             })}
           </ul>
@@ -476,7 +475,6 @@ OrgChartCanvas.propTypes = {
   viewport: PropTypes.object.isRequired,
   expandedPaths: PropTypes.instanceOf(Set).isRequired,
   onTogglePath: PropTypes.func.isRequired,
-  sharedCounts: PropTypes.instanceOf(Map).isRequired,
   activeSyncKey: PropTypes.string,
   onHoverEntity: PropTypes.func.isRequired,
   onPinEntity: PropTypes.func.isRequired,

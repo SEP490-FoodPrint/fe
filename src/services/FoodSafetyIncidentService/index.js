@@ -74,38 +74,6 @@ export const ACTOR_ORG_TYPE_LABELS = {
   SUPPLIER: "Nhà cung cấp",
 }
 
-export const INCIDENT_STATUS_OPTIONS = [
-  { value: "", label: "Tất cả trạng thái" },
-  {
-    value: INCIDENT_STATUS.PENDING_SCHOOL_REVIEW,
-    label: INCIDENT_STATUS_META.PENDING_SCHOOL_REVIEW.label,
-  },
-  {
-    value: INCIDENT_STATUS.SUBMITTED_TO_AUTHORITY,
-    label: INCIDENT_STATUS_META.SUBMITTED_TO_AUTHORITY.label,
-  },
-  {
-    value: INCIDENT_STATUS.AUTHORITY_ACKNOWLEDGED,
-    label: INCIDENT_STATUS_META.AUTHORITY_ACKNOWLEDGED.label,
-  },
-  {
-    value: INCIDENT_STATUS.UNDER_INSPECTION,
-    label: INCIDENT_STATUS_META.UNDER_INSPECTION.label,
-  },
-  {
-    value: INCIDENT_STATUS.INSPECTION_COMPLETED,
-    label: INCIDENT_STATUS_META.INSPECTION_COMPLETED.label,
-  },
-  {
-    value: INCIDENT_STATUS.CLOSED,
-    label: INCIDENT_STATUS_META.CLOSED.label,
-  },
-  {
-    value: INCIDENT_STATUS.CANCELLED_BY_SCHOOL,
-    label: INCIDENT_STATUS_META.CANCELLED_BY_SCHOOL.label,
-  },
-]
-
 export const INCIDENT_SOURCE = {
   PARENT_REPORT: "PARENT_REPORT",
   TEACHER_REPORT: "TEACHER_REPORT",
@@ -299,6 +267,13 @@ export const RELATED_SCHOOL_MATCH_META = {
     tone: "info",
     priority: 3,
   },
+}
+
+/** Hồ sơ đã có kết quả kiểm tra: mốc mở trường liên đới, chế tài, NCC và nguồn cung. */
+export function hasInspectionResult(status) {
+  return (
+    status === INCIDENT_STATUS.INSPECTION_COMPLETED || status === INCIDENT_STATUS.CLOSED
+  )
 }
 
 export function getIncidentStatusMeta(status) {
@@ -625,28 +600,19 @@ export async function getSampleAssessmentOptions(id, signal) {
  */
 export async function updateSampleAssessments(
   id,
-  { sampleAssessments = [], mealAssessments = [] } = {},
+  { sampleAssessments = [] } = {},
 ) {
   const response = await http.put(
     `${INCIDENTS_BASE}/${encodeURIComponent(id)}/sample-assessments`,
-    { sampleAssessments, mealAssessments },
+    { sampleAssessments },
     { notifyOnError: false },
   )
   return response?.data ?? response
 }
 
-/** v2.1 (E16–E19): Phần truy xuất thực phẩm ở trang chi tiết (cùng quyền xem với cây). */
-export async function getFoodTrace(id, signal) {
-  const response = await http.get(
-    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/food-trace`,
-    { signal, notifyOnError: false },
-  )
-  return response?.data ?? response
-}
-
 /**
- * GĐ2 (FR-208): Danh sách trường liên đới 3 mức (chỉ ATTP).
- * v2.1 (E15): mỗi trường có `linkedToIssue`; backend đã xếp các trường liên quan lô có vấn đề lên đầu.
+ * GĐ2 (FR-208): Danh sách trường liên đới 3 mức (chỉ ATTP). Chỉ có khi hồ sơ đã có kết quả
+ * (trước đó backend trả 409) và chỉ tính từ các lô được kết luận là nguyên nhân.
  */
 export async function getRelatedSchools(id, signal) {
   const response = await http.get(
@@ -688,18 +654,6 @@ export async function listSchoolAlerts({ page = 1, limit = 20 } = {}, signal) {
   return normalizeListResponse(response, query.page, query.limit)
 }
 
-export async function getInspectionSuppliers(id, signal) {
-  const response = await http.get(
-    `${INCIDENTS_BASE}/${encodeURIComponent(id)}/inspection-suppliers`,
-    { signal, notifyOnError: false },
-  )
-  const payload = response?.data ?? response ?? {}
-  return {
-    source: payload.source || "SCHOOL_RELATIONSHIP",
-    items: Array.isArray(payload.items) ? payload.items : [],
-  }
-}
-
 export async function createInspection(id, payload) {
   const response = await http.post(
     `${INCIDENTS_BASE}/${encodeURIComponent(id)}/inspections`,
@@ -720,20 +674,19 @@ export async function updateInspectionTeam(id, inspectionId, payload) {
 }
 
 /**
- * Ghi kết quả đoàn kiểm tra (multipart): `resultSummary`, `files` (1–5) và hai chuỗi JSON
- * `sampleAssessments`, `mealAssessments` (v2.1). Không còn `atFaultSupplierIds`/`culprits`.
+ * Ghi kết quả đoàn kiểm tra (multipart): `resultSummary`, `files` (1–5) và chuỗi JSON
+ * `sampleAssessments`. Không còn `atFaultSupplierIds`/`culprits`/`mealAssessments`.
  */
 export async function recordInspectionResult(
   id,
   inspectionId,
-  { resultSummary, files, sampleAssessments = [], mealAssessments = [] } = {},
+  { resultSummary, files, sampleAssessments = [] } = {},
 ) {
   const response = await postEvidence(
     `${INCIDENTS_BASE}/${encodeURIComponent(id)}/inspections/${encodeURIComponent(inspectionId)}/result`,
     {
       resultSummary,
       sampleAssessments: JSON.stringify(sampleAssessments),
-      mealAssessments: JSON.stringify(mealAssessments),
       files,
     },
   )
@@ -853,11 +806,9 @@ const FoodSafetyIncidentService = {
   getTraceTree,
   getSampleAssessmentOptions,
   updateSampleAssessments,
-  getFoodTrace,
   getRelatedSchools,
   sendSchoolAlerts,
   listSchoolAlerts,
-  getInspectionSuppliers,
   createInspection,
   updateInspectionTeam,
   recordInspectionResult,
