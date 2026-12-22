@@ -416,3 +416,9 @@
     font-size: 0.76rem;
   }
 }
+
+@media (pointer: coarse) {
+  .headLink {
+    padding-block: 8px;
+  }
+}

@@ -44,7 +44,6 @@ export default function TraceStopProofs({ proofs, showRetryHint = false }) {
               {proof.recordedAt && (<><dt>Thời điểm ghi</dt><dd>{formatTime(proof.recordedAt)}</dd></>)}
               <dt>Dấu vân tay</dt>
               <dd className={styles.mono} title={proof.dataHash || ""}>{shortHash(proof.dataHash)}</dd>
-              {proof.blockNumber && (<><dt>Khối</dt><dd className={styles.mono}>#{proof.blockNumber}</dd></>)}
             </dl>
 
             {proof.verificationResult && (

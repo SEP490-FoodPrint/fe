@@ -319,8 +319,7 @@ export default function AuthorityOfficersPage() {
                   <tr>
                     <th>Cán bộ</th>
                     <th>Email</th>
-                    <th>Đơn vị ATTP</th>
-                    <th>Phường / Xã</th>
+                    <th>Đơn vị ATTP / Phường xã</th>
                     <th>Trạng thái</th>
                     <th>Ngày tạo</th>
                     <th>Thao tác</th>
@@ -360,14 +359,15 @@ export default function AuthorityOfficersPage() {
                             <span className={styles.unitName}>
                               {officer.unit?.name || "—"}
                             </span>
-                            {officer.unit?.code ? (
+                            {officer.unit?.code || officer.location?.name ? (
                               <span className={styles.secondaryMeta}>
-                                {officer.unit.code}
+                                {[officer.unit?.code, officer.location?.name]
+                                  .filter(Boolean)
+                                  .join(" · ")}
                               </span>
                             ) : null}
                           </div>
                         </td>
-                        <td>{officer.location?.name || "—"}</td>
                         <td>
                           <span
                             className={`${styles.badge} ${TONE_CLASS[statusMeta.tone] || styles.toneMuted}`}

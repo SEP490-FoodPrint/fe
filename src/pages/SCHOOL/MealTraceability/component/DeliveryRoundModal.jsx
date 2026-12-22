@@ -179,10 +179,6 @@ function ProofRowDetail({ proof: p, onNotify }) {
         </dd>
         <dt>Trạng thái ghi</dt>
         <dd>{p.blockchainStatus}</dd>
-        <dt>Mạng</dt>
-        <dd>{p.networkName || "—"}</dd>
-        <dt>Khối</dt>
-        <dd>{p.blockNumber ? `#${p.blockNumber}` : "Chưa có"}</dd>
         <dt>Thời điểm ghi</dt>
         <dd>{p.recordedTime || "Chưa ghi nhận"}</dd>
         <dt>Phiên bản</dt>

@@ -49,6 +49,7 @@ const ContractSourceRequests = lazy(() => import("src/pages/COMMON/ContractSourc
 const IngredientCatalog = lazy(() => import("src/pages/SUPPLIER/IngredientCatalog"))
 const SourceFacilities = lazy(() => import("src/pages/SUPPLIER/SourceFacilities"))
 const SupplyOrders = lazy(() => import("src/pages/SUPPLIER/SupplyOrders"))
+const SupplyForecast = lazy(() => import("src/pages/SUPPLIER/SupplyForecast"))
 const SupplierDeliveries = lazy(() => import("src/pages/SUPPLIER/SupplierDeliveries"))
 const SupplierStaff = lazy(() => import("src/pages/SUPPLIER/SupplierStaff"))
 const SupplierSchools = lazy(() => import("src/pages/SUPPLIER/SupplierSchools"))
@@ -307,6 +308,7 @@ const routes = [
           },
           { path: ROUTER.SUPPLIER_ORDERS, element: <LazyWrapper><SupplyOrders /></LazyWrapper> },
           { path: ROUTER.SUPPLIER_ORDER_DETAIL, element: <LazyWrapper><SupplyOrders /></LazyWrapper> },
+          { path: ROUTER.SUPPLIER_SUPPLY_FORECAST, element: <LazyWrapper><SupplyForecast /></LazyWrapper> },
           { path: ROUTER.SUPPLIER_DELIVERIES, element: <LazyWrapper><SupplierDeliveries /></LazyWrapper> },
           { path: ROUTER.SUPPLIER_DELIVERY_CREATE, element: <LazyWrapper><SupplierDeliveries mode="create" /></LazyWrapper> },
           { path: ROUTER.SUPPLIER_DELIVERY_DETAIL, element: <LazyWrapper><SupplierDeliveries /></LazyWrapper> },

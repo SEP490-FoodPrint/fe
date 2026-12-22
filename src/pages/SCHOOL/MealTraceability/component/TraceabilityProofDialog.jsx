@@ -284,10 +284,6 @@ export default function TraceabilityProofDialog({
               </dd>
               <dt>Trạng thái ghi</dt>
               <dd>{proof.blockchainStatus}</dd>
-              <dt>Mạng</dt>
-              <dd>{proof.networkName || "—"}</dd>
-              <dt>Khối</dt>
-              <dd>{proof.blockNumber ? `#${proof.blockNumber}` : "Chưa có"}</dd>
               <dt>Phiên bản</dt>
               <dd>{proof.versionLabel || "—"}</dd>
             </dl>

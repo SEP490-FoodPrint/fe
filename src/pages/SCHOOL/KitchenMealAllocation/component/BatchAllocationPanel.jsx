@@ -66,7 +66,7 @@ export default function BatchAllocationPanel({
               </>
             ) : (
               <>
-                {batch.total} <small>suất</small>
+                {fmt(batch.total)} <small>suất</small>
               </>
             )}
           </strong>

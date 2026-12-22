@@ -137,8 +137,8 @@ function ClassOrderDialog({ batch, classes, dishName, onClose, onApply, onManual
             </h2>
           </div>
           <div className={styles.subheading}>
-            <span>Số suất khả dụng của lô: <strong>{batch.total}</strong></span>
-            <span>Dung lượng đã dùng: <strong>{used}/{batch.total}</strong></span>
+            <span>Số suất khả dụng của lô: <strong>{fmt(batch.total)}</strong></span>
+            <span>Dung lượng đã dùng: <strong>{fmt(used)}/{fmt(batch.total)}</strong></span>
           </div>
         </div>
         <IconButton className={styles.action} aria-label="Đóng modal" onClick={onClose}><X size={18} /></IconButton>

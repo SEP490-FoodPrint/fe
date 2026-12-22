@@ -6,3 +6,26 @@
   max-width: var(--content-max-width);
   margin: 0 auto;
 }
+
+.class-assignment-year-alert {
+  .MuiAlert-action .MuiButton-root {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 600px) {
+    &.MuiAlert-root {
+      flex-wrap: wrap;
+    }
+
+    .MuiAlert-message {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .MuiAlert-action {
+      flex-basis: 100%;
+      margin: 0;
+      padding: 0 0 0 var(--space-8);
+    }
+  }
+}

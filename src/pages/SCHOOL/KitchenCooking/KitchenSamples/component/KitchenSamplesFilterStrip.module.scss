@@ -99,6 +99,10 @@
     flex: 1 1 calc(50% - 4px);
     min-width: 0;
   }
+
+  @media (max-width: 480px) {
+    flex-basis: 100%;
+  }
 }
 
 .selectIcon {

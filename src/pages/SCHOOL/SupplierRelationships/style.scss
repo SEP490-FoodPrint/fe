@@ -48,6 +48,10 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+
+  .MuiButton-root {
+    white-space: nowrap;
+  }
 }
 .supplier-empty {
   padding: 40px 20px;

@@ -308,7 +308,7 @@ function ContractSourceRequests() {
           icon={<Store size={20} />}
           title="Yêu cầu bổ sung nguồn cung hợp đồng"
           actions={
-            <div style={{ display: "flex", gap: 8 }}>
+            <>
               <Button
                 type="button"
                 variant="outlined"
@@ -331,7 +331,7 @@ function ContractSourceRequests() {
                   Đề xuất thêm nguồn cung
                 </Button>
               ) : null}
-            </div>
+            </>
           }
         />
         <p className={lt.intro}>
@@ -398,13 +398,11 @@ function ContractSourceRequests() {
               <table className={styles.table} aria-label="Danh sách yêu cầu bổ sung nguồn cung">
                 <thead>
                   <tr>
-                    <th scope="col">Mã yêu cầu</th>
+                    <th scope="col">Mã yêu cầu / Ngày gửi</th>
                     <th scope="col">{isSchoolBgh ? "Nhà cung cấp / Hợp đồng" : "Trường / Hợp đồng"}</th>
-                    <th scope="col">Nguyên liệu</th>
-                    <th scope="col">Nguồn cung đề xuất</th>
+                    <th scope="col">Nguyên liệu / Nguồn cung đề xuất</th>
                     <th scope="col">Trạng thái</th>
                     <th scope="col">Ghi chú / Quyết định</th>
-                    <th scope="col">Thời điểm gửi</th>
                     <th scope="col" style={{ textAlign: "right" }}>Thao tác</th>
                   </tr>
                 </thead>
@@ -422,17 +420,20 @@ function ContractSourceRequests() {
                       <tr key={req.id}>
                         <td>
                           <span className={styles.codeChip}>{formatCode(req.code)}</span>
+                          <div className={styles.subline}>
+                            {formatDateTimeVi(req.requestedAt || req.createdAt)}
+                          </div>
                         </td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{partnerName}</div>
                           <div className={styles.subline}>HĐ: {contractNo}</div>
                         </td>
-                        <td style={{ fontWeight: 600 }}>
-                          {req.ingredient?.name || req.ingredientName || "—"}
-                        </td>
                         <td>
                           <div style={{ fontWeight: 600 }}>
-                            {req.sourceFacilityName || req.sourceFacility?.name || "—"}
+                            {req.ingredient?.name || req.ingredientName || "—"}
+                          </div>
+                          <div>
+                            ← {req.sourceFacilityName || req.sourceFacility?.name || "—"}
                           </div>
                           {sourceCode ? (
                             <div className={styles.subline}>{sourceCode}</div>
@@ -446,7 +447,7 @@ function ContractSourceRequests() {
                         <td>
                           <StatusPill label={statusMeta.label} tone={statusMeta.tone} />
                         </td>
-                        <td style={{ maxWidth: 260 }}>
+                        <td>
                           {req.note ? <div>Đề xuất: {req.note}</div> : null}
                           {req.decisionNote ? (
                             <div className={styles.subline}>
@@ -455,10 +456,7 @@ function ContractSourceRequests() {
                           ) : null}
                           {!req.note && !req.decisionNote ? "—" : null}
                         </td>
-                        <td className={styles.tabularNum}>
-                          {formatDateTimeVi(req.requestedAt || req.createdAt)}
-                        </td>
-                        <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                        <td style={{ textAlign: "right" }}>
                           {isPending && isSchoolBgh ? (
                             <div className={styles.actionRow}>
                               <Button
@@ -535,6 +533,15 @@ function ContractSourceRequests() {
                     <div className={styles.subline}>
                       {partnerName} · HĐ: {req.contractNumber || req.contract?.number || "—"}
                     </div>
+                    <div className={styles.subline}>
+                      Gửi lúc: {formatDateTimeVi(req.requestedAt || req.createdAt)}
+                      {req.decidedAt ? ` · Xử lý: ${formatDateTimeVi(req.decidedAt)}` : ""}
+                    </div>
+                    {req.sourceSuspended ? (
+                      <div>
+                        <StatusPill label="Nguồn đang bị đình chỉ" tone="danger" />
+                      </div>
+                    ) : null}
                     {req.note ? <div className={styles.subline}>Ghi chú: {req.note}</div> : null}
                     {req.decisionNote ? (
                       <div className={styles.subline}>Phản hồi: {req.decisionNote}</div>

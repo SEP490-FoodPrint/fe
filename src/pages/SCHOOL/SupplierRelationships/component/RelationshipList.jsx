@@ -28,7 +28,7 @@ function RelationshipList({
   return (
     <section className="supplier-results" aria-label="Đối tác của trường">
       <TableContainer>
-        <Table className={lt.dataTable}>
+        <Table className={`${lt.dataTable} ${lt.cardTable}`}>
           <TableHead>
             <TableRow>
               <TableCell>Nhà cung cấp</TableCell>
@@ -45,14 +45,14 @@ function RelationshipList({
                   <strong>{displayName(item.supplier.name)}</strong>
                   <small>MST: {displayName(item.supplier.taxCode) || "—"}</small>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label="Quan hệ hợp tác">
                   <RelationshipStatus status={item.status} />
                   <small>Liên kết: {formatDate(item.linkedAt)}</small>
                   {item.unlinkedAt && (
                     <small>Ngừng: {formatDate(item.unlinkedAt)}</small>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell data-label="Điều kiện đặt hàng">
                   <span className={`${lt.status} ${item.eligible ? lt.statusOk : lt.statusWarn}`}>
                     {item.eligible
                       ? "Có hợp đồng phù hợp"
@@ -61,7 +61,7 @@ function RelationshipList({
                         : "Đang ngừng đặt mới"}
                   </span>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label="Hợp đồng">
                   {item.contracts.length ? (
                     item.contracts.map((contract) => (
                       <small key={contract.id}>

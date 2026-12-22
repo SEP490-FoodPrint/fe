@@ -1,0 +1,125 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  color: var(--text-primary);
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
+  }
+
+  h2 {
+    font-size: var(--text-lg);
+  }
+}
+
+.surface {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.sectionHeader,
+.weekNavigation,
+.legend,
+.batchActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.sectionHeader {
+  justify-content: space-between;
+}
+
+.weekNavigation {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  span {
+    width: var(--space-3);
+    height: var(--space-3);
+    border: 1px solid;
+    border-radius: var(--radius-sm);
+  }
+}
+
+.muted {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.tableScroll:focus-visible {
+  outline: 2px solid var(--border-focus);
+}
+
+.dayHeading {
+  width: 14%;
+  white-space: nowrap;
+}
+
+.batchHeading {
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.dayCell {
+  min-width: 11rem;
+  vertical-align: top;
+}
+
+.batchCard {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.forecast,
+.legend .forecast {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+}
+
+.ordered,
+.legend .ordered {
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+}
+
+.ingredients {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
+.batchActions button,
+.batchActions a {
+  text-transform: none;
+}

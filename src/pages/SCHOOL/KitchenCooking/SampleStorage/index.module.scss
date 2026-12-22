@@ -186,14 +186,14 @@
   align-items: center;
   gap: 14px;
   flex: 1;
-  min-width: 280px;
+  min-width: min(280px, 100%);
   flex-wrap: wrap;
 }
 
 .searchBox {
   position: relative;
   flex: 1;
-  min-width: 240px;
+  min-width: min(240px, 100%);
   max-width: 420px;
 }
 
@@ -232,6 +232,7 @@
 
 .statusFilterTabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   background: #f1f5f9;
   padding: 3px;
@@ -599,5 +600,11 @@
     outline: 2px solid var(--border-focus);
     outline-offset: 2px;
     border-radius: var(--radius-sm);
+  }
+}
+
+@media (pointer: coarse) {
+  .statusTab {
+    min-height: 36px;
   }
 }

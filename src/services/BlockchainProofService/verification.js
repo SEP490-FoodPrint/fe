@@ -90,11 +90,13 @@ const plain = value => (typeof value === "string" && value ? value : null)
  * khi bằng chứng không khớp.
  * - `null`: backend không nói gì (kết quả khác MISMATCH, hoặc máy chủ cũ).
  * - `unknown`: bản lưu lúc niêm phong cũng đã bị sửa, nên không biết giá trị gốc.
+ * - `sealed`: bản lưu trong hệ thống đã bị sửa, giá trị gốc lấy từ bản chụp mã hoá trên
+ *   blockchain (be/specs/blockchain-sealed-snapshot). Chỉ có ở API nội bộ.
  * Trang công khai nhận nhãn không có giá trị (`before`/`after` đều null).
  */
 export function proofDifferences(verification) {
   if (!verification || verification.differences === undefined) return null
-  if (verification.differences === null) return { items: [], unknown: true, truncated: false }
+  if (verification.differences === null) return { items: [], unknown: true, truncated: false, sealed: false }
   const items = (Array.isArray(verification.differences) ? verification.differences : [])
     .filter(item => item && plain(item.label) && CHANGE_KINDS.includes(item.change))
     .map(item => ({
@@ -105,7 +107,12 @@ export function proofDifferences(verification) {
       before: plain(item.before),
       after: plain(item.after),
     }))
-  return { items, unknown: false, truncated: verification.differencesTruncated === true }
+  return {
+    items,
+    unknown: false,
+    truncated: verification.differencesTruncated === true,
+    sealed: verification.differencesSource === "SEALED",
+  }
 }
 
 /** Một dòng ngắn cho danh sách: các phần đã đổi, không lặp, tối đa `max` mục. */

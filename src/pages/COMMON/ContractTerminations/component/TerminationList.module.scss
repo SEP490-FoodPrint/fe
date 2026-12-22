@@ -53,6 +53,17 @@
   font-weight: var(--font-medium);
 }
 
+/* Tablet: tiêu đề cột dài được xuống dòng để nhường chỗ cho tên đơn vị */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .table th {
+    white-space: normal;
+  }
+
+  .partner {
+    min-width: 150px;
+  }
+}
+
 .empty {
   text-align: center;
   color: var(--text-muted) !important;

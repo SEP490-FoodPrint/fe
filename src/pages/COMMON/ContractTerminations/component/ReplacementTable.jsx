@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react"
 import PropTypes from "prop-types"
 import { Alert, Button, Chip } from "@mui/material"
+import { listToolbarStyles as lt } from "src/components/ListToolbar"
 import notice from "src/components/Notice"
 import {
   dayText,
@@ -108,7 +109,7 @@ function ReplacementTable({ data, canEdit, onSaved }) {
       <div
         className={`${styles.tableWrap} ${data.affected.length > 10 ? styles.tableWrapScroll : ""}`}
       >
-        <table className={styles.table}>
+        <table className={`${styles.table} ${lt.cardTable}`}>
           <thead>
             <tr>
               <th>Nguyên liệu cũ</th>
@@ -140,7 +141,7 @@ function ReplacementTable({ data, canEdit, onSaved }) {
                       {row.category ? ` · ${row.category}` : ""}
                     </span>
                   </td>
-                  <td className={styles.usage}>
+                  <td className={styles.usage} data-label="Đang dùng ở">
                     <span>{row.dishCount} món</span>
                     {row.allergyCount > 0 && (
                       <span>{row.allergyCount} khai báo dị ứng của lớp</span>
@@ -151,7 +152,7 @@ function ReplacementTable({ data, canEdit, onSaved }) {
                       </span>
                     )}
                   </td>
-                  <td className={styles.choice}>
+                  <td className={styles.choice} data-label="Nguyên liệu thay thế">
                     {row.replacement?.appliedAt ? (
                       <span className={styles.done}>
                         Đã đổi sang “{row.replacement.name}” của{" "}

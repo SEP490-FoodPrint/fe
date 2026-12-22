@@ -492,3 +492,8 @@
   font-size: 0.8125rem !important;
 }
 
+@media (pointer: coarse) {
+  .filterBtn {
+    min-height: 36px;
+  }
+}

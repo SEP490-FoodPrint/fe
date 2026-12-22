@@ -2,12 +2,14 @@
 .caption { margin: 0; color: var(--text-muted); font-size: var(--text-xs); }
 .empty { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
 .desktop { scrollbar-width: thin; &:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; } }
-.table:global(.MuiTable-root) { width: 1112px; table-layout: fixed;
+.table:global(.MuiTable-root) { width: 100%; table-layout: fixed;
   :global(.MuiTableCell-root) { padding: var(--space-2) var(--space-4); height: calc(var(--space-12) + var(--space-2)); border-color: var(--border-default); font-size: var(--text-sm); overflow-wrap: anywhere; }
-  :global(.MuiTableCell-head) { background: var(--bg-page); color: var(--text-muted); font-weight: var(--font-medium); height: calc(var(--space-10) + var(--space-1)); white-space: nowrap; }
+  :global(.MuiTableCell-head) { background: var(--bg-page); color: var(--text-muted); font-weight: var(--font-medium); height: calc(var(--space-10) + var(--space-1)); }
 }
 .muted { color: var(--text-muted); }
 .notice { margin: 0; border-radius: var(--radius-md); background: var(--color-secondary-soft); color: var(--text-muted); padding: var(--space-3); font-size: var(--text-sm); }
 .mobile { display: none; }
 .ingredient { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: var(--space-3); font-size: var(--text-sm); h3 { margin: 0; font-size: var(--text-sm); font-weight: var(--font-medium); } p { margin: 0; } dl { margin: 0; } dt { color: var(--text-muted); } dd { margin: var(--space-1) 0 0; } }
-@media (max-width: 600px) { .card:global(.MuiCard-root) { padding: var(--space-4); } .desktop { display: none; } .mobile { display: flex; flex-direction: column; gap: var(--space-3); } }
+@media (max-width: 600px) { .card:global(.MuiCard-root) { padding: var(--space-4); } }
+@media (max-width: 1023px) { .desktop { display: none; } .mobile { display: flex; flex-direction: column; gap: var(--space-3); } }
+@media (min-width: 601px) and (max-width: 1023px) { .mobile { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }

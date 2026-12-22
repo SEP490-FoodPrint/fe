@@ -136,7 +136,17 @@ export const MenuItemAuthority = () => [
  * Menu dành cho phân hệ Nhà cung cấp (SUPPLIER)
  */
 export const MenuItemSupplier = () => [
-  // Mục đầu tiên cũng là trang mặc định sau khi đăng nhập của cả quản trị và nhân viên NCC
+  {
+    key: ROUTER.SUPPLIER_SUPPLY_FORECAST,
+    label: "Lịch cung cấp",
+    icon: <CalendarMonthOutlinedIcon />,
+    roles: [
+      ROLES.INGREDIENT_SUPPLIER_ADMIN,
+      ROLES.INGREDIENT_SUPPLIER_STAFF,
+      ROLES.INGREDIENT_SUPPLIER,
+    ],
+  },
+  // Trang mặc định sau khi đăng nhập của NCC (đặt trong src/lib/utils.jsx, không theo thứ tự menu)
   {
     key: ROUTER.SUPPLIER_ORDERS,
     label: "Đơn hàng Cung ứng",

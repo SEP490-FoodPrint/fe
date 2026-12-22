@@ -145,6 +145,10 @@
   vertical-align: middle;
 }
 
+.tableRow td:nth-child(2) {
+  min-width: 180px;
+}
+
 .indexCell {
   color: #6b7772 !important;
   font-variant-numeric: tabular-nums;

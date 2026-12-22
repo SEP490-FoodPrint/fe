@@ -12,6 +12,7 @@ import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 
 import SampleStorageService from "src/services/SampleStorageService";
 import { storageEditBlock } from "./storageEditLock";
+import { listToolbarStyles as lt } from "src/components/ListToolbar";
 import notice from "src/components/Notice";
 import CreateStorageModal from "./component/CreateStorageModal";
 import EditStorageModal from "./component/EditStorageModal";
@@ -296,7 +297,7 @@ export default function SampleStorage() {
       {/* DATA TABLE */}
       <div className={styles.tableCard}>
         <div className={styles.tableWrapper}>
-          <table className={styles.table}>
+          <table className={`${styles.table} ${lt.cardTable}`}>
             <thead>
               <tr>
                 <th style={{ minWidth: 240 }}>Tên tủ lưu mẫu</th>
@@ -338,7 +339,7 @@ export default function SampleStorage() {
                     </td>
 
                     {/* Vị trí khu bếp */}
-                    <td>
+                    <td data-label="Vị trí khu bếp">
                       <div className={styles.locationCell}>
                         <LocationOnOutlinedIcon className={styles.locationIcon} />
                         <span>{unit.location}</span>
@@ -346,7 +347,7 @@ export default function SampleStorage() {
                     </td>
 
                     {/* Dải nhiệt độ & Nhiệt độ hiện tại */}
-                    <td>
+                    <td data-label="Nhiệt độ quy chuẩn">
                       <div className={styles.tempCell}>
                         <span className={styles.tempBadge}>
                           <ThermostatOutlinedIcon style={{ fontSize: 14 }} />
@@ -367,7 +368,7 @@ export default function SampleStorage() {
                     </td>
 
                     {/* Sức chứa */}
-                    <td>
+                    <td data-label="Sức chứa">
                       <div className={styles.capacityCell}>
                         <div className={styles.capacityNumbers}>
                           <span>
@@ -389,7 +390,7 @@ export default function SampleStorage() {
                     </td>
 
                     {/* Trạng thái */}
-                    <td>{renderStatusPill(unit.status)}</td>
+                    <td data-label="Trạng thái">{renderStatusPill(unit.status)}</td>
 
                     {/* Thao tác */}
                     <td>

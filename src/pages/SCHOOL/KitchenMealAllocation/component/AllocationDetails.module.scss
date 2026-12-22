@@ -338,6 +338,7 @@
   .details { padding: var(--space-2); }
   .toolbar, .footer { padding-inline: var(--space-2); }
   .toolbar :global(.MuiToggleButton-root) { padding-inline: var(--space-2); }
+  .batchSummaryText { padding-inline: 0; white-space: normal; }
 }
 
 .mealLabel {
