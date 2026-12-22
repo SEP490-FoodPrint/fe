@@ -728,7 +728,6 @@ function IncidentDetailView({
                     <th scope="col">Lớp</th>
                     <th scope="col">Ngày ăn</th>
                     <th scope="col">Bữa ăn</th>
-                    <th scope="col">Trạng thái phát</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -745,7 +744,6 @@ function IncidentDetailView({
                           ? mealLabel(alloc.mealType, [], alloc.mealName)
                           : "—"}
                       </td>
-                      <td>{alloc.status || "—"}</td>
                     </tr>
                   ))}
                 </tbody>
