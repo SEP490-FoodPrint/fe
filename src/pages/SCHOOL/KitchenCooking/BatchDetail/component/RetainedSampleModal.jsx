@@ -5,6 +5,7 @@ import useMeasurementUnits from "src/hooks/useMeasurementUnits";
 import useSchoolMeals from "src/hooks/useSchoolMeals";
 import { mealLabel } from "src/utils/schoolMeals";
 import PhotoPicker from "src/components/PhotoPicker";
+import CleanSelect from "src/components/CleanSelect";
 import PropTypes from "prop-types";
 import { minimumSampleQuantity, sampleQuantityError, sampleUnitOptions, selectedSampleUnit } from "src/utils/sampleRules";
 import StorageUnitField, { storageUnitBlockReason, storageCompartmentBlockReason } from "../../KitchenSamples/component/StorageUnitField";
@@ -14,7 +15,6 @@ import {
   Clock,
   AlertCircle,
   Check,
-  ChevronDown,
 } from "lucide-react";
 import MealOverdueBanner from "src/components/MealOverdueBanner";
 import styles from "./RetainedSampleModal.module.scss";
@@ -252,9 +252,8 @@ export default function RetainedSampleModal({
                   <span className={styles.required}>*</span>
                 </label>
                 <div className={styles.selectWrap}>
-                  <select
+                  <CleanSelect
                     id="sample-dish-select"
-                    className={styles.selectInput}
                     value={selectedDishId}
                     onChange={(e) => setSelectedDishId(e.target.value)}
                     disabled={loading}
@@ -273,8 +272,7 @@ export default function RetainedSampleModal({
                         </option>
                       );
                     })}
-                  </select>
-                  <ChevronDown size={16} className={styles.selectChevron} />
+                  </CleanSelect>
                 </div>
               </div>
             )}

@@ -86,7 +86,7 @@ export default function DeliveryApprovalModal({
             </div>
             <h2 className={styles.modalTitle}>Đánh giá & Phê duyệt Giao nhận Nguyên liệu</h2>
             <p className={styles.modalDesc}>
-              {roleName} ghi nhận kết quả kiểm tra đợt giao. {isOptional ? "Ý kiến của bạn là tùy chọn và không chặn việc tiếp nhận đợt giao." : "Chỉ tiếp nhận nguyên liệu khi đủ các bộ phận bắt buộc đồng ý."}
+              {roleName} ghi nhận kết quả kiểm tra đợt giao. {isOptional ? "Bộ phận bạn thuộc nhóm tùy chọn (không bắt buộc ký để hoàn tất), nhưng khi đã đánh giá Đạt hoặc Không đạt đều có hiệu lực chính thức." : "Chỉ tiếp nhận nguyên liệu khi đủ các bộ phận bắt buộc đồng ý."}
             </p>
           </div>
           <button
@@ -118,7 +118,7 @@ export default function DeliveryApprovalModal({
           <div className={styles.contextItem}>
             <span className={styles.contextLabel}>Vai trò duyệt:</span>
             <span className={styles.contextValue}>
-              {roleName} {isOptional ? "(Tùy chọn - Tham khảo)" : "(Bắt buộc)"}
+              {roleName} {isOptional ? "(Tùy chọn — có hiệu lực khi ký)" : "(Bắt buộc)"}
             </span>
           </div>
         </div>
@@ -260,17 +260,10 @@ export default function DeliveryApprovalModal({
 
               <p className={styles.confirmDesc}>
                 {decision === "REJECT" ? (
-                  isOptional ? (
-                    <>
-                      Ghi nhận ý kiến <strong>KHÔNG ĐỒNG Ý</strong> từ {roleName} cho chuyến giao{" "}
-                      <strong>{delivery.deliveryNo}</strong>. Đây là ý kiến tham khảo và không làm từ chối hay chặn tiếp nhận đợt giao.
-                    </>
-                  ) : (
-                    <>
-                      Đợt giao hàng <strong>{delivery.deliveryNo}</strong> sẽ bị chuyển sang trạng thái{" "}
-                      <strong className={styles.dangerText}>Bị từ chối</strong> và cần giao lại. Nếu tổng số lần phải giao lại của đơn vượt 2, hệ thống sẽ hủy phần chưa nhận và hiển thị thông báo hủy.
-                    </>
-                  )
+                  <>
+                    Đợt giao hàng <strong>{delivery.deliveryNo}</strong> sẽ bị chuyển sang trạng thái{" "}
+                    <strong className={styles.dangerText}>Bị từ chối</strong> và cần giao lại. Nếu tổng số lần phải giao lại của đơn vượt 2, hệ thống sẽ hủy phần chưa nhận và hiển thị thông báo hủy.
+                  </>
                 ) : (
                   <>
                     Ghi nhận kết quả đánh giá <strong className={styles.successText}>ĐẠT CHUẨN</strong> từ {roleName} cho chuyến giao{" "}

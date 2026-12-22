@@ -94,6 +94,7 @@
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 175px;
 }
 
 .selectIcon {
@@ -101,6 +102,7 @@
   left: 10px;
   color: #0a8066;
   pointer-events: none;
+  z-index: 1;
 }
 
 .selectInput {

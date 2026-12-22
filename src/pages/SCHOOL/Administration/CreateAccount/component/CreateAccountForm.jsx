@@ -13,6 +13,7 @@ import {
   DEPARTMENT_CONFIGS,
   DEFAULT_INITIAL_PASSWORD,
 } from "../../Accounts/accountsData"
+import CleanSelect from "src/components/CleanSelect"
 import styles from "./CreateAccountForm.module.scss"
 
 function CreateAccountForm({
@@ -36,10 +37,10 @@ function CreateAccountForm({
             <label className={styles.label} htmlFor="departmentId">
               Phòng ban <span className={styles.required}>*</span>
             </label>
-            <select
+            <CleanSelect
               id="departmentId"
               name="departmentId"
-              className={styles.selectInput}
+              size="lg"
               value={formData.departmentId}
               onChange={(e) => onDepartmentChange(e.target.value)}
             >
@@ -48,7 +49,7 @@ function CreateAccountForm({
                   {dept.label} ({dept.codePrefix})
                 </option>
               ))}
-            </select>
+            </CleanSelect>
           </div>
 
           {/* Mã nhân viên (tự sinh) */}

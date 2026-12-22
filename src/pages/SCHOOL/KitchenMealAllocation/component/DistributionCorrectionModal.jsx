@@ -1,19 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react"
 import PropTypes from "prop-types"
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  TextField,
-  Typography,
-} from "@mui/material"
+import { Alert, Chip, TextField } from "@mui/material"
+import { Utensils } from "lucide-react"
 import notice from "src/components/Notice"
+import {
+  CorrectionDialog,
+  correctionDialogStyles as styles,
+} from "src/components/RecordCorrectionDialog"
 import RecordCorrectionService from "src/services/RecordCorrectionService"
 
 function batchLabel(batch) {
@@ -28,11 +21,15 @@ function buildInitialState(data, meal) {
   )
 
   return demands.map(demand => {
-    const grade = grades.find(g => (g.demands || []).some(gd => gd.id === demand.id))
+    const grade = grades.find(g =>
+      (g.demands || []).some(gd => gd.id === demand.id),
+    )
     const dishes = (grade?.dishes || [])
       .filter(dish => dish.mealType === meal)
       .map(dish => {
-        const reqRow = (dish.classRequirements || []).find(r => r.demandId === demand.id)
+        const reqRow = (dish.classRequirements || []).find(
+          r => r.demandId === demand.id,
+        )
         const required = reqRow?.requiredPortions ?? demand.requiredPortions
         const batches = (dish.batches || []).map(b => {
           const entry = (b.entries || []).find(
@@ -92,7 +89,12 @@ export default function DistributionCorrectionModal({
       for (const dish of cls.dishes) {
         for (const b of dish.batches) {
           const key = `${b.cookingBatchId}:${dish.dishId}`
-          const current = map.get(key) || { used: 0, cap: b.plannedPortions, label: b.label, dishName: dish.dishName }
+          const current = map.get(key) || {
+            used: 0,
+            cap: b.plannedPortions,
+            label: b.label,
+            dishName: dish.dishName,
+          }
           const n = Number(String(b.portions || "0").replace(",", "."))
           if (Number.isFinite(n) && n > 0) current.used += n
           map.set(key, current)
@@ -152,8 +154,14 @@ export default function DistributionCorrectionModal({
         for (const b of dish.batches) {
           const raw = String(b.portions ?? "").trim().replace(",", ".")
           const val = raw === "" ? 0 : Number(raw)
-          if (!Number.isFinite(val) || val < 0 || Math.round(val * 100) !== val * 100) {
-            setError(`Số suất lớp ${cls.className} – ${dish.dishName} phải ≥ 0 và tối đa 2 chữ số thập phân.`)
+          if (
+            !Number.isFinite(val) ||
+            val < 0 ||
+            Math.round(val * 100) !== val * 100
+          ) {
+            setError(
+              `Số suất lớp ${cls.className} – ${dish.dishName} phải ≥ 0 và tối đa 2 chữ số thập phân.`,
+            )
             return
           }
           if (Math.abs(val - b.origPortions) > 0.001) classChanged = true
@@ -166,8 +174,13 @@ export default function DistributionCorrectionModal({
             })
           }
         }
-        if (dish.batches.length > 0 && Math.abs(sum - cls.totalPortions) > 0.01) {
-          setError(`Lớp ${cls.className} (${dish.dishName}) cần tổng ${cls.totalPortions} suất (hiện đang là ${Math.round(sum * 100) / 100}).`)
+        if (
+          dish.batches.length > 0 &&
+          Math.abs(sum - cls.totalPortions) > 0.01
+        ) {
+          setError(
+            `Lớp ${cls.className} (${dish.dishName}) cần tổng ${cls.totalPortions} suất (hiện đang là ${Math.round(sum * 100) / 100}).`,
+          )
           return
         }
       }
@@ -191,7 +204,9 @@ export default function DistributionCorrectionModal({
 
     for (const info of batchUsage.values()) {
       if (info.cap > 0 && info.used > info.cap + 0.01) {
-        setError(`${info.label} (${info.dishName}) vượt công suất tối đa (${Math.round(info.used * 100) / 100}/${info.cap} suất).`)
+        setError(
+          `${info.label} (${info.dishName}) vượt công suất tối đa (${Math.round(info.used * 100) / 100}/${info.cap} suất).`,
+        )
         return
       }
     }
@@ -218,116 +233,132 @@ export default function DistributionCorrectionModal({
     }
   }
 
+  const formattedDate = data.date?.split("-").reverse().join("/")
+  const reasonLength = reason.trim().length
+
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} fullWidth maxWidth="md">
-      <form onSubmit={handleSubmit} noValidate>
-        <DialogTitle>
-          Yêu cầu điều chỉnh phân bổ · {mealTitle || meal} ({data.date?.split("-").reverse().join("/")})
-        </DialogTitle>
-        <DialogContent dividers>
-          <Alert severity="info" sx={{ mb: 2 }}>
-            Chỉnh lại số suất phân bổ giữa các lô/lớp trong cùng bữa ăn và ngày. Các lớp đã xác nhận nhận suất hoặc đã có khiếu nại không thể sửa. Sau khi gửi, Ban Giám hiệu duyệt sẽ áp dụng và tạo bằng chứng phiên bản mới (v2).
-          </Alert>
+    <CorrectionDialog
+      open={open}
+      wide
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      icon={Utensils}
+      title={`Yêu cầu điều chỉnh phân bổ · ${mealTitle || meal} (${formattedDate})`}
+      subtitle="Điều chỉnh lại số suất phân bổ giữa các lô/lớp trong cùng bữa ăn và ngày"
+      infoText="Các lớp đã xác nhận nhận suất hoặc đã có khiếu nại không thể sửa. Sau khi gửi, Ban Giám hiệu duyệt sẽ áp dụng và tạo bằng chứng phiên bản mới (v2)."
+      error={error}
+      submitting={submitting}
+      submitDisabled={!classes.some(c => c.status === "DISTRIBUTED")}
+      submitLabel="Gửi BGH duyệt"
+    >
+      {classes.length === 0 ? (
+        <Alert severity="warning">
+          Không có lớp nào có dữ liệu phân bổ để điều chỉnh.
+        </Alert>
+      ) : (
+        classes.map((cls, classIdx) => {
+          const locked = cls.status !== "DISTRIBUTED"
+          return (
+            <div
+              key={cls.mealAllocationId}
+              className={`${styles.recordCard} ${
+                locked ? styles.recordCardLocked : ""
+              }`}
+            >
+              <div className={styles.recordCardHead}>
+                <h3 className={styles.recordCardTitle}>
+                  Lớp {cls.className} · Nhu cầu {cls.totalPortions} suất
+                </h3>
+                <Chip
+                  size="small"
+                  color={locked ? "default" : "success"}
+                  label={
+                    cls.status === "FINALIZED"
+                      ? "GV đã xác nhận (khóa)"
+                      : locked
+                        ? cls.status
+                        : "Có thể điều chỉnh"
+                  }
+                />
+              </div>
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
+              {cls.dishes.map((dish, dishIdx) => {
+                const sum = dish.batches.reduce((acc, b) => {
+                  const v = Number(String(b.portions || "0").replace(",", "."))
+                  return Number.isFinite(v) && v > 0 ? acc + v : acc
+                }, 0)
+                const mismatch = Math.abs(sum - cls.totalPortions) > 0.01
+                return (
+                  <div
+                    key={dish.dishId}
+                    className={dishIdx > 0 ? styles.dishRow : undefined}
+                  >
+                    <div className={styles.dishHeader}>
+                      <span className={styles.dishName}>{dish.dishName}</span>
+                      <span
+                        className={`${styles.dishTotal} ${
+                          mismatch ? styles.dishTotalError : ""
+                        }`}
+                      >
+                        Tổng: {Math.round(sum * 100) / 100}/{cls.totalPortions}{" "}
+                        suất
+                      </span>
+                    </div>
 
-          {classes.length === 0 ? (
-            <Alert severity="warning">Không có lớp nào có dữ liệu phân bổ để điều chỉnh.</Alert>
-          ) : (
-            classes.map((cls, classIdx) => {
-              const locked = cls.status !== "DISTRIBUTED"
-              return (
-                <Box
-                  key={cls.mealAllocationId}
-                  sx={{
-                    p: 1.5,
-                    mb: 1.5,
-                    borderRadius: 2,
-                    border: "1px solid #e2e8f0",
-                    bgcolor: locked ? "#f1f5f9" : "#f8fafc",
-                    opacity: locked ? 0.8 : 1,
-                  }}
-                >
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      Lớp {cls.className} · Nhu cầu {cls.totalPortions} suất
-                    </Typography>
-                    <Chip
-                      size="small"
-                      color={locked ? "default" : "success"}
-                      label={cls.status === "FINALIZED" ? "GV đã xác nhận (khóa)" : locked ? cls.status : "Có thể điều chỉnh"}
-                    />
-                  </Box>
+                    <div className={`${styles.batchGrid} ${styles.field}`}>
+                      {dish.batches.map((b, batchIdx) => (
+                        <TextField
+                          key={b.cookingBatchId}
+                          size="small"
+                          disabled={locked || submitting}
+                          label={`${b.label} (tối đa ${b.plannedPortions})`}
+                          value={b.portions}
+                          onChange={e =>
+                            updatePortion(
+                              classIdx,
+                              dishIdx,
+                              batchIdx,
+                              e.target.value,
+                            )
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })
+      )}
 
-                  {cls.dishes.map((dish, dishIdx) => {
-                    const sum = dish.batches.reduce((acc, b) => {
-                      const v = Number(String(b.portions || "0").replace(",", "."))
-                      return Number.isFinite(v) && v > 0 ? acc + v : acc
-                    }, 0)
-                    return (
-                      <Box key={dish.dishId} sx={{ mt: dishIdx > 0 ? 1.25 : 0 }}>
-                        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 0.75 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                            {dish.dishName}
-                          </Typography>
-                          <Typography
-                            variant="caption"
-                            color={Math.abs(sum - cls.totalPortions) > 0.01 ? "error" : "text.secondary"}
-                          >
-                            Tổng: {Math.round(sum * 100) / 100}/{cls.totalPortions} suất
-                          </Typography>
-                        </Box>
-
-                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(auto-fill, minmax(170px, 1fr))" }, gap: 1 }}>
-                          {dish.batches.map((b, batchIdx) => (
-                            <TextField
-                              key={b.cookingBatchId}
-                              size="small"
-                              disabled={locked || submitting}
-                              label={`${b.label} (tối đa ${b.plannedPortions})`}
-                              value={b.portions}
-                              onChange={e => updatePortion(classIdx, dishIdx, batchIdx, e.target.value)}
-                              sx={{ bgcolor: "#fff" }}
-                            />
-                          ))}
-                        </Box>
-                      </Box>
-                    )
-                  })}
-                </Box>
-              )
-            })
-          )}
-
-          <Divider sx={{ my: 2 }} />
-
-          <TextField
-            fullWidth
-            required
-            multiline
-            minRows={2}
-            label="Lý do điều chỉnh phân bổ"
-            placeholder="Nêu rõ lý do cần đổi phân bổ suất ăn giữa các lớp/lô..."
-            value={reason}
-            onChange={e => setReason(e.target.value)}
-            helperText={`${reason.trim().length}/255 ký tự`}
-            slotProps={{ htmlInput: { maxLength: 255 } }}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={onClose} disabled={submitting}>
-            Hủy
-          </Button>
-          <Button type="submit" variant="contained" disabled={submitting || !classes.some(c => c.status === "DISTRIBUTED")}>
-            {submitting ? "Đang gửi..." : "Gửi BGH duyệt"}
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+      <div className={styles.field}>
+        <div className={styles.labelRow}>
+          <label htmlFor="dc-reason">
+            Lý do điều chỉnh phân bổ <span className={styles.required}>*</span>
+          </label>
+          <span
+            className={`${styles.charCount} ${
+              reasonLength > 255 ? styles.charCountOver : ""
+            }`}
+          >
+            {reasonLength}/255
+          </span>
+        </div>
+        <TextField
+          id="dc-reason"
+          fullWidth
+          required
+          multiline
+          minRows={2}
+          placeholder="Nêu rõ lý do cần đổi phân bổ suất ăn giữa các lớp/lô..."
+          value={reason}
+          disabled={submitting}
+          onChange={e => setReason(e.target.value)}
+          slotProps={{ htmlInput: { maxLength: 255 } }}
+        />
+      </div>
+    </CorrectionDialog>
   )
 }
 

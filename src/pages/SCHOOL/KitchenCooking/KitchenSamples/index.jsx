@@ -2,6 +2,7 @@ import MealOverdueBanner from "src/components/MealOverdueBanner";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Calendar, ClockAlert, ArrowLeft, Plus, Search, X, Utensils, Filter } from "lucide-react";
+import CleanSelect from "src/components/CleanSelect";
 import FoodPrintLoading from "src/components/FoodPrintLoading";
 import ROUTER from "src/router/ROUTER";
 import notice from "src/components/Notice";
@@ -866,12 +867,14 @@ export default function KitchenSamples() {
 
             <div className={styles.dayFilterSelects}>
               <div className={styles.selectWrapper}>
-                <Utensils size={14} className={styles.selectIcon} />
-                <select
-                  className={styles.selectInput}
+                <Utensils size={14} className={styles.selectIcon} aria-hidden="true" />
+                <CleanSelect
+                  tone="soft"
+                  hasLeftIcon
                   value={mealTypeFilter}
                   onChange={(e) => setMealTypeFilter(e.target.value)}
                   title="Lọc ca ăn"
+                  aria-label="Lọc ca ăn"
                 >
                   <option value="ALL">Tất cả bữa ăn</option>
                   {mealFilterOptions.map((opt) => (
@@ -879,22 +882,24 @@ export default function KitchenSamples() {
                       {opt.label}
                     </option>
                   ))}
-                </select>
+                </CleanSelect>
               </div>
 
               <div className={styles.selectWrapper}>
-                <Filter size={14} className={styles.selectIcon} />
-                <select
-                  className={styles.selectInput}
+                <Filter size={14} className={styles.selectIcon} aria-hidden="true" />
+                <CleanSelect
+                  tone="soft"
+                  hasLeftIcon
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   title="Lọc trạng thái"
+                  aria-label="Lọc trạng thái"
                 >
                   <option value="ALL">Tất cả trạng thái</option>
                   <option value="STORED">Đang lưu mẫu</option>
                   <option value="READY_TO_DISPOSE">Đã đủ 24 giờ</option>
                   <option value="DISPOSED">Đã tiêu hủy</option>
-                </select>
+                </CleanSelect>
               </div>
             </div>
           </div>

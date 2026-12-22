@@ -6,7 +6,6 @@ import {
   Calendar,
   Clock,
   Users,
-  ChevronDown,
   CookingPot,
   CheckCircle2,
   Sparkles,
@@ -14,6 +13,7 @@ import {
   ShieldCheck,
   FlaskConical,
 } from "lucide-react";
+import CleanSelect from "src/components/CleanSelect";
 import styles from "./CreateBatchKanban.module.scss";
 import { batchDisplayName, withDishLotNumbers } from "../batchLabel";
 import useKanbanDrag from "./useKanbanDrag";
@@ -271,14 +271,15 @@ export default function CreateBatchKanban({
 
         {/* Bộ lọc Bữa ăn (Filter Control bên phải) */}
         <div className={styles.filterControl}>
-          <div className={styles.selectWrapper}>
-            <Clock size={14} className={styles.selectIcon} />
-            <select
-              className={styles.selectInput}
+          <div className={styles.selectWrapper} style={{ minWidth: 185 }}>
+            <Clock size={14} className={styles.selectIcon} aria-hidden="true" />
+            <CleanSelect
+              wideLeftIcon
               value={normalizedSelectedMeal}
               disabled={!mealOptions.length}
               onChange={(e) => onSelectMeal?.(e.target.value)}
               aria-label="Chọn bữa ăn"
+              style={{ fontWeight: 600 }}
             >
               {!normalizedSelectedMeal && (
                 <option value="" disabled>{mealOptions.length ? "Chọn bữa ăn" : "Chưa có dữ liệu bữa ăn"}</option>
@@ -288,8 +289,7 @@ export default function CreateBatchKanban({
                   {meal.label}{meal.time ? ` (${meal.time})` : ""}
                 </option>
               ))}
-            </select>
-            <ChevronDown size={14} className={styles.selectArrow} aria-hidden="true" />
+            </CleanSelect>
           </div>
         </div>
       </div>

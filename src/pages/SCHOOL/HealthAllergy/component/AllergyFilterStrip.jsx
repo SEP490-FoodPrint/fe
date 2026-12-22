@@ -1,6 +1,7 @@
 import React from "react"
 import PropTypes from "prop-types"
 import { Search, RotateCcw, Calendar } from "lucide-react"
+import CleanSelect from "src/components/CleanSelect"
 import styles from "./AllergyFilterStrip.module.scss"
 
 export default function AllergyFilterStrip({
@@ -37,18 +38,20 @@ export default function AllergyFilterStrip({
 
       <div className={styles.filterActions}>
         <div className={styles.selectWrap}>
-          <Calendar size={15} className={styles.selectIcon} />
-          <select
-            className={styles.selectInput}
+          <Calendar size={15} className={styles.selectIcon} aria-hidden="true" />
+          <CleanSelect
+            wideLeftIcon
             value={academicYear}
             onChange={(e) => onAcademicYearChange(e.target.value)}
+            aria-label="Lọc theo năm học"
+            style={{ "--cs-height": "38px" }}
           >
             {academicYearOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
             ))}
-          </select>
+          </CleanSelect>
         </div>
 
         {isFiltered && (

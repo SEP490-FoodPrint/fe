@@ -1,7 +1,92 @@
+.paper {
+  border-radius: 16px !important;
+}
+
+.title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px 16px !important;
+
+  h2 {
+    margin: 0 0 2px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  small {
+    font-size: 13.5px;
+    color: var(--text-secondary);
+  }
+}
+
+.titleMain {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.titleIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--color-primary-soft, #e8f5f1);
+  color: var(--color-primary, #0a8066);
+}
+
 .content {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  background: var(--bg-page, #f6f8f7);
+}
+
+.statusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.searchField :global(.MuiOutlinedInput-root) {
+  border-radius: 999px;
+  background: var(--bg-surface, #ffffff);
+}
+
+.placeholder {
+  color: var(--text-muted, #6b7c74);
+}
+
+.chosenSelect :global(.MuiOutlinedInput-notchedOutline) {
+  border-color: var(--color-primary, #0a8066);
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.actions {
+  padding: 12px 24px !important;
+}
+
+.actionsHint {
+  margin-right: auto;
+  color: var(--text-secondary);
+  font-size: 13px;
 }
 
 .filters {
@@ -20,10 +105,11 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: #fafafa;
+  padding: 16px;
+  border: 1px solid var(--border-default, #e2e8f0);
+  border-radius: 12px;
+  background: var(--bg-surface, #ffffff);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
 .sectionHead {
@@ -90,17 +176,31 @@
   color: #64748b;
 }
 
+/* Không đặt flex trực tiếp lên <td>: làm lệch đường kẻ của ô so với hàng */
 .usage {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   font-size: 13px;
   color: #334155;
   white-space: nowrap;
+
+  span {
+    display: block;
+  }
+
+  span + span {
+    margin-top: 2px;
+  }
 }
 
 .choice {
   min-width: 240px;
+
+  :global(.MuiSelect-select) {
+    font-size: 14px;
+  }
+}
+
+.table td {
+  vertical-align: middle;
 }
 
 .autoNote,

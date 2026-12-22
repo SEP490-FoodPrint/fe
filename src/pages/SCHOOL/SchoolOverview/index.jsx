@@ -42,6 +42,8 @@ function SchoolOverview() {
   const username = userStore?.user?.username
   const role = userStore?.user?.role
   const isSchoolAdmin = role === ROLES.SCHOOL_ADMINISTRATION
+  // BUG-06: chỉ người duyệt thực đơn (BGH) mở được /school/menu-approval; vai trò khác chỉ xem số liệu.
+  const canApproveMenus = role === ROLES.SCHOOL_MANAGEMENT_BOARD
   const [data, setData] = useState(null)
   const [blockchainPolicy, setBlockchainPolicy] = useState(null)
   const [auditLogs, setAuditLogs] = useState(null)
@@ -191,8 +193,11 @@ function SchoolOverview() {
             {[
               [
                 "Thực đơn cần duyệt",
-                data.menus?.filter(item => item.status === "PENDING_APPROVAL")
-                  .length,
+                canApproveMenus
+                  ? data.menus?.filter(
+                      item => item.status === "PENDING_APPROVAL",
+                    ).length
+                  : null,
                 "thực đơn",
               ],
               [
@@ -226,7 +231,10 @@ function SchoolOverview() {
                 ).length,
                 "báo cáo",
               ],
-            ].map(([label, value, unit]) => (
+            ]
+              // Vai trò không có quyền xem loại số liệu (API trả null) thì ẩn thẻ, không hiện "—".
+              .filter(([, value]) => value !== null && value !== undefined)
+              .map(([label, value, unit]) => (
               <article key={label}>
                 <p>{label}</p>
                 <strong>{value ?? "—"}</strong>
@@ -236,46 +244,54 @@ function SchoolOverview() {
           </section>
           <AnalyticsGrid
             data={data}
+            menuRoute={canApproveMenus ? ROUTER.SCHOOL_MENU_APPROVAL : null}
             complaintRoute={
               role === ROLES.PARENTS_COMMITTEE
                 ? ROUTER.SCHOOL_MEAL_COMPLAINTS
                 : ROUTER.SCHOOL_MEAL_FEEDBACK
             }
           />
-          <section className="overview-panel">
-            <h2>Thực đơn gần đây</h2>
-            {data.menus?.length ? (
-              <div className="overview-menu-list">
-                {data.menus.slice(0, 5).map(menu => (
-                  <Link
-                    key={menu.id}
-                    to={`${ROUTER.SCHOOL_MENU_APPROVAL}?menuId=${menu.id}`}
-                  >
-                    <span>
-                      <strong>{displayName(menu.title)}</strong>
-                      <small>
-                        Tuần từ{" "}
-                        {new Date(menu.weekStartDate).toLocaleDateString(
-                          "vi-VN",
-                        )}
-                      </small>
-                    </span>
-                    <span
-                      className={`overview-badge ${menu.status.toLowerCase()}`}
-                    >
-                      {labels[menu.status] || menu.status}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p>
-                {data.menus === null
-                  ? "Bạn chưa có quyền xem thực đơn."
-                  : "Chưa có thực đơn."}
-              </p>
-            )}
-          </section>
+          {data.menus !== null && (
+            <section className="overview-panel">
+              <h2>Thực đơn gần đây</h2>
+              {data.menus?.length ? (
+                <div className="overview-menu-list">
+                  {data.menus.slice(0, 5).map(menu => {
+                    const content = (
+                      <>
+                        <span>
+                          <strong>{displayName(menu.title)}</strong>
+                          <small>
+                            Tuần từ{" "}
+                            {new Date(menu.weekStartDate).toLocaleDateString(
+                              "vi-VN",
+                            )}
+                          </small>
+                        </span>
+                        <span
+                          className={`overview-badge ${menu.status.toLowerCase()}`}
+                        >
+                          {labels[menu.status] || menu.status}
+                        </span>
+                      </>
+                    )
+                    return canApproveMenus ? (
+                      <Link
+                        key={menu.id}
+                        to={`${ROUTER.SCHOOL_MENU_APPROVAL}?menuId=${menu.id}`}
+                      >
+                        {content}
+                      </Link>
+                    ) : (
+                      <div key={menu.id}>{content}</div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p>Chưa có thực đơn.</p>
+              )}
+            </section>
+          )}
         </>
       )}
     </div>

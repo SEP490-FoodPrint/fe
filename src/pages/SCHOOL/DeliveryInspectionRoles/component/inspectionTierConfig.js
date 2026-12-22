@@ -21,7 +21,7 @@ export const TIER_CONFIG = {
   },
   [TIER_KEYS.OPTIONAL]: {
     shortLabel: "Tùy chọn",
-    description: "Có thể kiểm tra và góp ý. Ý kiến mang tính tham khảo.",
+    description: "Không bắt buộc ký để hoàn tất; nhưng khi đã đánh giá Đạt hoặc Không đạt đều có hiệu lực chính thức.",
   },
 }
 

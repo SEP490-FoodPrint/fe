@@ -17,9 +17,8 @@ import {
   InputAdornment,
   MenuItem,
   Radio,
+  Pagination,
   Skeleton,
-  Tab,
-  Tabs,
   TextField,
   Tooltip,
 } from "@mui/material"
@@ -37,6 +36,9 @@ import {
   FilePlus2,
   FileSpreadsheet,
   FileText,
+  Building2,
+  History,
+  Truck,
   Info,
   Plus,
   Search,
@@ -68,8 +70,11 @@ import RequestTerminationDialog from "src/components/ContractTermination/Request
 import SupplierReplacementDialog from "./SupplierReplacementDialog"
 import { ROLES } from "src/constants/roles"
 import { StoreContext } from "src/contexts"
-import { dayText } from "src/lib/contractTermination"
+import { dayText, matchesVietnameseText } from "src/lib/contractTermination"
+import { FilterPills } from "src/components/ListToolbar"
 import ROUTER from "src/router/ROUTER"
+
+const LINE_PAGE_SIZE = 10
 import ContractTerminationService from "src/services/ContractTerminationService"
 import ContractSourceService, {
   getSourceOriginMeta,
@@ -266,6 +271,12 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
   const [form, setForm] = useState(toForm(null))
   const [basis, setBasis] = useState("certificate")
   const [ingredientSearch, setIngredientSearch] = useState("")
+  // Nhóm nguyên liệu đang mở (mặc định thu gọn để danh sách dài không kéo hết hộp thoại)
+  const [expandedCats, setExpandedCats] = useState(() => new Set())
+  // Bảng "Loại và nguồn cung": tìm, lọc và phân trang
+  const [lineSearch, setLineSearch] = useState("")
+  const [lineFilter, setLineFilter] = useState("ALL")
+  const [linePage, setLinePage] = useState(1)
   const [confirmActivate, setConfirmActivate] = useState(false)
   const [decision, setDecision] = useState(null)
   const [reason, setReason] = useState("")
@@ -294,6 +305,7 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
     setHandlingDraft({})
     setHandlingConfirm(false)
     setHandlingError("")
+    setLinePage(1)
   }
   const newDraft = () => {
     selectContract(null)
@@ -719,6 +731,66 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
     }
   }
 
+  // Bảng "Loại và nguồn cung theo từng nguyên liệu": tính trạng thái từng dòng để lọc và phân trang.
+  const lineRows = form.ingredientIds.map((ingId) => {
+    const ingMeta = allIngredients.find((item) => item.id === ingId)
+    const savedItem = (contract?.items || []).find(
+      (item) => item.ingredientId === ingId,
+    )
+    const approved = Array.isArray(savedItem?.approvedSources)
+      ? savedItem.approvedSources
+      : []
+    const draftSources = form.sourcesByIngredient?.[ingId] || []
+    const supplied = suppliedById.get(ingId)
+    return {
+      ingId,
+      name: ingMeta?.name || savedItem?.ingredientName || "Nguyên liệu",
+      missing: draft ? draftSources.length === 0 : approved.length === 0,
+      kind: draft
+        ? form.handling[ingId] || ""
+        : supplied
+          ? handlingValues[ingId] || ""
+          : form.handling[ingId] || "",
+    }
+  })
+  const lineCounts = {
+    ALL: lineRows.length,
+    MISSING: lineRows.filter((row) => row.missing).length,
+    ...Object.fromEntries(
+      HANDLING_KIND_OPTIONS.map((option) => [
+        option.value,
+        lineRows.filter((row) => row.kind === option.value).length,
+      ]),
+    ),
+  }
+  const filteredLineRows = lineRows.filter(
+    (row) =>
+      (lineFilter === "ALL" ||
+        (lineFilter === "MISSING" ? row.missing : row.kind === lineFilter)) &&
+      (!lineSearch.trim() || matchesVietnameseText(row.name, lineSearch.trim())),
+  )
+  const linePageCount = Math.max(
+    1,
+    Math.ceil(filteredLineRows.length / LINE_PAGE_SIZE),
+  )
+  const currentLinePage = Math.min(linePage, linePageCount)
+  const pagedLineIds = filteredLineRows
+    .slice(
+      (currentLinePage - 1) * LINE_PAGE_SIZE,
+      currentLinePage * LINE_PAGE_SIZE,
+    )
+    .map((row) => row.ingId)
+  const allCatNames = Object.keys(groupedIngredients)
+  const allCatsOpen =
+    allCatNames.length > 0 && allCatNames.every((name) => expandedCats.has(name))
+  const toggleCat = (name) =>
+    setExpandedCats((previous) => {
+      const next = new Set(previous)
+      if (next.has(name)) next.delete(name)
+      else next.add(name)
+      return next
+    })
+
   const openDecision = (type, id, title) => {
     setDecision({ type, id, title })
     setReason("")
@@ -736,13 +808,23 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
       >
         <DialogTitle component="div" className="supplier-dialog-title-wrapper">
           <div className="supplier-dialog-title">
-            <div>
-              <h2>{displayName(data?.supplier.name) || "Hồ sơ nhà cung cấp"}</h2>
-              <small>
-                {data?.supplier.taxCode
-                  ? `Mã số thuế: ${displayName(data.supplier.taxCode)}`
-                  : "Hồ sơ liên kết & hợp đồng cung cấp thực phẩm"}
-              </small>
+            <div className="supplier-dialog-title__main">
+              <span className="supplier-dialog-title__icon" aria-hidden="true">
+                <Truck size={20} />
+              </span>
+              <div>
+                <h2>{displayName(data?.supplier.name) || "Hồ sơ nhà cung cấp"}</h2>
+                <div className="supplier-dialog-title__meta">
+                  <small>
+                    {data?.supplier.taxCode
+                      ? `Mã số thuế: ${displayName(data.supplier.taxCode)}`
+                      : "Hồ sơ liên kết & hợp đồng cung cấp thực phẩm"}
+                  </small>
+                  {currentRelationship && (
+                    <RelationshipStatus status={currentRelationship.status} />
+                  )}
+                </div>
+              </div>
             </div>
             <IconButton
               aria-label="Đóng hồ sơ"
@@ -753,16 +835,18 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
             </IconButton>
           </div>
         </DialogTitle>
-        <Tabs
-          value={tab}
-          onChange={(_, value) => setTab(value)}
-          variant="scrollable"
-          className="supplier-workspace-tabs"
-        >
-          <Tab label="Hồ sơ NCC" />
-          <Tab label="Hợp đồng của trường" />
-          <Tab label="Lịch sử hợp tác" />
-        </Tabs>
+        <div className="supplier-workspace-tabs">
+          <FilterPills
+            ariaLabel="Mục trong hồ sơ nhà cung cấp"
+            value={String(tab)}
+            onChange={(id) => setTab(Number(id))}
+            items={[
+              { id: "0", label: "Hồ sơ NCC", icon: <Building2 size={15} /> },
+              { id: "1", label: "Hợp đồng của trường", icon: <FileText size={15} /> },
+              { id: "2", label: "Lịch sử hợp tác", icon: <History size={15} /> },
+            ]}
+          />
+        </div>
         <DialogContent dividers className="supplier-workspace-content">
           {error && (
             <Alert severity="error" sx={{ mb: 2 }}>
@@ -923,31 +1007,14 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                   <div className="supplier-contract-workflow">
                     <div className="supplier-partnership-bar">
                       <div>
-                        <RelationshipStatus
-                          status={currentRelationship?.status}
-                        />
                         <small>
-                          Mỗi lần ký mới hoặc gia hạn là một hợp đồng riêng. Tạm dừng hay ngừng liên kết không làm mất các hợp đồng đã lưu.
+                          Mỗi lần ký mới hoặc gia hạn là một hợp đồng riêng. Chấm dứt hợp đồng không làm mất các hợp đồng đã lưu.
                         </small>
                       </div>
-                      {data.canManage && currentRelationship && (
-                        <div className="supplier-row-actions">
-                          {currentRelationship.status === "ACTIVE" ? (
-                            <Button
-                              variant="outlined"
-                              size="small"
-                              disabled={busy}
-                              onClick={() =>
-                                openDecision(
-                                  "suspend",
-                                  currentRelationship.id,
-                                  "Tạm dừng hợp tác",
-                                )
-                              }
-                            >
-                              Tạm dừng hợp tác
-                            </Button>
-                          ) : (
+                      {/* BUG-14: bỏ "Tạm dừng hợp tác"/"Ngừng liên kết" (dùng Chấm dứt hợp đồng); chỉ còn khôi phục liên kết đang tạm dừng. */}
+                      {data.canManage &&
+                        currentRelationship?.status === "SUSPENDED" && (
+                          <div className="supplier-row-actions">
                             <Button
                               variant="outlined"
                               size="small"
@@ -962,24 +1029,8 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                             >
                               Khôi phục hợp tác
                             </Button>
-                          )}
-                          <Button
-                            color="error"
-                            variant="outlined"
-                            size="small"
-                            disabled={busy}
-                            onClick={() =>
-                              openDecision(
-                                "unlink",
-                                currentRelationship.id,
-                                "Ngừng liên kết",
-                              )
-                            }
-                          >
-                            Ngừng liên kết
-                          </Button>
-                        </div>
-                      )}
+                          </div>
+                        )}
                     </div>
                     {!!currentRelationship && !data.contracts.length && (
                       <Alert severity="warning">
@@ -1155,6 +1206,19 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                               }}
                               className="supplier-scope-search"
                             />
+                            {allCatNames.length > 0 && !ingredientSearch.trim() && (
+                              <Button
+                                size="small"
+                                variant="text"
+                                onClick={() =>
+                                  setExpandedCats(
+                                    allCatsOpen ? new Set() : new Set(allCatNames),
+                                  )
+                                }
+                              >
+                                {allCatsOpen ? "Thu gọn tất cả nhóm" : "Mở tất cả nhóm"}
+                              </Button>
+                            )}
                             {canEdit && (
                               <div className="supplier-scope-actions">
                                 <Button
@@ -1189,15 +1253,30 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                 const someInCatSelected =
                                   selectedInCat.length > 0 && !allInCatSelected
 
+                                // Đang tìm kiếm thì mở mọi nhóm khớp; ngược lại theo lựa chọn mở/thu gọn của người dùng.
+                                const expanded =
+                                  Boolean(ingredientSearch.trim()) || expandedCats.has(catName)
                                 return (
-                                  <div className="supplier-category-card" key={catName}>
+                                  <div
+                                    className={`supplier-category-card${expanded ? " is-open" : ""}`}
+                                    key={catName}
+                                  >
                                     <div className="supplier-category-card__header">
-                                      <div className="supplier-category-card__title">
+                                      <button
+                                        type="button"
+                                        className="supplier-category-card__title"
+                                        aria-expanded={expanded}
+                                        onClick={() => toggleCat(catName)}
+                                      >
+                                        <ChevronDown
+                                          size={16}
+                                          className="supplier-category-card__chevron"
+                                        />
                                         <strong>{catName}</strong>
                                         <span className="supplier-category-card__count">
-                                          ({selectedInCat.length}/{items.length} mặt hàng)
+                                          Đã chọn {selectedInCat.length}/{items.length}
                                         </span>
-                                      </div>
+                                      </button>
                                       {canEdit && (
                                         <FormControlLabel
                                           control={
@@ -1213,6 +1292,7 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                         />
                                       )}
                                     </div>
+                                    {expanded && (
                                     <div className="supplier-category-card__items">
                                       {items.map((item) => {
                                         const isSelected = form.ingredientIds.includes(item.id)
@@ -1249,6 +1329,7 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                         )
                                       })}
                                     </div>
+                                    )}
                                   </div>
                                 )
                               })}
@@ -1310,8 +1391,50 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                             {form.ingredientIds.length === 0 ? (
                               <p className="supplier-help">Chọn ít nhất 1 nguyên liệu ở trên để cấu hình loại và nguồn cung.</p>
                             ) : (
+                              <>
+                              <div className="supplier-lines-toolbar">
+                                <FilterPills
+                                  ariaLabel="Lọc nguyên liệu theo loại và nguồn cung"
+                                  value={lineFilter}
+                                  onChange={(id) => {
+                                    setLineFilter(id)
+                                    setLinePage(1)
+                                  }}
+                                  items={[
+                                    { id: "ALL", label: "Tất cả", count: lineCounts.ALL },
+                                    { id: "MISSING", label: "Chưa có nguồn", count: lineCounts.MISSING },
+                                    ...HANDLING_KIND_OPTIONS.map((option) => ({
+                                      id: option.value,
+                                      label: option.label,
+                                      count: lineCounts[option.value],
+                                    })),
+                                  ]}
+                                />
+                                <TextField
+                                  size="small"
+                                  placeholder="Tìm nguyên liệu…"
+                                  value={lineSearch}
+                                  onChange={(event) => {
+                                    setLineSearch(event.target.value)
+                                    setLinePage(1)
+                                  }}
+                                  slotProps={{
+                                    input: {
+                                      startAdornment: (
+                                        <InputAdornment position="start">
+                                          <Search size={16} />
+                                        </InputAdornment>
+                                      ),
+                                    },
+                                  }}
+                                  className="supplier-lines-search"
+                                />
+                              </div>
+                              {filteredLineRows.length === 0 && (
+                                <p className="supplier-help">Không có nguyên liệu phù hợp với bộ lọc.</p>
+                              )}
                               <ul className="supplier-contract-lines__list">
-                                {form.ingredientIds.map((ingId) => {
+                                {pagedLineIds.map((ingId) => {
                                   const ingMeta = allIngredients.find((i) => i.id === ingId)
                                   const savedItem = (contract?.items || []).find(
                                     (it) => it.ingredientId === ingId,
@@ -1471,6 +1594,24 @@ function SupplierWorkspace({ supplierId, intent, onClose, onChanged }) {
                                   )
                                 })}
                               </ul>
+                              {filteredLineRows.length > LINE_PAGE_SIZE && (
+                                <div className="supplier-lines-pagination">
+                                  <span>
+                                    {(currentLinePage - 1) * LINE_PAGE_SIZE + 1}–
+                                    {Math.min(currentLinePage * LINE_PAGE_SIZE, filteredLineRows.length)}{" "}
+                                    trong {filteredLineRows.length} nguyên liệu
+                                  </span>
+                                  <Pagination
+                                    size="small"
+                                    shape="rounded"
+                                    color="primary"
+                                    count={linePageCount}
+                                    page={currentLinePage}
+                                    onChange={(_, value) => setLinePage(value)}
+                                  />
+                                </div>
+                              )}
+                              </>
                             )}
 
                             {canEditActiveHandling && handlingItems.length > 0 && (

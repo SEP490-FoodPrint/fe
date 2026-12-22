@@ -126,39 +126,15 @@
   }
 }
 
-.selectInput {
-  width: 100%;
-  padding: 10px 36px 10px 14px;
-  border: 1.5px solid var(--border-default, #dce5e0);
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary, #1d2b26);
-  background-color: #ffffff;
-  appearance: none;
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2352635c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 16px;
-  cursor: pointer;
-  outline: none;
-  transition: all 0.15s ease;
-
-  &:focus {
-    border-color: var(--color-primary, #0a8066);
-    box-shadow: 0 0 0 3px rgba(10, 128, 102, 0.12);
-  }
-}
-
 .statusSelect {
-  font-weight: 600;
+  --cs-font-weight: 600;
 
   &.status_ACTIVE {
-    color: #168456;
+    --cs-color: #168456;
   }
 
   &.status_LOCKED {
-    color: #d64545;
+    --cs-color: #d64545;
   }
 }
 

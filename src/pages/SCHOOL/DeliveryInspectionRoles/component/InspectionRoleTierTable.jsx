@@ -1,6 +1,6 @@
 import React, { useId } from "react"
 import PropTypes from "prop-types"
-import { NativeSelect } from "@mui/material"
+import CleanSelect from "src/components/CleanSelect"
 import { NO_DATA_TEXT } from "src/constants/ui"
 import { TIER_CONFIG } from "./inspectionTierConfig"
 import styles from "./InspectionRoleTierTable.module.scss"
@@ -19,13 +19,13 @@ function InspectionRoleTierTable({ roles, onChangeTier, saving }) {
             {item.editable !== false ? (
               <>
                 <label htmlFor={id} className={styles.roleName}>{roleName}</label>
-                <NativeSelect
-                  variant="outlined"
-                  disableUnderline
+                <CleanSelect
+                  id={id}
+                  size="md"
                   className={styles.select}
                   value={TIER_CONFIG[item.tier] ? item.tier : ""}
                   disabled={saving}
-                  inputProps={{ id, className: styles.control }}
+                  style={{ "--cs-height": "48px", "--cs-font-weight": 500 }}
                   onChange={event => onChangeTier(item.roleCode, event.target.value)}
                 >
                   {!TIER_CONFIG[item.tier] && (
@@ -34,7 +34,7 @@ function InspectionRoleTierTable({ roles, onChangeTier, saving }) {
                   {Object.entries(TIER_CONFIG).map(([value, tier]) => (
                     <option key={value} value={value}>{tier.shortLabel}</option>
                   ))}
-                </NativeSelect>
+                </CleanSelect>
               </>
             ) : (
               <>

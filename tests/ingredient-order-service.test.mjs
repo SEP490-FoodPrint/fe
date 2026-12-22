@@ -363,3 +363,49 @@ test("createBatch2Order: creates DIRECT_USE batch 2 order from batch 1 and rejec
     /Không tìm thấy thông tin đơn hàng Đợt 1/,
   );
 });
+
+// =============================================================================
+// BUG-05 — getDeliveries không gọi chi tiết từng đơn (N+1)
+// =============================================================================
+test("getDeliveries: lấy mặt hàng qua ?include=items, không gọi /supply-requests/:id từng đơn", async () => {
+  const orders = Array.from({ length: 30 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(600 + index).padStart(12, "0")}`,
+    requestNo: `FP-SR-${String(10000 + index)}`,
+    supplierId: SUPPLIER_ID,
+    supplierName: "NCC Rau Sạch",
+    status: "SENT",
+    orderType: "DIRECT_USE",
+    batchNo: 1,
+    requestedDeliveryDate: "2026-12-22",
+    note: null,
+    items: [
+      {
+        id: `item-${index}`,
+        ingredientEntryId: ENTRY_ID,
+        ingredientName: "Rau cải",
+        handlingType: "DIRECT_USE",
+        requestedQuantity: "5.000",
+        unit: "kg",
+        note: null,
+      },
+    ],
+  }));
+  respond = (config) => {
+    if (config.url === "/supply-requests")
+      return { success: true, statusCode: 200, data: { items: orders } };
+    return { success: true, statusCode: 200, data: { items: [] } };
+  };
+
+  const result = await IngredientOrderService.getDeliveries();
+
+  const list = requests.filter((config) => config.url === "/supply-requests");
+  assert.equal(list.length, 1);
+  assert.equal(list[0].params?.include, "items");
+  assert.equal(
+    requests.filter((config) => /^\/supply-requests\/[0-9a-f-]{36}$/.test(config.url)).length,
+    0,
+  );
+  const items = (result?.data?.items || result?.items || result || []);
+  const flat = JSON.stringify(items);
+  assert.ok(flat.includes("Rau cải"), "mặt hàng từ include=items vẫn được hiển thị");
+});

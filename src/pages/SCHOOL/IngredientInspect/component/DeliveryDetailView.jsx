@@ -354,11 +354,6 @@ export default function DeliveryDetailView({
                         </span>
                       )}
                       {decision?.reason && <p className={styles.resultReason}>{decision.reason}</p>}
-                      {decision?.decision === "REJECT" && isOptional && (
-                        <span className={styles.optionalRefNote}>
-                          (Ý kiến tham khảo, không làm từ chối đợt giao)
-                        </span>
-                      )}
                     </td>
                     <td>
                       {decision?.photoUrl ? (

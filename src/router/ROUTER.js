@@ -132,6 +132,7 @@ const ROUTER = {
   SCHOOL_CONTRACT_TERMINATION_DETAIL: "/school/contract-terminations/:id",
   SCHOOL_CONTRACT_SOURCE_REQUESTS: "/school/contract-source-requests", // BGH duyệt yêu cầu bổ sung nguồn cung hợp đồng
   SCHOOL_CLASS_ASSIGNMENT: "/school/class-assignment",   // BGH phân công GVCN
+  SCHOOL_CLASSES: "/school/classes",                     // Chuyển hướng về phân công GVCN / danh sách lớp
   SCHOOL_GRADES: "/school/grades",
   SCHOOL_BATCH1_ORDER_MODE: "/school/batch1-order-mode",   // BGH cấu hình cách nhập hàng Đợt 1
   SCHOOL_COOKING_MODE: "/school/cooking-mode",             // BGH cấu hình chế độ nấu

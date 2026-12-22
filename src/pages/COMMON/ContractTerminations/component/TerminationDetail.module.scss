@@ -241,6 +241,20 @@
   line-height: var(--leading-normal);
 }
 
+.missingToggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary, #0a8066);
+  font: inherit;
+  font-weight: var(--font-semibold, 600);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 @media (max-width: 640px) {
   .subtitle {
     padding-left: 0;

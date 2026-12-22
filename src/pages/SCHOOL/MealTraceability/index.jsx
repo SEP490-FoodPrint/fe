@@ -1,7 +1,11 @@
-import React, { useState, useEffect, useMemo } from "react"
+import React, { useContext, useState, useEffect, useMemo } from "react"
 import { useSearchParams, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, Share2, Check, AlertCircle } from "lucide-react"
 import styles from "./index.module.scss"
+import { StoreContext } from "src/contexts"
+import { ROLES } from "src/constants/roles"
+import ROUTER from "src/router/ROUTER"
+import { getDefaultRedirectByOrg } from "src/lib/utils"
 import FoodPrintLoading from "src/components/FoodPrintLoading"
 import useSchoolMeals from "src/hooks/useSchoolMeals"
 import useAutoVerification from "src/hooks/useAutoVerification"
@@ -23,6 +27,15 @@ export default function MealTraceability() {
   const [searchParams] = useSearchParams()
   const { schoolCode } = useParams()
   const navigate = useNavigate()
+  // BUG-04: "Quay lại" khi không có lịch sử: chỉ BGH vào được Truy xuất nguồn gốc; vai trò khác về màn mặc định,
+  // khách về trang chủ (trước đây luôn về /school/traceability nên Bếp bị 403).
+  const { loginStore, userStore } = useContext(StoreContext) || {}
+  const currentUser = userStore?.user
+  const fallbackPath = !loginStore?.isLoginContext
+    ? ROUTER.DEFAULT
+    : currentUser?.role === ROLES.SCHOOL_MANAGEMENT_BOARD
+      ? ROUTER.SCHOOL_KITCHEN_TRACEABILITY
+      : getDefaultRedirectByOrg(currentUser?.orgType)
 
   const gradeId = searchParams.get("gradeId")
   const dateParam = searchParams.get("date")
@@ -203,7 +216,7 @@ export default function MealTraceability() {
                 } else if (window.history.length > 1) {
                   navigate(-1)
                 } else {
-                  navigate("/school/traceability")
+                  navigate(fallbackPath)
                 }
               }}
             >

@@ -1,10 +1,10 @@
 import React from "react";
 import {
   Calendar,
-  ChevronDown,
   Clock,
   Users,
 } from "lucide-react";
+import CleanSelect from "src/components/CleanSelect";
 import styles from "./BasicInfoSeparateSection.module.scss";
 
 export const INITIAL_SEPARATE_DISHES = [];
@@ -83,16 +83,15 @@ export default function BasicInfoSeparateSection({
             <span className={styles.sessionLabel}>Ca ăn đang xem</span>
           </div>
           <div className={styles.selectWrapper}>
-            <select
-              className={styles.selectInput}
+            <CleanSelect
+              size="compact"
               value={selectedMeal}
               onChange={(e) => handleMealSelectChange(e.target.value)}
               aria-label="Chọn ca ăn"
             >
               <option value="lunch">Bữa trưa học đường (11:00)</option>
               <option value="afternoon">Bữa xế (14:30)</option>
-            </select>
-            <ChevronDown size={14} className={styles.selectArrow} aria-hidden="true" />
+            </CleanSelect>
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 import React from "react"
 import PropTypes from "prop-types"
 import { Close, Search } from "@mui/icons-material"
+import CleanSelect from "src/components/CleanSelect"
 import { ROLE_TYPE_OPTIONS } from "src/services/SystemConfigService"
 import styles from "./RoleFilterBar.module.scss"
 
@@ -42,21 +43,24 @@ function RoleFilterBar({
       </div>
 
       <div className={styles.filterRight}>
-        <label className={styles.selectGroup} htmlFor="system-config-role-type">
-          <span className={styles.selectLabel}>Nhóm đơn vị</span>
-          <select
+        <div className={styles.selectGroup}>
+          <label className={styles.selectLabel} htmlFor="system-config-role-type">
+            Nhóm đơn vị
+          </label>
+          <CleanSelect
             id="system-config-role-type"
-            className={styles.typeSelect}
+            size="md"
             value={typeFilter}
             onChange={event => onTypeChange(event.target.value)}
+            style={{ minWidth: 184, "--cs-font-weight": 500 }}
           >
             {ROLE_TYPE_OPTIONS.map(option => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
-        </label>
+          </CleanSelect>
+        </div>
 
         <span className={styles.countSummary} aria-live="polite">
           {visibleCount === totalCount

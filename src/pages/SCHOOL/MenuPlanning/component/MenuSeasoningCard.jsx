@@ -2,6 +2,7 @@ import { formatSmallQuantity, smallQuantity } from "src/utils/quantity"
 import React, { useEffect, useState } from "react"
 import { Alert, Button } from "@mui/material"
 import { Sparkles, Info } from "lucide-react"
+import CleanSelect from "src/components/CleanSelect"
 import styles from "./MenuSeasoningCard.module.scss"
 import MenuService from "src/services/MenuService"
 import { mealSeasoningOptions } from "src/lib/dishIngredientOptions"
@@ -150,13 +151,14 @@ export default function MenuSeasoningCard({
                     {/* Chọn Gia vị từ Kho */}
                     <td className={styles.tdCatalogSelect}>
                       <div className={styles.selectWrapper}>
-                        <select
-                          className={styles.catalogSelect}
+                        <CleanSelect
+                          size="md"
                           value={seas.ingredientEntryId || seas.catalogId || ""}
                           onChange={(e) =>
                             handleCatalogChange(seas.id, e.target.value)
                           }
                           aria-label={`Gia vị thứ ${index + 1}`}
+                          style={{ "--cs-height": "38px" }}
                           disabled={
                             loadingCatalog ||
                             Boolean(catalogError) ||
@@ -183,12 +185,7 @@ export default function MenuSeasoningCard({
                               {item.name}
                             </option>
                           ))}
-                        </select>
-                        <span
-                          className={`material-symbols-outlined ${styles.selectChevron}`}
-                        >
-                          expand_more
-                        </span>
+                        </CleanSelect>
                       </div>
                     </td>
 

@@ -107,6 +107,7 @@
   left: 9px;
   color: #64748b;
   pointer-events: none;
+  z-index: 1;
 }
 
 .selectInput {
@@ -121,8 +122,18 @@
   font-weight: 500;
   font-family: var(--font-sans, "Be Vietnam Pro", sans-serif);
   outline: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   cursor: pointer;
+
+  &::picker-icon {
+    display: none;
+  }
+
+  &::-ms-expand {
+    display: none;
+  }
   transition: all 0.15s ease;
   white-space: nowrap;
   overflow: hidden;

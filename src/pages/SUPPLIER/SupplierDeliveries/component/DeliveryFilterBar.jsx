@@ -1,6 +1,7 @@
 import React from "react"
 import PropTypes from "prop-types"
-import { Close, KeyboardArrowDown, Search } from "@mui/icons-material"
+import { Close, Search } from "@mui/icons-material"
+import CleanSelect from "src/components/CleanSelect"
 import {
   DELIVERY_SOURCE_OPTIONS,
   DELIVERY_STATUS_OPTIONS,
@@ -66,10 +67,10 @@ function DeliveryFilterBar({
         </div>
 
         <div className={styles.statusSelectWrap}>
-          <select
+          <CleanSelect
+            size="md"
             value={statusFilter}
             onChange={event => onStatusChange(event.target.value)}
-            className={styles.statusSelect}
             aria-label="Lọc theo trạng thái đơn giao"
           >
             {DELIVERY_STATUS_OPTIONS.map(opt => (
@@ -77,8 +78,7 @@ function DeliveryFilterBar({
                 {opt.label}
               </option>
             ))}
-          </select>
-          <KeyboardArrowDown className={styles.selectChevron} aria-hidden="true" />
+          </CleanSelect>
         </div>
 
         <span className={styles.pageMeta}>

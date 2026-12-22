@@ -228,6 +228,7 @@ function ReplacementPicker({
                     key={item.entryId}
                     type="button"
                     className={`${styles.option} ${active ? styles.optionActive : ""}`}
+                    title={`${item.name} – ${item.supplierName}${item.category ? ` · ${item.category}` : ""}${item.unit ? ` · ĐVT: ${item.unit}` : ""}`}
                     onClick={() => choose(item.entryId)}
                   >
                     <span className={styles.optionText}>

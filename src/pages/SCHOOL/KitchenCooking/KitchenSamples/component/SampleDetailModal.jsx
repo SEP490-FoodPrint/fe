@@ -58,6 +58,7 @@ export default function SampleDetailModal({
   const expiresDisplay = formatSampleDateTime(expiresAt.toISOString())
 
   return (
+    <>
     <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true">
       <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
         {/* Header tối giản */}
@@ -305,15 +306,13 @@ export default function SampleDetailModal({
         </div>
       </div>
 
-      <SampleCorrectionModal
-        open={correctionOpen}
-        sample={sample}
-        onClose={() => setCorrectionOpen(false)}
-      />
-
       {isZoomOpen && photoUrl && (
         <div
-          onClick={() => setIsZoomOpen(false)}
+          onClick={(e) => {
+            // Chặn nổi bọt lên overlay để chỉ đóng ảnh, không đóng modal chi tiết
+            e.stopPropagation()
+            setIsZoomOpen(false)
+          }}
           style={{
             position: "fixed",
             inset: 0,
@@ -408,6 +407,15 @@ export default function SampleDetailModal({
         </div>
       )}
     </div>
+
+    {/* Render ngoài overlay: sự kiện React nổi bọt qua portal của MUI Dialog,
+        nếu đặt trong overlay thì mọi click trong form sẽ gọi onClose của modal cha. */}
+    <SampleCorrectionModal
+      open={correctionOpen}
+      sample={sample}
+      onClose={() => setCorrectionOpen(false)}
+    />
+    </>
   )
 }
 

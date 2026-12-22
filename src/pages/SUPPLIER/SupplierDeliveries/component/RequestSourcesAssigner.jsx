@@ -3,7 +3,8 @@ import { DRY_MIN_SHELF_DAYS, vietnamDateAfterDays, vietnamToday } from "src/util
 import PropTypes from "prop-types"
 import { Link } from "react-router-dom"
 import { CircularProgress, Tooltip } from "@mui/material"
-import { Add, DeleteOutlined, KeyboardArrowDown } from "@mui/icons-material"
+import CleanSelect from "src/components/CleanSelect"
+import { Add, DeleteOutlined } from "@mui/icons-material"
 import ROUTER from "src/router/ROUTER"
 import {
   formatQuantityVi,
@@ -110,15 +111,16 @@ function RequestSourcesAssigner({
               <label htmlFor="bulk-source-facility-select" className={styles.bulkLabel}>
                 Gắn nhanh một cơ sở cho các nguyên liệu chưa tách nguồn
               </label>
-              <div className={`${styles.selectWrap} ${styles.bulkSelect}`}>
-                <select
+              <div className={styles.bulkSelect}>
+                <CleanSelect
                   id="bulk-source-facility-select"
+                  size="sm"
                   value=""
                   disabled={disabled}
                   onChange={event => {
                     if (event.target.value) onApplyAll(event.target.value)
                   }}
-                  className={`${styles.selectControl} ${styles.isPlaceholder}`}
+                  isPlaceholder
                 >
                   <option value="">Chọn cơ sở nguồn cung</option>
                   {sourceFacilityOptions.map(fac => {
@@ -134,8 +136,7 @@ function RequestSourcesAssigner({
                       </option>
                     )
                   })}
-                </select>
-                <KeyboardArrowDown className={styles.selectChevron} aria-hidden="true" />
+                </CleanSelect>
               </div>
             </div>
           )}
@@ -219,10 +220,11 @@ function RequestSourcesAssigner({
                     <div key={row.key} className={styles.allocationRow} role="row">
                       <div className={`${styles.allocationGrid} ${gridClass}`}>
                         <div
-                          className={`${styles.selectWrap} ${styles.cellFacility}`}
+                          className={styles.cellFacility}
                           role="cell"
                         >
-                          <select
+                          <CleanSelect
+                            size="sm"
                             value={String(row.sourceFacilityId || "")}
                             disabled={disabled}
                             aria-label={`Cơ sở nguồn cung ${rowLabel}`}
@@ -235,9 +237,8 @@ function RequestSourcesAssigner({
                                 event.target.value,
                               )
                             }
-                            className={`${styles.selectControl} ${
-                              rowErrors.sourceFacilityId ? styles.hasError : ""
-                            } ${row.sourceFacilityId ? "" : styles.isPlaceholder}`}
+                            error={Boolean(rowErrors.sourceFacilityId)}
+                            isPlaceholder={!row.sourceFacilityId}
                           >
                             <option value="">Chọn cơ sở nguồn cung</option>
                             {sourceFacilityOptions.map(fac => {
@@ -260,11 +261,7 @@ function RequestSourcesAssigner({
                                 </option>
                               )
                             })}
-                          </select>
-                          <KeyboardArrowDown
-                            className={styles.selectChevron}
-                            aria-hidden="true"
-                          />
+                          </CleanSelect>
                         </div>
 
                         {hasDryStock &&

@@ -386,17 +386,17 @@ const routes = [
             ],
           },
 
-          // Danh mục món ăn: Nhân viên Dinh dưỡng, School Admin
+          // Danh mục món ăn: Nhân viên Dinh dưỡng
           {
-            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.SCHOOL_ADMINISTRATION]} />,
+            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_NUTRITION_OFFICER]} />,
             children: [
               { path: ROUTER.SCHOOL_DISH_CATALOG, element: <LazyWrapper><DishCatalog /></LazyWrapper> },
             ],
           },
 
-          // Lập thực đơn & cảnh báo dị ứng: Nhân viên Dinh dưỡng, BGH, Admin, Bếp
+          // Lập thực đơn & cảnh báo dị ứng: Nhân viên Dinh dưỡng, BGH, Bếp
           {
-            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.SCHOOL_MANAGEMENT_BOARD, ROLES.SCHOOL_ADMINISTRATION, ROLES.SCHOOL_KITCHEN_STAFF]} />,
+            element: <RoleRoute allowedRoles={[ROLES.SCHOOL_NUTRITION_OFFICER, ROLES.SCHOOL_MANAGEMENT_BOARD, ROLES.SCHOOL_KITCHEN_STAFF]} />,
             children: [
               { path: ROUTER.SCHOOL_MENU_PLANNING, element: <LazyWrapper><MenuPlanning /></LazyWrapper> },
               { path: ROUTER.SCHOOL_MENU_CREATE, element: <LazyWrapper><CreateMenu /></LazyWrapper> },
@@ -483,6 +483,7 @@ const routes = [
               { path: ROUTER.SCHOOL_SUPPLIERS, element: <LazyWrapper><SupplierRelationships /></LazyWrapper> },
               { path: ROUTER.SCHOOL_CONTRACT_SOURCE_REQUESTS, element: <LazyWrapper><ContractSourceRequests /></LazyWrapper> },
               { path: ROUTER.SCHOOL_CLASS_ASSIGNMENT, element: <LazyWrapper><ClassAssignment /></LazyWrapper> },
+              { path: ROUTER.SCHOOL_CLASSES, element: <Navigate to={ROUTER.SCHOOL_CLASS_ASSIGNMENT} replace /> },
               { path: ROUTER.SCHOOL_GRADES, element: <LazyWrapper><SchoolGrades /></LazyWrapper> },
               { path: ROUTER.SCHOOL_COOKING_MODE, element: <LazyWrapper><CookingMode /></LazyWrapper> },
               { path: ROUTER.SCHOOL_BATCH1_ORDER_MODE, element: <LazyWrapper><Batch1OrderMode /></LazyWrapper> },

@@ -1,16 +1,18 @@
 import useMeasurementUnits from "src/hooks/useMeasurementUnits";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   Add,
   ImageOutlined,
-  KeyboardArrowDown,
   Search,
 } from "@mui/icons-material";
+import CleanSelect from "src/components/CleanSelect";
 import notice from "src/components/Notice";
 import MealPauseBanner from "src/components/MealPause/MealPauseBanner";
 import TerminationNotices from "src/components/ContractTermination/TerminationNotices";
 import ROUTER from "src/router/ROUTER";
+import { StoreContext } from "src/contexts";
+import { ROLES } from "src/constants/roles";
 import SupplierIngredientService, {
   INGREDIENT_STATUS,
 } from "src/services/SupplierIngredientService";
@@ -21,6 +23,9 @@ import styles from "./IngredientCatalog.module.scss";
 const PAGE_SIZE = 20;
 
 const IngredientCatalog = () => {
+  // UC-63-3: nhân viên NCC chỉ xem; thêm/sửa/đổi trạng thái chỉ dành cho quản trị NCC.
+  const { userStore } = useContext(StoreContext) || {};
+  const canManage = userStore?.user?.role === ROLES.INGREDIENT_SUPPLIER_ADMIN;
   const unitCatalog = useMeasurementUnits();
   const { id: detailId } = useParams();
 
@@ -336,11 +341,15 @@ const IngredientCatalog = () => {
           loading={detailLoading}
           error={detailError}
           onRetry={() => loadDetail(detailId)}
-          onEdit={() => {
-            if (detailItem) {
-              handleOpenEditModal(detailItem);
-            }
-          }}
+          onEdit={
+            canManage
+              ? () => {
+                  if (detailItem) {
+                    handleOpenEditModal(detailItem);
+                  }
+                }
+              : undefined
+          }
         />
       ) : (
         <div className={styles.page}>
@@ -354,15 +363,17 @@ const IngredientCatalog = () => {
               </p>
             </div>
 
-            <button
-              type="button"
-              className={styles.primaryBtn}
-              onClick={handleOpenCreateModal}
-            >
-              <Add className={styles.btnIcon} />
-              <span className={styles.mobilePlusPrefix}>{"+ "}</span>
-              <span>Thêm nguyên liệu mới</span>
-            </button>
+            {canManage && (
+              <button
+                type="button"
+                className={styles.primaryBtn}
+                onClick={handleOpenCreateModal}
+              >
+                <Add className={styles.btnIcon} />
+                <span className={styles.mobilePlusPrefix}>{"+ "}</span>
+                <span>Thêm nguyên liệu mới</span>
+              </button>
+            )}
           </header>
 
           {/* Main Surface: Filter Bar + Desktop Table / Tablet-Mobile Cards + Pagination */}
@@ -403,13 +414,13 @@ const IngredientCatalog = () => {
                   Nhóm nguyên liệu
                 </label>
                 <div className={styles.selectWrap}>
-                  <select
+                  <CleanSelect
                     id="supplier-ingredient-category"
+                    size="md"
+                    borderless
+                    isPlaceholder={categoryFilter === "ALL"}
                     value={categoryFilter}
                     onChange={(event) => setCategoryFilter(event.target.value)}
-                    className={`${styles.selectControl} ${
-                      categoryFilter === "ALL" ? styles.isPlaceholder : ""
-                    }`}
                   >
                     <option value="ALL">Tất cả nhóm</option>
                     {categoryOptions.map((category) => (
@@ -417,8 +428,7 @@ const IngredientCatalog = () => {
                         {category.categoryName}
                       </option>
                     ))}
-                  </select>
-                  <KeyboardArrowDown className={styles.selectChevron} />
+                  </CleanSelect>
                 </div>
               </div>
 
@@ -430,19 +440,18 @@ const IngredientCatalog = () => {
                   Trạng thái
                 </label>
                 <div className={styles.selectWrap}>
-                  <select
+                  <CleanSelect
                     id="supplier-ingredient-status"
+                    size="md"
+                    borderless
+                    isPlaceholder={statusFilter === "ALL"}
                     value={statusFilter}
                     onChange={(event) => setStatusFilter(event.target.value)}
-                    className={`${styles.selectControl} ${
-                      statusFilter === "ALL" ? styles.isPlaceholder : ""
-                    }`}
                   >
                     <option value="ALL">Tất cả trạng thái</option>
                     <option value="ACTIVE">Đang hoạt động</option>
                     <option value="INACTIVE">Đã ẩn</option>
-                  </select>
-                  <KeyboardArrowDown className={styles.selectChevron} />
+                  </CleanSelect>
                 </div>
               </div>
             </div>
@@ -483,7 +492,9 @@ const IngredientCatalog = () => {
                 <p className={styles.emptyDesc}>
                   {hasActiveFilters
                     ? "Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc nhóm nguyên liệu, trạng thái để xem đầy đủ danh mục."
-                    : 'Nhấn "Thêm nguyên liệu mới" để đăng ký nguyên liệu cung ứng của đơn vị.'}
+                    : canManage
+                      ? 'Nhấn "Thêm nguyên liệu mới" để đăng ký nguyên liệu cung ứng của đơn vị.'
+                      : "Quản trị nhà cung cấp chưa đăng ký nguyên liệu nào."}
                 </p>
                 {hasActiveFilters && (
                   <button

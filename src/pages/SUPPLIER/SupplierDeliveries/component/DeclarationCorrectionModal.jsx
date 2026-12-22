@@ -1,23 +1,18 @@
 import React, { useContext, useEffect, useState } from "react"
 import PropTypes from "prop-types"
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  MenuItem,
-  TextField,
-  Typography,
-} from "@mui/material"
+import { MenuItem, TextField } from "@mui/material"
+import { Truck } from "lucide-react"
 import notice from "src/components/Notice"
-import { StoreContext } from "src/contexts"
+import {
+  CorrectionDialog,
+  correctionDialogStyles as styles,
+} from "src/components/RecordCorrectionDialog"
 import { ROLES } from "src/constants/roles"
+import { StoreContext } from "src/contexts"
 import RecordCorrectionService from "src/services/RecordCorrectionService"
-import SupplierDeliveryService, { formatSourceFacilityLabel } from "src/services/SupplierDeliveryService"
+import SupplierDeliveryService, {
+  formatSourceFacilityLabel,
+} from "src/services/SupplierDeliveryService"
 
 function toDayInput(value) {
   if (!value) return ""
@@ -39,7 +34,8 @@ function buildInitialDraft(delivery) {
         lotId: lot.id,
         lotCode: lot.lotCode || "",
         origLotCode: lot.lotCode || "",
-        receivedQuantity: lot.receivedQuantity != null ? String(lot.receivedQuantity) : "",
+        receivedQuantity:
+          lot.receivedQuantity != null ? String(lot.receivedQuantity) : "",
         manufactureDate: toDayInput(lot.manufactureDate),
         origManufactureDate: toDayInput(lot.manufactureDate),
         expiryDate: toDayInput(lot.expiryDate),
@@ -51,7 +47,12 @@ function buildInitialDraft(delivery) {
   }
 }
 
-export default function DeclarationCorrectionModal({ open, delivery, onClose, onSubmitted }) {
+export default function DeclarationCorrectionModal({
+  open,
+  delivery,
+  onClose,
+  onSubmitted,
+}) {
   const { userStore } = useContext(StoreContext) || {}
   const user = userStore?.user
   const isSupplierAdmin =
@@ -75,7 +76,9 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
       .catch(() => {
         if (active) setFacilities([])
       })
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [open, delivery])
 
   if (!delivery) return null
@@ -83,7 +86,9 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
   const updateItemFacility = (itemIdx, sourceFacilityId) => {
     setDraft(prev => ({
       ...prev,
-      items: prev.items.map((item, idx) => (idx === itemIdx ? { ...item, sourceFacilityId } : item)),
+      items: prev.items.map((item, idx) =>
+        idx === itemIdx ? { ...item, sourceFacilityId } : item,
+      ),
     }))
   }
 
@@ -94,7 +99,9 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
         i === itemIdx
           ? {
               ...item,
-              lots: item.lots.map((lot, j) => (j === lotIdx ? { ...lot, ...patch } : lot)),
+              lots: item.lots.map((lot, j) =>
+                j === lotIdx ? { ...lot, ...patch } : lot,
+              ),
             }
           : item,
       ),
@@ -128,16 +135,26 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
     }
     if (plate !== (delivery.vehiclePlate || "")) payload.vehiclePlate = plate
     const nextDriver = draft.driverName.trim().replace(/\s+/g, " ")
-    if (nextDriver !== (delivery.driverName || "")) payload.driverName = nextDriver || null
+    if (nextDriver !== (delivery.driverName || "")) {
+      payload.driverName = nextDriver || null
+    }
     const nextPhone = draft.driverPhone.trim()
-    if (nextPhone !== (delivery.driverPhone || "")) payload.driverPhone = nextPhone || null
+    if (nextPhone !== (delivery.driverPhone || "")) {
+      payload.driverPhone = nextPhone || null
+    }
 
     const itemChanges = []
     for (const item of draft.items) {
       const lotChanges = []
       for (const lot of item.lots) {
-        if (lot.manufactureDate && lot.expiryDate && lot.manufactureDate > lot.expiryDate) {
-          setError(`Hạn sử dụng phải sau ngày sản xuất (${item.ingredientName}).`)
+        if (
+          lot.manufactureDate &&
+          lot.expiryDate &&
+          lot.manufactureDate > lot.expiryDate
+        ) {
+          setError(
+            `Hạn sử dụng phải sau ngày sản xuất (${item.ingredientName}).`,
+          )
           return
         }
         const entry = { lotId: lot.lotId }
@@ -160,11 +177,15 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
         }
         if (touched) lotChanges.push(entry)
       }
-      const facilityChanged = item.sourceFacilityId && item.sourceFacilityId !== item.origSourceFacilityId
+      const facilityChanged =
+        item.sourceFacilityId &&
+        item.sourceFacilityId !== item.origSourceFacilityId
       if (facilityChanged || lotChanges.length > 0) {
         itemChanges.push({
           deliveryItemId: item.deliveryItemId,
-          ...(facilityChanged ? { sourceFacilityId: item.sourceFacilityId } : {}),
+          ...(facilityChanged
+            ? { sourceFacilityId: item.sourceFacilityId }
+            : {}),
           ...(lotChanges.length > 0 ? { lots: lotChanges } : {}),
         })
       }
@@ -200,166 +221,195 @@ export default function DeclarationCorrectionModal({ open, delivery, onClose, on
     }
   }
 
+  const reasonLength = draft.reason.trim().length
+
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} fullWidth maxWidth="md">
-      <form onSubmit={handleSubmit} noValidate>
-        <DialogTitle>Điều chỉnh khai báo giao hàng · {delivery.deliveryNo}</DialogTitle>
-        <DialogContent dividers>
-          <Alert severity={isSupplierAdmin ? "info" : "warning"} sx={{ mb: 2 }}>
-            {isSupplierAdmin
-              ? "Tài khoản Quản trị NCC khi điều chỉnh sẽ áp dụng ngay và tạo bằng chứng blockchain phiên bản mới (v2 nối về v1)."
-              : "Yêu cầu điều chỉnh sẽ được gửi tới Quản trị NCC phê duyệt trước khi cập nhật dữ liệu và niêm phong phiên bản mới."}{" "}
-            Số lượng không sửa ở đây: giao sai số lượng thì trường từ chối nguyên liệu khi kiểm nhận.
-          </Alert>
-
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {error}
-            </Alert>
-          )}
-
-          <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700 }}>
-            Thông tin vận chuyển
-          </Typography>
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr 1fr" }, gap: 1.5, mb: 2 }}>
-            <TextField
-              size="small"
-              required
-              label="Biển số xe"
-              value={draft.vehiclePlate}
-              onChange={e => setDraft(prev => ({ ...prev, vehiclePlate: e.target.value }))}
-              slotProps={{ htmlInput: { maxLength: 40 } }}
-            />
-            <TextField
-              size="small"
-              label="Tên tài xế"
-              value={draft.driverName}
-              onChange={e => setDraft(prev => ({ ...prev, driverName: e.target.value }))}
-              slotProps={{ htmlInput: { maxLength: 100 } }}
-            />
-            <TextField
-              size="small"
-              label="SĐT tài xế"
-              value={draft.driverPhone}
-              onChange={e => setDraft(prev => ({ ...prev, driverPhone: e.target.value }))}
-              slotProps={{ htmlInput: { maxLength: 20 } }}
-            />
-          </Box>
-
-          <Divider sx={{ my: 2 }} />
-
-          <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 700 }}>
-            Nguyên liệu, cơ sở nguồn cung &amp; lô hàng
-          </Typography>
-
-          {draft.items.map((item, itemIdx) => (
-            <Box
-              key={item.deliveryItemId}
-              sx={{ p: 1.5, mb: 1.5, borderRadius: 2, border: "1px solid #e2e8f0", bgcolor: "#f8fafc" }}
-            >
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 1.5 }}>
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                  {itemIdx + 1}. {item.ingredientName} ({item.unit})
-                </Typography>
-                <TextField
-                  select
-                  size="small"
-                  label="Cơ sở nguồn cung"
-                  value={item.sourceFacilityId}
-                  onChange={e => updateItemFacility(itemIdx, e.target.value)}
-                  sx={{ minWidth: 260, bgcolor: "#fff" }}
-                >
-                  {!facilities.some(f => f.id === item.sourceFacilityId) && item.sourceFacilityId && (
-                    <MenuItem value={item.sourceFacilityId}>Cơ sở hiện tại</MenuItem>
-                  )}
-                  {facilities.map(f => (
-                    <MenuItem key={f.id} value={f.id}>
-                      {formatSourceFacilityLabel(f)}
-                    </MenuItem>
-                  ))}
-                </TextField>
-              </Box>
-
-              {item.lots.length === 0 ? (
-                <Typography variant="caption" color="text.secondary">
-                  Chưa có thông tin lô chi tiết trên phiếu này.
-                </Typography>
-              ) : (
-                item.lots.map((lot, lotIdx) => (
-                  <Box
-                    key={lot.lotId}
-                    sx={{
-                      display: "grid",
-                      gridTemplateColumns: { xs: "1fr", sm: "1.2fr 0.9fr 1fr 1fr" },
-                      gap: 1.25,
-                      mt: lotIdx > 0 ? 1 : 0,
-                    }}
-                  >
-                    <TextField
-                      size="small"
-                      label="Mã lô"
-                      value={lot.lotCode}
-                      onChange={e => updateLot(itemIdx, lotIdx, { lotCode: e.target.value })}
-                      sx={{ bgcolor: "#fff" }}
-                      slotProps={{ htmlInput: { maxLength: 80 } }}
-                    />
-                    <TextField
-                      size="small"
-                      label={`Số lượng (${lot.unit})`}
-                      value={lot.receivedQuantity}
-                      disabled
-                    />
-                    <TextField
-                      size="small"
-                      type="date"
-                      label="Ngày sản xuất"
-                      slotProps={{ inputLabel: { shrink: true } }}
-                      value={lot.manufactureDate}
-                      onChange={e => updateLot(itemIdx, lotIdx, { manufactureDate: e.target.value })}
-                      sx={{ bgcolor: "#fff" }}
-                    />
-                    <TextField
-                      size="small"
-                      type="date"
-                      label="Hạn sử dụng"
-                      slotProps={{ inputLabel: { shrink: true } }}
-                      value={lot.expiryDate}
-                      onChange={e => updateLot(itemIdx, lotIdx, { expiryDate: e.target.value })}
-                      sx={{ bgcolor: "#fff" }}
-                    />
-                  </Box>
-                ))
-              )}
-            </Box>
-          ))}
-
+    <CorrectionDialog
+      open={open}
+      wide
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      icon={Truck}
+      title={`Điều chỉnh khai báo giao hàng · ${delivery.deliveryNo}`}
+      subtitle="Cập nhật thông tin vận chuyển, cơ sở nguồn cung hoặc lô hàng đã khai báo"
+      infoText={`${
+        isSupplierAdmin
+          ? "Tài khoản Quản trị NCC khi điều chỉnh sẽ áp dụng ngay và tạo bằng chứng blockchain phiên bản mới (v2 nối về v1)."
+          : "Yêu cầu điều chỉnh sẽ được gửi tới Quản trị NCC phê duyệt trước khi cập nhật dữ liệu và niêm phong phiên bản mới."
+      } Số lượng không sửa ở đây: giao sai số lượng thì trường từ chối nguyên liệu khi kiểm nhận.`}
+      infoSeverity={isSupplierAdmin ? "info" : "warning"}
+      error={error}
+      submitting={submitting}
+      submitLabel={
+        isSupplierAdmin ? "Xác nhận điều chỉnh (v2)" : "Gửi Quản trị NCC duyệt"
+      }
+    >
+      <div className={styles.sectionCard}>
+        <div className={styles.sectionHeader}>
+          <h3 className={styles.sectionTitle}>Thông tin vận chuyển</h3>
+        </div>
+        <div className={`${styles.grid3} ${styles.field}`}>
           <TextField
-            fullWidth
+            size="small"
             required
-            multiline
-            minRows={2}
-            label="Lý do điều chỉnh"
-            placeholder="Nêu rõ lý do cần điều chỉnh thông tin khai báo giao hàng..."
-            value={draft.reason}
-            onChange={e => setDraft(prev => ({ ...prev, reason: e.target.value }))}
-            helperText={`${draft.reason.trim().length}/255 ký tự`}
-            slotProps={{ htmlInput: { maxLength: 255 } }}
+            label="Biển số xe"
+            value={draft.vehiclePlate}
+            disabled={submitting}
+            onChange={e =>
+              setDraft(prev => ({ ...prev, vehiclePlate: e.target.value }))
+            }
+            slotProps={{ htmlInput: { maxLength: 40 } }}
           />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={onClose} disabled={submitting}>
-            Hủy
-          </Button>
-          <Button type="submit" variant="contained" disabled={submitting}>
-            {submitting
-              ? "Đang gửi..."
-              : isSupplierAdmin
-                ? "Xác nhận điều chỉnh (v2)"
-                : "Gửi Quản trị NCC duyệt"}
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+          <TextField
+            size="small"
+            label="Tên tài xế"
+            value={draft.driverName}
+            disabled={submitting}
+            onChange={e =>
+              setDraft(prev => ({ ...prev, driverName: e.target.value }))
+            }
+            slotProps={{ htmlInput: { maxLength: 100 } }}
+          />
+          <TextField
+            size="small"
+            label="SĐT tài xế"
+            value={draft.driverPhone}
+            disabled={submitting}
+            onChange={e =>
+              setDraft(prev => ({ ...prev, driverPhone: e.target.value }))
+            }
+            slotProps={{ htmlInput: { maxLength: 20 } }}
+          />
+        </div>
+      </div>
+
+      <div className={styles.field}>
+        <div className={styles.labelRow}>
+          <span className={styles.fieldLegend}>
+            Nguyên liệu, cơ sở nguồn cung &amp; lô hàng
+          </span>
+        </div>
+      </div>
+
+      {draft.items.map((item, itemIdx) => (
+        <div key={item.deliveryItemId} className={styles.recordCard}>
+          <div className={styles.recordCardHead}>
+            <h3 className={styles.recordCardTitle}>
+              {itemIdx + 1}. {item.ingredientName} ({item.unit})
+            </h3>
+            <div className={styles.field} style={{ minWidth: 260 }}>
+              <TextField
+                select
+                size="small"
+                label="Cơ sở nguồn cung"
+                value={item.sourceFacilityId}
+                disabled={submitting}
+                onChange={e => updateItemFacility(itemIdx, e.target.value)}
+              >
+                {!facilities.some(f => f.id === item.sourceFacilityId) &&
+                  item.sourceFacilityId && (
+                    <MenuItem value={item.sourceFacilityId}>
+                      Cơ sở hiện tại
+                    </MenuItem>
+                  )}
+                {facilities.map(f => (
+                  <MenuItem key={f.id} value={f.id}>
+                    {formatSourceFacilityLabel(f)}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </div>
+          </div>
+
+          {item.lots.length === 0 ? (
+            <p className={styles.mutedNote}>
+              Chưa có thông tin lô chi tiết trên phiếu này.
+            </p>
+          ) : (
+            <div className={styles.lotStack}>
+              {item.lots.map((lot, lotIdx) => (
+                <div
+                  key={lot.lotId}
+                  className={`${styles.lotGrid} ${styles.field}`}
+                >
+                  <TextField
+                    size="small"
+                    label="Mã lô"
+                    value={lot.lotCode}
+                    disabled={submitting}
+                    onChange={e =>
+                      updateLot(itemIdx, lotIdx, { lotCode: e.target.value })
+                    }
+                    slotProps={{ htmlInput: { maxLength: 80 } }}
+                  />
+                  <TextField
+                    size="small"
+                    label={`Số lượng (${lot.unit})`}
+                    value={lot.receivedQuantity}
+                    disabled
+                  />
+                  <TextField
+                    size="small"
+                    type="date"
+                    label="Ngày sản xuất"
+                    slotProps={{ inputLabel: { shrink: true } }}
+                    value={lot.manufactureDate}
+                    disabled={submitting}
+                    onChange={e =>
+                      updateLot(itemIdx, lotIdx, {
+                        manufactureDate: e.target.value,
+                      })
+                    }
+                  />
+                  <TextField
+                    size="small"
+                    type="date"
+                    label="Hạn sử dụng"
+                    slotProps={{ inputLabel: { shrink: true } }}
+                    value={lot.expiryDate}
+                    disabled={submitting}
+                    onChange={e =>
+                      updateLot(itemIdx, lotIdx, {
+                        expiryDate: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+
+      <div className={styles.field}>
+        <div className={styles.labelRow}>
+          <label htmlFor="decl-reason">
+            Lý do điều chỉnh <span className={styles.required}>*</span>
+          </label>
+          <span
+            className={`${styles.charCount} ${
+              reasonLength > 255 ? styles.charCountOver : ""
+            }`}
+          >
+            {reasonLength}/255
+          </span>
+        </div>
+        <TextField
+          id="decl-reason"
+          fullWidth
+          required
+          multiline
+          minRows={2}
+          placeholder="Nêu rõ lý do cần điều chỉnh thông tin khai báo giao hàng..."
+          value={draft.reason}
+          disabled={submitting}
+          onChange={e =>
+            setDraft(prev => ({ ...prev, reason: e.target.value }))
+          }
+          slotProps={{ htmlInput: { maxLength: 255 } }}
+        />
+      </div>
+    </CorrectionDialog>
   )
 }
 

@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import notice from "src/components/Notice"
 import { ORG_TYPES, ROLES } from "src/constants/roles"
 import { StoreContext } from "src/contexts"
@@ -16,6 +16,7 @@ const DEFAULT_PAGE_SIZE = 20
 function FoodSafetyIncidents() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { userStore } = useContext(StoreContext)
   const currentUser = userStore?.user
 
@@ -35,7 +36,15 @@ function FoodSafetyIncidents() {
   const isDetailView = Boolean(id)
 
   // List state
-  const [activeTab, setActiveTab] = useState("incidents")
+  // Email cảnh báo ATTP mở thẳng tab "Cảnh báo từ ATTP" qua ?tab=alerts (chỉ BGH có tab này).
+  const [activeTab, setActiveTab] = useState(() =>
+    isBgh && searchParams.get("tab") === "alerts" ? "alerts" : "incidents",
+  )
+  const tabParam = searchParams.get("tab")
+  useEffect(() => {
+    // Thông tin người dùng có thể nạp sau lần render đầu.
+    if (isBgh && tabParam === "alerts") setActiveTab("alerts")
+  }, [isBgh, tabParam])
   const [statusFilter, setStatusFilter] = useState("")
   const [incidents, setIncidents] = useState([])
   const [incidentsPagination, setIncidentsPagination] = useState({
