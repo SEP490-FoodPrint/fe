@@ -62,10 +62,20 @@ export default function MenuPlanning() {
       [...activeMeals.map(meal => meal.code), ...allMenus.map(menu => menu.mealType)],
       schoolMeals,
     )
-    return codes.map(code => ({
-      code,
-      name: mealLabel(code, schoolMeals, activeByCode.get(code)?.name),
-    }))
+    // Bữa đã xóa rồi thêm lại (mã mới, cùng tên, vd. "Bữa sáng") gộp thành một lựa chọn lọc cả thực đơn cũ lẫn mới.
+    const options = []
+    const byName = new Map()
+    for (const code of codes) {
+      const name = mealLabel(code, schoolMeals, activeByCode.get(code)?.name)
+      const existing = byName.get(name)
+      if (existing) existing.codes.push(code)
+      else {
+        const option = { code, name, codes: [code] }
+        byName.set(name, option)
+        options.push(option)
+      }
+    }
+    return options
   }, [activeMeals, allMenus, schoolMeals])
 
   // Năm học và số tuần đều do BE cung cấp từ cấu hình của trường.
@@ -77,6 +87,10 @@ export default function MenuPlanning() {
     status: "all",
     gradeId: "",
   })
+  const selectedMealCodes = useMemo(() => {
+    if (filters.mealType === "all") return null
+    return filterMealOptions.find(option => option.code === filters.mealType)?.codes ?? [filters.mealType]
+  }, [filterMealOptions, filters.mealType])
 
   const menus = useMemo(
     () => filterMenuCardsByGrade(allMenus, filters.gradeId),
@@ -296,10 +310,8 @@ export default function MenuPlanning() {
       )
         return false
 
-      if (filters.mealType !== "all") {
-        if (item.mealType !== filters.mealType) {
-          return false
-        }
+      if (selectedMealCodes && !selectedMealCodes.includes(item.mealType)) {
+        return false
       }
 
       if (filters.status !== "all") {
@@ -324,7 +336,7 @@ export default function MenuPlanning() {
 
       return true
     })
-  }, [menus, filters, selectedWeekObj])
+  }, [menus, filters, selectedWeekObj, selectedMealCodes])
 
   // Danh sách các ngày trong tuần được chọn (Thứ 2 đến Thứ 6)
   const weekSchoolDays = useMemo(() => {
@@ -768,6 +780,7 @@ export default function MenuPlanning() {
               filteredMenus.some(row => row.id === menu.id),
             )}
             mealTypeFilter={filters.mealType}
+            mealTypeFilterCodes={selectedMealCodes}
             schoolMeals={schoolMeals}
             activeMeals={activeMeals}
             onViewDetail={handleViewDetail}

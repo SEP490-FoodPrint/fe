@@ -28,9 +28,31 @@ export function activeSchoolMeals(meals = []) {
   return sortSchoolMeals(meals.filter((meal) => meal && meal.isActive !== false));
 }
 
+/** Mọi bữa của trường, kể cả bữa đã xóa: dữ liệu cũ hiện đúng tên (không hiện mã MEAL_3) và đúng thứ tự. */
+const knownMeals = new Map();
+
+/** Ghi nhớ bữa (gồm bữa đã xóa) từ danh sách `includeDeleted`. */
+export function rememberMealNames(meals = []) {
+  if (!Array.isArray(meals)) return;
+  for (const meal of meals) {
+    if (!meal?.code) continue;
+    const current = knownMeals.get(meal.code);
+    // Bữa đang dùng được ưu tiên hơn bản đã xóa cùng mã.
+    if (current && !current.isDeleted && meal.isDeleted) continue;
+    knownMeals.set(meal.code, {
+      code: meal.code,
+      name: meal.name,
+      servingStart: meal.servingStart ?? null,
+      sortOrder: meal.sortOrder,
+      isDeleted: Boolean(meal.isDeleted),
+    });
+  }
+}
+
 /**
  * Resolve display label for a meal code:
- * configured meal `name` -> `fallbackName` (e.g. `mealName` from response) -> `code`.
+ * configured meal `name` -> `fallbackName` (e.g. `mealName` from response)
+ * -> remembered name (including deleted meals) -> `code`.
  */
 export function mealLabel(code, meals = [], fallbackName = "") {
   if (!code) return fallbackName || "";
@@ -39,12 +61,13 @@ export function mealLabel(code, meals = [], fallbackName = "") {
     : null;
   if (matched?.name) return matched.name;
   if (fallbackName) return fallbackName;
-  return String(code);
+  return knownMeals.get(code)?.name || String(code);
 }
 
 /**
- * Order meal codes: configured meals first by (`sortOrder`, `code`),
- * unconfigured codes at the end sorted by `code`.
+ * Order meal codes by serving start time (earliest first), using configured meals and
+ * remembered meals (including deleted ones, so an old "Bữa sáng" stays on top).
+ * Without serving times: configured meals by (`sortOrder`, `code`), then unknown codes by `code`.
  */
 export function orderMealCodes(codes = [], meals = []) {
   const uniqueCodes = [...new Set((codes || []).filter(Boolean))];
@@ -56,18 +79,27 @@ export function orderMealCodes(codes = [], meals = []) {
       }
     }
   }
+  const lookup = (code) => configured.get(code) || knownMeals.get(code) || null;
+  const rank = (meal) =>
+    Number.isFinite(Number(meal?.sortOrder))
+      ? Number(meal.sortOrder)
+      : Number.MAX_SAFE_INTEGER;
 
   return uniqueCodes.sort((codeA, codeB) => {
-    const mealA = configured.get(codeA);
-    const mealB = configured.get(codeB);
-    if (mealA && mealB) {
-      const orderA = Number.isFinite(Number(mealA.sortOrder))
-        ? Number(mealA.sortOrder)
-        : Number.MAX_SAFE_INTEGER;
-      const orderB = Number.isFinite(Number(mealB.sortOrder))
-        ? Number(mealB.sortOrder)
-        : Number.MAX_SAFE_INTEGER;
+    const mealA = lookup(codeA);
+    const mealB = lookup(codeB);
+    if (mealA?.servingStart && mealB?.servingStart && mealA.servingStart !== mealB.servingStart)
+      return mealA.servingStart < mealB.servingStart ? -1 : 1;
+    const inA = configured.has(codeA);
+    const inB = configured.has(codeB);
+    if (inA && inB) {
+      const orderA = rank(mealA);
+      const orderB = rank(mealB);
       if (orderA !== orderB) return orderA - orderB;
+      return String(codeA).localeCompare(String(codeB));
+    }
+    if (mealA && mealB) {
+      if (inA !== inB) return inA ? -1 : 1;
       return String(codeA).localeCompare(String(codeB));
     }
     if (mealA) return -1;

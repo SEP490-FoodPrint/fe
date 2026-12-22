@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import SchoolMealService from "src/services/SchoolMealService";
-import { activeSchoolMeals, sortSchoolMeals } from "src/utils/schoolMeals";
+import { activeSchoolMeals, rememberMealNames, sortSchoolMeals } from "src/utils/schoolMeals";
 
 const LOAD_ERROR_MESSAGE = "Chưa tải được danh sách bữa ăn. Vui lòng thử lại.";
 
@@ -17,14 +17,16 @@ export default function useSchoolMeals({ enabled = true } = {}) {
     setLoading(true);
     setError("");
 
-    SchoolMealService.list(controller.signal)
+    SchoolMealService.list(controller.signal, { includeDeleted: true })
       .then((response) => {
         if (controller.signal.aborted) return;
         if (!Array.isArray(response?.data)) {
           setError(LOAD_ERROR_MESSAGE);
           return;
         }
-        setMeals(sortSchoolMeals(response.data));
+        // Bữa đã xóa chỉ dùng để hiện tên của dữ liệu cũ, không vào danh sách bữa đang dùng.
+        rememberMealNames(response.data);
+        setMeals(sortSchoolMeals(response.data.filter((meal) => !meal?.isDeleted)));
       })
       .catch((failure) => {
         if (!controller.signal.aborted) {
