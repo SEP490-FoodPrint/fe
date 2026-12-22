@@ -1698,7 +1698,7 @@ export default function CreateDeliveryView({
                     <TableCell>Nguyên liệu</TableCell>
                     <TableCell align="right">Theo suất · lẻ sang Đợt 2</TableCell>
                     <TableCell align="right">
-                      <Tooltip title="Đặt thêm cho món có mẻ quá nhỏ, không cắt được phần lưu mẫu từ lượng theo suất. Đã gồm trong số lượng Đợt 1.">
+                      <Tooltip title="Đặt thêm một phần mẫu cho món có mẻ quá nhỏ, không cắt được phần lưu mẫu từ lượng theo suất. Đã gồm trong số lượng Đợt 1. Mỗi lô lưu một mẫu: nhà cung cấp giao nhiều lô thì phần mẫu của các lô thêm được lấy bù sau.">
                         <span>Phần mẫu</span>
                       </Tooltip>
                     </TableCell>
