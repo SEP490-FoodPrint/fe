@@ -6,6 +6,7 @@ export const BATCH_STATUS_LABELS = { FORECAST: "Dự trù", ORDERED: "Đã đặ
 export const TIMELINE_MENU_LABELS = {
   NO_MENU: "Chưa lên thực đơn",
   PARTIAL_MENU: "Chưa đủ thực đơn",
+  MEAL_PAUSED: "Nghỉ bán trú cả tuần",
 }
 
 export const DEFAULT_WEEK_LABELS = {

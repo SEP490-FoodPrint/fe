@@ -9,7 +9,9 @@ export default function SchoolTimeline({ schools, selectedId, onSelect, showWeek
       {buildSendTimeline(schools).map(({ school, batchNo, start, end }) => {
         const summary = showWeekSummary ? school.week : null
         const menuLabel = TIMELINE_MENU_LABELS[summary?.menuStatus]
-        const hasCounts = summary?.orderedCells != null && summary?.totalCells != null
+        // Cả tuần nghỉ bán trú: không có ô cần đặt nên không hiện "0/0 đã đặt".
+        const weekPaused = summary?.menuStatus === "MEAL_PAUSED"
+        const hasCounts = !weekPaused && summary?.orderedCells != null && summary?.totalCells != null
 
         return (
           <li key={`${school.schoolId}-${batchNo}`} className={styles.entry}>
@@ -31,12 +33,16 @@ export default function SchoolTimeline({ schools, selectedId, onSelect, showWeek
                 </span>
                 <span className={`${styles.details} ${styles.summary}`}>
                   <span>{end ? `Giao trước ${end}` : NO_DATA_TEXT}</span>
-                  <span>{hasCounts ? `${summary.orderedCells}/${summary.totalCells} đã đặt` : NO_DATA_TEXT}</span>
+                  {!weekPaused && (
+                    <span>{hasCounts ? `${summary.orderedCells}/${summary.totalCells} đã đặt` : NO_DATA_TEXT}</span>
+                  )}
                 </span>
                 {school.relationshipStatus === "SUSPENDED" && (
                   <Chip component="span" size="small" label={SUSPENDED_LABEL} />
                 )}
-                {menuLabel && <Chip component="span" size="small" label={menuLabel} color="warning" />}
+                {menuLabel && (
+                  <Chip component="span" size="small" label={menuLabel} color={weekPaused ? "default" : "warning"} />
+                )}
               </span>
             </ButtonBase>
           </li>

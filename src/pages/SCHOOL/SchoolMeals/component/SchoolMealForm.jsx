@@ -132,17 +132,27 @@ export default function SchoolMealForm({ meal, meals, times, serverErrors, clear
         {meal && (
           <FormControl className={styles.active} error={Boolean(errors.isActive)}>
             <FormControlLabel
-              label="Đang dùng"
+              label={form.isActive ? "Đang hoạt động" : "Ngừng hoạt động"}
               control={
                 <Switch
                   checked={form.isActive}
                   onChange={event => change("isActive", event.target.checked)}
-                  disabled={busy || meal.isDefault || locked("isActive")}
-                  slotProps={{ input: { "aria-describedby": errors.isActive ? "school-meal-active-error" : undefined } }}
+                  disabled={busy || locked("isActive")}
+                  slotProps={{ input: { "aria-describedby": "school-meal-active-help" } }}
                 />
               }
             />
-            {errors.isActive && <FormHelperText id="school-meal-active-error">{errors.isActive}</FormHelperText>}
+            {errors.isActive ? (
+              <FormHelperText id="school-meal-active-help">{errors.isActive}</FormHelperText>
+            ) : (
+              <FormHelperText id="school-meal-active-help">
+                {locked("isActive")
+                  ? "Bữa đang có trong thực đơn từ tuần này trở đi nên chưa dừng được. Dừng sau khi các thực đơn đó đã qua."
+                  : form.isActive
+                    ? "Tắt để dừng hẳn bữa này: từ nay bữa không còn trong lập thực đơn, chốt suất và đặt hàng. Dữ liệu cũ vẫn giữ nguyên."
+                    : "Bữa đang ngừng hoạt động. Bật lại để dùng trong các thực đơn mới."}
+              </FormHelperText>
+            )}
           </FormControl>
         )}
       </DialogContent>
