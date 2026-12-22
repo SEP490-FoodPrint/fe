@@ -25,6 +25,7 @@ export const ENFORCEMENT_ACTION_TYPE_META = {
     description:
       "Cán bộ ATTP quyết định có hiệu lực ngay toàn hệ thống: chặn nhận đơn tuần, lập phiếu giao, nhập lô và nấu mẻ từ nguồn cung này.",
   },
+  // Không tạo mới nữa; giữ nhãn để hiện quyết định cũ trong lịch sử.
   [ENFORCEMENT_ACTION_TYPE.RESTORE_SOURCE]: {
     tier: 1,
     tierLabel: "Nấc 1",
@@ -45,7 +46,7 @@ export const ENFORCEMENT_ACTION_TYPE_META = {
     immediate: false,
     targetType: "SUPPLIER",
     description:
-      "Đề nghị System Admin phê duyệt tạm dừng nhận đơn đối với nhà cung cấp đã bị đánh dấu đỏ.",
+      "Đề nghị System Admin phê duyệt tạm dừng nhận đơn đối với nhà cung cấp.",
   },
   [ENFORCEMENT_ACTION_TYPE.LOCK_ACCOUNT]: {
     tier: 3,
@@ -96,10 +97,6 @@ export const ENFORCEMENT_ACTION_TYPE_OPTIONS = [
   {
     value: ENFORCEMENT_ACTION_TYPE.SUSPEND_SOURCE,
     label: ENFORCEMENT_ACTION_TYPE_META.SUSPEND_SOURCE.label,
-  },
-  {
-    value: ENFORCEMENT_ACTION_TYPE.RESTORE_SOURCE,
-    label: ENFORCEMENT_ACTION_TYPE_META.RESTORE_SOURCE.label,
   },
   {
     value: ENFORCEMENT_ACTION_TYPE.PAUSE_INTAKE,

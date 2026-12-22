@@ -28,7 +28,7 @@
 .mealTitleGroup {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -40,10 +40,32 @@
   color: var(--text-primary);
 }
 
-.mealMeta {
+// Mỗi trường dữ liệu có nhãn riêng, nhãn đứng trước giá trị.
+.fieldList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+}
+
+.fieldPair {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   font-size: var(--text-sm);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-normal);
+
+  dt {
+    color: var(--text-secondary);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: var(--font-semibold);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
 }
 
 // Kết luận xem trước: icon + chữ (không chỉ dựa vào màu).
@@ -112,25 +134,13 @@
   flex-wrap: wrap;
 }
 
-.itemTitleGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 .itemTitle {
+  margin: 0;
   font-size: var(--text-sm);
   font-weight: var(--font-semibold);
   line-height: var(--leading-normal);
   color: var(--text-primary);
   overflow-wrap: anywhere;
-}
-
-.itemMeta {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 // Hai lựa chọn dạng thẻ: vùng bấm >= 44px, trạng thái chọn có viền + nền + chấm radio.
@@ -203,34 +213,6 @@
   font-weight: var(--font-semibold);
 }
 
-// Lỗi tại bếp: mục riêng dưới danh sách mẫu của bữa.
-.kitchenBlock {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-md);
-}
-
-.kitchenBlockActive {
-  border-style: solid;
-  border-color: var(--color-error-border);
-  background: var(--color-error-bg);
-  padding-bottom: var(--space-3);
-}
-
-.kitchenToggle:global(.MuiFormControlLabel-root) {
-  margin: 0;
-  min-height: 44px;
-
-  :global(.MuiFormControlLabel-label) {
-    font-size: var(--text-sm);
-    font-weight: var(--font-semibold);
-    color: var(--text-primary);
-  }
-}
-
 @media (max-width: 600px) {
   .mealBlock {
     padding: var(--space-3);
@@ -249,13 +231,6 @@
   .choice:global(.MuiFormControlLabel-root) {
     transition: none;
   }
-}
-
-.sectionHead {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-bottom: var(--space-1);
 }
 
 .stateRow {

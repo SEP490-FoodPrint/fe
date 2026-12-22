@@ -8,7 +8,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@mui/material"
-import { InfoOutlined, WarningAmberOutlined } from "@mui/icons-material"
+import { WarningAmberOutlined } from "@mui/icons-material"
 import FoodSafetyIncidentService, {
   CULPRIT_NODE_TYPE,
   formatDateTimeVi,
@@ -22,17 +22,6 @@ import SupplierEnforcementService, {
 } from "src/services/SupplierEnforcementService"
 import { extractCulpritCandidatesFromTree } from "./traceTreeModel"
 import styles from "../FoodSafetyIncidents.module.scss"
-
-const RESTRICT_ELIGIBLE_STATUSES = new Set([
-  INCIDENT_STATUS.AUTHORITY_ACKNOWLEDGED,
-  INCIDENT_STATUS.UNDER_INSPECTION,
-  INCIDENT_STATUS.INSPECTION_COMPLETED,
-])
-
-const SOURCE_ACTION_TYPES = new Set([
-  ENFORCEMENT_ACTION_TYPE.SUSPEND_SOURCE,
-  ENFORCEMENT_ACTION_TYPE.RESTORE_SOURCE,
-])
 
 function normalizeCulpritItem(item, candidateMap) {
   if (!item) return null
@@ -71,11 +60,12 @@ function normalizeCulpritItem(item, candidateMap) {
 }
 
 /**
- * GĐ3 (D14–D17): Chế tài 3 nấc:
- * - Nấc 1: SUSPEND_SOURCE / RESTORE_SOURCE — Cán bộ ATTP quyết định hiệu lực ngay (đích: SOURCE_FACILITY vi phạm)
- * - Nấc 2: PAUSE_INTAKE — Chờ System Admin duyệt (đích: SUPPLIER vi phạm)
- * - Nấc 3: LOCK_ACCOUNT — Chờ System Admin duyệt (đích: SUPPLIER vi phạm)
- * - RESTORE: Gỡ chế tài NCC — Chờ System Admin duyệt (đích: SUPPLIER vi phạm)
+ * GĐ3 (D14–D17): Chế tài 3 nấc, chỉ khi hồ sơ đã có kết quả kiểm tra; đối tượng là nhà cung cấp,
+ * nguồn cung của các lô được kết luận là nguyên nhân. Hồ sơ đã đóng chỉ còn gỡ chế tài NCC.
+ * - Nấc 1: SUSPEND_SOURCE — Cán bộ ATTP quyết định hiệu lực ngay (đích: SOURCE_FACILITY)
+ * - Nấc 2: PAUSE_INTAKE — Chờ System Admin duyệt (đích: SUPPLIER)
+ * - Nấc 3: LOCK_ACCOUNT — Chờ System Admin duyệt (đích: SUPPLIER)
+ * - RESTORE: Gỡ chế tài NCC — Chờ System Admin duyệt (đích: SUPPLIER)
  */
 function RequestEnforcementDialog({
   open,
@@ -85,23 +75,20 @@ function RequestEnforcementDialog({
   onConflict,
 }) {
   const incidentId = incident?.id || ""
-  const canRestrict = RESTRICT_ELIGIBLE_STATUSES.has(incident?.status)
+  const canRestrict = incident?.status === INCIDENT_STATUS.INSPECTION_COMPLETED
 
-  const availableActionTypes = useMemo(() => {
-    const types = []
-    if (canRestrict) {
-      types.push(ENFORCEMENT_ACTION_TYPE.SUSPEND_SOURCE)
-    }
-    types.push(ENFORCEMENT_ACTION_TYPE.RESTORE_SOURCE)
-    if (canRestrict) {
-      types.push(
-        ENFORCEMENT_ACTION_TYPE.PAUSE_INTAKE,
-        ENFORCEMENT_ACTION_TYPE.LOCK_ACCOUNT,
-      )
-    }
-    types.push(ENFORCEMENT_ACTION_TYPE.RESTORE)
-    return types
-  }, [canRestrict])
+  const availableActionTypes = useMemo(
+    () =>
+      canRestrict
+        ? [
+            ENFORCEMENT_ACTION_TYPE.SUSPEND_SOURCE,
+            ENFORCEMENT_ACTION_TYPE.PAUSE_INTAKE,
+            ENFORCEMENT_ACTION_TYPE.LOCK_ACCOUNT,
+            ENFORCEMENT_ACTION_TYPE.RESTORE,
+          ]
+        : [ENFORCEMENT_ACTION_TYPE.RESTORE],
+    [canRestrict],
+  )
 
   const [treeCandidates, setTreeCandidates] = useState([])
   const [treeCulprits, setTreeCulprits] = useState([])
@@ -180,7 +167,7 @@ function RequestEnforcementDialog({
     return list
   }, [incident?.culprits, treeCulprits, candidateMap])
 
-  const isSourceAction = SOURCE_ACTION_TYPES.has(actionType)
+  const isSourceAction = actionType === ENFORCEMENT_ACTION_TYPE.SUSPEND_SOURCE
   const requiredNodeType = isSourceAction
     ? CULPRIT_NODE_TYPE.SOURCE_FACILITY
     : CULPRIT_NODE_TYPE.SUPPLIER
@@ -189,14 +176,20 @@ function RequestEnforcementDialog({
     return normalizedCulprits.filter(item => item.nodeType === requiredNodeType)
   }, [normalizedCulprits, requiredNodeType])
 
+  // Nguồn cung đang bị đình chỉ thì không đình chỉ lại được.
+  const selectableTargets = useMemo(
+    () => eligibleTargets.filter(item => !isSourceAction || !item.suspended),
+    [eligibleTargets, isSourceAction],
+  )
+
   // Auto-select single target when switching actionType
   useEffect(() => {
-    if (eligibleTargets.length === 1) {
-      setTargetId(eligibleTargets[0].targetId)
-    } else if (!eligibleTargets.some(item => item.targetId === targetId)) {
+    if (selectableTargets.length === 1) {
+      setTargetId(selectableTargets[0].targetId)
+    } else if (!selectableTargets.some(item => item.targetId === targetId)) {
       setTargetId("")
     }
-  }, [eligibleTargets, targetId])
+  }, [selectableTargets, targetId])
 
   const selectedTarget = useMemo(
     () => eligibleTargets.find(item => item.targetId === targetId) || null,
@@ -244,14 +237,14 @@ function RequestEnforcementDialog({
     const errors = {}
     if (!targetId) {
       errors.targetId = isSourceAction
-        ? "Chọn nguồn cung vi phạm của hồ sơ."
-        : "Chọn nhà cung cấp vi phạm của hồ sơ."
+        ? "Chọn nguồn cung."
+        : "Chọn nhà cung cấp."
     }
     if (
       actionType === ENFORCEMENT_ACTION_TYPE.LOCK_ACCOUNT &&
       !evidenceInspectionId
     ) {
-      errors.evidenceInspectionId = "Chọn đoàn kiểm tra có kết luận NCC vi phạm."
+      errors.evidenceInspectionId = "Chọn đoàn kiểm tra làm căn cứ."
     }
     const trimmedReason = reason.trim()
     if (trimmedReason.length < 10) {
@@ -322,21 +315,10 @@ function RequestEnforcementDialog({
     >
       <form onSubmit={handleSubmit} noValidate>
         <DialogTitle sx={{ fontWeight: 700, fontSize: 18 }}>
-          Chế tài 3 nấc đối với nguồn cung &amp; nhà cung cấp
+          {canRestrict ? "Chế tài nguồn cung và nhà cung cấp" : "Gỡ chế tài NCC"}
         </DialogTitle>
         <DialogContent dividers>
           <div className={styles.formStack}>
-            <div className={`${styles.banner} ${styles.bannerInfo}`}>
-              <InfoOutlined fontSize="small" sx={{ mt: "1px", flexShrink: 0 }} />
-              <span>
-                <strong>Quy tắc D15:</strong> Chỉ ra quyết định chế tài lên{" "}
-                <strong>Nguồn cung</strong> (Nấc 1 — hiệu lực ngay) hoặc{" "}
-                <strong>Nhà cung cấp</strong> (Nấc 2 &amp; 3 — System Admin duyệt) vi phạm của hồ sơ này,
-                do hệ thống suy ra từ các <strong>lô nguyên liệu được xác nhận “Có vấn đề”</strong> qua mẫu
-                lưu.
-              </span>
-            </div>
-
             {submitError ? (
               <div className={`${styles.banner} ${styles.bannerDanger}`} role="alert">
                 <WarningAmberOutlined
@@ -350,7 +332,7 @@ function RequestEnforcementDialog({
             {/* Chọn nấc chế tài */}
             <div className={styles.fieldGroup}>
               <span className={styles.fieldLabel}>
-                Chọn biện pháp chế tài
+                Biện pháp
                 <span className={styles.requiredMark}>*</span>
               </span>
               <div className={styles.tierCardGrid} role="radiogroup" aria-label="Loại chế tài">
@@ -395,27 +377,25 @@ function RequestEnforcementDialog({
               </div>
             </div>
 
-            {/* Chọn đối tượng từ danh sách vi phạm suy ra từ lô có vấn đề */}
+            {/* Đối tượng lấy từ các lô được kết luận là nguyên nhân */}
             <div className={styles.fieldGroup}>
               <label htmlFor="enforce-target" className={styles.fieldLabel}>
-                {isSourceAction
-                  ? "Nguồn cung vi phạm"
-                  : "Nhà cung cấp vi phạm"}
+                {isSourceAction ? "Nguồn cung" : "Nhà cung cấp"}
                 <span className={styles.requiredMark}>*</span>
               </label>
 
               {loadingTargets ? (
                 <div className={styles.mutedText} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <CircularProgress size={16} />
-                  <span>Đang tải danh sách đối tượng vi phạm...</span>
+                  <span>Đang tải danh sách...</span>
                 </div>
               ) : eligibleTargets.length === 0 ? (
                 <div className={`${styles.banner} ${styles.bannerWarning}`}>
                   <WarningAmberOutlined fontSize="small" sx={{ mt: "1px", flexShrink: 0 }} />
                   <span>
                     {isSourceAction
-                      ? "Chưa có nguồn cung vi phạm. Nguồn cung chỉ được xác định khi có lô nguyên liệu được xác nhận “Có vấn đề” và lô đó ghi nhận nguồn cung."
-                      : "Chưa có nhà cung cấp vi phạm. Nhà cung cấp chỉ được xác định khi có lô nguyên liệu được xác nhận “Có vấn đề” trong phần xác nhận mẫu lưu."}
+                      ? "Không có nguồn cung nào gắn với lô được kết luận là nguyên nhân."
+                      : "Không có nhà cung cấp nào gắn với lô được kết luận là nguyên nhân."}
                   </span>
                 </div>
               ) : (
@@ -443,16 +423,15 @@ function RequestEnforcementDialog({
                   disabled={submitting}
                 >
                   <option value="">
-                    {isSourceAction
-                      ? "Chọn nguồn cung vi phạm"
-                      : "Chọn nhà cung cấp vi phạm"}
+                    {isSourceAction ? "Chọn nguồn cung" : "Chọn nhà cung cấp"}
                   </option>
                   {eligibleTargets.map(item => (
-                    <option key={item.targetId} value={item.targetId}>
+                    <option
+                      key={item.targetId}
+                      value={item.targetId}
+                      disabled={isSourceAction && item.suspended}
+                    >
                       {item.label}
-                      {isSourceAction && item.supplierName
-                        ? ` — NCC: ${item.supplierName}`
-                        : ""}
                       {item.suspended ? " (Đang bị đình chỉ)" : ""}
                     </option>
                   ))}
@@ -469,6 +448,15 @@ function RequestEnforcementDialog({
                 </span>
               ) : null}
             </div>
+
+            {isSourceAction && selectedTarget?.supplierName ? (
+              <dl className={styles.metaGrid}>
+                <div className={styles.metaRow}>
+                  <dt className={styles.metaLabel}>Nhà cung cấp</dt>
+                  <dd className={styles.metaValue}>{selectedTarget.supplierName}</dd>
+                </div>
+              </dl>
+            ) : null}
 
             {actionType === ENFORCEMENT_ACTION_TYPE.LOCK_ACCOUNT ? (
               <div className={styles.fieldGroup}>
@@ -496,7 +484,7 @@ function RequestEnforcementDialog({
                     {!selectedSupplierId
                       ? "Chọn nhà cung cấp trước"
                       : eligibleEvidenceInspections.length === 0
-                        ? "Chưa có đoàn kết luận NCC này vi phạm"
+                        ? "Chưa có đoàn kiểm tra làm căn cứ"
                         : "Chọn đoàn kiểm tra"}
                   </option>
                   {eligibleEvidenceInspections.map((insp, idx) => (
@@ -515,7 +503,7 @@ function RequestEnforcementDialog({
 
             <div className={styles.fieldGroup}>
               <label htmlFor="enforce-reason" className={styles.fieldLabel}>
-                Lý do quyết định / đề nghị chế tài
+                Lý do
                 <span className={styles.requiredMark}>*</span>
               </label>
               <textarea
@@ -526,8 +514,8 @@ function RequestEnforcementDialog({
                 }`}
                 placeholder={
                   isSourceAction
-                    ? "VD: Nguồn cung cấp thịt có dấu hiệu nhiễm khuẩn theo kết quả kiểm tra sơ bộ."
-                    : "VD: NCC giao thực phẩm không đảm bảo ATTP, đề nghị áp dụng chế tài."
+                    ? "VD: Mẫu lưu dùng thịt của nguồn cung này nhiễm khuẩn theo kết quả kiểm tra."
+                    : "VD: Lô thịt nhà cung cấp giao nhiễm khuẩn theo kết quả kiểm tra."
                 }
                 value={reason}
                 onChange={e => {
@@ -540,7 +528,7 @@ function RequestEnforcementDialog({
                 <span className={styles.fieldError}>{fieldErrors.reason}</span>
               ) : (
                 <span className={styles.fieldHint}>
-                  NCC chỉ nhận email thông báo quyết định chế tài, không kèm chi tiết phiếu sự cố hay tên trường (D17).
+                  Email gửi nhà cung cấp không kèm chi tiết phiếu sự cố hay tên trường.
                 </span>
               )}
             </div>
@@ -566,7 +554,7 @@ function RequestEnforcementDialog({
                   ? "success"
                   : "primary"
             }
-            disabled={submitting || eligibleTargets.length === 0}
+            disabled={submitting || selectableTargets.length === 0}
           >
             {submitting
               ? "Đang xử lý..."

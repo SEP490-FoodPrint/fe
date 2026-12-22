@@ -15,11 +15,9 @@ import { formatDateVi } from "src/services/FoodSafetyIncidentService"
 import {
   ASSESSMENT_STATUS,
   ASSESSMENT_STATUS_LABELS,
-  countAssessmentItems,
   DESCRIPTION_MAX,
   DESCRIPTION_MIN,
   errorKey,
-  KITCHEN_FAULT_LABEL,
   MEAL_CONCLUSION,
   previewMealConclusion,
   retainedSampleMeta,
@@ -66,15 +64,21 @@ function ItemAssessment({ item, value, errors, disabled, dispatch, onClearErrors
   return (
     <li className={`${styles.itemCard} ${statusError ? styles.itemCardError : ""}`}>
       <div className={styles.itemHead}>
-        <div className={styles.itemTitleGroup}>
-          <span id={titleId} className={styles.itemTitle}>
-            {item.dishName}
-          </span>
-          <span className={styles.itemMeta}>
-            Mẻ nấu: {item.cookingBatchCode || "Chưa có mã mẻ"}
-          </span>
-        </div>
-        <IncidentStatusBadge label={sampleMeta.label} tone={sampleMeta.tone} />
+        <h4 id={titleId} className={styles.itemTitle}>
+          {item.dishName}
+        </h4>
+        <dl className={styles.fieldList}>
+          <div className={styles.fieldPair}>
+            <dt>Mẻ nấu</dt>
+            <dd>{item.cookingBatchCode || "—"}</dd>
+          </div>
+          <div className={styles.fieldPair}>
+            <dt>Mẫu lưu</dt>
+            <dd>
+              <IncidentStatusBadge label={sampleMeta.label} tone={sampleMeta.tone} />
+            </dd>
+          </div>
+        </dl>
       </div>
 
       <RadioGroup
@@ -117,7 +121,7 @@ function ItemAssessment({ item, value, errors, disabled, dispatch, onClearErrors
         <div className={styles.issuePanel}>
           <div className={sharedStyles.fieldGroup}>
             <label htmlFor={lotsId} className={sharedStyles.fieldLabel}>
-              Nguyên liệu có vấn đề
+              Lô nguyên liệu liên quan
               <span className={sharedStyles.requiredMark}>*</span>
             </label>
             {item.lots.length === 0 ? (
@@ -163,12 +167,12 @@ function ItemAssessment({ item, value, errors, disabled, dispatch, onClearErrors
                   <TextField
                     {...params}
                     error={Boolean(lotsError)}
-                    placeholder={selectedLots.length === 0 ? "Chọn nguyên liệu - mã lô" : ""}
+                    placeholder={selectedLots.length === 0 ? "Chọn lô nguyên liệu" : ""}
                     slotProps={{
                       ...params.slotProps,
                       htmlInput: {
                         ...params.slotProps.htmlInput,
-                        "aria-describedby": lotsError ? `${lotsId}-error` : `${lotsId}-hint`,
+                        "aria-describedby": lotsError ? `${lotsId}-error` : undefined,
                         "aria-invalid": lotsError ? true : undefined,
                       },
                     }}
@@ -180,11 +184,7 @@ function ItemAssessment({ item, value, errors, disabled, dispatch, onClearErrors
               <span id={`${lotsId}-error`} className={sharedStyles.fieldError}>
                 {lotsError}
               </span>
-            ) : (
-              <span id={`${lotsId}-hint`} className={sharedStyles.fieldHint}>
-                Chọn một hoặc nhiều lô của món trong mẻ nấu này.
-              </span>
-            )}
+            ) : null}
           </div>
 
           <div className={sharedStyles.fieldGroup}>
@@ -237,12 +237,10 @@ ItemAssessment.propTypes = {
 }
 
 const EMPTY_ITEM = { status: "", ingredientLotIds: [], description: "" }
-const EMPTY_MEAL = { kitchenFault: false, description: "" }
 
 /**
  * v2.1 (E1–E7): Phần xác nhận mẫu lưu theo bữa, dùng chung cho form ghi kết quả và form sửa xác nhận.
- * Mỗi món trong mẻ nấu chọn đúng một trong hai trạng thái; "Có vấn đề" mở chọn nguyên liệu và mô tả.
- * Dưới mỗi bữa có mục lỗi chế biến/bảo quản tại bếp, ngang hàng với phần xác nhận mẫu.
+ * Mỗi món trong mẻ nấu chọn đúng một trong hai trạng thái; "Nguyên nhân" mở chọn lô nguyên liệu và mô tả.
  */
 function SampleAssessmentFields({ options, draft, errors, disabled, dispatch, onClearErrors }) {
   const meals = Array.isArray(options?.meals) ? options.meals : []
@@ -261,11 +259,6 @@ function SampleAssessmentFields({ options, draft, errors, disabled, dispatch, on
       {meals.map(meal => {
         const conclusion = previewMealConclusion(meal, draft)
         const ConclusionIcon = CONCLUSION_ICON[conclusion.state]
-        const mealValue = draft?.meals?.[meal.key] || EMPTY_MEAL
-        const kitchenId = toDomId("sa-kitchen", meal.key)
-        const kitchenToggleId = toDomId("sa-kitchen-toggle", meal.key)
-        const kitchenError =
-          errors[errorKey.kitchen(meal.key)] || errors[errorKey.meal(meal.key)]
         const mealTitleId = toDomId("sa-meal", meal.key)
 
         return (
@@ -275,10 +268,12 @@ function SampleAssessmentFields({ options, draft, errors, disabled, dispatch, on
                 <h3 id={mealTitleId} className={styles.mealTitle}>
                   {meal.mealName}
                 </h3>
-                <span className={styles.mealMeta}>
-                  {formatDateVi(meal.mealDate)} · Đã xác nhận {conclusion.assessedCount}/
-                  {conclusion.total} món
-                </span>
+                <dl className={styles.fieldList}>
+                  <div className={styles.fieldPair}>
+                    <dt>Ngày ăn</dt>
+                    <dd>{formatDateVi(meal.mealDate)}</dd>
+                  </div>
+                </dl>
               </div>
               <span
                 className={`${styles.conclusion} ${styles[`conclusion_${conclusion.tone}`] || ""}`}
@@ -306,70 +301,6 @@ function SampleAssessmentFields({ options, draft, errors, disabled, dispatch, on
                 ))}
               </ol>
             )}
-
-            <div className={`${styles.kitchenBlock} ${mealValue.kitchenFault ? styles.kitchenBlockActive : ""}`}>
-              <FormControlLabel
-                className={styles.kitchenToggle}
-                control={
-                  <Checkbox
-                    size="small"
-                    color="error"
-                    checked={mealValue.kitchenFault}
-                    disabled={disabled}
-                    slotProps={{ input: { id: kitchenToggleId } }}
-                    onChange={event => {
-                      dispatch({
-                        type: "SET_KITCHEN_FAULT",
-                        key: meal.key,
-                        checked: event.target.checked,
-                      })
-                      onClearErrors([errorKey.kitchen(meal.key), errorKey.meal(meal.key)])
-                    }}
-                  />
-                }
-                label={KITCHEN_FAULT_LABEL}
-              />
-              {mealValue.kitchenFault ? (
-                <div className={sharedStyles.fieldGroup}>
-                  <div className={styles.labelRow}>
-                    <label htmlFor={kitchenId} className={sharedStyles.fieldLabel}>
-                      Mô tả lỗi tại bếp
-                      <span className={sharedStyles.requiredMark}>*</span>
-                    </label>
-                    <CharCount value={mealValue.description} />
-                  </div>
-                  <textarea
-                    id={kitchenId}
-                    maxLength={DESCRIPTION_MAX + 200}
-                    className={`${sharedStyles.textareaInput} ${
-                      kitchenError ? sharedStyles.inputError : ""
-                    }`}
-                    placeholder="VD: Thức ăn để ở nhiệt độ phòng quá 4 giờ trước khi chia suất."
-                    value={mealValue.description}
-                    aria-invalid={kitchenError ? true : undefined}
-                    aria-describedby={kitchenError ? `${kitchenId}-error` : `${kitchenId}-hint`}
-                    onChange={event => {
-                      dispatch({
-                        type: "SET_KITCHEN_DESCRIPTION",
-                        key: meal.key,
-                        value: event.target.value,
-                      })
-                      onClearErrors([errorKey.kitchen(meal.key), errorKey.meal(meal.key)])
-                    }}
-                    disabled={disabled}
-                  />
-                  {kitchenError ? (
-                    <span id={`${kitchenId}-error`} className={sharedStyles.fieldError}>
-                      {kitchenError}
-                    </span>
-                  ) : (
-                    <span id={`${kitchenId}-hint`} className={sharedStyles.fieldHint}>
-                      Vẫn cần xác nhận đủ mọi mẫu của bữa. Lỗi tại bếp không dẫn tới chế tài nhà cung cấp.
-                    </span>
-                  )}
-                </div>
-              ) : null}
-            </div>
           </section>
         )
       })}
@@ -379,7 +310,7 @@ function SampleAssessmentFields({ options, draft, errors, disabled, dispatch, on
 
 SampleAssessmentFields.propTypes = {
   options: PropTypes.shape({ meals: PropTypes.array }).isRequired,
-  draft: PropTypes.shape({ items: PropTypes.object, meals: PropTypes.object }).isRequired,
+  draft: PropTypes.shape({ items: PropTypes.object }).isRequired,
   errors: PropTypes.object.isRequired,
   disabled: PropTypes.bool,
   dispatch: PropTypes.func.isRequired,
@@ -391,20 +322,12 @@ SampleAssessmentFields.propTypes = {
  * Dùng chung cho form ghi kết quả (A) và form sửa xác nhận (B).
  */
 export function SampleAssessmentFormSection({ form, disabled }) {
-  const total = countAssessmentItems(form.options)
   return (
     <div className={sharedStyles.fieldGroup}>
-      <div className={styles.sectionHead}>
-        <span className={sharedStyles.fieldLabel}>
-          Xác nhận mẫu lưu theo bữa
-          <span className={sharedStyles.requiredMark}>*</span>
-        </span>
-        <span className={sharedStyles.fieldHint}>
-          Chọn “Không có vấn đề” hoặc “Có vấn đề” cho từng món trong mẻ nấu
-          {total > 0 ? ` (${total} món)` : ""}. Nhà cung cấp và nguồn cung vi phạm được suy ra từ các lô
-          nguyên liệu bị chọn.
-        </span>
-      </div>
+      <span className={sharedStyles.fieldLabel}>
+        Xác nhận mẫu lưu theo bữa
+        <span className={sharedStyles.requiredMark}>*</span>
+      </span>
 
       {form.loading ? (
         <div className={styles.stateRow} role="status">

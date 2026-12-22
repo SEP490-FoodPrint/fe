@@ -106,55 +106,40 @@
 .tabBar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 20px;
-  border-bottom: 1px solid #dce5e0;
-  background: #f8faf9;
+  gap: var(--space-1);
   overflow-x: auto;
 }
 
 .tabBtn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 46px;
-  padding: 0 14px;
+  height: 44px;
+  padding: 0 var(--space-3);
   border: 0;
+  border-bottom: 2px solid transparent;
   background: transparent;
-  color: #52635c;
+  color: var(--text-muted);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition: color 150ms ease;
 
   &:hover {
-    color: #1d2b26;
+    color: var(--text-primary);
   }
 
   &:focus-visible {
-    outline: 2px solid #0a8066;
+    outline: 2px solid var(--border-focus);
     outline-offset: -2px;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
   }
 }
 
-.tabBtnActive {
-  color: #0a8066;
-  font-weight: 600;
-
-  &::after {
-    content: "";
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    bottom: 0;
-    height: 2px;
-    border-radius: 2px 2px 0 0;
-    background: #0a8066;
-  }
+.tabBtnActive,
+.tabBtnActive:hover {
+  border-bottom-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: var(--font-semibold);
 }
 
 /* Filter bar */
@@ -335,6 +320,12 @@
   overflow-x: auto;
 }
 
+/* Bảng trong trang chi tiết: không có bản thẻ di động nên luôn hiện và cuộn ngang trong khung. */
+.dataTableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -363,6 +354,16 @@
   }
 }
 
+.table tbody td.wrapCell {
+  min-width: 112px;
+  max-width: 260px;
+  overflow-wrap: break-word;
+}
+
+.table tbody td.strongCell {
+  font-weight: var(--font-semibold);
+}
+
 .clickableRow {
   cursor: pointer;
 
@@ -386,16 +387,15 @@
   text-decoration: none;
 
   &:hover {
-    color: #0a8066;
+    color: var(--color-primary);
+    text-decoration: underline;
   }
-}
 
-.subline {
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 16px;
-  color: #6b7c74;
-  font-variant-numeric: tabular-nums;
+  &:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
 }
 
 .actionCell {
@@ -442,6 +442,11 @@
   &:hover {
     border-color: #0a8066;
     background: #f9fcfa;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
   }
 }
 
@@ -1095,22 +1100,6 @@
   min-width: 0;
 }
 
-.memberViewList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    font-size: 14px;
-  }
-}
-
 /* Chọn nhanh NCC vi phạm trong form ghi kết quả kiểm tra. */
 .chipRow {
   display: flex;
@@ -1274,39 +1263,52 @@
   min-width: 0;
 }
 
-.rowSubline {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-secondary, #64748b);
-  font-size: 12.5px;
-  line-height: 18px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  strong {
-    color: var(--text-primary, #1d2b26);
-    font-weight: 600;
-  }
-}
-
-.rowChevron {
-  display: inline-flex;
+.listHead {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  color: var(--text-muted, #94a3b8);
-  transition: background-color 140ms ease-out, color 140ms ease-out;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
 
-  &:hover,
-  &:focus-visible {
-    background: var(--bg-muted, #f1f5f3);
-    color: var(--color-primary, #0a8066);
+.listHeadTabs {
+  border-bottom: 1px solid var(--border-default);
+
+  > :global(.MuiTextField-root) {
+    margin-bottom: var(--space-2);
   }
 }
 
+.table tbody td.titleCell {
+  width: 45%;
+  min-width: 140px;
+  overflow-wrap: break-word;
+}
+
+.table tbody td.dateCell {
+  min-width: 112px;
+  white-space: normal;
+}
+
+.table thead th.compactHead {
+  min-width: 112px;
+  white-space: normal;
+}
+
+.table thead th.actionCell {
+  text-align: right;
+}
+
+@media (max-width: 767px) {
+  .listHeadTabs {
+    border-bottom: 0;
+
+    > .tabBar {
+      width: 100%;
+      border-bottom: 1px solid var(--border-default);
+    }
+  }
+}
 
 /* ===== Sự cố ATTP v2: Impact Summary Cards (D8) ===== */
 .impactGrid {
@@ -1383,12 +1385,6 @@
   font-weight: 500;
   color: #475569;
   margin-left: 6px;
-}
-
-.impactCaption {
-  font-size: 12px;
-  line-height: 17px;
-  color: #64748b;
 }
 
 .nextActorTag {
@@ -1536,6 +1532,9 @@
 }
 
 .traceLegend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -1558,170 +1557,11 @@
   border: 1.5px solid #dc2626;
 }
 
-.legendSwatchLinked {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  background: #eff6ff;
-  border: 1.5px solid #2563eb;
-}
-
 .legendSwatchSuspended {
   width: 12px;
   height: 12px;
   border-radius: 3px;
   background: #7f1d1d;
-}
-
-.traceTreeContainer {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.traceNodeWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.traceChildren {
-  margin-left: 20px;
-  padding-left: 16px;
-  border-left: 2px solid #dbe4e0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.traceChildrenFlagged {
-  border-left-color: #ef4444;
-}
-
-.traceNodeCard {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 9px 12px;
-  border-radius: 8px;
-  border: 1px solid #dce5e0;
-  background: #ffffff;
-  transition:
-    border-color 150ms ease,
-    background-color 150ms ease,
-    box-shadow 150ms ease;
-
-  &:hover {
-    border-color: #94a3b8;
-  }
-}
-
-.traceNodeFlagged {
-  border-color: #dc2626;
-  background: #fef2f2;
-  box-shadow: inset 3px 0 0 #dc2626;
-
-  &:hover {
-    border-color: #b91c1c;
-    background: #fee2e2;
-  }
-}
-
-.traceNodeSynced {
-  border-color: #2563eb !important;
-  background: #eff6ff !important;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.28) !important;
-}
-
-.traceNodeFlagged.traceNodeSynced {
-  background: #fff1f2 !important;
-  border-color: #2563eb !important;
-  box-shadow: inset 3px 0 0 #dc2626, 0 0 0 2px rgba(37, 99, 235, 0.35) !important;
-}
-
-.traceNodeLeft {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-  flex-wrap: wrap;
-}
-
-.traceToggleBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid #dce5e0;
-  border-radius: 6px;
-  background: #f8faf9;
-  color: #334155;
-  cursor: pointer;
-  flex-shrink: 0;
-
-  &:hover {
-    border-color: #0a8066;
-    color: #0a8066;
-  }
-
-  &:focus-visible {
-    outline: 2px solid #0a8066;
-    outline-offset: 2px;
-  }
-}
-
-.traceLeafSpacer {
-  width: 26px;
-  height: 26px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #94a3b8;
-  flex-shrink: 0;
-}
-
-.traceTypeTag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  background: #f1f5f9;
-  color: #334155;
-  border: 1px solid #e2e8f0;
-  flex-shrink: 0;
-}
-
-.traceTypeTagFlagged {
-  background: #fee2e2;
-  color: #991b1b;
-  border-color: #fca5a5;
-}
-
-.traceNodeLabel {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #0f172a;
-  word-break: break-word;
-}
-
-.traceNodeRight {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
 }
 
 .portionPill {
@@ -1763,20 +1603,6 @@
   white-space: nowrap;
 }
 
-.sharedCountPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #eff6ff;
-  border: 1px solid #93c5fd;
-  color: #1d4ed8;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .culpritCheckboxLabel {
   display: inline-flex;
   align-items: center;
@@ -1797,50 +1623,6 @@
 }
 
 /* ===== Top-Down Org-Chart Tree Diagram (TraceTreeView) ===== */
-.viewToggleGroup {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border-radius: 8px;
-  border: 1px solid #d5e0db;
-  background: #ffffff;
-}
-
-.viewToggleBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: #475569;
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
-
-  &:hover {
-    color: #0f172a;
-  }
-
-  &:focus-visible {
-    outline: 2px solid #0a8066;
-    outline-offset: 1px;
-  }
-}
-
-.viewToggleBtnActive {
-  background: #0a8066;
-  color: #ffffff;
-
-  &:hover {
-    color: #ffffff;
-  }
-}
-
 .zoomControls {
   display: inline-flex;
   align-items: center;
@@ -1912,17 +1694,6 @@
   &:active {
     cursor: grabbing;
   }
-}
-
-.orgViewportHint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 12px;
-  color: #64748b;
-  margin-top: 6px;
 }
 
 .orgScaleOuter {
@@ -2095,12 +1866,6 @@
     0 0 0 5px rgba(37, 99, 235, 0.3) !important;
 }
 
-.orgNodeBoxVirtual {
-  width: 224px;
-  border-color: #0a8066;
-  background: #f2fbf7;
-}
-
 .orgNodeHeader {
   display: flex;
   align-items: center;
@@ -2116,9 +1881,6 @@
   background: #4472c4;
 }
 
-.orgTierRoot {
-  background: #0f766e;
-}
 .orgTierClass {
   background: #0a8066;
 }
@@ -2229,7 +1991,7 @@
   }
 }
 
-/* ===== v2.1: tầng Mẫu lưu, nhãn trạng thái, lỗi bếp (E10–E12) ===== */
+/* ===== v2.1: tầng Mẫu lưu, nhãn trạng thái (E10–E11) ===== */
 .orgTierSample {
   background: var(--green-700);
 }
@@ -2258,11 +2020,24 @@
   width: 100%;
 }
 
-.nodeStatusRow {
+.nodeField {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+
+  dt {
+    color: var(--text-secondary);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: var(--font-semibold);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Nhãn chữ trạng thái: chấm + chữ, không viền màu, không chỉ dựa vào màu. */
@@ -2302,20 +2077,6 @@
 
 .statusTextMuted {
   color: var(--text-muted);
-}
-
-.kitchenFaultPill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-error-bg);
-  border: 1px solid var(--color-error-border);
-  color: var(--color-error);
-  font-size: var(--text-xs);
-  font-weight: var(--font-semibold);
-  line-height: var(--leading-normal);
 }
 
 .nodeNote {
@@ -2376,29 +2137,6 @@
   border-radius: 3px;
   background: var(--bg-muted);
   border: 1.5px dashed var(--border-strong);
-}
-
-/* Danh sách (chế độ xem dạng list): chi tiết mẫu/lỗi bếp xuống dòng dưới nhãn nút. */
-.traceNodeDetails {
-  flex-basis: 100%;
-  padding-left: 28px;
-
-  .nodeDetails {
-    align-items: flex-start;
-  }
-
-  .nodeStatusRow {
-    justify-content: flex-start;
-  }
-
-  .nodeNote {
-    max-width: 640px;
-  }
-}
-
-.traceNodeNoSample {
-  border-style: dashed;
-  background: var(--bg-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2488,13 +2226,6 @@
   height: 17px;
   accent-color: #0a8066;
   cursor: pointer;
-}
-
-.contextSummaryText {
-  font-size: 13px;
-  line-height: 19px;
-  color: #334155;
-  white-space: pre-wrap;
 }
 
 /* ===== Polished Report Incident Dialog (ui-ux-pro-max) ===== */
@@ -2770,21 +2501,4 @@
 .traceHeadingIcon {
   color: var(--color-primary);
   flex-shrink: 0;
-}
-
-/* v2.1 (E15): nhãn trường liên quan lô có vấn đề — icon + chữ, không chỉ dựa vào màu */
-.linkedIssueTag {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-error-border);
-  background: var(--color-error-bg);
-  color: var(--color-error);
-  font-size: var(--text-xs);
-  font-weight: var(--font-semibold);
-  line-height: var(--leading-normal);
-  white-space: nowrap;
 }
