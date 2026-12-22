@@ -1,16 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import PropTypes from "prop-types"
 import { Ban, Maximize2, Minus, Plus, ZoomIn, ZoomOut } from "lucide-react"
-import { TRACE_NODE_TYPE_META } from "src/services/FoodSafetyIncidentService"
+import { formatDateTimeVi, TRACE_NODE_TYPE_META } from "src/services/FoodSafetyIncidentService"
 import {
   clampZoom,
-  computeSiblingConnectorVars,
-  LINE_FLAGGED,
-  LINE_NORMAL,
   MAX_ZOOM,
   mealNodeDate,
   MIN_ZOOM,
   nodeKey,
+  nodeLotCodes,
   nodeSegment,
   nodeTitle,
   sampleNodeView,
@@ -25,7 +23,7 @@ const TIER_CLASS_MAP = {
   DISH: styles.orgTierDish,
   COOKING_BATCH: styles.orgTierBatch,
   RETAINED_SAMPLE: styles.orgTierSample,
-  INGREDIENT_LOT: styles.orgTierLot,
+  INGREDIENT: styles.orgTierLot,
   SUPPLIER: styles.orgTierSupplier,
   SOURCE_FACILITY: styles.orgTierSource,
 }
@@ -81,23 +79,38 @@ function StatusText({ tone, children }) {
 
 StatusText.propTypes = { tone: PropTypes.string, children: PropTypes.node }
 
-/** Trường riêng của nút: ngày ăn (bữa ăn); kết luận và mô tả vấn đề (mẫu lưu). */
-function NodeDetails({ node }) {
+function NodeField({ label, children }) {
+  return (
+    <dl className={styles.nodeField}>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </dl>
+  )
+}
+
+NodeField.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node }
+
+/** Trường riêng của nút: ngày ăn; mẻ nấu, trạng thái và kết luận của mẫu lưu; mã lô. */
+function NodeDetails({ node, siblingCount }) {
   if (node.type === "MEAL") {
     const mealDate = mealNodeDate(node)
-    if (!mealDate) return null
-    return (
-      <dl className={styles.nodeField}>
-        <dt>Ngày ăn</dt>
-        <dd>{mealDate}</dd>
-      </dl>
-    )
+    return mealDate ? <NodeField label="Ngày ăn">{mealDate}</NodeField> : null
+  }
+  if (node.type === "INGREDIENT" || node.type === "SUPPLIER") {
+    const codes = nodeLotCodes(node)
+    // Một NCC thì mã lô trùng với nút nguyên liệu ngay phía trên.
+    if (codes.length === 0 || (node.type === "SUPPLIER" && siblingCount < 2)) return null
+    return <NodeField label="Mã lô">{codes.join(", ")}</NodeField>
   }
   if (node.type !== "RETAINED_SAMPLE") return null
   const view = sampleNodeView(node)
-  if (!view.assessmentLabel && !view.description) return null
   return (
     <div className={styles.nodeDetails}>
+      {view.batchCode ? <NodeField label="Mẻ nấu">{view.batchCode}</NodeField> : null}
+      <NodeField label="Trạng thái">{view.sampleLabel}</NodeField>
+      {view.sampledAt ? (
+        <NodeField label="Lấy mẫu">{formatDateTimeVi(view.sampledAt)}</NodeField>
+      ) : null}
       {view.assessmentLabel ? (
         <StatusText tone={view.assessmentTone}>{view.assessmentLabel}</StatusText>
       ) : null}
@@ -106,7 +119,10 @@ function NodeDetails({ node }) {
   )
 }
 
-NodeDetails.propTypes = { node: PropTypes.object.isRequired }
+NodeDetails.propTypes = {
+  node: PropTypes.object.isRequired,
+  siblingCount: PropTypes.number.isRequired,
+}
 
 function prefersReducedMotion() {
   return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
@@ -168,7 +184,9 @@ export function useChartViewport({ active = true, fitHeight = false, maxFitZoom 
     const naturalH = inner.scrollHeight
     if (!naturalW) return
     const availW = Math.max(vp.clientWidth - 48, 240)
-    const availH = Math.max(vp.clientHeight - 64, 200)
+    // Khung nhỏ co theo nội dung tới max-height, nên đo theo max-height thay vì chiều cao hiện tại.
+    const maxHeight = Number.parseFloat(window.getComputedStyle(vp).maxHeight)
+    const availH = Math.max((maxHeight || vp.clientHeight) - 64, 200)
     const byWidth = availW / naturalW
     const byHeight = fitHeight && naturalH ? availH / naturalH : byWidth
     const next = clampZoom(Math.min(maxFitZoom, byWidth, byHeight))
@@ -298,7 +316,7 @@ export function useChartViewport({ active = true, fitHeight = false, maxFitZoom 
 /** Chú giải: chỉ hiện dấu hiệu đang có trên cây. */
 export function TraceLegend({ marks }) {
   const items = [
-    marks.flagged && { key: "flagged", swatch: styles.legendSwatchFlagged, label: "Nhánh nguyên nhân" },
+    marks.flagged && { key: "flagged", swatch: styles.legendSwatchFlagged, label: "Nguyên nhân" },
     marks.noSample && { key: "noSample", swatch: styles.legendSwatchNoSample, label: "Không có mẫu lưu" },
     marks.suspended && { key: "suspended", swatch: styles.legendSwatchSuspended, label: "Đang bị đình chỉ" },
   ].filter(Boolean)
@@ -323,7 +341,7 @@ TraceLegend.propTypes = {
   }).isRequired,
 }
 
-/** Sơ đồ cây từ trên xuống: nút cha nối nút con; đỏ chỉ ở nút/đường có `flagged`. */
+/** Sơ đồ cây từ trên xuống: nút cha nối nút con; đỏ chỉ ở nút có `flagged`. */
 export function OrgChartCanvas({
   roots,
   viewport,
@@ -335,7 +353,7 @@ export function OrgChartCanvas({
   ariaLabel,
   className = "",
 }) {
-  const renderNode = (node, path, siblings, idx, isRoot) => {
+  const renderNode = (node, path, siblings, isRoot) => {
     const children = Array.isArray(node.children) ? node.children : []
     const hasChildren = children.length > 0
     const isExpanded = expandedPaths.has(path)
@@ -346,18 +364,15 @@ export function OrgChartCanvas({
     const isSynced = isSyncTarget && activeSyncKey === entityKey
     const noSample = node.type === "RETAINED_SAMPLE" && !sampleNodeView(node).hasRetainedSample
     const title = nodeTitle(node)
-    const showPortion =
-      typeof node.portionCount === "number" &&
-      (node.type === "CLASS" || node.type === "COOKING_BATCH")
+    const showPortion = typeof node.portionCount === "number"
 
     return (
       <li
         key={path}
         className={`${styles.orgBranch} ${isRoot ? styles.orgRootBranch : ""}`}
-        style={isRoot ? undefined : computeSiblingConnectorVars(siblings, idx)}
         role="treeitem"
         aria-expanded={hasChildren ? isExpanded : undefined}
-        aria-label={`${meta.label}: ${title}${flagged ? " (nhánh nguyên nhân)" : ""}`}
+        aria-label={`${meta.label}: ${title}${flagged ? " (nguyên nhân)" : ""}`}
       >
         <div
           className={[
@@ -390,14 +405,17 @@ export function OrgChartCanvas({
               {title}
             </span>
 
-            <NodeDetails node={node} />
+            <NodeDetails node={node} siblingCount={siblings.length} />
 
-            {showPortion || node.suspended ? (
+            {showPortion || node.reported || node.suspended ? (
               <div className={styles.orgNodeMeta}>
                 {showPortion ? (
                   <span className={styles.portionPill}>
                     {node.portionCount.toLocaleString("vi-VN")} suất ăn
                   </span>
+                ) : null}
+                {node.reported ? (
+                  <span className={styles.reportedPill}>Có trong phiếu báo cáo</span>
                 ) : null}
                 {node.suspended ? (
                   <span className={styles.suspendedBadge}>
@@ -413,7 +431,7 @@ export function OrgChartCanvas({
         {hasChildren ? (
           <button
             type="button"
-            className={`${styles.orgCollapseBtn} ${flagged ? styles.orgCollapseBtnFlagged : ""}`}
+            className={styles.orgCollapseBtn}
             onClick={event => {
               event.stopPropagation()
               onTogglePath(path)
@@ -434,15 +452,11 @@ export function OrgChartCanvas({
         ) : null}
 
         {hasChildren && isExpanded ? (
-          <ul
-            className={styles.orgChildren}
-            style={{ "--org-parent-line": flagged ? LINE_FLAGGED : LINE_NORMAL }}
-            role="group"
-          >
+          <ul className={styles.orgChildren} role="group">
             {children.map((child, childIdx) => {
               const segment = nodeSegment(child, childIdx)
               const childPath = `${path}/${segment}`
-              return renderNode(child, childPath, children, childIdx, false)
+              return renderNode(child, childPath, children, false)
             })}
           </ul>
         ) : null}
@@ -462,7 +476,7 @@ export function OrgChartCanvas({
       <div className={styles.orgScaleOuter} style={viewport.outerStyle}>
         <div ref={viewport.innerRef} className={styles.orgScaleInner} style={viewport.innerStyle}>
           <ul className={styles.orgTreeList} role="tree" aria-label={ariaLabel}>
-            {roots.map((root, idx) => renderNode(root, nodeSegment(root, idx), roots, idx, true))}
+            {roots.map((root, idx) => renderNode(root, nodeSegment(root, idx), roots, true))}
           </ul>
         </div>
       </div>

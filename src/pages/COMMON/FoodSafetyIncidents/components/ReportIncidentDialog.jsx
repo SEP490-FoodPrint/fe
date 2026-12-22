@@ -445,8 +445,8 @@ function ReportIncidentDialog({
                 <Info size={16} style={{ marginTop: 2, flexShrink: 0 }} />
                 <span>
                   Hồ sơ tạo trực tiếp bởi Ban Giám Hiệu sẽ được chuyển ngay tới
-                  đơn vị ATTP cấp xã phụ trách địa bàn trường và tự động dựng
-                  cây truy xuất từ các bữa nghi ngờ đã chọn.
+                  đơn vị ATTP cấp xã phụ trách địa bàn trường. Cây truy xuất hiển thị
+                  khi cơ quan ATTP công bố kết quả.
                 </span>
               </div>
             ) : null}

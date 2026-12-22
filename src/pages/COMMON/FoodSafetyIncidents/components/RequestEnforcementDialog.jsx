@@ -20,7 +20,7 @@ import SupplierEnforcementService, {
   ENFORCEMENT_ACTION_TYPE_META,
   extractApiError,
 } from "src/services/SupplierEnforcementService"
-import { extractCulpritCandidatesFromTree } from "./traceTreeModel"
+import { extractCulpritCandidatesFromTree, getTreeRoots, TRACE_TAB } from "./traceTreeModel"
 import styles from "../FoodSafetyIncidents.module.scss"
 
 function normalizeCulpritItem(item, candidateMap) {
@@ -116,16 +116,7 @@ function RequestEnforcementDialog({
     FoodSafetyIncidentService.getTraceTree(incidentId, controller.signal)
       .then(data => {
         if (controller.signal.aborted) return
-        const roots = Array.isArray(data?.nodes)
-          ? data.nodes
-          : Array.isArray(data?.roots)
-            ? data.roots
-            : Array.isArray(data?.tree)
-              ? data.tree
-              : Array.isArray(data)
-                ? data
-                : []
-        setTreeCandidates(extractCulpritCandidatesFromTree(roots))
+        setTreeCandidates(extractCulpritCandidatesFromTree(getTreeRoots(data, TRACE_TAB.LOTS)))
         setTreeCulprits(Array.isArray(data?.culprits) ? data.culprits : [])
       })
       .catch(() => {

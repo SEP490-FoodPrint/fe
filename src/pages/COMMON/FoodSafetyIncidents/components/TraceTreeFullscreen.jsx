@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react"
 import PropTypes from "prop-types"
-import { Button, Dialog } from "@mui/material"
-import { ChevronsDownUp, ChevronsUpDown, Filter, GitBranch, X } from "lucide-react"
+import { Button, Dialog, Tab, Tabs } from "@mui/material"
+import { ChevronsDownUp, ChevronsUpDown, GitBranch, X } from "lucide-react"
 import { OrgChartCanvas, TraceLegend, useChartViewport, ZoomControls } from "./TraceOrgChart"
 import styles from "./TraceTreeFullscreen.module.scss"
 
@@ -12,15 +12,16 @@ import styles from "./TraceTreeFullscreen.module.scss"
 function TraceTreeFullscreen({
   open,
   onClose,
+  tabs,
+  activeTab,
+  onTabChange,
   roots,
+  emptyText,
   marks,
   expandedPaths,
   onTogglePath,
   onExpandAll,
   onCollapseAll,
-  flaggedOnly,
-  canFilterFlagged,
-  onToggleFlaggedOnly,
   activeSyncKey,
   onHoverEntity,
   onPinEntity,
@@ -30,21 +31,21 @@ function TraceTreeFullscreen({
     fitHeight: true,
     maxFitZoom: 1,
     wheelZoom: true,
-    measureKey: `${open}-${expandedPaths.size}-${roots.length}-${flaggedOnly}`,
+    measureKey: `${open}-${activeTab}-${expandedPaths.size}-${roots.length}`,
   })
-  const fittedRef = useRef(false)
+  const fittedTabRef = useRef("")
   const { fit, chartSize } = viewport
 
-  // Vừa màn hình một lần sau khi mở (khi đã đo được kích thước sơ đồ).
+  // Vừa màn hình một lần sau khi mở hoặc đổi tab (khi đã đo được kích thước sơ đồ).
   useEffect(() => {
     if (!open) {
-      fittedRef.current = false
+      fittedTabRef.current = ""
       return
     }
-    if (fittedRef.current || chartSize.w === 0) return
-    fittedRef.current = true
+    if (fittedTabRef.current === activeTab || chartSize.w === 0) return
+    fittedTabRef.current = activeTab
     fit()
-  }, [open, chartSize.w, fit])
+  }, [open, activeTab, chartSize.w, fit])
 
   return (
     <Dialog
@@ -84,19 +85,6 @@ function TraceTreeFullscreen({
             >
               Thu gọn tất cả
             </Button>
-            {canFilterFlagged ? (
-              <Button
-                type="button"
-                size="small"
-                variant={flaggedOnly ? "contained" : "outlined"}
-                color={flaggedOnly ? "error" : "inherit"}
-                startIcon={<Filter size={14} aria-hidden="true" />}
-                aria-pressed={flaggedOnly}
-                onClick={onToggleFlaggedOnly}
-              >
-                Chỉ nhánh nguyên nhân
-              </Button>
-            ) : null}
             <Button
               type="button"
               size="small"
@@ -112,9 +100,31 @@ function TraceTreeFullscreen({
           <TraceLegend marks={marks} />
         </header>
 
-        <div className={styles.body}>
+        <Tabs
+          value={activeTab}
+          onChange={(_, next) => onTabChange(next)}
+          className={styles.tabs}
+          aria-label="Loại cây truy xuất"
+        >
+          {tabs.map(tab => (
+            <Tab
+              key={tab.value}
+              value={tab.value}
+              label={tab.label}
+              id={`trace-fullscreen-tab-${tab.value}`}
+              aria-controls="trace-fullscreen-panel"
+            />
+          ))}
+        </Tabs>
+
+        <div
+          className={styles.body}
+          role="tabpanel"
+          id="trace-fullscreen-panel"
+          aria-labelledby={`trace-fullscreen-tab-${activeTab}`}
+        >
           {roots.length === 0 ? (
-            <p className={styles.empty}>Chưa có dữ liệu truy xuất.</p>
+            <p className={styles.empty}>{emptyText}</p>
           ) : (
             <OrgChartCanvas
               roots={roots}
@@ -138,15 +148,16 @@ function TraceTreeFullscreen({
 TraceTreeFullscreen.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
+  tabs: PropTypes.array.isRequired,
+  activeTab: PropTypes.string.isRequired,
+  onTabChange: PropTypes.func.isRequired,
   roots: PropTypes.array.isRequired,
+  emptyText: PropTypes.string.isRequired,
   marks: PropTypes.object.isRequired,
   expandedPaths: PropTypes.instanceOf(Set).isRequired,
   onTogglePath: PropTypes.func.isRequired,
   onExpandAll: PropTypes.func.isRequired,
   onCollapseAll: PropTypes.func.isRequired,
-  flaggedOnly: PropTypes.bool,
-  canFilterFlagged: PropTypes.bool,
-  onToggleFlaggedOnly: PropTypes.func.isRequired,
   activeSyncKey: PropTypes.string,
   onHoverEntity: PropTypes.func.isRequired,
   onPinEntity: PropTypes.func.isRequired,

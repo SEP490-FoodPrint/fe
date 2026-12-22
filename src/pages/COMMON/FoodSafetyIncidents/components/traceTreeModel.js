@@ -1,14 +1,19 @@
 /**
- * Hàm thuần cho cây truy xuất (TraceTreeView + chế độ toàn màn hình).
- * Tầng RETAINED_SAMPLE nằm giữa COOKING_BATCH và INGREDIENT_LOT; nút NCC và nguồn cung chỉ có
- * dưới lô được kết luận là nguyên nhân. Màu đỏ chỉ theo `flagged` do backend tính theo đường đi.
+ * Hàm thuần cho hai cây truy xuất (TraceTreeView + chế độ toàn màn hình), gốc đều là mẫu lưu:
+ * - CLASSES: mẫu lưu → mẻ nấu → món ăn → bữa ăn → lớp học.
+ * - LOTS: mẫu lưu → nguyên liệu → nhà cung cấp → nguồn cung.
+ * Màu đỏ chỉ theo `flagged` của backend: chính đối tượng đó được kết luận là nguyên nhân.
  */
 
-export const CULPRIT_TYPES = new Set(["INGREDIENT_LOT", "SUPPLIER", "SOURCE_FACILITY"])
-export const SYNC_HIGHLIGHT_TYPES = new Set(["SUPPLIER", "SOURCE_FACILITY"])
+export const TRACE_TAB = { CLASSES: "CLASSES", LOTS: "LOTS" }
 
-export const LINE_NORMAL = "#5b84b8"
-export const LINE_FLAGGED = "#dc2626"
+const TREE_FIELDS = {
+  [TRACE_TAB.CLASSES]: "affectedClassTree",
+  [TRACE_TAB.LOTS]: "violatingLotTree",
+}
+
+const CULPRIT_TYPES = new Set(["SUPPLIER", "SOURCE_FACILITY"])
+export const SYNC_HIGHLIGHT_TYPES = CULPRIT_TYPES
 
 export const MIN_ZOOM = 0.3
 export const MAX_ZOOM = 2
@@ -25,13 +30,32 @@ export function nodeKey(nodeType, id) {
   return `${nodeType}:${id}`
 }
 
-export function getTreeRoots(data) {
-  if (!data) return []
-  if (Array.isArray(data)) return data
-  if (Array.isArray(data.nodes)) return data.nodes
-  if (Array.isArray(data.roots)) return data.roots
-  if (Array.isArray(data.tree)) return data.tree
-  return []
+export function getTreeRoots(data, tab) {
+  const roots = data?.[TREE_FIELDS[tab]]
+  return Array.isArray(roots) ? roots : []
+}
+
+/** Trước khi có kết quả, tab hai gồm mọi nguyên liệu đã dùng nên không gọi là lô vi phạm. */
+export function getTraceTabs(data) {
+  return [
+    { value: TRACE_TAB.CLASSES, label: "Lớp liên đới" },
+    { value: TRACE_TAB.LOTS, label: data?.culpritsVisible ? "Lô vi phạm" : "Nguyên liệu" },
+  ]
+}
+
+export function getTraceEmptyText(data) {
+  return data?.culpritsVisible && data.snapshotVersion != null
+    ? "Kết quả kiểm tra không xác định mẫu lưu nào là nguyên nhân"
+    : "Chưa có dữ liệu truy xuất"
+}
+
+/**
+ * Nhà trường (BGH, GVCN, phụ huynh) chỉ xem dữ liệu truy xuất sau khi ATTP công bố kết quả;
+ * hồ sơ đã hủy thì sẽ không có kết quả nên không báo chờ.
+ */
+export function getTraceVisibility({ isAuthority, hasResult, isCancelled }) {
+  if (isAuthority || hasResult) return "VISIBLE"
+  return isCancelled ? "HIDDEN" : "WAITING"
 }
 
 export function nodeSegment(node, idx) {
@@ -62,18 +86,8 @@ export function collectTreeMarks(nodes, marks = { flagged: false, noSample: fals
   return marks
 }
 
-export function filterFlaggedBranches(nodes) {
-  return (nodes || [])
-    .filter(node => node.flagged === true)
-    .map(node => ({ ...node, children: filterFlaggedBranches(node.children || []) }))
-}
-
-export function hasFlaggedNode(nodes) {
-  return (nodes || []).some(node => node.flagged === true || hasFlaggedNode(node.children))
-}
-
 /**
- * Danh sách đối tượng duy nhất (Lô NL, NCC, Nguồn cung) trên cây, để hộp thoại chế tài
+ * Danh sách NCC, nguồn cung duy nhất trên cây lô vi phạm, để hộp thoại chế tài
  * lấy tên hiển thị và NCC của nguồn cung.
  */
 export function extractCulpritCandidatesFromTree(nodes) {
@@ -115,39 +129,6 @@ export function extractCulpritCandidatesFromTree(nodes) {
   return Array.from(seen.values())
 }
 
-/** Màu đường nối giữa các nút anh em: chỉ đỏ trên đoạn dẫn tới nút `flagged`. */
-export function computeSiblingConnectorVars(siblings, idx) {
-  const node = siblings[idx]
-  const n = siblings.length
-  const mid = (n - 1) / 2
-  const isFlagged = item => item?.flagged === true
-  const stemColor = isFlagged(node) ? LINE_FLAGGED : LINE_NORMAL
-
-  if (n <= 1) {
-    return {
-      "--org-stem": stemColor,
-      "--org-rail-left": LINE_NORMAL,
-      "--org-rail-right": LINE_NORMAL,
-    }
-  }
-
-  const anyFlaggedStrictlyLeft = siblings.slice(0, idx).some(isFlagged)
-  const anyFlaggedAtOrLeft = isFlagged(node) || anyFlaggedStrictlyLeft
-  const anyFlaggedStrictlyRight = siblings.slice(idx + 1).some(isFlagged)
-  const anyFlaggedAtOrRight = isFlagged(node) || anyFlaggedStrictlyRight
-
-  const leftRailFlagged =
-    (idx <= mid && anyFlaggedStrictlyLeft) || (idx > mid && anyFlaggedAtOrRight)
-  const rightRailFlagged =
-    (idx < mid && anyFlaggedAtOrLeft) || (idx >= mid && anyFlaggedStrictlyRight)
-
-  return {
-    "--org-stem": stemColor,
-    "--org-rail-left": leftRailFlagged ? LINE_FLAGGED : LINE_NORMAL,
-    "--org-rail-right": rightRailFlagged ? LINE_FLAGGED : LINE_NORMAL,
-  }
-}
-
 function pick(node, field) {
   if (node && node[field] !== undefined) return node[field]
   if (node?.meta && typeof node.meta === "object") return node.meta[field]
@@ -165,7 +146,7 @@ const ASSESSMENT_LABELS = {
 }
 
 /**
- * Nút RETAINED_SAMPLE: nhãn chữ cho trạng thái mẫu và trạng thái xác nhận (E10, E14).
+ * Nút RETAINED_SAMPLE: mẻ nấu, thời điểm lấy mẫu, nhãn chữ cho trạng thái mẫu và trạng thái xác nhận.
  * Trường xác nhận chỉ có sau khi hồ sơ có kết quả kiểm tra.
  */
 export function sampleNodeView(node) {
@@ -175,6 +156,8 @@ export function sampleNodeView(node) {
   const description = pick(node, "assessmentDescription")
   return {
     hasRetainedSample,
+    batchCode: pick(node, "batchCode") || null,
+    sampledAt: pick(node, "sampledAt") || null,
     sampleLabel: hasRetainedSample
       ? RETAINED_SAMPLE_LABELS[sampleStatus] || "Mẫu lưu"
       : "Không có mẫu lưu",
@@ -191,9 +174,14 @@ export function mealNodeDate(node) {
   return year && month && day ? `${day}/${month}/${year}` : null
 }
 
-/** Tiêu đề hiển thị của nút: tên bữa không kèm ngày; nút mẫu là trạng thái mẫu lưu. */
+/** Mã các lô của nút nguyên liệu, nhà cung cấp. */
+export function nodeLotCodes(node) {
+  return (Array.isArray(node?.lots) ? node.lots : []).map(lot => lot?.lotCode).filter(Boolean)
+}
+
+/** Tiêu đề hiển thị của nút: tên bữa không kèm ngày; nút mẫu lưu là tên món. */
 export function nodeTitle(node) {
-  if (node?.type === "RETAINED_SAMPLE") return sampleNodeView(node).sampleLabel
+  if (node?.type === "RETAINED_SAMPLE") return pick(node, "dishName") || sampleNodeView(node).sampleLabel
   if (node?.type === "MEAL" && pick(node, "mealName")) return pick(node, "mealName")
   return node?.label || node?.id || ""
 }
