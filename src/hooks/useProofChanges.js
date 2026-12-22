@@ -4,9 +4,10 @@ import BlockchainProofService from "src/services/BlockchainProofService"
 import { differencesHaveValues, proofDifferences } from "src/services/BlockchainProofService/verification"
 
 /**
- * "Đã thay đổi gì" của một bằng chứng đang mở. Trang truy xuất là trang công khai nên
- * chỉ có nhãn (phần nào bị sửa); tài khoản có quyền kiểm chứng thì hỏi thêm API kiểm
- * chứng của nhà trường để có giá trị lúc niêm phong và hiện tại. Không có quyền, hoặc
+ * "Đã thay đổi gì" của một bằng chứng đang mở. API công khai đã trả giá trị lúc niêm
+ * phong và hiện tại (be/specs/public-verification-values), nên thường dùng luôn
+ * `record.differences`. Chỉ khi nhận được nhãn không kèm giá trị (máy chủ cũ) mà tài khoản
+ * có quyền kiểm chứng thì mới hỏi thêm API kiểm chứng của nhà trường; không có quyền, hoặc
  * API lỗi, thì giữ nguyên nhãn.
  *
  * `record` cần `id` (phiên bản bằng chứng), `kind`, `stateCode` và `differences`.

@@ -92,7 +92,8 @@ const plain = value => (typeof value === "string" && value ? value : null)
  * - `unknown`: bản lưu lúc niêm phong cũng đã bị sửa, nên không biết giá trị gốc.
  * - `sealed`: bản lưu trong hệ thống đã bị sửa, giá trị gốc lấy từ bản chụp mã hoá trên
  *   blockchain (be/specs/blockchain-sealed-snapshot). Chỉ có ở API nội bộ.
- * Trang công khai nhận nhãn không có giá trị (`before`/`after` đều null).
+ * Trang công khai cũng nhận giá trị `before`/`after` (be/specs/public-verification-values);
+ * máy chủ cũ trả nhãn không có giá trị (`before`/`after` đều null).
  */
 export function proofDifferences(verification) {
   if (!verification || verification.differences === undefined) return null
@@ -125,7 +126,7 @@ export function differenceSummary(differences, max = 3) {
   return labels.length > max ? `${shown} và ${labels.length - max} mục khác` : shown
 }
 
-/** Có ít nhất một dòng mang giá trị trước/sau (tài khoản nhà trường), không chỉ nhãn. */
+/** Có ít nhất một dòng mang giá trị trước/sau, không chỉ nhãn. */
 export const differencesHaveValues = differences =>
   Boolean(differences?.items.some(item => item.before !== null || item.after !== null))
 

@@ -5,8 +5,9 @@ import { differencesHaveValues } from "src/services/BlockchainProofService/verif
 import styles from "./ProofChanges.module.scss"
 
 /**
- * "Đã thay đổi gì" của một bằng chứng không khớp blockchain. Phụ huynh chỉ thấy phần
- * nào bị sửa; tài khoản nhà trường thấy thêm giá trị lúc niêm phong và hiện tại.
+ * "Đã thay đổi gì" của một bằng chứng không khớp blockchain: phần nào bị sửa kèm giá trị
+ * lúc niêm phong và hiện tại, cho cả phụ huynh trên trang công khai
+ * (be/specs/public-verification-values). Dòng nào không có giá trị thì chỉ hiện nhãn.
  * `differences` là kết quả của `proofDifferences`.
  */
 export default function ProofChanges({ differences, loading = false }) {
