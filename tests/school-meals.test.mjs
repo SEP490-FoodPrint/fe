@@ -108,7 +108,9 @@ test("payload chuyển giờ trống thành null, không gửi code, chỉ gửi
     isActive: false,
   })
   assert.equal("isRequired" in buildMealPayload(toMealForm(snack), snack), false)
-  assert.equal("isActive" in buildMealPayload(toMealForm(lunch), lunch), false)
+  // Bữa mặc định cũng được dừng hẳn / hoạt động lại nên payload luôn gửi trạng thái.
+  assert.equal(buildMealPayload(toMealForm(lunch), lunch).isActive, true)
+  assert.equal(buildMealPayload({ ...toMealForm(lunch), isActive: false }, lunch).isActive, false)
 })
 
 test("sửa bữa có thứ tự cũ tối đa vẫn hợp lệ và payload không gửi thứ tự", () => {

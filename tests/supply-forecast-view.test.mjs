@@ -92,6 +92,7 @@ test("nhãn ngày và nhãn timeline khớp trạng thái thực đơn", () => {
   assert.equal(getEmptyCellLabel({ menuStatus: "OK" }, null), NO_DATA_TEXT)
   assert.equal(TIMELINE_MENU_LABELS.NO_MENU, "Chưa lên thực đơn")
   assert.equal(TIMELINE_MENU_LABELS.PARTIAL_MENU, "Chưa đủ thực đơn")
+  assert.equal(TIMELINE_MENU_LABELS.MEAL_PAUSED, "Nghỉ bán trú cả tuần")
   assert.equal(DEFAULT_WEEK_LABELS.NONE, "Trường chưa có tuần nào có thực đơn đã duyệt")
 })
 

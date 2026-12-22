@@ -97,7 +97,8 @@ export function buildMealPayload(form, currentMeal) {
     servingStart: form.servingStart || null,
     servingEnd: form.servingEnd || null,
   }
-  if (currentMeal && !currentMeal.isDefault) payload.isActive = form.isActive
+  // Mọi bữa (kể cả bữa mặc định) được dừng hẳn hoặc hoạt động lại.
+  if (currentMeal) payload.isActive = form.isActive
 
   return payload
 }
