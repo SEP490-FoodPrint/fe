@@ -14,15 +14,17 @@ test("grade menu filter lists individual grades and preserves shared menu mappin
   const React = await import("react")
   const { renderToStaticMarkup } = await import("react-dom/server")
   const html = renderToStaticMarkup(React.createElement(Filter, { menus, value: "shared", onChange: () => {} }))
+  // CleanSelect (MUI Select) chỉ render nhãn đang chọn và input ẩn mang giá trị; danh sách khối đã kiểm qua menuGradeOptions.
   assert.match(html, /Grade 1/)
-  assert.match(html, /Grade 2/)
+  assert.match(html, /value="g1"/)
   const allGrades = [{ id: "g1", name: "Grade 1" }, { id: "g2", name: "Grade 2" }]
   assert.deepEqual(menuGradeOptions([], allGrades), [{ key: "g1", label: "Grade 1", menuId: "" }, { key: "g2", label: "Grade 2", menuId: "" }])
   const emptyHtml = renderToStaticMarkup(React.createElement(Filter, { menus: [], grades: allGrades, gradeValue: "g2", onChange: () => {} }))
   assert.match(emptyHtml, /Grade 2/)
-  assert.match(emptyHtml, /value="g2" selected/)
+  assert.match(emptyHtml, /value="g2"/)
   const unselectedHtml = renderToStaticMarkup(React.createElement(Filter, { menus: [], grades: allGrades, gradeValue: "", onChange: () => {} }))
-  assert.match(unselectedHtml, /value="" selected/)
+  assert.match(unselectedHtml, /value=""/)
+  assert.match(unselectedHtml, /Chọn khối/)
   assert.doesNotMatch(html, /Th\u1ef1c \u0111\u01a1n \/ kh\u1ed1i/)
   const { sharedMenuScope } = await server.ssrLoadModule("/src/components/MenuScopeSelect.jsx")
   const oneMenu = [{ id: "shared", gradeIds: ["g1", "g2"], gradeNames: ["Grade 1", "Grade 2"] }]
@@ -193,10 +195,9 @@ test("kitchen grade selector lists every school grade without menus and has no c
   const { default: Header } = await server.ssrLoadModule("/src/pages/SCHOOL/KitchenCooking/KitchenMenu/component/KitchenMenuHeader.jsx")
   const html = renderToStaticMarkup(React.createElement(Header, { gradeOptions: [{ id: id(50), name: "Khối 1–3" }, { id: id(51), name: "Khối 4–5" }], gradeId: id(51), gradeLoading: false }))
   assert.match(html, /aria-label="Lọc thực đơn theo khối"/)
-  assert.match(html, /Tất cả khối/)
-  assert.match(html, /Khối 1–3/)
+  // CleanSelect (MUI Select): menu khối chỉ render khi mở; SSR thấy nhãn khối đang chọn và giá trị input ẩn.
   assert.match(html, /Khối 4–5/)
-  assert.match(html, new RegExp(`value="${id(51)}" selected=""`))
+  assert.match(html, new RegExp(`value="${id(51)}"`))
   assert.doesNotMatch(html, /Tuần này|Chưa có thực đơn/)
 })
 
