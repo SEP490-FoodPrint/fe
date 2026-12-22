@@ -1,11 +1,8 @@
 /**
  * Hàm thuần cho cây truy xuất (TraceTreeView + chế độ toàn màn hình).
- * v2.1 (E10–E12, E14): thêm tầng RETAINED_SAMPLE giữa COOKING_BATCH và INGREDIENT_LOT;
- * màu đỏ chỉ theo `flagged` do backend tính theo đường đi.
+ * Tầng RETAINED_SAMPLE nằm giữa COOKING_BATCH và INGREDIENT_LOT; nút NCC và nguồn cung chỉ có
+ * dưới lô được kết luận là nguyên nhân. Màu đỏ chỉ theo `flagged` do backend tính theo đường đi.
  */
-
-export const TRACE_TIERS_TEXT =
-  "Lớp học → Bữa ăn → Món ăn → Mẻ nấu → Mẫu lưu → Lô nguyên liệu → Nhà cung cấp → Nguồn cung"
 
 export const CULPRIT_TYPES = new Set(["INGREDIENT_LOT", "SUPPLIER", "SOURCE_FACILITY"])
 export const SYNC_HIGHLIGHT_TYPES = new Set(["SUPPLIER", "SOURCE_FACILITY"])
@@ -52,15 +49,17 @@ export function collectAllPaths(nodes, prefix = "", acc = []) {
   return acc
 }
 
-export function countSharedEntities(nodes, counts = new Map()) {
+/** Những dấu hiệu đang có trên cây, để chú giải chỉ hiện mục người xem thực sự thấy. */
+export function collectTreeMarks(nodes, marks = { flagged: false, noSample: false, suspended: false }) {
   ;(nodes || []).forEach(node => {
-    if (SYNC_HIGHLIGHT_TYPES.has(node.type) && node.id) {
-      const key = nodeKey(node.type, node.id)
-      counts.set(key, (counts.get(key) || 0) + 1)
+    if (node.flagged === true) marks.flagged = true
+    if (node.suspended) marks.suspended = true
+    if (node.type === "RETAINED_SAMPLE" && !sampleNodeView(node).hasRetainedSample) {
+      marks.noSample = true
     }
-    if (Array.isArray(node.children)) countSharedEntities(node.children, counts)
+    collectTreeMarks(node.children, marks)
   })
-  return counts
+  return marks
 }
 
 export function filterFlaggedBranches(nodes) {
@@ -161,13 +160,13 @@ const RETAINED_SAMPLE_LABELS = {
 }
 
 const ASSESSMENT_LABELS = {
-  NO_ISSUE: "Không có vấn đề",
-  HAS_ISSUE: "Có vấn đề",
+  NO_ISSUE: "Không phải nguyên nhân",
+  HAS_ISSUE: "Nguyên nhân",
 }
 
 /**
  * Nút RETAINED_SAMPLE: nhãn chữ cho trạng thái mẫu và trạng thái xác nhận (E10, E14).
- * Trường xác nhận chỉ có khi người xem được phép (ATTP, hoặc người khác sau khi có kết quả).
+ * Trường xác nhận chỉ có sau khi hồ sơ có kết quả kiểm tra.
  */
 export function sampleNodeView(node) {
   const hasRetainedSample = pick(node, "hasRetainedSample") !== false
@@ -179,7 +178,6 @@ export function sampleNodeView(node) {
     sampleLabel: hasRetainedSample
       ? RETAINED_SAMPLE_LABELS[sampleStatus] || "Mẫu lưu"
       : "Không có mẫu lưu",
-    sampleTone: !hasRetainedSample ? "muted" : sampleStatus === "DISPOSED" ? "warning" : "info",
     assessmentStatus: ASSESSMENT_LABELS[assessmentStatus] ? assessmentStatus : null,
     assessmentLabel: ASSESSMENT_LABELS[assessmentStatus] || null,
     assessmentTone: assessmentStatus === "HAS_ISSUE" ? "danger" : "success",
@@ -187,24 +185,15 @@ export function sampleNodeView(node) {
   }
 }
 
-/** Nút MEAL: lỗi chế biến/bảo quản tại bếp (E12). */
-export function mealNodeView(node) {
-  const kitchenFault = pick(node, "kitchenFault") === true
-  const description = pick(node, "kitchenFaultDescription")
-  return {
-    kitchenFault,
-    label: kitchenFault ? "Lỗi chế biến/bảo quản tại bếp" : null,
-    description:
-      kitchenFault && typeof description === "string" && description.trim()
-        ? description.trim()
-        : null,
-  }
+/** Nút MEAL: ngày ăn là trường riêng, không ghép vào tên bữa. */
+export function mealNodeDate(node) {
+  const [year, month, day] = String(pick(node, "mealDate") || "").split("-")
+  return year && month && day ? `${day}/${month}/${year}` : null
 }
 
-/** Tiêu đề hiển thị của nút; nút mẫu không có mẫu lưu luôn ghi rõ "Không có mẫu lưu". */
+/** Tiêu đề hiển thị của nút: tên bữa không kèm ngày; nút mẫu là trạng thái mẫu lưu. */
 export function nodeTitle(node) {
-  if (node?.type === "RETAINED_SAMPLE" && pick(node, "hasRetainedSample") === false) {
-    return "Không có mẫu lưu"
-  }
+  if (node?.type === "RETAINED_SAMPLE") return sampleNodeView(node).sampleLabel
+  if (node?.type === "MEAL" && pick(node, "mealName")) return pick(node, "mealName")
   return node?.label || node?.id || ""
 }

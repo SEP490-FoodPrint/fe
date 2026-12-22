@@ -18,6 +18,8 @@ function CorrectionRow({ correction, busy, onApprove, onReject, onWithdraw }) {
   const first = correction.changes[0]
   const more = correction.changes.length - 1
   const decided = correction.status !== "PENDING" && correction.decidedAt
+  // Còn chờ nhưng bước sau đã chạy (lô đã nấu, mẫu đã huỷ...): duyệt sẽ bị chặn, chỉ còn từ chối hoặc rút.
+  const blockedReason = correction.status === "PENDING" ? correction.approvalBlockedReason : null
 
   return (
     <article className={`${styles.box} ${open ? styles.boxOpen : ""}`}>
@@ -38,7 +40,13 @@ function CorrectionRow({ correction, busy, onApprove, onReject, onWithdraw }) {
           <div className={styles.meta}>{formatDateTime(correction.requestedAt)}</div>
         </div>
         <div className={styles.status}>
-          <Chip size="small" color={STATUS_COLORS[correction.status]} label={STATUS_LABELS[correction.status]} />
+          {blockedReason ? (
+            <Tooltip title={blockedReason}>
+              <Chip size="small" color="warning" variant="outlined" label="Không còn duyệt được" />
+            </Tooltip>
+          ) : (
+            <Chip size="small" color={STATUS_COLORS[correction.status]} label={STATUS_LABELS[correction.status]} />
+          )}
           {decided && <div className={styles.meta}>{correction.decidedBy?.fullName}</div>}
         </div>
         <div className={styles.actions} onClick={event => event.stopPropagation()}>
@@ -92,6 +100,7 @@ function CorrectionRow({ correction, busy, onApprove, onReject, onWithdraw }) {
       {open && (
         <div className={styles.detail}>
           <p className={styles.reason}>“{correction.reason}”</p>
+          {blockedReason && <p className={styles.blocked}>Không còn duyệt được: {blockedReason}</p>}
           <ChangeTable changes={correction.changes} />
           {decided && (
             <p className={styles.decision}>
@@ -141,6 +150,7 @@ CorrectionRow.propTypes = {
     decisionNote: PropTypes.string,
     newProof: PropTypes.shape({ version: PropTypes.number, transactionStatus: PropTypes.string }),
     allowedActions: PropTypes.arrayOf(PropTypes.string).isRequired,
+    approvalBlockedReason: PropTypes.string,
   }).isRequired,
   busy: PropTypes.bool,
   onApprove: PropTypes.func.isRequired,

@@ -12,26 +12,16 @@ import styles from "../FoodSafetyIncidents.module.scss"
 
 const DEFAULT_LIMIT = 20
 
-function formatAlertContextSummary(summary) {
-  if (!summary) return "—"
-  if (typeof summary === "string") return summary
-  if (typeof summary === "object") {
-    const parts = []
-    if (Array.isArray(summary.matchedIngredients) && summary.matchedIngredients.length > 0) {
-      parts.push(`Nguyên liệu: ${summary.matchedIngredients.join(", ")}`)
-    }
-    if (Array.isArray(summary.matchedLots) && summary.matchedLots.length > 0) {
-      parts.push(`Lô: ${summary.matchedLots.join(", ")}`)
-    }
-    if (Array.isArray(summary.matchedSuppliers) && summary.matchedSuppliers.length > 0) {
-      parts.push(`NCC: ${summary.matchedSuppliers.join(", ")}`)
-    }
-    if (Array.isArray(summary.matchedSourceFacilities) && summary.matchedSourceFacilities.length > 0) {
-      parts.push(`Nguồn cung: ${summary.matchedSourceFacilities.join(", ")}`)
-    }
-    return parts.join(" · ") || "—"
-  }
-  return String(summary)
+const MATCHED_FIELDS = [
+  { key: "matchedIngredients", label: "Nguyên liệu" },
+  { key: "matchedLots", label: "Lô nguyên liệu" },
+  { key: "matchedSuppliers", label: "Nhà cung cấp" },
+  { key: "matchedSourceFacilities", label: "Nguồn cung" },
+]
+
+function matchedText(alert, key) {
+  const values = alert.contextSummary?.[key]
+  return Array.isArray(values) && values.length > 0 ? values.join(", ") : "—"
 }
 
 function SchoolAlertsPanel() {
@@ -80,7 +70,7 @@ function SchoolAlertsPanel() {
       <div className={styles.sectionHeader}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <BellRing size={18} color="#d97706" aria-hidden="true" />
-          <h2 className={styles.sectionTitle}>Cảnh báo liên đới từ cơ quan ATTP</h2>
+          <h2 className={styles.sectionTitle}>Cảnh báo từ cơ quan ATTP</h2>
         </div>
         <Button
           type="button"
@@ -122,9 +112,6 @@ function SchoolAlertsPanel() {
             <BellRing size={22} />
           </div>
           <p className={styles.stateTitle}>Chưa có cảnh báo nào từ cơ quan ATTP</p>
-          <p className={styles.stateDesc}>
-            Khi cơ quan ATTP phát hiện lô hàng, nguồn cung hoặc nhà cung cấp liên quan đến thực phẩm nhà trường đã nhập, cảnh báo (mã FP-SA) sẽ hiển thị tại đây.
-          </p>
         </div>
       ) : (
         <>
@@ -134,7 +121,9 @@ function SchoolAlertsPanel() {
                 <tr>
                   <th scope="col">Mã cảnh báo</th>
                   <th scope="col">Mức liên đới</th>
-                  <th scope="col">Nguyên liệu / Lô / NCC / Nguồn liên quan</th>
+                  {MATCHED_FIELDS.map(field => (
+                    <th key={field.key} scope="col">{field.label}</th>
+                  ))}
                   <th scope="col">Lời nhắn từ ATTP</th>
                   <th scope="col">Thời điểm gửi</th>
                 </tr>
@@ -159,11 +148,11 @@ function SchoolAlertsPanel() {
                           <span className={styles.mutedText}>Cảnh báo ATTP</span>
                         )}
                       </td>
-                      <td style={{ maxWidth: 320 }}>
-                        <div className={styles.contextSummaryText}>
-                          {formatAlertContextSummary(alert.contextSummary)}
-                        </div>
-                      </td>
+                      {MATCHED_FIELDS.map(field => (
+                        <td key={field.key} className={styles.wrapCell}>
+                          {matchedText(alert, field.key)}
+                        </td>
+                      ))}
                       <td style={{ maxWidth: 360 }}>
                         <p className={styles.proseText}>{alert.message || "—"}</p>
                       </td>
@@ -191,15 +180,19 @@ function SchoolAlertsPanel() {
                       />
                     ) : null}
                   </div>
-                  {alert.contextSummary ? (
-                    <div className={styles.contextSummaryText}>
-                      {formatAlertContextSummary(alert.contextSummary)}
+                  <div className={styles.mobileMetaList}>
+                    {MATCHED_FIELDS.map(field => (
+                      <div key={field.key} className={styles.mobileMetaRow}>
+                        <span>{field.label}</span>
+                        <span>{matchedText(alert, field.key)}</span>
+                      </div>
+                    ))}
+                    <div className={styles.mobileMetaRow}>
+                      <span>Thời điểm gửi</span>
+                      <span>{formatDateTimeVi(alert.sentAt || alert.createdAt)}</span>
                     </div>
-                  ) : null}
-                  <p className={styles.proseText}>{alert.message || "—"}</p>
-                  <div className={styles.mutedText}>
-                    {formatDateTimeVi(alert.sentAt || alert.createdAt)}
                   </div>
+                  <p className={styles.proseText}>{alert.message || "—"}</p>
                 </div>
               )
             })}
