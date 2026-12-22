@@ -230,16 +230,15 @@ export const CULPRIT_NODE_TYPE_META = {
   },
 }
 
-// v2.1 (E10): tầng Mẫu lưu nằm giữa Mẻ nấu và Lô nguyên liệu.
 export const TRACE_NODE_TYPE_META = {
-  CLASS: { label: "Lớp học", level: 0 },
-  MEAL: { label: "Bữa ăn", level: 1 },
-  DISH: { label: "Món ăn", level: 2 },
-  COOKING_BATCH: { label: "Mẻ nấu", level: 3 },
-  RETAINED_SAMPLE: { label: "Mẫu lưu", level: 4 },
-  INGREDIENT_LOT: { label: "Lô nguyên liệu", level: 5 },
-  SUPPLIER: { label: "Nhà cung cấp", level: 6 },
-  SOURCE_FACILITY: { label: "Nguồn cung", level: 7 },
+  RETAINED_SAMPLE: { label: "Mẫu lưu" },
+  COOKING_BATCH: { label: "Mẻ nấu" },
+  DISH: { label: "Món ăn" },
+  MEAL: { label: "Bữa ăn" },
+  CLASS: { label: "Lớp học" },
+  INGREDIENT: { label: "Nguyên liệu" },
+  SUPPLIER: { label: "Nhà cung cấp" },
+  SOURCE_FACILITY: { label: "Nguồn cung" },
 }
 
 export const RELATED_SCHOOL_MATCH_LEVEL = {
@@ -573,7 +572,10 @@ export async function getTraceSnapshot(id, version, signal) {
   return response?.data ?? response
 }
 
-/** Cây truy xuất từ snapshot mới nhất (v2.1 có thêm tầng mẫu lưu, tô đỏ theo đường đi). */
+/**
+ * Hai cây truy xuất gốc mẫu lưu: `affectedClassTree`, `violatingLotTree`.
+ * Nhà trường nhận 409 khi hồ sơ chưa có kết quả kiểm tra.
+ */
 export async function getTraceTree(id, signal) {
   const response = await http.get(
     `${INCIDENTS_BASE}/${encodeURIComponent(id)}/trace-tree`,

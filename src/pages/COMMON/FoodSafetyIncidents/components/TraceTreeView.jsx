@@ -1,24 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import PropTypes from "prop-types"
-import { Button, CircularProgress } from "@mui/material"
-import { Filter, GitBranch, Maximize, RefreshCw } from "lucide-react"
+import { Button, CircularProgress, Tab, Tabs } from "@mui/material"
+import { GitBranch, Maximize, RefreshCw } from "lucide-react"
 import FoodSafetyIncidentService, {
   extractApiError,
 } from "src/services/FoodSafetyIncidentService"
 import {
   collectAllPaths,
   collectTreeMarks,
-  filterFlaggedBranches,
+  getTraceEmptyText,
+  getTraceTabs,
   getTreeRoots,
-  hasFlaggedNode,
+  TRACE_TAB,
 } from "./traceTreeModel"
 import { OrgChartCanvas, TraceLegend, useChartViewport, ZoomControls } from "./TraceOrgChart"
 import TraceTreeFullscreen from "./TraceTreeFullscreen"
 import styles from "../FoodSafetyIncidents.module.scss"
 
+const NO_PATHS = new Set()
+
 /**
- * Cây truy xuất của hồ sơ sự cố: từ lớp học tới lô nguyên liệu; nhà cung cấp và nguồn cung chỉ có
- * dưới lô được kết luận là nguyên nhân. Đỏ chỉ theo `flagged` của backend.
+ * Hai cây truy xuất của hồ sơ sự cố, gốc là mẫu lưu: lớp liên đới và lô vi phạm (nguyên liệu,
+ * nhà cung cấp, nguồn cung). Chỉ gắn component này khi người xem được phép xem dữ liệu truy xuất.
  */
 function TraceTreeView({ incidentId, reloadTick = 0 }) {
   const [treePayload, setTreePayload] = useState(null)
@@ -27,24 +30,31 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
   const [localReload, setLocalReload] = useState(0)
 
   const [fullscreenOpen, setFullscreenOpen] = useState(false)
-  const [expandedPaths, setExpandedPaths] = useState(() => new Set())
-  const [flaggedOnly, setFlaggedOnly] = useState(false)
+  const [activeTab, setActiveTab] = useState(TRACE_TAB.CLASSES)
+  const [expandedByTab, setExpandedByTab] = useState({})
   const [hoveredEntityKey, setHoveredEntityKey] = useState("")
   const [pinnedEntityKey, setPinnedEntityKey] = useState("")
-  const hasAutoFittedRef = useRef(false)
+  const fittedTabRef = useRef("")
 
   useEffect(() => {
     if (!incidentId) return undefined
     const controller = new AbortController()
     setLoading(true)
     setError("")
-    hasAutoFittedRef.current = false
+    fittedTabRef.current = ""
 
     FoodSafetyIncidentService.getTraceTree(incidentId, controller.signal)
       .then(data => {
         if (controller.signal.aborted) return
         setTreePayload(data)
-        setExpandedPaths(new Set(collectAllPaths(getTreeRoots(data))))
+        setExpandedByTab(
+          Object.fromEntries(
+            Object.values(TRACE_TAB).map(tab => [
+              tab,
+              new Set(collectAllPaths(getTreeRoots(data, tab))),
+            ]),
+          ),
+        )
       })
       .catch(err => {
         if (err?.name === "CanceledError" || controller.signal.aborted) return
@@ -57,47 +67,50 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
     return () => controller.abort()
   }, [incidentId, reloadTick, localReload])
 
-  const rawRoots = useMemo(() => getTreeRoots(treePayload), [treePayload])
-  const marks = useMemo(() => collectTreeMarks(rawRoots), [rawRoots])
-  const hasAnyFlagged = useMemo(() => hasFlaggedNode(rawRoots), [rawRoots])
-
-  useEffect(() => {
-    if (!hasAnyFlagged) setFlaggedOnly(false)
-  }, [hasAnyFlagged])
-
-  const visibleRoots = useMemo(
-    () => (flaggedOnly ? filterFlaggedBranches(rawRoots) : rawRoots),
-    [rawRoots, flaggedOnly],
-  )
+  const tabs = getTraceTabs(treePayload)
+  const roots = useMemo(() => getTreeRoots(treePayload, activeTab), [treePayload, activeTab])
+  const marks = useMemo(() => collectTreeMarks(roots), [roots])
+  const expandedPaths = expandedByTab[activeTab] || NO_PATHS
+  const emptyText = getTraceEmptyText(treePayload)
 
   const activeSyncKey = pinnedEntityKey || hoveredEntityKey
 
   const viewport = useChartViewport({
-    measureKey: `${expandedPaths.size}-${visibleRoots.length}-${flaggedOnly}`,
+    fitHeight: true,
+    measureKey: `${activeTab}-${expandedPaths.size}-${roots.length}`,
   })
   const { fit, chartSize } = viewport
 
-  // Vừa khung và căn giữa ở lần tải đầu tiên.
+  // Vừa khung và căn giữa khi tải xong hoặc đổi tab: hai cây có kích thước khác nhau.
   useEffect(() => {
-    if (hasAutoFittedRef.current || chartSize.w === 0) return
-    hasAutoFittedRef.current = true
+    if (fittedTabRef.current === activeTab || chartSize.w === 0) return
+    fittedTabRef.current = activeTab
     fit()
-  }, [chartSize.w, fit])
+  }, [activeTab, chartSize.w, fit])
 
-  const handleTogglePath = useCallback(path => {
-    setExpandedPaths(prev => {
-      const next = new Set(prev)
-      if (next.has(path)) next.delete(path)
-      else next.add(path)
-      return next
-    })
-  }, [])
+  const setExpandedPaths = useCallback(
+    update =>
+      setExpandedByTab(prev => ({ ...prev, [activeTab]: update(prev[activeTab] || NO_PATHS) })),
+    [activeTab],
+  )
+
+  const handleTogglePath = useCallback(
+    path => {
+      setExpandedPaths(prev => {
+        const next = new Set(prev)
+        if (next.has(path)) next.delete(path)
+        else next.add(path)
+        return next
+      })
+    },
+    [setExpandedPaths],
+  )
 
   const handleExpandAll = useCallback(() => {
-    setExpandedPaths(new Set(collectAllPaths(rawRoots)))
-  }, [rawRoots])
+    setExpandedPaths(() => new Set(collectAllPaths(roots)))
+  }, [setExpandedPaths, roots])
 
-  const handleCollapseAll = useCallback(() => setExpandedPaths(new Set()), [])
+  const handleCollapseAll = useCallback(() => setExpandedPaths(() => new Set()), [setExpandedPaths])
 
   const handleHoverEntity = useCallback((key, leavingKey) => {
     if (key) setHoveredEntityKey(key)
@@ -124,14 +137,36 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
           color="primary"
           startIcon={<Maximize size={15} aria-hidden="true" />}
           onClick={() => setFullscreenOpen(true)}
-          disabled={rawRoots.length === 0}
+          disabled={!treePayload}
         >
           Xem toàn màn hình
         </Button>
       </div>
 
-      <div className={styles.sectionBody}>
-        {rawRoots.length > 0 ? (
+      <Tabs
+        value={activeTab}
+        onChange={(_, next) => setActiveTab(next)}
+        className={styles.traceTabs}
+        aria-label="Loại cây truy xuất"
+      >
+        {tabs.map(tab => (
+          <Tab
+            key={tab.value}
+            value={tab.value}
+            label={tab.label}
+            id={`trace-tab-${tab.value}`}
+            aria-controls="trace-tabpanel"
+          />
+        ))}
+      </Tabs>
+
+      <div
+        className={styles.sectionBody}
+        role="tabpanel"
+        id="trace-tabpanel"
+        aria-labelledby={`trace-tab-${activeTab}`}
+      >
+        {roots.length > 0 ? (
           <div className={styles.traceToolbar}>
             <div className={styles.traceToolbarGroup}>
               <ZoomControls viewport={viewport} />
@@ -154,19 +189,6 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
               >
                 Thu gọn
               </Button>
-              {hasAnyFlagged ? (
-                <Button
-                  type="button"
-                  size="small"
-                  variant={flaggedOnly ? "contained" : "outlined"}
-                  color={flaggedOnly ? "error" : "inherit"}
-                  startIcon={<Filter size={14} aria-hidden="true" />}
-                  aria-pressed={flaggedOnly}
-                  onClick={() => setFlaggedOnly(prev => !prev)}
-                >
-                  Chỉ nhánh nguyên nhân
-                </Button>
-              ) : null}
               {pinnedEntityKey ? (
                 <Button
                   type="button"
@@ -184,7 +206,7 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
           </div>
         ) : null}
 
-        {loading && rawRoots.length === 0 ? (
+        {loading && !treePayload ? (
           <div className={styles.stateBox} role="status">
             <CircularProgress size={26} />
             <p className={styles.stateDesc}>Đang dựng cây truy xuất nguồn gốc...</p>
@@ -203,20 +225,20 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
               Thử lại
             </Button>
           </div>
-        ) : visibleRoots.length === 0 ? (
+        ) : roots.length === 0 ? (
           <div className={styles.stateBox}>
-            <p className={styles.stateTitle}>Chưa có dữ liệu truy xuất</p>
+            <p className={styles.stateTitle}>{emptyText}</p>
           </div>
         ) : (
           <OrgChartCanvas
-            roots={visibleRoots}
+            roots={roots}
             viewport={viewport}
             expandedPaths={expandedPaths}
             onTogglePath={handleTogglePath}
             activeSyncKey={activeSyncKey}
             onHoverEntity={handleHoverEntity}
             onPinEntity={handlePinEntity}
-            ariaLabel="Sơ đồ cây truy xuất nguồn gốc"
+            ariaLabel={`Sơ đồ cây truy xuất: ${tabs.find(tab => tab.value === activeTab)?.label}`}
           />
         )}
       </div>
@@ -224,15 +246,16 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
       <TraceTreeFullscreen
         open={fullscreenOpen}
         onClose={() => setFullscreenOpen(false)}
-        roots={visibleRoots}
+        tabs={tabs}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        roots={roots}
+        emptyText={emptyText}
         marks={marks}
         expandedPaths={expandedPaths}
         onTogglePath={handleTogglePath}
         onExpandAll={handleExpandAll}
         onCollapseAll={handleCollapseAll}
-        flaggedOnly={flaggedOnly}
-        canFilterFlagged={hasAnyFlagged}
-        onToggleFlaggedOnly={() => setFlaggedOnly(prev => !prev)}
         activeSyncKey={activeSyncKey}
         onHoverEntity={handleHoverEntity}
         onPinEntity={handlePinEntity}

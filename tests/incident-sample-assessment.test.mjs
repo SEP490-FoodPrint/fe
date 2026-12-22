@@ -21,16 +21,18 @@ import {
   clampZoom,
   collectAllPaths,
   collectTreeMarks,
-  computeSiblingConnectorVars,
-  filterFlaggedBranches,
-  hasFlaggedNode,
-  LINE_FLAGGED,
-  LINE_NORMAL,
+  extractCulpritCandidatesFromTree,
+  getTraceEmptyText,
+  getTraceTabs,
+  getTraceVisibility,
+  getTreeRoots,
   MAX_ZOOM,
   mealNodeDate,
   MIN_ZOOM,
+  nodeLotCodes,
   nodeTitle,
   sampleNodeView,
+  TRACE_TAB,
 } from "../src/pages/COMMON/FoodSafetyIncidents/components/traceTreeModel.js"
 import {
   DECISION_STATUS_FILTER,
@@ -344,29 +346,79 @@ test("legend marks reflect only what is present on the tree", () => {
   assert.deepEqual(collectTreeMarks(marked), { flagged: true, noSample: true, suspended: true })
 })
 
-test("red only follows backend `flagged === true` for filtering and connectors", () => {
+test("sample roots are titled by dish and expose batch and sampling time as separate fields", () => {
+  const root = {
+    type: "RETAINED_SAMPLE",
+    label: "Mẫu lưu — Đã lưu",
+    hasRetainedSample: true,
+    retainedSampleStatus: "STORED",
+    meta: { dishName: "Thịt kho", batchCode: "FP-CB-00001", sampledAt: "2026-12-10T04:00:00.000Z" },
+  }
+  assert.equal(nodeTitle(root), "Thịt kho")
+  const view = sampleNodeView(root)
+  assert.equal(view.batchCode, "FP-CB-00001")
+  assert.equal(view.sampledAt, "2026-12-10T04:00:00.000Z")
+  assert.equal(view.sampleLabel, "Đã lưu mẫu")
+})
+
+test("each tab reads its own tree; the second tab is only called 'Lô vi phạm' after the result", () => {
+  const data = {
+    culpritsVisible: true,
+    snapshotVersion: 1,
+    affectedClassTree: [{ type: "RETAINED_SAMPLE", id: "s", children: [] }],
+    violatingLotTree: [],
+  }
+  assert.equal(getTreeRoots(data, TRACE_TAB.CLASSES).length, 1)
+  assert.deepEqual(getTreeRoots(data, TRACE_TAB.LOTS), [])
+  assert.deepEqual(getTreeRoots(null, TRACE_TAB.CLASSES), [])
+  assert.deepEqual(getTraceTabs(data).map(tab => tab.label), ["Lớp liên đới", "Lô vi phạm"])
+  assert.deepEqual(getTraceTabs({ culpritsVisible: false }).map(tab => tab.label), ["Lớp liên đới", "Nguyên liệu"])
+  assert.equal(getTraceEmptyText(data), "Kết quả kiểm tra không xác định mẫu lưu nào là nguyên nhân")
+  assert.equal(getTraceEmptyText({ ...data, snapshotVersion: null }), "Chưa có dữ liệu truy xuất")
+  assert.equal(getTraceEmptyText({ ...data, culpritsVisible: false }), "Chưa có dữ liệu truy xuất")
+})
+
+test("school roles wait for the published result; ATTP always sees the trees; cancelled incidents show nothing", () => {
+  const base = { isAuthority: false, hasResult: false, isCancelled: false }
+  assert.equal(getTraceVisibility(base), "WAITING")
+  assert.equal(getTraceVisibility({ ...base, hasResult: true }), "VISIBLE")
+  assert.equal(getTraceVisibility({ ...base, isAuthority: true }), "VISIBLE")
+  assert.equal(getTraceVisibility({ ...base, isCancelled: true }), "HIDDEN")
+})
+
+test("enforcement candidates come from the lot tree with the supplier of each source", () => {
   const tree = [
     {
-      type: "COOKING_BATCH",
-      id: "b1",
+      type: "RETAINED_SAMPLE",
+      id: "s",
       flagged: true,
       children: [
-        { type: "RETAINED_SAMPLE", id: "s1", flagged: true, children: [{ type: "INGREDIENT_LOT", id: "l1", flagged: true, children: [] }] },
-        { type: "RETAINED_SAMPLE", id: "s2", flagged: "yes", children: [] },
-        { type: "RETAINED_SAMPLE", id: "s3", flagged: false, children: [] },
+        {
+          type: "INGREDIENT",
+          id: "i",
+          label: "Thịt heo",
+          flagged: true,
+          lots: [{ id: "l1", lotCode: "LO-01" }, { id: "l2", lotCode: "LO-02" }],
+          children: [
+            {
+              type: "SUPPLIER",
+              id: "n",
+              label: "NCC A",
+              children: [{ type: "SOURCE_FACILITY", id: "f", label: "Trại B", suspended: true, children: [] }],
+            },
+          ],
+        },
       ],
     },
   ]
-  const filtered = filterFlaggedBranches(tree)
-  assert.equal(filtered[0].children.length, 1)
-  assert.equal(filtered[0].children[0].id, "s1")
-  assert.equal(hasFlaggedNode(tree), true)
-  assert.equal(hasFlaggedNode([{ type: "CLASS", id: "c", flagged: false, children: [] }]), false)
-
-  const siblings = tree[0].children
-  assert.equal(computeSiblingConnectorVars(siblings, 0)["--org-stem"], LINE_FLAGGED)
-  assert.equal(computeSiblingConnectorVars(siblings, 1)["--org-stem"], LINE_NORMAL)
-  assert.equal(collectAllPaths(tree).length, 5)
+  const candidates = extractCulpritCandidatesFromTree(tree)
+  assert.deepEqual(candidates.map(item => item.nodeType), ["SUPPLIER", "SOURCE_FACILITY"])
+  assert.equal(candidates[1].supplierId, "n")
+  assert.equal(candidates[1].supplierName, "NCC A")
+  assert.equal(candidates[1].suspended, true)
+  assert.deepEqual(nodeLotCodes(tree[0].children[0]), ["LO-01", "LO-02"])
+  assert.deepEqual(nodeLotCodes({ type: "SUPPLIER" }), [])
+  assert.equal(collectAllPaths(tree).length, 4)
 })
 
 test("zoom stays within bounds", () => {

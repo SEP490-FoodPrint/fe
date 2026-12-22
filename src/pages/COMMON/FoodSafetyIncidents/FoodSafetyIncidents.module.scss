@@ -1511,7 +1511,12 @@
   color: #475569;
 }
 
-/* ===== 7-Level Interactive Trace Tree (GĐ2) ===== */
+/* ===== Cây truy xuất gốc mẫu lưu: hai tab ===== */
+.traceTabs {
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--border-default);
+}
+
 .traceToolbar {
   display: flex;
   align-items: center;
@@ -1575,6 +1580,17 @@
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.reportedPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
 }
 
 .suspendedBadge {
@@ -1980,23 +1996,12 @@
   }
 }
 
-.orgCollapseBtnFlagged {
-  border-color: #dc2626;
-  color: #dc2626;
-
-  &:hover {
-    border-color: #b91c1c;
-    color: #b91c1c;
-    background: #fef2f2;
-  }
-}
-
 /* ===== v2.1: tầng Mẫu lưu, nhãn trạng thái (E10–E11) ===== */
 .orgTierSample {
   background: var(--green-700);
 }
 
-/* Món không có mẫu lưu: nút xám, viền nét đứt, các lô vẫn treo dưới nút này. */
+/* Món không có mẫu lưu: nút xám, viền nét đứt. */
 .orgTierNoSample {
   background: var(--neutral-500);
 }
@@ -2022,6 +2027,7 @@
 
 .nodeField {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-1);
   margin: 0;
@@ -2036,6 +2042,8 @@
     margin: 0;
     font-weight: var(--font-semibold);
     color: var(--text-primary);
+    text-align: center;
+    overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
   }
 }
