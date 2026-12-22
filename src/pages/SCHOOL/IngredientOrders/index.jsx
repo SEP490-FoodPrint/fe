@@ -41,10 +41,19 @@ export default function IngredientOrders() {
   const linkedWeekStart = searchParams.get("weekStart")
   // Chế độ nấu của trường: chỉ nấu riêng mới có bước kho xác nhận lưu mẫu ở Đợt 2.
   const [cookingMode, setCookingMode] = useState(null)
+  // Kho mở màn hôm nay: đồng bộ lại bước tự lập mẻ của Đợt 1 và Đợt 2 (idempotent) để gỡ trường hợp bước
+  // tự động sau khai báo lô hoặc nhận hàng bị lỗi giữa chừng (món kẹt "chờ trường xử lý kế hoạch").
+  // Tài khoản không có quyền duyệt kho (vd. BGH) thì chỉ đọc như cũ.
   useEffect(() => {
-    SupplyRoundService.get({ date: getTodayStr(), batchNo: "1" })
+    const date = getTodayStr()
+    const load = batchNo =>
+      SupplyRoundService.sync({ date, batchNo }).catch(() => SupplyRoundService.get({ date, batchNo: String(batchNo) }))
+    load(1)
       .then(result => setCookingMode(result?.data?.cookingMode ?? null))
       .catch(() => setCookingMode(null))
+      .finally(() => {
+        SupplyRoundService.sync({ date, batchNo: 2 }).catch(() => {})
+      })
   }, [])
 
   // V6: chỉ tạo đơn Đợt 2 sau khi mẻ Đợt 1 đã lập (Đợt 1 nhận đủ hàng).
