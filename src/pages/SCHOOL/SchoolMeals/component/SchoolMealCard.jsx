@@ -5,14 +5,13 @@ import { formatServingWindow, mealUsageLabel } from "./schoolMealRules"
 import styles from "./SchoolMealCard.module.scss"
 
 const inUseText = "Bữa đang có trong thực đơn từ tuần này trở đi nên chưa sửa, dừng hoặc xóa được"
-const defaultText = "Bữa mặc định không xóa được"
 
 /** Thẻ hiển thị một bữa ăn trên timeline dọc. */
 export default function SchoolMealCard({ meal, warnings = [], onEdit, onDelete }) {
   // Bữa đang dùng mà còn thiếu giờ vẫn sửa được để điền giờ còn trống (không đổi giờ đã có).
   const missingTime = !meal.servingStart || !meal.servingEnd
   const editBlock = meal.inUse && !missingTime ? inUseText : ""
-  const deleteBlock = [meal.inUse ? inUseText : "", meal.isDefault ? defaultText : ""].filter(Boolean).join(". ")
+  const deleteBlock = meal.inUse ? inUseText : ""
   const hasWarnings = warnings.length > 0
 
   return (
@@ -26,7 +25,6 @@ export default function SchoolMealCard({ meal, warnings = [], onEdit, onDelete }
             <UtensilsCrossed size={16} />
           </span>
           <span className={styles.name}>{meal.name}</span>
-          {meal.isDefault && <Chip size="small" label="Mặc định" className={styles.defaultChip} />}
           {!meal.isActive && <Chip size="small" label="Ngừng hoạt động" className={styles.hiddenChip} />}
           <span className={`${styles.usageBadge} ${meal.inUse ? styles.usageActive : styles.usageIdle}`}>
             {mealUsageLabel(meal.inUse)}
