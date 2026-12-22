@@ -469,8 +469,10 @@ export default function Traceability() {
         checking: verifyState === "running",
         failed: verifyState === "failed",
         verifiedAt,
+        dish: activeDish,
+        dishes,
       }),
-    [viewData, verifyState, verifiedAt],
+    [viewData, verifyState, verifiedAt, activeDish, dishes],
   );
 
   const hasSelectedDish = Boolean(selectedMealType && selectedDishId);
@@ -560,6 +562,9 @@ export default function Traceability() {
               <TraceabilityVerificationSummary
                 summary={verificationSummary}
                 onRetry={retryVerify}
+                onSelectDish={(dishId) =>
+                  handleSelectDish(selectedMealType, dishId)
+                }
               />
               <TraceabilityBlockchainCard
                 steps={blockchainSteps}

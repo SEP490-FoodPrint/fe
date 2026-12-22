@@ -588,6 +588,43 @@ export function buildBlockchainSteps(
   ];
 }
 
+/** Mã bản ghi của các bằng chứng thuộc một món: chuyến giao, mẻ nấu, mẫu lưu. */
+export function dishProofScope(dish) {
+  const deliveryIds = new Set();
+  (Array.isArray(dish?.suppliers) ? dish.suppliers : []).forEach((s) =>
+    (s?.deliveries || []).forEach((d) => d?.id && deliveryIds.add(d.id)),
+  );
+  const batches = Array.isArray(dish?.batches) ? dish.batches : [];
+  return {
+    deliveryIds,
+    batchIds: new Set(batches.map((b) => b?.cookingBatchId).filter(Boolean)),
+    sampleIds: new Set(
+      batches.map((b) => b?.retainedSample?.id).filter(Boolean),
+    ),
+  };
+}
+
+/** Bằng chứng (hoặc công đoạn thiếu) có nằm trong các chặng của món không. */
+function inDishScope(scope, kind, recordId) {
+  if (kind === "delivery-declarations" || kind === "deliveries")
+    return scope.deliveryIds.has(recordId);
+  if (kind === "cooking-batches") return scope.batchIds.has(recordId);
+  if (kind === "retained-samples") return scope.sampleIds.has(recordId);
+  // Phân bổ suất là chung cho cả bữa, nên thuộc mọi món.
+  return kind === "meal-distributions";
+}
+
+const linkTone = (link) => LINK_STATUS_LABELS[linkStateCode(link)]?.tone;
+
+/** Bằng chứng tự nó sai lệch: dữ liệu không khớp, không hợp lệ, hoặc có liên kết đứt. */
+function proofIssue(node, checked) {
+  if (!checked) return null;
+  const code = recordStateCode(node, checked);
+  if (code === "MISMATCH" || code === "INVALID_PROOF") return "data";
+  const links = Array.isArray(node.links) ? node.links : [];
+  return links.some((l) => linkTone(l) === "error") ? "link" : null;
+}
+
 /**
  * Tổng quan xác thực toàn chuỗi (đợt 1): chỉ đếm theo nhãn, không tự suy ra
  * "VERIFIED" từ cờ `intact` (cờ này bỏ sót bằng chứng thiếu). Một trong ba
@@ -597,20 +634,61 @@ export function buildBlockchainSteps(
  * Trang tự kiểm chứng khi mở, không có nút để người xem phải hiểu: `checking`
  * là lúc đang chờ, `failed` là lượt tự kiểm không chạy được (chỉ khi đó mới có
  * nút Thử lại), `verifiedAt` là lúc trang nhận được kết quả.
+ *
+ * Có `dish` thì khung tổng chỉ nói về món đang xem, giống các chặng bên dưới:
+ * sai lệch ở món khác không làm món này đỏ, mà được nhắc riêng trong
+ * `otherDishes` (các món còn lại của `dishes` có sai lệch nằm ngoài món đang xem).
+ * Khi backend báo sai lệch mà không chỉ ra được bằng chứng nào, giữ kết quả của
+ * cả bữa để không bao giờ giấu một sai lệch.
  */
 export function buildVerificationSummary(
   traceData,
-  { checked = false, checking = false, failed = false, verifiedAt = null } = {},
+  {
+    checked = false,
+    checking = false,
+    failed = false,
+    verifiedAt = null,
+    dish = null,
+    dishes = null,
+  } = {},
 ) {
   const error = traceData?.blockchainProofError || null;
-  const nodes = Array.isArray(traceData?.blockchainProof?.nodes)
+  const allNodes = Array.isArray(traceData?.blockchainProof?.nodes)
     ? traceData.blockchainProof.nodes
     : [];
   // Backend tổng hợp bốn chiều và một `chainResult` (specs/blockchain-verification).
   // Dùng kết quả đó thay vì tự suy ra từ các con số đếm được, để giao diện và API
   // không nói khác nhau. Khi backend chưa trả, quay về cách đếm cũ.
   const chain = traceData?.blockchainProof?.verification || null;
-  const gaps = Array.isArray(chain?.coverage?.gaps) ? chain.coverage.gaps : [];
+  const allGaps = Array.isArray(chain?.coverage?.gaps)
+    ? chain.coverage.gaps
+    : [];
+
+  const issueNodes = allNodes.filter((n) => proofIssue(n, checked));
+  const scope =
+    dish &&
+    (chain?.chainResult !== "INTEGRITY_VIOLATION" || issueNodes.length > 0)
+      ? dishProofScope(dish)
+      : null;
+  const nodes = scope
+    ? allNodes.filter((n) => inDishScope(scope, n.kind, n.recordId))
+    : allNodes;
+  const gaps = scope
+    ? allGaps.filter((g) => inDishScope(scope, g.kind, g.recordId))
+    : allGaps;
+  const otherDishes = scope
+    ? (Array.isArray(dishes) ? dishes : [])
+        .filter((d) => d && d.dishId !== dish.dishId)
+        .filter((d) => {
+          const other = dishProofScope(d);
+          return issueNodes.some(
+            (n) =>
+              inDishScope(other, n.kind, n.recordId) &&
+              !inDishScope(scope, n.kind, n.recordId),
+          );
+        })
+        .map((d) => ({ dishId: d.dishId, dishName: d.dishName || "Món khác" }))
+    : [];
   const gapCount = (reason) => gaps.filter((g) => g.reason === reason).length;
   // Backend liệt kê từng phiên bản điều chỉnh, và không kèm `recordId`. Một bản
   // ghi điều chỉnh hai lần vẫn là một bản ghi, nên đếm theo bản ghi từ các bằng
@@ -660,6 +738,7 @@ export function buildVerificationSummary(
     chainResult: chain?.chainResult || null,
     coverage: chain?.coverage || null,
     corrections: correctedRecords,
+    otherDishes: checked ? otherDishes : [],
     verifiedAtText: withTime ? formatStepTime(verifiedAt || lastVerifiedAt) : "",
   });
 
@@ -732,14 +811,40 @@ export function buildVerificationSummary(
     return [left, offText].filter(Boolean).join(" ") || null;
   };
 
+  // Kết quả của món đang xem: sai lệch ở món khác không tính, nhưng món này
+  // chỉ được nói "toàn bộ khớp" khi không còn gì dang dở.
+  const scopedResult = () => {
+    if (chain.chainResult === "UNVERIFIABLE") return "UNVERIFIABLE";
+    if (nodes.some((n) => proofIssue(n, checked))) return "INTEGRITY_VIOLATION";
+    if (chain.chainResult !== "INTEGRITY_VIOLATION") return chain.chainResult;
+    const incomplete =
+      counts.pending + counts.missing + counts.unverifiable + counts.unchecked >
+        0 ||
+      gaps.length > 0 ||
+      nodes.some((n) =>
+        (Array.isArray(n.links) ? n.links : []).some((l) =>
+          ["warning", "info"].includes(linkTone(l)),
+        ),
+      );
+    return incomplete ? "PARTIALLY_VERIFIED" : "VERIFIED";
+  };
+
   if (chain?.chainResult) {
-    if (chain.chainResult === "INTEGRITY_VIOLATION") {
-      const reason = String(chain.reason || "").trim().replace(/\.+$/, "");
+    const result = scope ? scopedResult() : chain.chainResult;
+    if (result === "INTEGRITY_VIOLATION") {
+      const linkOnly = scope
+        ? counts.mismatched === 0
+        : chain.linkIntegrity?.broken > 0 && counts.mismatched === 0;
+      const reason = scope
+        ? linkOnly
+          ? ""
+          : "Dữ liệu hiện tại của món này không khớp với bằng chứng đã ghi trên blockchain"
+        : String(chain.reason || "").trim().replace(/\.+$/, "");
       return summaryOf(
         "error",
         // Một liên kết đứt mà dữ liệu từng chặng vẫn khớp là một câu chuyện khác
         // với dữ liệu bị sửa; nói đúng cái nào để người đọc biết đi tìm ở đâu.
-        chain.linkIntegrity?.broken > 0 && counts.mismatched === 0
+        linkOnly
           ? "Phát hiện sai lệch liên kết giữa các chặng"
           : "Phát hiện sai lệch dữ liệu",
         reason
@@ -747,13 +852,13 @@ export function buildVerificationSummary(
           : "Xem chi tiết ở từng chặng bên dưới.",
       );
     }
-    if (chain.chainResult === "UNVERIFIABLE")
+    if (result === "UNVERIFIABLE")
       return summaryOf("warning", "Chưa thể kiểm chứng", chain.reason, true, true);
-    if (chain.chainResult === "PARTIALLY_VERIFIED")
+    if (result === "PARTIALLY_VERIFIED")
       return summaryOf(
         "success",
         "Các bằng chứng đã kiểm đều khớp",
-        leftovers() || chain.reason,
+        leftovers() || (scope ? null : chain.reason),
       );
     return summaryOf(
       "success",

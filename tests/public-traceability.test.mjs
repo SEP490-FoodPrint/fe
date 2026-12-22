@@ -813,3 +813,86 @@ test("chặng 5 liệt kê danh sách lớp và trạng thái phát không kèm 
   assert.match(step5.classes[0].label, /^Lớp 2A · Đã phát/)
   assert.equal(step5.classes[1].label, "Lớp 2B · Đã phân bổ")
 })
+
+// Hai món trong một bữa: cơm dùng phiếu giao del-rice, bò dùng del-beef.
+function twoDishMeal({ beefNode = {}, chain = "INTEGRITY_VIOLATION", gaps = [] } = {}) {
+  const data = traceData({
+    nodes: [
+      node({ id: "p-rice", recordId: "del-rice", verification: { dataResult: "MATCH" } }),
+      node({ id: "p-beef", recordId: "del-beef", verification: { dataResult: "MISMATCH" }, ...beefNode }),
+      node({
+        id: "p-dist",
+        kind: "meal-distributions",
+        recordId: "alloc-1",
+        eventType: "MEAL_DISTRIBUTED",
+        verification: { dataResult: "MATCH" },
+      }),
+    ],
+    verification: {
+      chainResult: chain,
+      reason: "2 bằng chứng không khớp blockchain",
+      linkIntegrity: { ok: 1, broken: 0, notLinked: 0, unverifiable: 0 },
+      coverage: { proofs: 3, anchored: 3, pending: [], missing: [], gaps },
+      corrections: [],
+    },
+  })
+  data.dishes = [
+    { dishId: "rice", dishName: "Cơm trắng", suppliers: [{ id: "s1", name: "NCC Gạo", deliveries: [delivery("del-rice")] }], batches: [], process: { deliver: {} } },
+    { dishId: "beef", dishName: "Bò xào hành tây", suppliers: [{ id: "s2", name: "NCC Thịt", deliveries: [delivery("del-beef")] }], batches: [], process: { deliver: {} } },
+  ]
+  return data
+}
+
+test("khung tổng chỉ nói về món đang xem; sai lệch ở món khác được nhắc riêng", () => {
+  const data = twoDishMeal()
+  const rice = buildVerificationSummary(data, { checked: true, dish: data.dishes[0], dishes: data.dishes })
+  assert.equal(rice.tone, "success")
+  assert.equal(rice.headline, "Toàn bộ chuỗi khớp Blockchain")
+  assert.equal(rice.counts.mismatched, 0)
+  assert.equal(rice.total, 2)
+  assert.deepEqual(rice.otherDishes, [{ dishId: "beef", dishName: "Bò xào hành tây" }])
+
+  const beef = buildVerificationSummary(data, { checked: true, dish: data.dishes[1], dishes: data.dishes })
+  assert.equal(beef.tone, "error")
+  assert.equal(beef.headline, "Phát hiện sai lệch dữ liệu")
+  assert.equal(beef.counts.mismatched, 1)
+  assert.deepEqual(beef.otherDishes, [])
+
+  // Không truyền món: giữ kết quả của cả bữa như trước.
+  const meal = buildVerificationSummary(data, { checked: true })
+  assert.equal(meal.tone, "error")
+  assert.equal(meal.counts.mismatched, 1)
+})
+
+test("món đang xem có liên kết đứt thì vẫn đỏ, dù dữ liệu từng bước khớp", () => {
+  const data = twoDishMeal({
+    beefNode: { verification: { dataResult: "MATCH" }, links: [{ field: "declarationHash", result: "WRONG_SOURCE", live: true }] },
+  })
+  const beef = buildVerificationSummary(data, { checked: true, dish: data.dishes[1], dishes: data.dishes })
+  assert.equal(beef.tone, "error")
+  assert.match(beef.headline, /liên kết/)
+  const rice = buildVerificationSummary(data, { checked: true, dish: data.dishes[0], dishes: data.dishes })
+  assert.equal(rice.tone, "success")
+  assert.equal(rice.otherDishes.length, 1)
+})
+
+test("sai lệch không chỉ ra được bằng chứng nào thì giữ kết quả cả bữa, không giấu", () => {
+  const data = twoDishMeal({ beefNode: { verification: { dataResult: "MATCH" } } })
+  const rice = buildVerificationSummary(data, { checked: true, dish: data.dishes[0], dishes: data.dishes })
+  assert.equal(rice.tone, "error")
+  assert.match(rice.detail, /2 bằng chứng không khớp/)
+})
+
+test("món sạch nhưng còn công đoạn thiếu thì không nói toàn bộ khớp", () => {
+  const data = twoDishMeal({ gaps: [{ kind: "deliveries", recordId: "del-rice", reason: "MISSING", message: "thiếu" }] })
+  const rice = buildVerificationSummary(data, { checked: true, dish: data.dishes[0], dishes: data.dishes })
+  assert.equal(rice.tone, "success")
+  assert.equal(rice.headline, "Các bằng chứng đã kiểm đều khớp")
+  assert.match(rice.detail, /thiếu bằng chứng/)
+})
+
+test("chưa kiểm chứng xong thì không nhắc món khác", () => {
+  const data = twoDishMeal()
+  const rice = buildVerificationSummary(data, { checking: true, dish: data.dishes[0], dishes: data.dishes })
+  assert.deepEqual(rice.otherDishes, [])
+})
