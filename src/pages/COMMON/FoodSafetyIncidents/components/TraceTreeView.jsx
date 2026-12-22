@@ -20,8 +20,8 @@ import styles from "../FoodSafetyIncidents.module.scss"
 const NO_PATHS = new Set()
 
 /**
- * Hai cây truy xuất của hồ sơ sự cố, gốc là mẫu lưu: lớp liên đới và lô vi phạm (nguyên liệu,
- * nhà cung cấp, nguồn cung). Chỉ gắn component này khi người xem được phép xem dữ liệu truy xuất.
+ * Cây truy xuất của hồ sơ sự cố. Chưa có kết quả: một cây từ lớp học tới lô nguyên liệu. Có kết quả:
+ * hai tab gốc mẫu lưu, lớp liên đới và lô vi phạm. Chỉ gắn component này khi người xem được phép xem dữ liệu truy xuất.
  */
 function TraceTreeView({ incidentId, reloadTick = 0 }) {
   const [treePayload, setTreePayload] = useState(null)
@@ -30,7 +30,7 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
   const [localReload, setLocalReload] = useState(0)
 
   const [fullscreenOpen, setFullscreenOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState(TRACE_TAB.CLASSES)
+  const [selectedTab, setSelectedTab] = useState(TRACE_TAB.CLASSES)
   const [expandedByTab, setExpandedByTab] = useState({})
   const [hoveredEntityKey, setHoveredEntityKey] = useState("")
   const [pinnedEntityKey, setPinnedEntityKey] = useState("")
@@ -68,6 +68,8 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
   }, [incidentId, reloadTick, localReload])
 
   const tabs = getTraceTabs(treePayload)
+  const activeTab = tabs.length > 0 ? selectedTab : TRACE_TAB.INVESTIGATION
+  const activeLabel = tabs.find(tab => tab.value === activeTab)?.label
   const roots = useMemo(() => getTreeRoots(treePayload, activeTab), [treePayload, activeTab])
   const marks = useMemo(() => collectTreeMarks(roots), [roots])
   const expandedPaths = expandedByTab[activeTab] || NO_PATHS
@@ -143,28 +145,30 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
         </Button>
       </div>
 
-      <Tabs
-        value={activeTab}
-        onChange={(_, next) => setActiveTab(next)}
-        className={styles.traceTabs}
-        aria-label="Loại cây truy xuất"
-      >
-        {tabs.map(tab => (
-          <Tab
-            key={tab.value}
-            value={tab.value}
-            label={tab.label}
-            id={`trace-tab-${tab.value}`}
-            aria-controls="trace-tabpanel"
-          />
-        ))}
-      </Tabs>
+      {activeLabel ? (
+        <Tabs
+          value={activeTab}
+          onChange={(_, next) => setSelectedTab(next)}
+          className={styles.traceTabs}
+          aria-label="Loại cây truy xuất"
+        >
+          {tabs.map(tab => (
+            <Tab
+              key={tab.value}
+              value={tab.value}
+              label={tab.label}
+              id={`trace-tab-${tab.value}`}
+              aria-controls="trace-tabpanel"
+            />
+          ))}
+        </Tabs>
+      ) : null}
 
       <div
         className={styles.sectionBody}
-        role="tabpanel"
+        role={activeLabel ? "tabpanel" : undefined}
         id="trace-tabpanel"
-        aria-labelledby={`trace-tab-${activeTab}`}
+        aria-labelledby={activeLabel ? `trace-tab-${activeTab}` : undefined}
       >
         {roots.length > 0 ? (
           <div className={styles.traceToolbar}>
@@ -238,7 +242,7 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
             activeSyncKey={activeSyncKey}
             onHoverEntity={handleHoverEntity}
             onPinEntity={handlePinEntity}
-            ariaLabel={`Sơ đồ cây truy xuất: ${tabs.find(tab => tab.value === activeTab)?.label}`}
+            ariaLabel={activeLabel ? `Sơ đồ cây truy xuất: ${activeLabel}` : "Sơ đồ cây truy xuất nguồn gốc"}
           />
         )}
       </div>
@@ -248,7 +252,7 @@ function TraceTreeView({ incidentId, reloadTick = 0 }) {
         onClose={() => setFullscreenOpen(false)}
         tabs={tabs}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={setSelectedTab}
         roots={roots}
         emptyText={emptyText}
         marks={marks}

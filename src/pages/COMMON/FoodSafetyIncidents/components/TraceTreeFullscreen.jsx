@@ -33,6 +33,7 @@ function TraceTreeFullscreen({
     wheelZoom: true,
     measureKey: `${open}-${activeTab}-${expandedPaths.size}-${roots.length}`,
   })
+  const hasTabs = tabs.length > 0
   const fittedTabRef = useRef("")
   const { fit, chartSize } = viewport
 
@@ -100,28 +101,30 @@ function TraceTreeFullscreen({
           <TraceLegend marks={marks} />
         </header>
 
-        <Tabs
-          value={activeTab}
-          onChange={(_, next) => onTabChange(next)}
-          className={styles.tabs}
-          aria-label="Loại cây truy xuất"
-        >
-          {tabs.map(tab => (
-            <Tab
-              key={tab.value}
-              value={tab.value}
-              label={tab.label}
-              id={`trace-fullscreen-tab-${tab.value}`}
-              aria-controls="trace-fullscreen-panel"
-            />
-          ))}
-        </Tabs>
+        {hasTabs ? (
+          <Tabs
+            value={activeTab}
+            onChange={(_, next) => onTabChange(next)}
+            className={styles.tabs}
+            aria-label="Loại cây truy xuất"
+          >
+            {tabs.map(tab => (
+              <Tab
+                key={tab.value}
+                value={tab.value}
+                label={tab.label}
+                id={`trace-fullscreen-tab-${tab.value}`}
+                aria-controls="trace-fullscreen-panel"
+              />
+            ))}
+          </Tabs>
+        ) : null}
 
         <div
           className={styles.body}
-          role="tabpanel"
+          role={hasTabs ? "tabpanel" : undefined}
           id="trace-fullscreen-panel"
-          aria-labelledby={`trace-fullscreen-tab-${activeTab}`}
+          aria-labelledby={hasTabs ? `trace-fullscreen-tab-${activeTab}` : undefined}
         >
           {roots.length === 0 ? (
             <p className={styles.empty}>{emptyText}</p>

@@ -24,6 +24,7 @@ const TIER_CLASS_MAP = {
   COOKING_BATCH: styles.orgTierBatch,
   RETAINED_SAMPLE: styles.orgTierSample,
   INGREDIENT: styles.orgTierLot,
+  INGREDIENT_LOT: styles.orgTierLot,
   SUPPLIER: styles.orgTierSupplier,
   SOURCE_FACILITY: styles.orgTierSource,
 }
@@ -106,10 +107,15 @@ function NodeDetails({ node, siblingCount }) {
   const view = sampleNodeView(node)
   return (
     <div className={styles.nodeDetails}>
-      {view.batchCode ? <NodeField label="Mẻ nấu">{view.batchCode}</NodeField> : null}
-      <NodeField label="Trạng thái">{view.sampleLabel}</NodeField>
-      {view.sampledAt ? (
-        <NodeField label="Lấy mẫu">{formatDateTimeVi(view.sampledAt)}</NodeField>
+      {/* Cây điều tra: mẻ nấu là nút cha, trạng thái mẫu đã là tiêu đề. */}
+      {view.batchCode ? (
+        <>
+          <NodeField label="Mẻ nấu">{view.batchCode}</NodeField>
+          <NodeField label="Trạng thái">{view.sampleLabel}</NodeField>
+          {view.sampledAt ? (
+            <NodeField label="Lấy mẫu">{formatDateTimeVi(view.sampledAt)}</NodeField>
+          ) : null}
+        </>
       ) : null}
       {view.assessmentLabel ? (
         <StatusText tone={view.assessmentTone}>{view.assessmentLabel}</StatusText>
