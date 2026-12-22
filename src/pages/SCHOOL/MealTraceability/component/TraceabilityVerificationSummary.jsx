@@ -23,12 +23,19 @@ const TONE_ICONS = {
  * có kết quả thì hiện số đếm theo nhãn. Chỉ khi lượt tự kiểm không chạy được
  * mới có nút Thử lại. Không bao giờ tự hiện màu xanh khi chưa kiểm chứng.
  */
-export default function TraceabilityVerificationSummary({ summary, onRetry }) {
+export default function TraceabilityVerificationSummary({
+  summary,
+  onRetry,
+  onSelectDish,
+}) {
   if (!summary) return null;
   const Icon = summary.checking
     ? Loader2
     : TONE_ICONS[summary.tone] || ShieldQuestion;
   const { counts } = summary;
+  const otherDishes = Array.isArray(summary.otherDishes)
+    ? summary.otherDishes
+    : [];
   const chips = summary.checked
     ? [
         counts.verified > 0 && {
@@ -96,6 +103,30 @@ export default function TraceabilityVerificationSummary({ summary, onRetry }) {
           {summary.detail && (
             <p className={styles.detail}>{summary.detail}</p>
           )}
+          {otherDishes.length > 0 && (
+            <p className={styles.otherDishes}>
+              <ShieldAlert size={14} aria-hidden="true" />
+              <span>
+                Món khác trong bữa có sai lệch:{" "}
+                {otherDishes.map((d, index) => (
+                  <React.Fragment key={d.dishId}>
+                    {index > 0 && ", "}
+                    {onSelectDish ? (
+                      <button
+                        type="button"
+                        className={styles.dishLink}
+                        onClick={() => onSelectDish(d.dishId)}
+                      >
+                        {d.dishName}
+                      </button>
+                    ) : (
+                      <strong>{d.dishName}</strong>
+                    )}
+                  </React.Fragment>
+                ))}
+              </span>
+            </p>
+          )}
         </div>
       </div>
 
@@ -130,11 +161,16 @@ TraceabilityVerificationSummary.propTypes = {
     counts: PropTypes.object,
     total: PropTypes.number,
     verifiedAtText: PropTypes.string,
+    otherDishes: PropTypes.arrayOf(
+      PropTypes.shape({ dishId: PropTypes.string, dishName: PropTypes.string }),
+    ),
   }),
   onRetry: PropTypes.func,
+  onSelectDish: PropTypes.func,
 };
 
 TraceabilityVerificationSummary.defaultProps = {
   summary: null,
   onRetry: null,
+  onSelectDish: null,
 };

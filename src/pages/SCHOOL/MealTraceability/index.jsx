@@ -24,7 +24,7 @@ import {
  * chọn sẵn món được bấm từ Chi tiết thực đơn; đổi món sẽ cập nhật URL.
  */
 export default function MealTraceability() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { schoolCode } = useParams()
   const navigate = useNavigate()
   // BUG-04: "Quay lại" khi không có lịch sử: chỉ BGH vào được Truy xuất nguồn gốc; vai trò khác về màn mặc định,
@@ -157,9 +157,17 @@ export default function MealTraceability() {
         checking: verifyState === "running",
         failed: verifyState === "failed",
         verifiedAt,
+        dish: activeDish,
+        dishes,
       }),
-    [viewData, verifyState, verifiedAt],
+    [viewData, verifyState, verifiedAt, activeDish, dishes],
   )
+
+  const handleSelectDish = dishId => {
+    const next = new URLSearchParams(searchParams)
+    next.set("dishId", dishId)
+    setSearchParams(next)
+  }
 
   const handleShare = () => {
     if (navigator.clipboard) {
@@ -273,6 +281,7 @@ export default function MealTraceability() {
         <TraceabilityVerificationSummary
           summary={verificationSummary}
           onRetry={retryVerify}
+          onSelectDish={handleSelectDish}
         />
 
         {/* 3. Hành trình blockchain 5 chặng (gộp NCC xuất hàng & nguồn gốc nguyên liệu) */}

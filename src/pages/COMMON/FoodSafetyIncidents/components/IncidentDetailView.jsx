@@ -26,6 +26,7 @@ import {
 } from "@mui/icons-material"
 import {
   BellRing,
+  Info,
   Stethoscope,
   Utensils,
 } from "lucide-react"
@@ -58,6 +59,7 @@ import {
   CancelIncidentDialog,
   ForwardIncidentDialog,
 } from "./BghActionDialogs"
+import { getTraceVisibility } from "./traceTreeModel"
 import TraceTreeView from "./TraceTreeView"
 import EditSampleAssessmentsDialog from "./EditSampleAssessmentsDialog"
 import RelatedSchoolsPanel from "./RelatedSchoolsPanel"
@@ -310,6 +312,7 @@ function IncidentDetailView({
 
   const statusMeta = getIncidentStatusMeta(incident.status)
   const isCancelled = incident.status === INCIDENT_STATUS.CANCELLED_BY_SCHOOL
+  const traceVisibility = getTraceVisibility({ isAuthority, hasResult, isCancelled })
   const steps = isAuthority ? AUTHORITY_STEPS : LIFECYCLE_STEPS
   const currentStepIndex = steps.findIndex(
     step => step.key === incident.status,
@@ -690,7 +693,15 @@ function IncidentDetailView({
         </div>
       </section>
 
-      <TraceTreeView incidentId={incident.id} reloadTick={traceReloadTick} />
+      {traceVisibility === "VISIBLE" ? (
+        <TraceTreeView incidentId={incident.id} reloadTick={traceReloadTick} />
+      ) : null}
+      {traceVisibility === "WAITING" ? (
+        <div className={`${styles.banner} ${styles.bannerInfo}`} role="note">
+          <Info size={16} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />
+          <span>Cây truy xuất sẽ hiển thị khi cơ quan ATTP công bố kết quả.</span>
+        </div>
+      ) : null}
 
       {/* GĐ2 (FR-208, FR-209): Trường liên đới & Gửi cảnh báo (chỉ ATTP, sau khi có kết quả) */}
       {isAuthority && hasResult ? (
@@ -803,7 +814,7 @@ function IncidentDetailView({
       ) : null}
 
       {/* FULL-only: Snapshot đối chiếu mã băm SHA-256 */}
-      {isFullView ? (
+      {isFullView && traceVisibility === "VISIBLE" ? (
         <TraceSnapshotSection
           incidentId={incident.id}
           traceSnapshots={incident.traceSnapshots}
