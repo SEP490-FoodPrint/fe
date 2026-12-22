@@ -131,7 +131,7 @@ export default function SchoolMeals() {
           }
         />
         <p className={lt.intro}>
-          Thứ tự bữa được tự động xếp theo giờ bắt đầu chế biến. Muốn dừng hẳn một bữa, bấm Sửa và tắt “Đang hoạt động” khi bữa chưa có trong thực đơn từ tuần này trở đi; dữ liệu cũ vẫn giữ nguyên. Sau giờ nhận hàng Đợt 2 phải còn ít nhất một bữa đang hoạt động. Bữa trưa và bữa xế là bữa mặc định, dừng được nhưng không xóa được.
+          Thứ tự bữa được tự động xếp theo giờ bắt đầu chế biến. Muốn dừng hẳn một bữa, bấm Sửa và tắt “Đang hoạt động” khi bữa chưa có trong thực đơn từ tuần này trở đi; dữ liệu cũ vẫn giữ nguyên. Sau giờ nhận hàng Đợt 2 phải còn ít nhất một bữa đang hoạt động.
         </p>
       </header>
 
