@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react"
 import DispatchDueTime from "src/components/DispatchDueTime"
 import PropTypes from "prop-types"
 import { Link, useSearchParams } from "react-router-dom"
-import { Button, CircularProgress } from "@mui/material"
+import { Button, Chip, CircularProgress, Tooltip } from "@mui/material"
 import {
   Add,
   EditOutlined,
@@ -44,7 +44,6 @@ const DECLARATION_CORRECTABLE_STATUSES = new Set([
 ])
 import DeliveryStatusBadge from "./DeliveryStatusBadge"
 import DeliveryStageStepper from "./DeliveryStageStepper"
-import { isWithinCorrectionWindow } from "src/utils/correctionWindow"
 import { SampleNotice } from "src/pages/SUPPLIER/SupplyOrders/component/SampleSteps"
 import styles from "./DeliveryDetailView.module.scss"
 import { quantityWithSample, sampleLine, sampleShare } from "src/utils/sampleQuantity"
@@ -135,7 +134,8 @@ function DeliveryDetailView({
     !error &&
     Boolean(delivery) &&
     DECLARATION_CORRECTABLE_STATUSES.has(delivery?.status) &&
-    isWithinCorrectionWindow(delivery?.declarationSeal?.sealedAt || delivery?.updatedAt)
+    // Sửa được tới khi mẻ dùng hàng của chuyến vào nấu (bếp bấm bắt đầu nấu), không giới hạn 2 ngày.
+    !delivery?.cookingStarted
 
   useEffect(() => {
     if (searchParams.get("correct") === "1" && canEditDeclaration) {
@@ -343,6 +343,11 @@ function DeliveryDetailView({
         </div>
 
         <div className={styles.headerActions}>
+          {delivery?.cookingStarted && DECLARATION_CORRECTABLE_STATUSES.has(delivery?.status) && (
+            <Tooltip title="Mẻ dùng hàng của chuyến giao này đã vào nấu nên không điều chỉnh khai báo được nữa.">
+              <Chip size="small" variant="outlined" label="Đã vào nấu · khóa điều chỉnh" />
+            </Tooltip>
+          )}
           {canEditDeclaration && (
             <Button
               type="button"
