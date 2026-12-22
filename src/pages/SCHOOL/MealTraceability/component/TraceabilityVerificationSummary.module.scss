@@ -200,3 +200,33 @@
     min-height: 44px;
   }
 }
+
+.otherDishes {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--color-error, #d64545);
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+}
+
+.dishLink {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: var(--font-semibold, 600);
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-error, #d64545);
+    outline-offset: 2px;
+  }
+}
