@@ -237,6 +237,7 @@ export const TRACE_NODE_TYPE_META = {
   MEAL: { label: "Bữa ăn" },
   CLASS: { label: "Lớp học" },
   INGREDIENT: { label: "Nguyên liệu" },
+  INGREDIENT_LOT: { label: "Lô nguyên liệu" },
   SUPPLIER: { label: "Nhà cung cấp" },
   SOURCE_FACILITY: { label: "Nguồn cung" },
 }
@@ -573,7 +574,7 @@ export async function getTraceSnapshot(id, version, signal) {
 }
 
 /**
- * Hai cây truy xuất gốc mẫu lưu: `affectedClassTree`, `violatingLotTree`.
+ * Chưa có kết quả: `investigationTree`. Có kết quả: `affectedClassTree`, `violatingLotTree`.
  * Nhà trường nhận 409 khi hồ sơ chưa có kết quả kiểm tra.
  */
 export async function getTraceTree(id, signal) {

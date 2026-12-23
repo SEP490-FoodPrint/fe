@@ -1,13 +1,16 @@
 /**
- * Hàm thuần cho hai cây truy xuất (TraceTreeView + chế độ toàn màn hình), gốc đều là mẫu lưu:
+ * Hàm thuần cho cây truy xuất (TraceTreeView + chế độ toàn màn hình).
+ * Chưa có kết quả, một cây INVESTIGATION: lớp học → bữa ăn → món ăn → mẻ nấu → mẫu lưu → lô nguyên liệu.
+ * Có kết quả, hai cây gốc mẫu lưu, mỗi cây một tab:
  * - CLASSES: mẫu lưu → mẻ nấu → món ăn → bữa ăn → lớp học.
  * - LOTS: mẫu lưu → nguyên liệu → nhà cung cấp → nguồn cung.
  * Màu đỏ chỉ theo `flagged` của backend: chính đối tượng đó được kết luận là nguyên nhân.
  */
 
-export const TRACE_TAB = { CLASSES: "CLASSES", LOTS: "LOTS" }
+export const TRACE_TAB = { INVESTIGATION: "INVESTIGATION", CLASSES: "CLASSES", LOTS: "LOTS" }
 
 const TREE_FIELDS = {
+  [TRACE_TAB.INVESTIGATION]: "investigationTree",
   [TRACE_TAB.CLASSES]: "affectedClassTree",
   [TRACE_TAB.LOTS]: "violatingLotTree",
 }
@@ -35,11 +38,12 @@ export function getTreeRoots(data, tab) {
   return Array.isArray(roots) ? roots : []
 }
 
-/** Trước khi có kết quả, tab hai gồm mọi nguyên liệu đã dùng nên không gọi là lô vi phạm. */
+/** Chỉ chia tab sau khi có kết quả; trước đó là một cây nên không có tab. */
 export function getTraceTabs(data) {
+  if (!data?.culpritsVisible) return []
   return [
     { value: TRACE_TAB.CLASSES, label: "Lớp liên đới" },
-    { value: TRACE_TAB.LOTS, label: data?.culpritsVisible ? "Lô vi phạm" : "Nguyên liệu" },
+    { value: TRACE_TAB.LOTS, label: "Lô vi phạm" },
   ]
 }
 
@@ -179,7 +183,7 @@ export function nodeLotCodes(node) {
   return (Array.isArray(node?.lots) ? node.lots : []).map(lot => lot?.lotCode).filter(Boolean)
 }
 
-/** Tiêu đề hiển thị của nút: tên bữa không kèm ngày; nút mẫu lưu là tên món. */
+/** Tiêu đề của nút: tên bữa không kèm ngày; mẫu lưu làm gốc là tên món, nằm dưới mẻ nấu là trạng thái mẫu. */
 export function nodeTitle(node) {
   if (node?.type === "RETAINED_SAMPLE") return pick(node, "dishName") || sampleNodeView(node).sampleLabel
   if (node?.type === "MEAL" && pick(node, "mealName")) return pick(node, "mealName")
