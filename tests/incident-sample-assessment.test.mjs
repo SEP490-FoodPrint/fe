@@ -361,7 +361,18 @@ test("sample roots are titled by dish and expose batch and sampling time as sepa
   assert.equal(view.sampleLabel, "Đã lưu mẫu")
 })
 
-test("each tab reads its own tree; the second tab is only called 'Lô vi phạm' after the result", () => {
+test("before the result there is one tree and no tabs; after it each tab reads its own tree", () => {
+  const pending = {
+    culpritsVisible: false,
+    snapshotVersion: 1,
+    investigationTree: [{ type: "CLASS", id: "c", children: [] }],
+    affectedClassTree: [],
+    violatingLotTree: [],
+  }
+  assert.deepEqual(getTraceTabs(pending), [])
+  assert.deepEqual(getTraceTabs(null), [])
+  assert.equal(getTreeRoots(pending, TRACE_TAB.INVESTIGATION)[0].type, "CLASS")
+
   const data = {
     culpritsVisible: true,
     snapshotVersion: 1,
@@ -372,7 +383,6 @@ test("each tab reads its own tree; the second tab is only called 'Lô vi phạm'
   assert.deepEqual(getTreeRoots(data, TRACE_TAB.LOTS), [])
   assert.deepEqual(getTreeRoots(null, TRACE_TAB.CLASSES), [])
   assert.deepEqual(getTraceTabs(data).map(tab => tab.label), ["Lớp liên đới", "Lô vi phạm"])
-  assert.deepEqual(getTraceTabs({ culpritsVisible: false }).map(tab => tab.label), ["Lớp liên đới", "Nguyên liệu"])
   assert.equal(getTraceEmptyText(data), "Kết quả kiểm tra không xác định mẫu lưu nào là nguyên nhân")
   assert.equal(getTraceEmptyText({ ...data, snapshotVersion: null }), "Chưa có dữ liệu truy xuất")
   assert.equal(getTraceEmptyText({ ...data, culpritsVisible: false }), "Chưa có dữ liệu truy xuất")
