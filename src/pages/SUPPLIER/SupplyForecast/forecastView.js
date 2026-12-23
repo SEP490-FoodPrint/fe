@@ -2,7 +2,7 @@ import { NO_DATA_TEXT } from "../../../constants/ui.js"
 
 export const BATCH_NUMBERS = [1, 2]
 export const SUSPENDED_LABEL = "Đang tạm dừng liên kết"
-export const BATCH_STATUS_LABELS = { FORECAST: "Dự trù", ORDERED: "Đã đặt" }
+export const BATCH_STATUS_LABELS = { FORECAST: "Dự trù", ORDERED: "Đã đặt", DELIVERED: "Đã giao" }
 export const TIMELINE_MENU_LABELS = {
   NO_MENU: "Chưa lên thực đơn",
   PARTIAL_MENU: "Chưa đủ thực đơn",
@@ -69,7 +69,7 @@ export function buildSendTimeline(schools) {
 }
 
 export function getVisibleBatchStatus(menuStatus, batchStatus, forecastPaused) {
-  if (batchStatus === "ORDERED") return "ORDERED"
+  if (batchStatus === "ORDERED" || batchStatus === "DELIVERED") return batchStatus
   if (batchStatus === "FORECAST" && menuStatus === "OK" && !forecastPaused) return "FORECAST"
   return "NONE"
 }

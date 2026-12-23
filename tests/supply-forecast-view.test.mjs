@@ -101,6 +101,9 @@ test("giữ ô đã đặt khi thiếu thực đơn hoặc tạm dừng, chỉ h
   assert.equal(getVisibleBatchStatus("PARTIAL_MENU", "FORECAST", false), "NONE")
   assert.equal(getVisibleBatchStatus("OK", "FORECAST", true), "NONE")
   assert.equal(getVisibleBatchStatus("OK", "FORECAST", false), "FORECAST")
+  // Đã giao (trường đã kiểm tra xong) hiện như đơn đã đặt, kể cả khi tạm dừng dự trù.
+  assert.equal(getVisibleBatchStatus("OK", "DELIVERED", false), "DELIVERED")
+  assert.equal(getVisibleBatchStatus("NO_MENU", "DELIVERED", true), "DELIVERED")
 })
 
 test("ô chưa đặt hiển thị nhãn tạm dừng và giữ nhãn ngày ngoại lệ", () => {

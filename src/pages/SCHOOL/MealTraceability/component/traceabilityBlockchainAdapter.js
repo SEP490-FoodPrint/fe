@@ -280,7 +280,7 @@ function buildDeliveryRounds(suppliers, declaredNodes, inspectedNodes, view) {
     rounds.push({
       key: "round-none",
       roundNumber: null,
-      title: byBatch.size > 0 ? "Giao hàng khác" : "Giao hàng",
+      title: byBatch.size > 0 ? "Nhập kho trước đó" : "Giao hàng",
       items: noBatch,
     });
   }

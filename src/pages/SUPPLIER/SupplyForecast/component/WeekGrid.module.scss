@@ -201,6 +201,11 @@
 }
 
 .ordered {
+  border-color: var(--color-info-border);
+  background: var(--color-info-bg);
+}
+
+.delivered {
   border-color: var(--color-success-border);
   background: var(--color-success-bg);
 }
@@ -241,6 +246,10 @@
   }
 
   .ordered & {
+    color: var(--color-info);
+  }
+
+  .delivered & {
     color: var(--color-success);
   }
 }

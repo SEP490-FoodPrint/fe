@@ -54,7 +54,7 @@ export default function BatchDetailModal({ open, onClose, date, batch, schoolNam
               </TableBody>
             </Table>
           </TableContainer>
-          {batch.status === "ORDERED" && (
+          {(batch.status === "ORDERED" || batch.status === "DELIVERED") && (
             <div className={styles.orders}>
               <strong>Mã đơn</strong>
               {orders.length ? (

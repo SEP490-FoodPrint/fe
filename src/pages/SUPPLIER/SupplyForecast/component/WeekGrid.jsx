@@ -30,7 +30,9 @@ function BatchCell({ day, batch, forecastPaused, schoolName, isToday, place }) {
     )
   }
 
-  const ordered = status === "ORDERED"
+  // Đã giao: trường đã kiểm tra xong mọi chuyến của đợt; vẫn có đơn để xem như Đã đặt.
+  const ordered = status === "ORDERED" || status === "DELIVERED"
+  const toneClass = status === "DELIVERED" ? grid.delivered : ordered ? grid.ordered : grid.forecast
   const orders = ordered ? (batch.orders ?? []) : []
   const firstOrderId = orders.find(order => order.requestId != null)?.requestId
   const firstOrderPath = firstOrderId == null ? null : generatePath(ROUTER.SUPPLIER_ORDER_DETAIL, {
@@ -40,7 +42,7 @@ function BatchCell({ day, batch, forecastPaused, schoolName, isToday, place }) {
   const hidden = items.length - VISIBLE_ITEMS
   return (
     <div role="cell" className={`${grid.cell} ${todayClass}`} style={place}>
-      <article className={`${grid.card} ${ordered ? grid.ordered : grid.forecast}`}>
+      <article className={`${grid.card} ${toneClass}`}>
         <header className={grid.cardHead}>
           <span className={grid.status}>{BATCH_STATUS_LABELS[status]}</span>
           <span className={grid.time}>
@@ -111,6 +113,7 @@ export default function WeekGrid({ schoolName, week, weekStart, forecastPaused, 
           <ul className={grid.legend} aria-label="Chú thích trạng thái">
             <li><span className={grid.forecast} aria-hidden="true" /> Dự trù · Lượng giả định</li>
             <li><span className={grid.ordered} aria-hidden="true" /> Đã đặt · Yêu cầu nhập hàng</li>
+            <li><span className={grid.delivered} aria-hidden="true" /> Đã giao · Trường đã kiểm tra xong</li>
             {todayIndex >= 0 && <li><span className={grid.todaySwatch} aria-hidden="true" /> Hôm nay</li>}
           </ul>
           <div className={grid.scroll} tabIndex={0} role="region" aria-label="Lịch giao theo ngày">
