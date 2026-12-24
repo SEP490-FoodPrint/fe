@@ -237,7 +237,7 @@ test("phân đợt nhập theo batchNo thật, không chia đôi theo thời gia
   assert.equal(rounds1[0].title, "Giao hàng")
   assert.equal(rounds1[0].items.length, 3)
 
-  // batchNo 1 và 2 thật: hai đợt đúng số; phiếu lẻ vào "Giao hàng khác".
+  // batchNo 1 và 2 thật: hai đợt đúng số; phiếu lẻ (nhập kho, đồ lưu kho) vào "Nhập kho trước đó".
   const mixed = traceData({
     deliveries: [
       delivery("del-1", { batchNo: 2 }),
@@ -248,7 +248,7 @@ test("phân đợt nhập theo batchNo thật, không chia đôi theo thời gia
   const rounds2 = stepsOf(mixed, {})[0].deliveryRounds
   assert.deepEqual(
     rounds2.map(r => r.title),
-    ["Đợt nhập hàng 1", "Đợt nhập hàng 2", "Giao hàng khác"],
+    ["Đợt nhập hàng 1", "Đợt nhập hàng 2", "Nhập kho trước đó"],
   )
   assert.ok(rounds2.every(r => r.items.length === 1))
 

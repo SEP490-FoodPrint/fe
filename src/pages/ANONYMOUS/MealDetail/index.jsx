@@ -26,7 +26,7 @@ import MealDishesTable from "./component/MealDishesTable";
 import DishIngredientsModal from "./component/DishIngredientsModal";
 import { gradeTracePath } from "src/services/TraceabilityService";
 import { formatWeekRange } from "src/utils/weeklyMenu";
-import { vietnamTodayISO } from "src/utils/menuDays";
+import { dateForSelectedWeek, vietnamTodayISO } from "src/utils/menuDays";
 
 import "./style.scss";
 
@@ -175,7 +175,8 @@ function MealDetail() {
     if (newWeekStart) {
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
-        next.set("date", newWeekStart);
+        // Chọn tuần đang diễn ra thì mở hôm nay, tuần khác mở Thứ Hai.
+        next.set("date", dateForSelectedWeek(newWeekStart));
         return next;
       });
     }
